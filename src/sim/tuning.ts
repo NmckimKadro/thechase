@@ -29,6 +29,10 @@ export const COUNTDOWN_SPEED = 40;
 /** Grid layout: distance from the front row to the line, and between rows. */
 export const GRID_FRONT_GAP = 130;
 export const GRID_ROW_GAP = 18;
+/** The inside/outside choice locks this many seconds before green. */
+export const CHOOSE_LOCK = 1;
+/** The restart zone starts this far before the line; the leader is inside it when green drops. */
+export const RESTART_ZONE = 30;
 
 export const PLAYER = {
   /** Gas held (`race.push`; the button was called Push before Phase 1): × BASE. */

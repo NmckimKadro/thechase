@@ -50,6 +50,7 @@ Before tire wear was spread over the race length (`tireWearLaps`), tires ran out
 | Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas and the draft |
 | Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
+| Start: inside or outside | Pick until 1 s before green (`CHOOSE_LOCK`); you swap with the car alongside. The yellow restart zone line is 30 units before the start line (`RESTART_ZONE`); the leader is 10 units short of the line at green |
 | Grip (Pro) | 0.92 + 0.08 × tire% |
 | Tire wear (Pro) | 1.1%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose. These rates are for a 5-lap run (`tireWearLaps`); a longer race scales them by 5 ÷ laps so one set lasts the race (no pit stops) |
 | Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |

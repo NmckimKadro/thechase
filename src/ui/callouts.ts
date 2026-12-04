@@ -8,6 +8,10 @@ export function calloutFor(
   switch (e.type) {
     case 'countdown':
       return { text: String(e.n), seconds: 0.9 };
+    case 'choose':
+      return e.locked
+        ? { text: 'Too late. Lined up', seconds: 0.9 }
+        : { text: e.lane === 0 ? 'Inside line' : 'Outside line', seconds: 0.9 };
     case 'green':
       return race.push ? null : { text: 'Green!', seconds: 1 };
     case 'launch':

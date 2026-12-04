@@ -30,6 +30,8 @@ export const SCENE = {
   fencePost: 'rgba(30,32,40,.7)',
   checkerDark: '#111',
   checkerLight: '#fff',
+  /** The restart zone line across the track before the start/finish line. */
+  zoneLine: color.flag,
   shadow: 'rgba(0,0,0,.4)',
   tire: '#141618',
   taillight: '#ff3b30',
