@@ -1,9 +1,9 @@
 # The Chase: notes for Claude Code
 
-A mobile stock car racing game in the style of Retro Bowl: simple two-thumb controls, short "moment"-based races, and a career that runs from Saturday-night short tracks up to a premier series.
+A mobile stock car racing game in the style of Retro Bowl: simple two-thumb controls, full races that are much shorter than the real thing (the player picks 5, 10 or 15 minutes), and a career that runs from a regional tour up to a premier series. Landscape only.
 
 ## Read first
-- `docs/GAME_DESIGN.md`: what the game is. Pillars, moments, controls, difficulty, career ladder.
+- `docs/GAME_DESIGN.md`: what the game is. Pillars, race weekend, controls, difficulty, career ladder.
 - `docs/BUILD_PLAN.md`: phases and task checklists, plus the tech stack and architecture rules. **Work on the next unchecked task in the current phase** unless told otherwise, and tick the box when it's done.
 - `docs/TUNING.md`: every balance number and the win-rate targets.
 - `prototype/index.html`: the working chase-cam prototype, in one file. It's the reference for how the game should feel. Don't edit it after Phase 0; port from it.
@@ -12,7 +12,7 @@ A mobile stock car racing game in the style of Retro Bowl: simple two-thumb cont
 1. **No real trademarks in game content.** No NASCAR, ARCA, Xfinity, Cup, real team, sponsor, track or driver names. Everything is fictional. (Fine to mention in docs and comments as a reference point.)
 2. **The sim is pure and deterministic.** `src/sim/` has no DOM, no canvas, no `Math.random` (seeded RNG only), and a fixed 60 Hz step. The renderer reads sim state and never writes to it.
 3. **Balance changes need numbers.** Any change to speed, draft, AI, contact or tires: run the balance test before and after, and report the win rates against the targets in TUNING.md. Update TUNING.md when a constant changes.
-4. **Mobile first.** Check every UI change at 390×844 portrait as well as desktop. Touch targets are at least 44 px. Controls sit under the thumbs. The game has to hold 60 fps on mid-range phones.
+4. **Mobile first.** The game is landscape only. Check every UI change at 844×390 landscape as well as desktop. Touch targets are at least 44 px. Controls sit under the thumbs. The game has to hold 60 fps on mid-range phones with a 40-car field.
 5. **Taste.** Crisp and designed, not "vibe coded". There's one visual system (colors, type, spacing tokens), no generic gradients or emoji icons, and copy written in plain language.
 
 ## Commands

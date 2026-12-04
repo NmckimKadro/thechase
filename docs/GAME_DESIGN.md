@@ -1,11 +1,11 @@
 # The Chase: Game Design
 
-*Working title, matching the repo name. "Last 5 to Go" is the name of the final-laps moment and the prototype.* A mobile stock car racing game in the spirit of Retro Bowl: easy for a 7-year-old to pick up and win on Rookie, with enough depth to keep a serious racing fan coming back on Pro and Legend.
+*"The Chase" is the name. "Last 5 to Go" is the name of the prototype's restart-with-five-to-go scenario.* A mobile stock car racing game in the spirit of Retro Bowl: easy for a 7-year-old to pick up and win on Rookie, with enough depth to keep a serious racing fan coming back on Pro and Legend.
 
 ## Pillars
 
 1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other pushes. Everything else is timing.
-2. **Play the moments, not the whole race.** A 200-lap race takes 3–5 minutes. The game simulates the boring parts and drops you in where races are won.
+2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 5, 10 or 15 minutes).
 3. **The career is the hook.** You start on Saturday nights at a short track and work your way up to the top series. Rides, sponsors, rivals and upgrades give you a reason to race again.
 4. **Close racing.** Racing is bumper to bumper and three wide. Passing comes from the draft, the bump and picking your lane, not from raw speed.
 5. **Crisp retro look.** Low-poly, flat-shaded, chase camera, dusk and night races. It should look designed, not generated.
@@ -13,26 +13,27 @@
 ## Core loop
 
 ```
-Race weekend → play 3–5 moments → finish → earn money, fans, points
+Race weekend → qualify → race → finish → earn money, fans, points
      ↑                                              ↓
 Next race  ←  upgrades / sponsor goals / ride offers  ←
 ```
 
 ## Race weekend structure
 
-A race is simulated lap by lap in the background. The player drops into **moments**:
+Every race is a full race, driven live from start to finish. Nothing is simulated in the background.
 
-| Moment | What you do | Notes |
+| Part | What you do | Notes |
 |---|---|---|
-| **Qualifying** | One timed lap: pick your line, push through the corners | Optional on Rookie (auto-qualify mid-pack) |
-| **Start / Restart** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
-| **Green-flag run** | About 10 laps of working through traffic, managing tires | Prototype mechanics, longer stint |
-| **Pit call** | A decision card, not driving: 4 tires, 2 tires, fuel only, or stay out | Track position vs. grip tradeoff |
-| **Final laps** | The last 5 laps: draft, bump, slingshot to the win | The prototype's whole scenario |
+| **Qualifying** | One timing lap: push through the corners at the right moment, pick your line by lane | Optional on Rookie (auto-qualify mid-pack) |
+| **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
+| **Green-flag runs** | Work through traffic, manage tires and fuel | Prototype mechanics, longer runs |
+| **Cautions and restarts** | Incidents bring out the yellow; the field bunches up and you pick inside or outside for the restart | Pro and up |
+| **Pit stops** | Drive onto pit road and pick 4 tires, 2 tires, fuel only, or stay out | Track position vs. grip tradeoff |
+| **Final laps** | Draft, bump, slingshot to the win | The prototype's whole scenario |
 
-The game picks which moments you get based on what happened in the simulated race: cautions create restarts, and a fuel-mileage finish creates a "save fuel" final run. Every race always ends with **Final laps**.
+**Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
 
-Between moments, a short ticker shows what happened ("Lap 87: caution for the #24, you're P9"), so the race still feels like a whole race.
+**Field size** grows as you climb: about 24–30 cars in the regional tour up to 40 in the Premier Series.
 
 ## Controls
 
@@ -55,7 +56,7 @@ Between moments, a short ticker shows what happened ("Lap 87: caution for the #2
 | AI | Slower, moves over under pressure | Races hard, yields slowly | Blocks, holds grudges |
 | Fuel | Off | Simple | Fuel-mileage finishes |
 | Damage | Cosmetic | Costs speed | Can end your race |
-| Target win rate (skilled player, from P7) | ~80% | ~25–30% | ~10% |
+| Target win rate (skilled player, from mid-pack) | ~80% | ~25–30% | ~10% |
 
 ## Career ladder
 
@@ -64,11 +65,13 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 | Tier | Series (working names) | Car | Season | Feel |
 |---|---|---|---|---|
 | 0 (later) | Karts / Sprint cars | Kart, winged sprint | 6 races | Tutorial, dirt flavor |
-| 1 | **Saturday Night Late Models** | Late model | 8 races | Short tracks, beating and banging |
-| 2 | **Regional Stock Car Tour** (ARCA tier) | Stock car | 10 races | First trip to big tracks |
-| 3 | **Truck Series** | Pickup | 10 races | Big draft, tight packs |
-| 4 | **National Series** | Stock car | 12 races | Top teams scout you here |
-| 5 | **Premier Series** | Premier stock car | 12 races + playoffs | The big show |
+| 1 (update) | **Saturday Night Late Models** | Late model, 16–20 cars | 8 races | Short tracks, beating and banging |
+| 2 | **Regional Stock Car Tour** (ARCA tier) | Stock car, 24–30 cars | 10 races | First trip to big tracks |
+| 3 | **Truck Series** | Pickup, 32–36 cars | 10 races | Big draft, tight packs |
+| 4 | **National Series** | Stock car, 36–38 cars | 12 races | Top teams scout you here |
+| 5 | **Premier Series** | Premier stock car, 40 cars | 12 races + playoffs | The big show |
+
+**At launch:** tiers 2 to 5. The career starts in the regional tour; Saturday nights comes in an update.
 
 **Moving up:** after each season, teams in the next tier make **ride offers** based on wins, top-fives, rep and sponsor appeal. You can also stay put and build your rep.
 
@@ -96,18 +99,19 @@ Each track is defined by data: length, corner radius, banking, lane count, tire 
 
 ## Art and audio direction
 
-- Pseudo-3D chase camera, low-poly flat-shaded cars with numbers on the roof, and dusk or night lighting with light towers.
+- Landscape only. Pseudo-3D chase camera, pulled back so you see the pack, with one camera view for everyone.
+- Low-poly, flat-shaded cars. You mostly see rear bumpers, so each car shows its sponsor's colors and mark on the rear bumper with a small number in the corner. The car ahead and cars alongside get a short name tag; rivals get a colored tag.
+- Dusk or night lighting with light towers.
 - Paint schemes: you pick a car number and colors. Sponsor logos are simple invented marks.
 - Audio: engine pitch tied to speed, a spotter voice ("clear high!", "car low!", "white flag"), and a crowd swell on a pass for the lead.
 - Haptics: a light tick on lane changes, a thud on contact, a pulse on the slingshot.
 
-## Monetization (decision pending)
+## Monetization
 
-Follow the Retro Bowl model: free to play, with a one-time **Unlimited** purchase that unlocks unlimited upgrades and paint schemes and removes ads. **No pay-to-win speed.**
+Follow the Retro Bowl model: free to play, with a one-time **Unlimited** purchase that unlocks unlimited upgrades and paint schemes. **No ads at launch**, which keeps an Everyone-rated game clear of ad-tracking privacy rules. **No pay-to-win speed.**
 
 ## Open questions
 
-- Final game name ("The Chase" for now).
 - Is it 3 or 4 lanes on superspeedways?
-- Is there a kart or sprint car prologue at launch, or post-launch?
-- How long is a season at launch (8 races per tier vs. a shorter path to the top)?
+- Is there a kart or sprint car prologue at launch, or post-launch? (Leaning post-launch.)
+- Fictional names for the four launch series (working names above).
