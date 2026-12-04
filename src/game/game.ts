@@ -29,6 +29,13 @@ import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { speedoReading } from '../ui/speedo';
+import {
+  createTutorial,
+  TUTORIAL_RACE,
+  tutorialTip,
+  updateTutorial,
+  type Tutorial,
+} from '../ui/tutorial';
 import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { spotterCall, type SpotState } from '../audio/cues';
@@ -116,6 +123,97 @@ export function startGame(): void {
   let prevLane = new Float64Array(race.cars.length);
   let sayTimer = 0;
   let hudKey = '';
+  /** The tutorial in progress, or null for a normal race. */
+  let tutorial: Tutorial | null = null;
+  const tip = el('tip');
+  const tipTitle = el('tip-title');
+  const tipBody = el('tip-body');
+  const tipNote = el('tip-note');
+  let tipShown = '';
+
+  /** The tutorial race: Rookie at Lone Pine, a small field, you start at the back. */
+  function tutorialRace(): RaceState {
+    const ai = fieldFor(TUTORIAL_RACE.fieldSize);
+    return createRace({
+      seed: 2026,
+      difficulty: TUTORIAL_RACE.difficulty,
+      fieldSize: TUTORIAL_RACE.fieldSize,
+      laps: TUTORIAL_RACE.laps,
+      track: trackById(TUTORIAL_RACE.trackId),
+      playerSlot: TUTORIAL_RACE.playerSlot,
+      aiNumbers: ai.map((d) => d.number),
+      aiTraits: ai.map((d) => ({ rating: d.rating, style: d.style })),
+      playerNumber: PLAYER.number,
+    });
+  }
+
+  function goLabel() {
+    el('btn-go').textContent = settings.tutorialDone ? 'Roll to green' : 'Learn to drive';
+    menuText();
+  }
+
+  function endTutorial() {
+    tutorial = null;
+    settings.tutorialDone = true;
+    saveSettings(store, settings);
+    goLabel();
+  }
+
+  function finishTutorial(pos: number) {
+    endTutorial();
+    setPushHeld(false);
+    setBrakeHeld(false);
+    running = false;
+    pauseBtn.hidden = true;
+    results.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'result-head';
+    const big = document.createElement('p');
+    big.className = 'big px';
+    big.textContent = `P${pos}`;
+    const words = document.createElement('div');
+    const h = document.createElement('h2');
+    h.className = 'px';
+    h.textContent = pos === 1 ? 'You won your first race.' : 'Tutorial done.';
+    const p = document.createElement('p');
+    p.textContent =
+      'You know the controls. Pick a track, a length and a difficulty, and go racing.';
+    words.append(h, p);
+    head.append(big, words);
+    const row = document.createElement('div');
+    row.className = 'row';
+    const menuBtn = document.createElement('button');
+    menuBtn.className = 'go px';
+    menuBtn.textContent = 'Pick a race';
+    menuBtn.onclick = quit;
+    const again = document.createElement('button');
+    again.className = 'ghost px';
+    again.textContent = 'Tutorial again';
+    again.onclick = () => {
+      tutorial = createTutorial();
+      start();
+    };
+    row.append(menuBtn, again);
+    results.append(head, row);
+    menu.hidden = true;
+    results.hidden = false;
+    overlay.hidden = false;
+    menuBtn.focus({ preventScroll: true });
+  }
+
+  /** Show the tutorial's current tip (only when it changes). */
+  function updateTip() {
+    if (!tutorial || !running) return;
+    updateTutorial(tutorial, race);
+    const t = tutorialTip(tutorial);
+    const key = `${t.title}|${tutorial.note}`;
+    if (key === tipShown) return;
+    tipShown = key;
+    tipTitle.textContent = t.title;
+    tipBody.textContent = t.body;
+    tipNote.textContent = tutorial.note;
+    tipNote.hidden = !tutorial.note;
+  }
 
   function newRace(): RaceState {
     // The seed comes from the clock here, outside the sim; the race itself is deterministic.
@@ -159,8 +257,10 @@ export function startGame(): void {
     spotWas = ['clear', 'clear'];
     enterFullscreen();
     // Race the grid the menu showed; "Race again" gets a new one.
-    if (!fresh) race = newRace();
+    if (!fresh) race = tutorial ? tutorialRace() : newRace();
     fresh = false;
+    tipShown = '';
+    tip.hidden = !tutorial;
     snapshot();
     loop.carry = 0;
     running = true;
@@ -216,7 +316,7 @@ export function startGame(): void {
       if (e.type === 'blocked') nudge(e.dir < 0 ? low : high);
       if (e.type === 'finished') finish(e.position, e.out);
       // Saved every lap, and on pause, in case the app is closed.
-      if (e.type === 'lap') saveRace(store, race);
+      if (e.type === 'lap' && !tutorial) saveRace(store, race);
       audio.event(e);
       const c = calloutFor(e, race);
       if (c) showCallout(c.text, c.seconds);
@@ -225,6 +325,11 @@ export function startGame(): void {
 
   function finish(pos: number, out: boolean) {
     clearSavedRace(store);
+    tip.hidden = true;
+    if (tutorial) {
+      finishTutorial(pos);
+      return;
+    }
     // Kept for bug reports: the seed, the field and every input replay the race.
     saveLastRace(store, race, pos);
     setPushHeld(false);
@@ -374,12 +479,12 @@ export function startGame(): void {
     hud.speedoLabel.textContent = sp.label;
     // Rookie damage is cosmetic and there's no tire wear, so there's nothing to watch.
     const health = 100 - race.player.damage;
-    hud.carMeter.hidden = difficulty === 'rookie';
+    hud.carMeter.hidden = race.config.difficulty === 'rookie';
     hud.carLabel.textContent = `Car ${Math.round(health)}%`;
     hud.carFill.style.width = `${health}%`;
     hud.carFill.style.backgroundColor =
       health > 70 ? good() : health > 35 ? color.caution : color.danger;
-    hud.tireMeter.hidden = difficulty === 'rookie';
+    hud.tireMeter.hidden = race.config.difficulty === 'rookie';
     hud.tireLabel.textContent = `Tires ${Math.round(tire)}%`;
     hud.tireFill.style.width = `${tire}%`;
     hud.tireFill.style.backgroundColor =
@@ -426,7 +531,7 @@ export function startGame(): void {
     setPushHeld(false);
     setBrakeHeld(false);
     paused = true;
-    saveRace(store, race);
+    if (!tutorial) saveRace(store, race);
     const lap = Math.min(currentLap(race), race.config.laps);
     el('paused-sub').textContent =
       race.phase === 'countdown'
@@ -447,6 +552,8 @@ export function startGame(): void {
   }
   function quit() {
     clearSavedRace(store);
+    if (tutorial) endTutorial();
+    tip.hidden = true;
     paused = false;
     running = false;
     pauseBtn.hidden = true;
@@ -603,6 +710,10 @@ export function startGame(): void {
   });
   function menuText() {
     el('menu-title').textContent = track.name;
+    if (!settings.tutorialDone) {
+      el('menu-sub').textContent = 'New here? A short race teaches you the controls.';
+      return;
+    }
     el('menu-sub').textContent =
       `${lapsFor(track, raceLength)} laps, about ${RACE_MINUTES[raceLength]} minutes. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
   }
@@ -729,7 +840,19 @@ export function startGame(): void {
     renderer.setCamera(camera);
     showCallout(`Camera: ${camera}`, 1);
   });
-  el('btn-go').addEventListener('click', start);
+  el('btn-go').addEventListener('click', () => {
+    // The first time, the main button runs the tutorial.
+    if (!settings.tutorialDone) tutorial = createTutorial();
+    fresh = false;
+    start();
+  });
+  el('btn-learn').addEventListener('click', () => {
+    settingsCard.hidden = true;
+    tutorial = createTutorial();
+    fresh = false;
+    start();
+  });
+  goLabel();
 
   // Frame loop: whole 60 Hz sim ticks, then draw between the last two.
   let last = performance.now();
@@ -745,6 +868,7 @@ export function startGame(): void {
         handleEvents();
       }
       alpha = running ? a.alpha : 1;
+      updateTip();
     }
     if (live()) audio.engine(playerCar(race).v / tuning.BASE_SPEED, race.push);
     else audio.idle();
