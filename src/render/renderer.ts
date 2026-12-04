@@ -11,6 +11,7 @@ import {
   pos,
   runningOrder,
   spotter,
+  toMph,
   tuning,
   type Car,
   type RaceState,
@@ -134,6 +135,7 @@ export function createRenderer(
   const xs = new Float32Array(DRAW_DISTANCE + 2);
   let camX = 0;
   let roll = 0;
+  let pitch = 0;
   let options: RenderOptions = { reducedMotion: false, colorBlind: false };
   let skyX = 0;
   let depth = 0.9;
@@ -221,7 +223,8 @@ export function createRenderer(
     // Landscape framing: horizon a little above a third of the way down.
     const F = Math.min(W / 2, H * 0.9);
     const FY = Math.min(H * 0.9, F * 1.7);
-    const HY = H * cam.horizon;
+    // Banked corners lift the horizon a touch as the car climbs the banking.
+    const HY = H * cam.horizon - pitch * H;
     const camZ = pS - cam.back;
     const base = Math.floor(camZ / L.segLength);
     const frac = camZ / L.segLength - base;
@@ -231,7 +234,11 @@ export function createRenderer(
     const targetDepth = pl.boost > 0 ? 0.84 : 0.9;
     depth += (targetDepth - depth) * Math.min(1, fdt * 6);
     camX += (laneOffset(track, pLane) * 0.85 - camX) * Math.min(1, fdt * 7);
-    roll += ((cur && !options.reducedMotion ? 0.05 : 0) - roll) * Math.min(1, fdt * 2.5);
+    // Roll and lift scale with the track's banking (22° is the prototype's feel).
+    const bank = track.banking / 22;
+    const still = options.reducedMotion;
+    roll += ((cur && !still ? 0.05 * bank : 0) - roll) * Math.min(1, fdt * 2.5);
+    pitch += ((cur && !still ? 0.012 * bank : 0) - pitch) * Math.min(1, fdt * 2);
     skyX += cur * P.v * fdt * 9;
     const shake = P.spin > 0 && !options.reducedMotion ? Math.sin(now / 28) * P.spin * 4 : 0;
 
@@ -466,16 +473,21 @@ export function createRenderer(
 
     // Speed lines and spotter arrows.
     if (race.phase === 'race') {
-      const on = (pl.boost > 0 || P.drafting) && !options.reducedMotion;
+      // Speed lines: bright for a launch, soft in the draft, and faint whenever
+      // you're really flying (over about 175 mph: superspeedways).
+      const mph = toMph(P.v, track);
+      const fast = Math.max(0, Math.min(1, (mph - 175) / 30)) * 0.14;
+      const on = (pl.boost > 0 || P.drafting || fast > 0.02) && !options.reducedMotion;
       if (on) {
         const col = pl.boost > 0 ? '255,210,63' : '255,255,255';
         const R0 = Math.hypot(W, H) * 0.5;
-        ctx.strokeStyle = `rgba(${col},${P.drafting && !(pl.boost > 0) ? 0.22 : 0.5})`;
+        const alpha = pl.boost > 0 ? 0.5 : P.drafting ? Math.max(0.22, fast) : fast;
+        ctx.strokeStyle = `rgba(${col},${alpha})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let k = 0; k < 14; k++) {
           const ang = k * 2.399 + 0.3;
-          const t = (now / 110 + k * 0.37) % 1;
+          const t = ((now / 110) * (mph / 172) + k * 0.37) % 1;
           const r = R0 * (0.45 + t * 0.7);
           ctx.moveTo(W / 2 + Math.cos(ang) * r, HY + Math.sin(ang) * r * 0.8);
           ctx.lineTo(W / 2 + Math.cos(ang) * (r + 40), HY + Math.sin(ang) * (r + 40) * 0.8);
