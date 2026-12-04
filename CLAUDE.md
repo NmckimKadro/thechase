@@ -16,18 +16,16 @@ A mobile stock car racing game in the style of Retro Bowl: simple two-thumb cont
 5. **Taste.** Crisp and designed, not "vibe coded". There's one visual system (colors, type, spacing tokens), no generic gradients or emoji icons, and copy written in plain language.
 
 ## Commands
-Until Phase 0 lands, there's only the prototype and the harness:
 ```bash
-# play the prototype: open prototype/index.html in a browser
-node tools/sim-harness.js prototype/index.html 300   # balance check
-```
-After Phase 0, keep this list up to date:
-```bash
-npm run dev        # Vite dev server
-npm test           # Vitest, including the balance tests
-npm run build      # production build
+npm install
+npm run dev        # Vite dev server; / opens the game (the prototype until the port lands)
+npm test           # Vitest (for now: a smoke test of the prototype harness)
+npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
+npm run format     # Prettier (format:check in CI)
+node tools/sim-harness.js prototype/index.html 300   # prototype balance check
 ```
+ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM globals. Keep this list up to date as scripts change.
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.

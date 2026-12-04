@@ -78,7 +78,7 @@ tests/      Vitest unit tests + headless balance tests.
 ## Phase 0: Foundation
 *Goal: the prototype, rebuilt properly, running in landscape on a real phone.*
 
-- [ ] Vite + TypeScript + Vitest project, ESLint and Prettier, and an `npm run dev` that opens the game
+- [x] Vite + TypeScript + Vitest project, ESLint and Prettier, and an `npm run dev` that opens the game
 - [ ] Port the prototype's sim into `src/sim/` (track geometry, cars, AI, draft, slingshot, bump, tires, spotter checks), with field size and lap count as inputs
 - [ ] Replace `Math.random` with a seeded RNG, and switch to a fixed-timestep loop
 - [ ] Port the renderer into `src/render/` (segments, curve accumulation, car boxes, sky and stands, minimap), laid out for landscape
