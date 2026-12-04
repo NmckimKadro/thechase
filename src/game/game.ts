@@ -3,6 +3,7 @@
  * loop, feeds player input to the sim, and hands sim state to the renderer.
  */
 import { CAMERAS, createRenderer, DEFAULT_CAMERA, type CameraName } from '../render/renderer';
+import { CAR_STYLES, type CarStyle } from '../render/cars';
 import {
   createRace,
   currentLap,
@@ -41,6 +42,12 @@ function cameraFromUrl(): CameraName {
   return name && name in CAMERAS ? (name as CameraName) : DEFAULT_CAMERA;
 }
 
+/** Car look from ?cars=modern|pixel|toy|classic, while the art direction is picked. */
+function carStyleFromUrl(): CarStyle {
+  const name = new URLSearchParams(window.location.search).get('cars') as CarStyle | null;
+  return name && CAR_STYLES.includes(name) ? name : 'modern';
+}
+
 function el<T extends HTMLElement>(id: string): T {
   const e = document.getElementById(id);
   if (!e) throw new Error(`missing #${id}`);
@@ -50,7 +57,8 @@ function el<T extends HTMLElement>(id: string): T {
 export function startGame(): void {
   const canvas = el<HTMLCanvasElement>('track');
   let camera = cameraFromUrl();
-  const renderer = createRenderer(canvas, camera);
+  let carStyle = carStyleFromUrl();
+  const renderer = createRenderer(canvas, camera, carStyle);
   const overlay = el('overlay');
   const menu = el('menu');
   const results = el('results');
@@ -393,6 +401,13 @@ export function startGame(): void {
     camera = names[(names.indexOf(camera) + 1) % names.length] ?? DEFAULT_CAMERA;
     renderer.setCamera(camera);
     showCallout(`Camera: ${camera}`, 1);
+  });
+  // V cycles the car look (a testing aid while the art direction is picked).
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'v' && e.key !== 'V') return;
+    carStyle = CAR_STYLES[(CAR_STYLES.indexOf(carStyle) + 1) % CAR_STYLES.length] ?? 'modern';
+    renderer.setCarStyle(carStyle);
+    showCallout(`Cars: ${carStyle}`, 1);
   });
   el('btn-go').addEventListener('click', start);
 

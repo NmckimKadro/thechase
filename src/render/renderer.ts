@@ -16,9 +16,10 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
-import { driverByNumber, type SponsorMark } from '../data/roster';
+import { driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
+import { drawCar, drawMark, scuffs, type CarStyle, type Livery } from './cars';
 
 const SEGMENTS = 200;
 const DRAW_DISTANCE = 120;
@@ -93,12 +94,14 @@ function layoutFor(track: Track): TrackLayout {
 export interface Renderer {
   draw(frame: Frame): void;
   setCamera(name: CameraName): void;
+  setCarStyle(style: CarStyle): void;
   destroy(): void;
 }
 
 export function createRenderer(
   canvas: HTMLCanvasElement,
   camera: CameraName = DEFAULT_CAMERA,
+  carStyle: CarStyle = 'modern',
 ): Renderer {
   let cam: { back: number; height: number; horizon: number } = CAMERAS[camera];
   const ctxOrNull = canvas.getContext('2d', { alpha: false });
@@ -168,24 +171,6 @@ export function createRenderer(
     ctx.fill();
   }
 
-  // Fixed scuff spots on the rear bumper (x, y as fractions of the face), revealed
-  // one at a time as damage builds. Purely cosmetic: the sim owns the real damage.
-  const SCUFFS = [
-    [0.08, 0.62],
-    [0.78, 0.7],
-    [0.3, 0.12],
-    [0.62, 0.08],
-    [0.02, 0.2],
-    [0.86, 0.3],
-  ] as const;
-  function scuffs(x: number, y: number, w: number, h: number, damage: number, col: string) {
-    const n = Math.min(SCUFFS.length, Math.ceil(damage / (100 / SCUFFS.length)));
-    ctx.fillStyle = col;
-    for (const [fx, fy] of SCUFFS.slice(0, n)) {
-      ctx.fillRect(x + fx * w, y + fy * h, Math.max(2, w * 0.14), Math.max(1, h * 0.14));
-    }
-  }
-
   function carBox(
     c: Car,
     s: number,
@@ -246,7 +231,7 @@ export function createRenderer(
     const rb = p(zr, -hw, 0);
     const rt = p(zr, hw, hb);
     if (rb && rt) rearLivery(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, livery, c.num);
-    if (rb && rt && damage > 0) scuffs(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, damage, dark);
+    if (rb && rt && damage > 0) scuffs(ctx, rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, damage, dark);
     draw(
       [
         p(zr - 0.15, -hw * 1.02, hb),
@@ -300,7 +285,15 @@ export function createRenderer(
     if (fw < 14) return;
     // Mark on the left two thirds of the band, number on the right.
     const pad = bh * 0.18;
-    drawMark(livery.mark, bx + pad, by + pad, bw * 0.62 - pad * 2, bh - pad * 2, livery.primary);
+    drawMark(
+      ctx,
+      livery.mark,
+      bx + pad,
+      by + pad,
+      bw * 0.62 - pad * 2,
+      bh - pad * 2,
+      livery.primary,
+    );
     if (fw >= 22) {
       const size = Math.max(6, Math.round(bh * 0.95));
       ctx.fillStyle = livery.primary;
@@ -308,54 +301,6 @@ export function createRenderer(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(num, bx + bw * 0.81, by + bh * 0.54);
-    }
-  }
-
-  function drawMark(mark: SponsorMark, x: number, y: number, w: number, h: number, col: string) {
-    ctx.fillStyle = col;
-    ctx.strokeStyle = col;
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const r = Math.min(w, h) / 2;
-    switch (mark) {
-      case 'stripe':
-        ctx.fillRect(x, cy - h * 0.18, w, h * 0.36);
-        break;
-      case 'bars':
-        for (let i = 0; i < 3; i++) ctx.fillRect(x + (w * (i * 2 + 1)) / 7, y, w / 7, h);
-        break;
-      case 'split':
-        ctx.fillRect(x, y, w * 0.5, h);
-        break;
-      case 'dot':
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      case 'ring':
-        ctx.lineWidth = Math.max(1, r * 0.4);
-        ctx.beginPath();
-        ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      case 'diamond':
-        ctx.beginPath();
-        ctx.moveTo(cx, y);
-        ctx.lineTo(cx + h * 0.7, cy);
-        ctx.lineTo(cx, y + h);
-        ctx.lineTo(cx - h * 0.7, cy);
-        ctx.fill();
-        break;
-      case 'chevron':
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(cx, y + h * 0.55);
-        ctx.lineTo(x + w, y);
-        ctx.lineTo(x + w, y + h * 0.45);
-        ctx.lineTo(cx, y + h);
-        ctx.lineTo(x, y + h * 0.45);
-        ctx.fill();
-        break;
     }
   }
 
@@ -626,7 +571,15 @@ export function createRenderer(
       const ghost = !v.c.isPlayer && v.s < pS - 1;
       if (ghost) ctx.globalAlpha = 0.4;
       const dmg = v.c.isPlayer ? race.player.damage : 0;
-      carBox(v.c, v.s, v.lane, liveryFor(v.c, race), track, P3, dmg);
+      const livery = liveryFor(v.c, race);
+      if (carStyle === 'classic') carBox(v.c, v.s, v.lane, livery, track, P3, dmg);
+      else
+        drawCar(
+          ctx,
+          carStyle,
+          { s: v.s, lat: laneOffset(track, v.lane), livery, num: v.c.num, damage: dmg },
+          P3,
+        );
       ctx.globalAlpha = 1;
     }
     // Name tags on the car ahead in your lane and the cars alongside.
@@ -741,16 +694,13 @@ export function createRenderer(
     setCamera(name: CameraName) {
       cam = CAMERAS[name];
     },
+    setCarStyle(style: CarStyle) {
+      carStyle = style;
+    },
     destroy() {
       ro.disconnect();
     },
   };
-}
-
-interface Livery {
-  primary: string;
-  secondary: string;
-  mark: SponsorMark;
 }
 
 /** Sponsor colors from the roster by car number, or generated colors for unknown cars. */
