@@ -218,6 +218,8 @@ Effect on the bot (5-lap scenario, 200 seeds; then 24 cars, 20 laps at Lone Pine
 
 Speed is the sharpest lever: an engine step of 0.4% per level took Pro from 6% (start) to 63% (all 10s), so it was cut to 0.15%. Quick races don't set a car, so the balance test is unchanged (Rookie 84.0%, Pro 25.0%, Legend 8.0%).
 
+Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus another 0.35 if it hasn't been upgraded in 2 or more seasons. A full point of wear drops the shop a level (never below 1); upgrading clears the shop's wear. A shop nobody touches loses its first level after season 2, then about one every season and a half.
+
 ## Driver ratings
 
 `DRIVER` in `src/career/driver.ts`. A new driver is 19 with 1.5 stars in every rating; 2.5 stars is the neutral car. Per star away from 2.5:

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { carSetup, MAX_LEVEL, purseScale, upgrade, upgradeCost } from '../src/career/facilities';
+import {
+  carSetup,
+  MAX_LEVEL,
+  newShop,
+  purseScale,
+  seasonUpkeep,
+  upgrade,
+  upgradeCost,
+  upgradeShop,
+} from '../src/career/facilities';
 import { earningsFor } from '../src/data/purse';
 import { createRace, NEUTRAL_CAR, playerCar, replayRace, runBotRace, step } from '../src/sim';
 
@@ -66,5 +75,30 @@ describe('facilities and money', () => {
     );
     const again = replayRace(r.race.setup, r.race.inputs);
     expect(playerCar(again).s).toBe(playerCar(r.race).s);
+  });
+});
+
+describe('facility upkeep', () => {
+  it('drops an idle shop a level about every other season and spares a fresh one', () => {
+    let shop = newShop(even(5));
+    const r1 = seasonUpkeep(shop, 1);
+    expect(r1.dropped).toEqual([]);
+    shop = r1.shop;
+    // Season 2: two seasons idle, so the extra wear tips every shop over.
+    const r2 = seasonUpkeep(shop, 2);
+    expect(r2.dropped).toEqual(['engine', 'chassis', 'body', 'fanZone']);
+    expect(r2.shop.facilities.engine).toBe(4);
+    // Upgraded this season: wear clears, and no stale wear next time.
+    const bought = upgradeShop(r2.shop, 1_000_000, 'engine', 3);
+    expect(bought?.shop.wear.engine).toBe(0);
+    const r3 = seasonUpkeep(bought?.shop ?? r2.shop, 3);
+    expect(r3.dropped).not.toContain('engine');
+    expect(r3.shop.facilities.engine).toBe(5);
+  });
+
+  it('never drops a shop below level 1', () => {
+    let shop = newShop(even(1));
+    for (let y = 1; y < 10; y++) shop = seasonUpkeep(shop, y).shop;
+    expect(shop.facilities).toEqual(even(1));
   });
 });
