@@ -67,3 +67,69 @@ export function carSetup(f: Facilities): CarSetup {
 export function purseScale(f: Facilities): number {
   return 1 + FACILITY.purse * (f.fanZone - 1);
 }
+
+/** Upkeep: how each shop wears between seasons. */
+export const UPKEEP = {
+  /** Wear added to every shop at the end of a season; a full point drops a level. */
+  perSeason: 0.35,
+  /** Extra wear for a shop that hasn't been upgraded in this many seasons. */
+  staleAfter: 2,
+  stale: 0.35,
+} as const;
+
+/** The state of a team's shops over a career. */
+export interface Shop {
+  facilities: Facilities;
+  /** Wear toward losing a level, 0 to 1. */
+  wear: Record<FacilityKey, number>;
+  /** The season each shop was last upgraded (0: never). */
+  upgradedIn: Record<FacilityKey, number>;
+}
+
+export function newShop(facilities: Facilities): Shop {
+  return {
+    facilities: { ...facilities },
+    wear: { engine: 0, chassis: 0, body: 0, fanZone: 0 },
+    upgradedIn: { engine: 0, chassis: 0, body: 0, fanZone: 0 },
+  };
+}
+
+/** Buy a level in a season: also clears that shop's wear. */
+export function upgradeShop(
+  shop: Shop,
+  money: number,
+  key: FacilityKey,
+  year: number,
+): { shop: Shop; money: number } | null {
+  const bought = upgrade(shop.facilities, money, key);
+  if (!bought) return null;
+  return {
+    shop: {
+      facilities: bought.facilities,
+      wear: { ...shop.wear, [key]: 0 },
+      upgradedIn: { ...shop.upgradedIn, [key]: year },
+    },
+    money: bought.money,
+  };
+}
+
+/**
+ * The end of season `year`: every shop wears a little, and more if it hasn't
+ * been upgraded in a while. Full wear drops a level (never below 1).
+ */
+export function seasonUpkeep(shop: Shop, year: number): { shop: Shop; dropped: FacilityKey[] } {
+  const facilities = { ...shop.facilities };
+  const wear = { ...shop.wear };
+  const dropped: FacilityKey[] = [];
+  for (const key of FACILITY_KEYS) {
+    const idle = year - shop.upgradedIn[key];
+    let w = wear[key] + UPKEEP.perSeason + (idle >= UPKEEP.staleAfter ? UPKEEP.stale : 0);
+    if (w >= 1 && facilities[key] > 1) {
+      facilities[key]--;
+      dropped.push(key);
+      w -= 1;
+    }
+    wear[key] = Math.min(w, 0.99);
+  }
+  return { shop: { facilities, wear, upgradedIn: { ...shop.upgradedIn } }, dropped };
+}
