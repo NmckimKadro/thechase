@@ -613,7 +613,10 @@ export function cornerLimit(race: RaceState, c: Car): number {
   const skill = c.isPlayer ? 0 : LINE.cornerPerStar * (c.rating - 3);
   const up = c.lane / Math.max(1, race.track.lanes - 1);
   const limit = BASE_SPEED * (LINE.cornerLimit * race.track.corner + LINE.spread * up + skill);
-  if (c.isPlayer) return limit;
+  if (c.isPlayer) {
+    const worn = Math.max(0, LINE.tireCornerBelow - race.player.tire) / LINE.tireCornerBelow;
+    return limit * (1 - LINE.tireCorner * worn);
+  }
   // Rookie AI drivers don't carry quite as much speed through the corners.
   const rookie = race.config.difficulty === 'rookie' ? AI.rookieCorner : 1;
   return limit * race.track.aiCorner * rookie;

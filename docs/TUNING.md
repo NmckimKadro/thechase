@@ -97,8 +97,19 @@ The prototype oval is 60% corners, so this is most of the lap.
 | AI | Lifts to its lane's limit, +0.006 per star of rating away from 3 |
 | Loose | Into a corner more than 1.5 units/s over the limit: the car scrubs at 22 units/s² down to 0.95 × the limit |
 | Slide up | Loose for 0.3 s: the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
+| Worn tires in the turns | Below 30% tire life your corner limit drops, down to 4.5% lower at 0% (`LINE.tireCorner`, `tireCornerBelow`) |
 
 Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within (speed over the limit) × 3 + 8 units of the corner.
+
+## Tire saving
+
+Phase 2's exit check: on Pro, saving tires has to beat always pushing by at least two places in a Long race. Before worn tires cost anything in the turns, it didn't: in 20 Long races at Cedar Hollow (130 laps, 20 cars from P12) a bot that eases off the gas through the turns once it's at the limit (`liftInTurns`) finished P5.40 with 45% tires left, and one that holds Gas everywhere P5.45 with 7% left. Worn tires only cost straight-line speed, and the short track is mostly turns.
+
+So below 30% life your corner limit now drops, down to 4.5% lower at 0%. `npm run balance:tires` (30 Long races at Cedar Hollow): always push P8.03 with 6% tires left, save P4.90 with 45% left, 3.1 places better. Tried: 5% over the whole range put the 5-lap Pro test at 3.7%; 6% below 30% passed but took the always-push bot at Cedar Hollow (44 laps) to 2% Pro wins; 3% below 30% was only 1.6 places.
+
+The balance bot still always pushes, so the targets are unchanged: 5-lap (300 seeds) Rookie 84.0%, Pro 23.7% → 23.0%, Legend 7.0% → 7.0%; full races within a point of before. By track, the always-push bot drops at Cedar Hollow (Pro 21.7% → 10.0%, Legend 11.7% → 0%) and is unchanged at Lone Pine and Bayshore, where tires last. A player who saves tires there does about as well as before.
+
+Superspeedways barely wear tires (×0.2), so saving doesn't matter there, by design. At Lone Pine on a Long race the bot wins about 90% on Pro whichever way it drives: long intermediate races are too easy on Pro, which the career balance in Phase 3 should look at.
 
 ## Tracks
 

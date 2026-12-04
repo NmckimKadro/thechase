@@ -185,6 +185,12 @@ export const LINE = {
   slideWear: 1,
   /** AI corner speed per star of rating away from 3 stars. */
   cornerPerStar: 0.006,
+  /**
+   * Worn-out tires grip less in the turns: below `tireCornerBelow`% life the
+   * player's corner limit drops, down to `tireCorner` less at 0%.
+   */
+  tireCorner: 0.045,
+  tireCornerBelow: 30,
 } as const;
 
 /**

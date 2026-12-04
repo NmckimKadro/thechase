@@ -19,7 +19,7 @@ import {
   type RaceState,
 } from './race';
 import { SIM_DT } from './tuning';
-import { distanceToCorner } from './track';
+import { distanceToCorner, inCorner } from './track';
 
 export interface BotResult {
   /** Finishing position, or fieldSize + 1 if the race hit the time limit. */
@@ -39,11 +39,20 @@ const LAUNCH_AT = 2.7;
 const BRAKE_LOOKAHEAD = 3;
 const CLOSE_GAP = 22;
 
+/** How the bot drives. The default holds nothing back. */
+export interface BotOptions {
+  /** Stay off the bottom lane through the turns (it wears tires most). */
+  highLine?: boolean;
+  /** Ease off the gas through the turns once at the lane's limit (saves tires). */
+  liftInTurns?: boolean;
+}
+
 export function runBotRace(
   config: RaceConfig,
   maxSeconds = 200,
   /** Called after every tick, before the events are cleared (for tests and probes). */
   onTick?: (race: RaceState) => void,
+  options: BotOptions = {},
 ): BotResult {
   const race = createRace(config);
   const P = playerCar(race);
@@ -64,7 +73,19 @@ export function runBotRace(
       const brakeFor =
         toCorner > 0 && P.v > limit + 1 && toCorner < (P.v - limit) * BRAKE_LOOKAHEAD + 8;
       setBrake(race, brakeFor);
-      setPush(race, !brakeFor);
+      // Saving tires: ease off once at the turn's limit.
+      const lift = options.liftInTurns && inCorner(race.track, P.s) && P.v >= limit - 0.5;
+      setPush(race, !brakeFor && !lift);
+      if (
+        options.highLine &&
+        P.laneTarget === 0 &&
+        Math.abs(P.lane - P.laneTarget) < 0.05 &&
+        toCorner > 0 &&
+        toCorner < 80 &&
+        !sideCar(race, 1)
+      ) {
+        shiftLane(race, 1);
+      }
       const [ahead, gap] = carAhead(race, P);
       if (ahead && gap < CLOSE_GAP && Math.abs(P.lane - P.laneTarget) < 0.05) {
         blocked += SIM_DT;
