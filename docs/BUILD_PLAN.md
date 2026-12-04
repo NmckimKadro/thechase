@@ -118,7 +118,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Playtest changes (Nolan, Dec 4): Brake button, chase camera that keeps your car centered, Gas instead of Push (let go to coast), corner speed limits per lane with a shorter bottom, going loose and sliding up when you come in hot
 - [x] Legend difficulty for the AI (blocks, holds grudges)
 - [x] Rebalance: 5-lap targets met (Rookie 82%, Pro 25%, Legend 10%); full-race targets at 20 and 40 cars defined and met (`npm run balance:full`), with tire wear spread over the race length
-- [ ] Launch and restart polish (restart zone, choosing inside or outside)
+- [x] Launch and restart polish: before green the lane buttons pick inside or outside (you swap with the car alongside; locks 1 s before green), and a yellow restart zone line sits 30 units before the start line. Cautions bring restarts in Phase 2
 - [ ] Pause and resume, including when the phone sends the game to the background
 - [ ] Settings with a small save layer: difficulty, left-handed layout, reduced motion, and a color-blind-safe spotter
 - [ ] Placeholder audio (engine pitch, spotter calls) and haptics

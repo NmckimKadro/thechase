@@ -238,6 +238,8 @@ export function startGame(): void {
       ls,
       hs,
       difficulty,
+      race.phase,
+      P.lane,
     ].join('|');
     if (key === hudKey) return;
     hudKey = key;
@@ -265,8 +267,14 @@ export function startGame(): void {
     ] as const) {
       b.classList.toggle('car', st === 'car');
       b.classList.toggle('wall', st === 'wall');
-      s.textContent =
-        st === 'car'
+      // Before green the lane buttons pick the inside or outside line.
+      const choosing = race.phase === 'countdown';
+      b.classList.toggle('pick', choosing && (word === 'low') === (P.lane === 0));
+      s.textContent = choosing
+        ? word === 'low'
+          ? 'Inside'
+          : 'Outside'
+        : st === 'car'
           ? `Car ${word}`
           : st === 'wall'
             ? word === 'low'

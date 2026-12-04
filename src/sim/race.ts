@@ -19,6 +19,7 @@ import {
   DRAFT_RANGE,
   GRID_FRONT_GAP,
   GRID_ROW_GAP,
+  CHOOSE_LOCK,
   LANE_CHANGE_RATE,
   MPH_AT_BASE,
   PLAYER,
@@ -115,6 +116,8 @@ export interface PlayerState {
 export type RaceEvent =
   | { type: 'countdown'; n: number }
   | { type: 'green' }
+  /** Inside (0) or outside (1) picked for the start; `locked` when it's too late to change. */
+  | { type: 'choose'; lane: 0 | 1; locked: boolean }
   | { type: 'launch'; result: 'perfect' | 'early' | 'good' }
   | { type: 'blocked'; dir: -1 | 1; reason: 'wall' | 'car' }
   /** side: you changed lanes into a car. dump: you hit the car ahead hard. dumped: a car hit you. */
@@ -402,6 +405,10 @@ export function toMph(v: number): number {
 /** Move the player one lane down (-1) or up (+1). */
 export function shiftLane(race: RaceState, dir: -1 | 1): void {
   const p = playerCar(race);
+  if (race.phase === 'countdown') {
+    chooseLine(race, dir < 0 ? 0 : 1);
+    return;
+  }
   if (race.phase !== 'race' || p.spin > 0) return;
   const lane = p.laneTarget + dir;
   if (!validLane(race, lane)) {
@@ -425,6 +432,27 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     return;
   }
   p.laneTarget = lane;
+}
+
+/**
+ * Before the start, pick the inside (0) or outside (1) line: you swap places
+ * with the car alongside you in your row. The choice locks `CHOOSE_LOCK`
+ * seconds before green.
+ */
+export function chooseLine(race: RaceState, lane: 0 | 1): void {
+  const p = playerCar(race);
+  if (race.phase !== 'countdown' || p.lane === lane) return;
+  if (race.clock > COUNTDOWN_SECONDS - CHOOSE_LOCK) {
+    race.events.push({ type: 'choose', lane: p.lane === 0 ? 0 : 1, locked: true });
+    return;
+  }
+  const partner = race.cars.find((c) => c !== p && Math.abs(c.s - p.s) < 1 && c.lane === lane);
+  if (partner) {
+    partner.lane = partner.laneTarget = p.lane;
+    partner.preferredLane = p.lane;
+  }
+  p.lane = p.laneTarget = lane;
+  race.events.push({ type: 'choose', lane, locked: false });
 }
 
 /** Press or release Push. */
