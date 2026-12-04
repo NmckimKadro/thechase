@@ -218,6 +218,30 @@ Effect on the bot (5-lap scenario, 200 seeds; then 24 cars, 20 laps at Lone Pine
 
 Speed is the sharpest lever: an engine step of 0.4% per level took Pro from 6% (start) to 63% (all 10s), so it was cut to 0.15%. Quick races don't set a car, so the balance test is unchanged (Rookie 84.0%, Pro 25.0%, Legend 8.0%).
 
+## Driver ratings
+
+`DRIVER` in `src/career/driver.ts`. A new driver is 19 with 1.5 stars in every rating; 2.5 stars is the neutral car. Per star away from 2.5:
+
+| Rating | Effect per star |
+|---|---|
+| Track type (short, intermediate, superspeedway) | corner speed limit +0.3% (and the grid spot) |
+| Drafting | draft bonus +4% |
+| Tire saving | tire wear −5% |
+| Racecraft | damage taken −5% |
+| Restarts | launch timing windows +15% |
+
+Growth: a full progress bar is half a star. Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Tire saving 0.3 for finishing with 35% tire or more (not Rookie). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 off each track-type bar. From age 35 the best rating drops half a star each season, from 40 two.
+
+Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 seeds):
+
+| | Pro | Legend |
+|---|---|---|
+| Neutral car | 25.0% / 33% | 8.0% / 8% |
+| New driver (1.5 stars) | 19.0% / 23% | 6.5% / 3% |
+| 5-star driver | 42.5% / 38% | 34.5% / 28% |
+| New driver, starting team | 7.0% / 8% (avg P6.8 of 24) | 0.5% / 0% |
+| 5-star driver, all-10 team | 68.5% / 53% | 63.5% / 55% |
+
 ## Starting grid
 
 No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.

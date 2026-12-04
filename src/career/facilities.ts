@@ -58,6 +58,8 @@ export function carSetup(f: Facilities): CarSetup {
     tireWear: 1 - FACILITY.tireWear * d(f.chassis),
     draft: 1 + FACILITY.draft * d(f.chassis),
     damage: 1 - FACILITY.damage * d(f.body),
+    grip: 1,
+    launch: 1,
   };
 }
 
