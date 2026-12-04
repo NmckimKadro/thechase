@@ -19,7 +19,7 @@ A mobile stock car racing game in the style of Retro Bowl: simple two-thumb cont
 ```bash
 npm install
 npm run dev        # Vite dev server; / is the game, /prototype/ the frozen prototype
-npm test           # Vitest: sim unit tests, prototype parity, balance test (200 seeded races per difficulty)
+npm test           # Vitest: sim unit tests and the balance test (200 seeded races per difficulty)
 npm run balance    # balance table with 300 races per difficulty (BALANCE_RACES=n to change)
 npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
@@ -35,7 +35,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, lap, finished). The sim never produces text.
 - Balance numbers live in `src/sim/tuning.ts`, mirrored in TUNING.md. Track geometry is in `track.ts` (3 or 4 lanes).
 - `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks the port matches within ±5 points.
-- `tests/sim-parity.test.ts` feeds the prototype and the port the same random numbers and inputs and checks every car on every frame. If you change behavior on purpose, that test is expected to break: retire it then, and rely on the balance test.
+- The frame-by-frame parity test against the prototype was retired when the sim first changed on purpose (smooth tuck-in, Phase 1). The balance test still runs the prototype on the same seeds and requires the port to stay within ±5 points until the Phase 1 rebalance.
 
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.

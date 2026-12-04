@@ -14,6 +14,10 @@ export const MPH_AT_BASE = 172;
 
 /** Bumper to bumper: the trailing car stops this far behind, center to center. */
 export const BUMPER_GAP = CAR_LENGTH + 0.4;
+/** Overlap up to this is fixed in one tick (normal bumper riding). */
+export const TUCK_IN_INSTANT = 0.8;
+/** Bigger overlaps, from merging just behind a car, ease out at this many units per second. */
+export const TUCK_IN_RATE = 30;
 /** Drafting works when the car ahead in your lane is closer than this. */
 export const DRAFT_RANGE = 45;
 /** A lane change is blocked when a car in the target lane is in this window (door to door). */
