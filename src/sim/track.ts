@@ -58,6 +58,8 @@ export interface Track {
   mph: number;
   /** Real-world lap length shown in the menu, in miles. */
   miles: number;
+  /** Typical green-flag lap time in seconds (measured with the balance bot); sets lap counts for a race length. */
+  lapSeconds: number;
   scenery: Scenery;
 }
 
@@ -73,6 +75,7 @@ export interface OvalSpec {
   aiCorner?: number;
   mph?: number;
   miles?: number;
+  lapSeconds?: number;
   scenery?: Scenery;
   straight: number;
   radius: number;
@@ -101,6 +104,7 @@ export function createOval(spec: OvalSpec): Track {
     aiCorner: spec.aiCorner ?? 1,
     mph: spec.mph ?? 172,
     miles: spec.miles ?? 1.5,
+    lapSeconds: spec.lapSeconds ?? length / 87,
     scenery: spec.scenery ?? 'dusk',
   };
 }

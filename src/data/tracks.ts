@@ -10,6 +10,7 @@ export const CEDAR_HOLLOW: Track = createOval({
   name: 'Cedar Hollow Speedway',
   kind: 'short',
   miles: 0.5,
+  lapSeconds: 6.9,
   straight: 110,
   radius: 55,
   laneWidth: 8,
@@ -28,6 +29,7 @@ export const LONE_PINE: Track = createOval({
   name: 'Lone Pine Motor Speedway',
   kind: 'intermediate',
   miles: 1.5,
+  lapSeconds: 11.4,
   // The prototype's oval: the balance targets were set here.
   straight: 200,
   radius: 95,
@@ -45,6 +47,7 @@ export const BAYSHORE: Track = createOval({
   name: 'Bayshore International Speedway',
   kind: 'superspeedway',
   miles: 2.5,
+  lapSeconds: 21.9,
   straight: 420,
   radius: 170,
   laneWidth: 9,
