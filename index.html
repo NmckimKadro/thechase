@@ -32,6 +32,12 @@
 
       <div class="say px" id="say" aria-live="polite"></div>
 
+      <div class="tip" id="tip" aria-live="polite" hidden>
+        <b class="px" id="tip-title"></b>
+        <span id="tip-body"></span>
+        <small id="tip-note"></small>
+      </div>
+
       <button class="pausebtn" id="btn-pause" aria-label="Pause" hidden><i></i><i></i></button>
 
       <div class="speedo" id="speedo" aria-hidden="true">
@@ -127,7 +133,10 @@
               <b class="px">Color-blind spotter</b><span>Yellow and blue, not red and green.</span>
             </button>
           </div>
-          <button class="go px" id="btn-settings-done">Done</button>
+          <div class="row wide-first">
+            <button class="go px" id="btn-settings-done">Done</button>
+            <button class="ghost px" id="btn-learn">Tutorial</button>
+          </div>
         </div>
         <div class="card" id="paused" hidden>
           <h2 class="px">Paused</h2>

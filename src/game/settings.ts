@@ -26,6 +26,8 @@ export interface Settings {
   sound: boolean;
   /** Vibration on contact, green and the finish (where the phone supports it). */
   haptics: boolean;
+  /** The first-run tutorial has been played (or skipped). */
+  tutorialDone: boolean;
 }
 
 export const SETTINGS_KEY = 'thechase.settings.v1';
@@ -47,6 +49,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     colorBlind: false,
     sound: true,
     haptics: true,
+    tutorialDone: false,
   };
 }
 
@@ -70,7 +73,14 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
     out.raceLength = r.raceLength;
   }
   if (typeof r.trackId === 'string' && /^[a-z0-9-]{1,40}$/.test(r.trackId)) out.trackId = r.trackId;
-  for (const key of ['leftHanded', 'reducedMotion', 'colorBlind', 'sound', 'haptics'] as const) {
+  for (const key of [
+    'leftHanded',
+    'reducedMotion',
+    'colorBlind',
+    'sound',
+    'haptics',
+    'tutorialDone',
+  ] as const) {
     const v = r[key];
     if (typeof v === 'boolean') out[key] = v;
   }

@@ -142,7 +142,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Results screen: finish, laps led, passes, best lap, earnings (`race.stats`; prize money is a placeholder purse in `src/data/purse.ts` until the career sets one per series)
 - [x] Save and resume a race in progress if the app is closed (saved on every pause, including the app going to the background, and every lap; on the next launch the race comes back paused; `src/game/saved-race.ts`)
 - [x] Input log saved with each race's seed, so any race can be replayed for bug reports (`race.inputs` with the tick of every input; `replayRace(setup, inputs)`; the last finished race is kept under `thechase.lastrace.v1`)
-- [ ] First-run tutorial race: teaches lanes, gas and brake into corners, draft and bump by doing
+- [x] First-run tutorial race: teaches lanes, gas and brake into corners, draft and bump by doing (`src/ui/tutorial.ts`: a 6-lap Rookie race at Lone Pine from the back of 6 cars; each tip moves on once you've done it; the menu's main button is Learn to drive until it's played or quit, and Settings has Tutorial to replay it)
 - [ ] Playtest: full races on each track type
 
 **Exit check:**
