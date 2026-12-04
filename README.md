@@ -10,7 +10,7 @@ Start in a regional tour and race your way up to the big show.
 ## Play it
 Run `npm install` then `npm run dev` (Node 22.12 or newer) and turn your phone sideways. For now the game is the prototype's **"Last 5 to Go"** scenario: a restart with five laps left, starting 7th. The original single-file prototype is still at `prototype/index.html`.
 
-Controls: **Low / High** buttons or ← →, hold **Push** or Space.
+Controls: **Low / High** buttons or ← →, hold **Gas** or Space, hold **Brake** or Shift. Brake before the corners: each lane has a corner speed limit.
 
 ## Repo map
 | Path | What |

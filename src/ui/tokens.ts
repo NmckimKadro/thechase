@@ -23,7 +23,7 @@ export const color = {
   /** Flag yellow: the player's position, highlights, focus. */
   flag: '#ffd23f',
   flagDeep: '#3a3115',
-  /** The player's car red; also Push and the main action. */
+  /** The player's car red; also Gas and the main action. */
   red: '#e8332a',
   redDeep: '#3a1917',
   clear: '#5fd47a',

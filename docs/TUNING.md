@@ -6,7 +6,7 @@ The current balance numbers from the prototype, and the targets the balance test
 
 These targets cover the prototype's restart-with-five-to-go scenario. The game now runs full races with fields of 24 to 40 cars, so Phase 1 redefines the targets for full races at 20 and 40 cars (see BUILD_PLAN.md).
 
-Measured with the bot driver in `tools/sim-harness.js`. The bot holds Push (in Pro, it saves tires below 30% until the last lap) and changes to the most open lane when it's within 22 units of the car ahead.
+Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tools/sim-harness.js`). The bot holds Gas, brakes just enough before each corner to arrive at its lane's limit, and changes to the most open lane when it's within 22 units of the car ahead.
 
 | | Target win rate | Target average finish | Prototype (150 races) |
 |---|---|---|---|
@@ -31,15 +31,17 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 
 | Constant | Value |
 |---|---|
-| Push speed | ×1.06 |
+| Gas speed | ×1.06 |
 | Draft speed (behind a car, gap < 45) | ×1.04 |
-| Brake (held) | Target ×0.82, overrides Push, draft and slingshot; no Push tire wear |
+| Gas (held) | Target ×1.06 (× grip on Pro) |
+| Gas off (coasting) | Target ×0.7, slowing 8 units/s each second |
+| Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas, draft and slingshot |
 | Slingshot | ×1.16 for 1.7 s |
-| Bump-draft (pushing on a bumper) | ×1.03, meter fills at 80/s |
+| Bump-draft (on the gas on a bumper) | ×1.03, meter fills at 80/s |
 | Draft meter fill / decay | 55/s while drafting, 12/s otherwise |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
 | Grip (Pro) | 0.92 + 0.08 × tire% |
-| Tire wear (Pro) | 1.7%/s pushing, 0.3%/s otherwise |
+| Tire wear (Pro) | 1.2%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose |
 | Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
 
 ## Contact and damage
@@ -60,11 +62,26 @@ Damage runs from 0 to 100 and builds with every hit over a race. It's always ful
 | Dump effect | Car hit ×0.8 speed (and spins for 0.9 s on Pro and Legend), hitter ×0.9 |
 | Who can dump | You can dump anyone. AI cars only dump you on Legend; elsewhere they lift in time |
 
+## Corners and the racing line
+
+The prototype oval is 60% corners, so this is most of the lap.
+
+| Constant | Value |
+|---|---|
+| Corner speed limit | BASE × (1.00 on the bottom lane, up to 1.02 on the top) |
+| Shorter bottom | Progress × (1 − 0.25 × lateral offset / radius): about +2.4% on the bottom lane, −2.4% on the top |
+| Net corner speed (3 lanes) | Bottom 1.024, middle 1.01, top 0.996 × BASE, if you get in clean |
+| AI | Lifts to its lane's limit, +0.006 per star of rating away from 3 |
+| Loose | Into a corner more than 1.5 units/s over the limit: the car scrubs at 22 units/s² down to 0.95 × the limit |
+| Slide up | Loose for 0.3 s: the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
+
+Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within (speed over the limit) × 3 + 8 units of the corner.
+
 ## AI
 
 | Constant | Rookie | Pro |
 |---|---|---|
-| Pace | 0.94–0.98 × BASE | 0.968–1.003 × BASE (was 0.972–1.007 before driver styles) |
+| Pace | 0.962–1.002 × BASE (was 0.94–0.98 before Gas and corners) | 0.968–1.003 × BASE (was 0.972–1.007 before driver styles) |
 | Pace from rating | ±0.002 per star away from 3 stars | same |
 | Draft bonus | ×1.03 | ×1.03 |
 | Moves over after being pressured on its bumper | 0.6 s | 1.6 s |
@@ -111,6 +128,10 @@ Seeded results on seeds 1000–1199. The prototype on the same seeds is Rookie 8
 | Pro, with contact and damage | 28.0% | P4.27 | 9.6 s |
 | Rookie, with driver styles | 82.5% | P1.95 | 11.6 s |
 | Pro, with driver styles (AI pace 0.968) | 28.0% | P4.18 | 8.6 s |
+| Rookie, Gas/Brake and corners | 80.5% | P1.67 | 10.3 s |
+| Pro, Gas/Brake and corners | 20.5% | P3.96 | 11.0 s |
+
+Gas, Brake and corner limits (playtest feedback) on 1,000 seeds: Rookie 79.2% → 80.6% (avg P1.68), Pro 23.2% → 22.6% (avg P3.82, now inside P3–P4). Getting there took the Rookie AI pace floor from 0.94 to 0.962 and Pro tire wear on the gas from 1.7 to 1.2%/s; the bottom lane's extra wear and its shortcut made the first try Rookie 86% and Pro 18%.
 
 Driver styles made Pro harder. On 1,000 seeds (1000–1999), Pro went from 20.9% wins to 16.1% with styles, so the Pro AI pace floor came down from 0.972 to 0.968, which put it at 23.2%. The 200-seed set above runs a few points hot compared with 1,000 seeds, so check big changes on 1,000.
 

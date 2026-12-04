@@ -38,6 +38,21 @@ export const PROTOTYPE_OVAL: Track = createOval({
   lanes: 3,
 });
 
+/** True when distance `s` is in one of the two corners. */
+export function inCorner(track: Track, s: number): boolean {
+  const { straight: ls, radius: r, length: tl } = track;
+  const d = ((s % tl) + tl) % tl;
+  return (d >= ls && d < ls + Math.PI * r) || d >= 2 * ls + Math.PI * r;
+}
+
+/** Distance from `s` to the start of the next corner (0 inside a corner). */
+export function distanceToCorner(track: Track, s: number): number {
+  if (inCorner(track, s)) return 0;
+  const { straight: ls, radius: r, length: tl } = track;
+  const d = ((s % tl) + tl) % tl;
+  return d < ls ? ls - d : 2 * ls + Math.PI * r - d;
+}
+
 /** Lateral offset of a (fractional) lane from the centerline. */
 export function laneOffset(track: Track, lane: number): number {
   return (lane - (track.lanes - 1) / 2) * track.laneWidth;

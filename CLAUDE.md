@@ -31,11 +31,12 @@ node tools/sim-harness.js prototype/index.html 300   # the original prototype ha
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and build on every push. ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM globals. Keep this list up to date as scripts change.
 
 ## The sim (`src/sim/`)
-- `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race)` advances it one fixed 1/60 s tick; `setPush`, `setBrake` and `shiftLane` are the player's inputs.
-- The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, spin, damage, block, moved-over, lap, finished). The sim never produces text.
+- `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race)` advances it one fixed 1/60 s tick; `setPush` (the Gas button: `race.push` held is full speed, released coasts), `setBrake` and `shiftLane` are the player's inputs.
+- The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, spin, damage, loose, slid-up, block, moved-over, lap, finished). The sim never produces text.
 - Balance numbers live in `src/sim/tuning.ts`, mirrored in TUNING.md. Track geometry is in `track.ts` (3 or 4 lanes).
-- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks Rookie still matches it within ±5 points.
+- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks Rookie still matches it within ±5 points (it still does after the Gas and corner changes, by luck of tuning; retire that check if a deliberate change moves it).
 - AI drivers each have a `rating` and a `style` (clean, aggressive, blocker, rookie) from `aiTraits` (the game passes the roster's) or drawn from the seed on a separate RNG stream (`race.aiRng`) so the prototype's draws don't shift. Use `trackGap` for distances between cars: it wraps around the lap, so lapped cars are handled.
+- Corners: each lane has a corner speed limit (`cornerLimit`, `LINE` in tuning.ts); the bottom is shorter. AI lifts to it; the player has to brake or lift, or goes loose (`race.loose`) and slides up a lane. `inCorner` and `distanceToCorner` are in `track.ts`.
 - Contact and damage: `race.player.damage` (0–100) builds from side contact and dumps (hitting the car ahead too fast), slows the car on Pro/Legend and can end the race on Legend (`player.out`). Constants are `DAMAGE` in `tuning.ts`.
 - The frame-by-frame parity test against the prototype was retired when the sim first changed on purpose (smooth tuck-in, Phase 1). Pro left the prototype comparison when contact damage changed it on purpose.
 
@@ -46,7 +47,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - `src/data/roster.ts`: the fictional drivers and sponsors (colors, bumper mark, number, star rating, style). The renderer draws each car's rear livery and name tags from it.
 - **Web app:** `vite-plugin-pwa` in `vite.config.ts` builds the manifest (full screen, landscape) and an offline service worker. Icons are drawn by `node tools/make-icons.cjs` into `public/icons/`. Vercel hosts it (`vercel.json`).
 - `src/ui/tokens.ts`: **the visual system.** Colors, fonts (Jersey 10 for display, system UI for body), type scale, spacing, radii, touch minimum. CSS reads them as `--color-*`, `--text-*`, `--space-*` custom properties; canvas code imports them. A test fails if the CSS uses a raw hex color or an undefined token.
-- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft meter bottom left, Brake, Push, car damage and tires bottom right (keys: Space push, Shift or S brake, arrows change lanes).
+- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft meter bottom left, Brake, Gas, car damage and tires bottom right (keys: Space gas, Shift or S brake, arrows change lanes).
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.
