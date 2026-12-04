@@ -68,7 +68,26 @@ export interface RaceConfig {
   /** Traits for the AI cars, in grid order. Missing ones are drawn from the seed. */
   aiTraits?: readonly DriverTraits[];
   playerNumber?: string;
+  /** The player's car: what the team's facilities give it. Missing is a neutral car. */
+  car?: CarSetup;
 }
+
+/**
+ * Multipliers on the player's car, from the team's facilities (see
+ * `src/career/facilities.ts`). 1 is a neutral car, which quick races use.
+ */
+export interface CarSetup {
+  /** Top speed on Gas (engine shop). */
+  speed: number;
+  /** Tire wear (chassis shop): under 1 wears slower. */
+  tireWear: number;
+  /** Draft bonus (chassis shop). */
+  draft: number;
+  /** Damage taken (body shop): under 1 takes less. */
+  damage: number;
+}
+
+export const NEUTRAL_CAR: CarSetup = { speed: 1, tireWear: 1, draft: 1, damage: 1 };
 
 export interface Car {
   id: number;
@@ -144,7 +163,9 @@ export type RaceEvent =
   | { type: 'finished'; position: number; out: boolean };
 
 export interface RaceState {
-  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits'>>>;
+  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits' | 'car'>>> & {
+    readonly car?: CarSetup;
+  };
   track: Track;
   rng: Rng;
   /**
@@ -318,6 +339,7 @@ export function createRace(config: RaceConfig): RaceState {
       playerSlot: config.playerSlot,
       track,
       playerNumber,
+      ...(config.car ? { car: config.car } : {}),
     },
     track,
     rng,
@@ -713,10 +735,12 @@ function stepRace(race: RaceState, dt: number): void {
     if (c.isPlayer) {
       // Gas (race.push) held: full speed. Let go and the car coasts down.
       const grip = gripFor(race);
+      const car = race.config.car ?? NEUTRAL_CAR;
       target =
-        BASE_SPEED * (race.push ? Math.min(grip * PLAYER.push, race.track.topSpeed) : PLAYER.coast);
+        BASE_SPEED *
+        (race.push ? Math.min(grip * PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
-      if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft;
+      if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft;
       if (player.bumping) target *= PLAYER.bump;
       // Braking beats Gas and every boost.
       if (race.brake) {
@@ -896,7 +920,11 @@ function stepRace(race: RaceState, dt: number): void {
     // over the race's length (the rates are set for a 5-lap run).
     const distance = race.config.laps * race.track.length;
     const length = Math.min(1, PLAYER.tireWearDistance / distance);
-    player.tire = Math.max(0, player.tire - wear * lineWear * length * race.track.tireWear * dt);
+    const carWear = (race.config.car ?? NEUTRAL_CAR).tireWear;
+    player.tire = Math.max(
+      0,
+      player.tire - wear * lineWear * length * race.track.tireWear * carWear * dt,
+    );
   }
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;
@@ -1105,7 +1133,8 @@ function addDamage(race: RaceState, amount: number): void {
   const p = race.player;
   const cfg = damageFor(race.config.difficulty);
   const before = p.damage;
-  p.damage = Math.min(100, p.damage + amount * cfg.scale);
+  const car = race.config.car ?? NEUTRAL_CAR;
+  p.damage = Math.min(100, p.damage + amount * cfg.scale * car.damage);
   if (Math.floor(p.damage / 25) > Math.floor(before / 25)) {
     race.events.push({ type: 'damage', level: p.damage });
   }

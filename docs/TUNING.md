@@ -195,6 +195,29 @@ About 0.4 cautions per 5-minute Pro race at 20 cars and 0.6 at 40. The 5-lap tes
 
 `src/career/season.ts`. 40 for a win, 35 for second, then one less each spot down to 17 for 20th; 21st and back get 1. Leading at least one lap is worth 1 more. Ties in the standings go to wins, then top fives, then best finish. A driver knocked out on Legend is scored last.
 
+## Facilities
+
+`FACILITY` and `UPGRADE_COST` in `src/career/facilities.ts`. Level 5 is a neutral car (quick races); each level away from 5 changes the player's car by:
+
+| Shop | Effect per level | Level 1 | Level 10 |
+|---|---|---|---|
+| Engine | top speed on Gas +0.15% | −0.6% | +0.75% |
+| Chassis | tire wear −4%, draft bonus +3% | wear +16% | wear −20%, draft +15% |
+| Body | damage taken −6% | +24% | −30% |
+| Fan zone | prize money +4% per level above 1 | ×1.00 | ×1.36 |
+
+Buying a level costs $20k (level 2), 30k, 45k, 65k, 90k, 120k, 160k, 210k, then $270k for level 10.
+
+Effect on the bot (5-lap scenario, 200 seeds; then 24 cars, 20 laps at Lone Pine, 40 seeds):
+
+| | Kettle Creek start (3/3/2/2) | Neutral (5s) | All 10s |
+|---|---|---|---|
+| Rookie | 84.0% / 70% | 84.0% / 78% | 84.5% / 78% |
+| Pro | 11.5% / 20% | 25.0% / 33% | 49.5% / 43% |
+| Legend | 2.0% / 3% | 8.0% / 8% | 42.5% / 33% |
+
+Speed is the sharpest lever: an engine step of 0.4% per level took Pro from 6% (start) to 63% (all 10s), so it was cut to 0.15%. Quick races don't set a car, so the balance test is unchanged (Rookie 84.0%, Pro 25.0%, Legend 8.0%).
+
 ## Starting grid
 
 No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.
