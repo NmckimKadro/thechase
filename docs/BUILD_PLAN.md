@@ -139,7 +139,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length (wear spreads over race distance; short tracks ×1.3, intermediates ×1, superspeedways ×0.2)
 - [x] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow (a spin, or a random incident about once every 10 minutes on Pro at 20 cars and rarely on Legend; the leader paces, the field closes up double file in order, one to go, you pick inside or outside, green at the restart zone)
 - [x] Speedometer bottom middle with the turn speed for your lane (playtest request): a mark on the dial as a turn comes up, the fill turns yellow then red over it, and the label says to brake
-- [ ] Results screen: finish, laps led, passes, best lap, earnings
+- [x] Results screen: finish, laps led, passes, best lap, earnings (`race.stats`; prize money is a placeholder purse in `src/data/purse.ts` until the career sets one per series)
 - [ ] Save and resume a race in progress if the app is closed
 - [ ] Input log saved with each race's seed, so any race can be replayed for bug reports
 - [ ] First-run tutorial race: teaches lanes, gas and brake into corners, draft and bump by doing

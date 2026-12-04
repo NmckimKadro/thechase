@@ -13,6 +13,7 @@ import {
   setPush,
   shiftLane,
   spotter,
+  toMph,
   step,
   tuning,
   type Difficulty,
@@ -24,6 +25,7 @@ import {
 import { fieldFor, PLAYER } from '../data/roster';
 import { trackById } from '../data/tracks';
 import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { speedoReading } from '../ui/speedo';
@@ -232,8 +234,37 @@ export function startGame(): void {
           : 'Held position';
     const extra =
       difficulty !== 'rookie'
-        ? ` Contact: ${race.stats.contacts}. Damage: ${Math.round(race.player.damage)}%. Tires left: ${Math.round(race.player.tire)}%.`
+        ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%, tires left ${Math.round(race.player.tire)}%.`
         : '';
+    const st = race.stats;
+    const pay = earningsFor(pos, race.cars.length, st.lapsLed);
+    const best = st.bestLap > 0 ? st.bestLap : 0;
+    // The game's laps are shorter than the real thing, so show the average speed.
+    const bestMph = best > 0 ? toMph(race.track.length / best, race.track) : 0;
+    const tiles: [string, string, string][] = [
+      [
+        'Laps led',
+        String(st.lapsLed),
+        st.lapsLed > 0 ? `of ${race.config.laps}` : 'Lead one next time',
+      ],
+      [
+        'Passes',
+        String(st.passes),
+        st.cautions > 0
+          ? `${st.cautions} ${st.cautions === 1 ? 'caution' : 'cautions'}`
+          : 'No cautions',
+      ],
+      [
+        'Best lap',
+        best > 0 ? `${best.toFixed(2)}s` : 'None',
+        best > 0 ? `${Math.round(bestMph)} mph` : '',
+      ],
+      [
+        'Earnings',
+        money(pay.total),
+        pay.lapsLed > 0 ? `${money(pay.lapsLed)} for laps led` : 'Prize money',
+      ],
+    ];
     // Offer the next step up, or a step down from Legend.
     const other: Difficulty =
       difficulty === 'rookie' ? 'pro' : difficulty === 'pro' ? 'legend' : 'pro';
@@ -260,7 +291,26 @@ export function startGame(): void {
       start();
     };
     row.append(again, swap);
-    results.append(big, h, p, row);
+    const stats = document.createElement('dl');
+    stats.className = 'stats';
+    for (const [label, value, note] of tiles) {
+      const tile = document.createElement('div');
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.className = 'px';
+      dd.textContent = value;
+      const small = document.createElement('small');
+      small.textContent = note;
+      tile.append(dt, dd, small);
+      stats.append(tile);
+    }
+    const head = document.createElement('div');
+    head.className = 'result-head';
+    const words = document.createElement('div');
+    words.append(h, p);
+    head.append(big, words);
+    results.append(head, stats, row);
     menu.hidden = true;
     results.hidden = false;
     overlay.hidden = false;
