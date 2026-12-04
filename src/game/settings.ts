@@ -17,6 +17,10 @@ export interface Settings {
   reducedMotion: boolean;
   /** Spotter warnings in yellow and blue instead of red and green. */
   colorBlind: boolean;
+  /** Engine, tones and spotter calls. */
+  sound: boolean;
+  /** Vibration on contact, green and the finish (where the phone supports it). */
+  haptics: boolean;
 }
 
 export const SETTINGS_KEY = 'thechase.settings.v1';
@@ -34,6 +38,8 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     leftHanded: false,
     reducedMotion: prefersReducedMotion,
     colorBlind: false,
+    sound: true,
+    haptics: true,
   };
 }
 
@@ -53,9 +59,10 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
   }
   const field = FIELD_SIZES.find((f) => f === r.fieldSize);
   if (field) out.fieldSize = field;
-  if (typeof r.leftHanded === 'boolean') out.leftHanded = r.leftHanded;
-  if (typeof r.reducedMotion === 'boolean') out.reducedMotion = r.reducedMotion;
-  if (typeof r.colorBlind === 'boolean') out.colorBlind = r.colorBlind;
+  for (const key of ['leftHanded', 'reducedMotion', 'colorBlind', 'sound', 'haptics'] as const) {
+    const v = r[key];
+    if (typeof v === 'boolean') out[key] = v;
+  }
   return out;
 }
 
