@@ -437,9 +437,16 @@ export function createRenderer(
       dx += segC(base + n);
     }
     const xsAt = (n: number) => xs[n] ?? 0;
+    // Chase view: the camera turns with the road so your car stays put on
+    // screen through the corners. The road bends by xs at each depth; turning
+    // the camera to face your car is a constant sideways shift on screen.
+    const rP = (pS - base * L.segLength) / L.segLength;
+    const nP = Math.floor(rP);
+    const curveAtCar = xsAt(nP) + (xsAt(nP + 1) - xsAt(nP)) * (rP - nP);
+    const yaw = (curveAtCar / Math.max(1, pS - camZ)) * depth * F;
     const pj = (z: number, wx: number): Projected => {
       const s = depth / z;
-      return { X: W / 2 + (wx - camX - shake) * s * F, Y: HY + cam.height * s * FY, s };
+      return { X: W / 2 + (wx - camX - shake) * s * F - yaw, Y: HY + cam.height * s * FY, s };
     };
     const lx = (p: Projected, o: number) => p.X + o * p.s * F;
 
@@ -600,7 +607,7 @@ export function createRenderer(
       const cx = xsAt(n) + (xsAt(n + 1) - xsAt(n)) * (r - n);
       const sc = depth / z;
       return {
-        X: W / 2 + (cx + lat - camX - shake) * sc * F,
+        X: W / 2 + (cx + lat - camX - shake) * sc * F - yaw,
         Y: HY + (cam.height - h) * sc * FY,
         s: sc,
       };
