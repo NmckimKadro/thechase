@@ -2,7 +2,9 @@
 
 The current balance numbers from the prototype, and the targets the balance test checks.
 
-## Targets (Final-laps moment, 5 laps, starting P7 of 10)
+## Targets (prototype scenario: 5 laps, starting P7 of 10)
+
+These targets cover the prototype's restart-with-five-to-go scenario. The game now runs full races with fields of 24 to 40 cars, so Phase 1 redefines the targets for full races at 20 and 40 cars (see BUILD_PLAN.md).
 
 Measured with the bot driver in `tools/sim-harness.js`. The bot holds Push (in Pro, it saves tires below 30% until the last lap) and changes to the most open lane when it's within 22 units of the car ahead.
 
@@ -12,7 +14,7 @@ Measured with the bot driver in `tools/sim-harness.js`. The bot holds Push (in P
 | Pro | 20–30% | P3–P4 | 29–40% wins, avg P3.1–3.2 (a little hot: tune down in Phase 1) |
 | Legend | 5–12% | P4–P5 | not built |
 
-Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second moment. The first prototype was at 44 seconds, and that's what made it feel impossible.
+Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second, 5-lap run. The first prototype was at 44 seconds, and that's what made it feel impossible.
 
 ## Track and car geometry (track units)
 

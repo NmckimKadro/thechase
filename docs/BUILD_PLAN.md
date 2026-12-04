@@ -4,6 +4,38 @@ Work through the phases in order. Each phase has an **exit check**, and you don'
 
 The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in [TUNING.md](TUNING.md).
 
+## How this plan is run
+
+- **One builder, spare time, with Claude Code.** There are no dates, only milestones. A helper may join later, so tasks are written to be picked up cold.
+- **Each task is about one Claude Code session.** If a task turns out bigger, split it in this file before starting.
+- **The game stays playable after every task.** Every branch gets a preview build you can open on a phone.
+- **Test early on a real phone.** One mid-range Android phone (about four years old) and one iPhone are the test devices from Phase 0 on, in **landscape**.
+- **Playtest early and often.** Real players see the game at the end of Phases 0, 1, 2 and 3, not only before launch.
+
+---
+
+## Decisions already made
+
+| Topic | Decision |
+|---|---|
+| Race format | Full races, driven start to finish. No "moments", no simulated stretches. |
+| Race length | The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to match. |
+| Field size | Grows with the ladder: 24–30 cars in the regional tour up to 40 in the Premier Series. |
+| Orientation | Landscape only. Lane buttons under the left thumb, Push under the right. |
+| Camera | One camera for everyone, pulled back so you see the pack. The distance is picked by testing on a phone in Phase 1. |
+| Telling cars apart | Sponsor colors and mark on the rear bumper with a small number in the corner, plus a name tag on the car ahead and cars alongside. |
+| Launch scope | Four series: regional tour, trucks, national, premier (fictional names). Saturday-night short tracks come in an update. |
+| Difficulty | Rookie, Pro and Legend all ship at launch. |
+| Pit stops | None. Tires wear across the whole race, so saving them is the strategy. No fuel. |
+| Qualifying | None. The starting grid comes from the team rating and the driver's rating for that type of track, with some randomness. |
+| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, body shop, fan zone) at levels 1 to 10, bought with money. |
+| Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
+| Lanes | 3 or 4, set per track. |
+| Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |
+| Season length | Grows with the ladder: 11 races (regional tour), 14 (trucks), 17 (national), 20 (premier, including playoffs). |
+| Store release | Decide later, at Phase 6. The phone build is needed either way. |
+| Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
+
 ---
 
 ## Tech stack
@@ -13,12 +45,12 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Language | **TypeScript** | Same skills as the web stack, and the prototype is already JS |
 | Build | **Vite** | Fast dev server, simple builds |
 | Rendering | **Canvas 2D pseudo-3D** (kept from the prototype) | Runs smoothly on cheap phones, no engine to learn, and the look is a style choice |
-| Native apps | **Capacitor** (iOS and Android) | Wraps the web build into real App Store and Play Store apps, with haptics and in-app purchase plugins |
+| Native apps | **Capacitor** (iOS and Android) | Wraps the web build into real App Store and Play Store apps, with haptics and other native plugins |
 | Saves | Capacitor Preferences, falling back to localStorage | Local first; the career lives on the device |
 | Online (post-launch) | **Supabase** | Leaderboards and weekly challenge races |
 | Tests | **Vitest** | Unit tests plus headless race-sim balance tests |
 
-**Considered and passed on:** Unity and Godot. They're more capable for true 3D, but they mean a new toolchain, heavier builds, and none of the current code carries over. Revisit only if pseudo-3D can't do something the design needs, like road courses with elevation.
+**Considered and passed on:** Unity and Godot. They're more capable for true 3D, but they mean a new toolchain, heavier builds, and none of the current code carries over. Revisit only if pseudo-3D can't do something the design needs, like road courses with elevation, or if a 40-car field can't hold 60 fps.
 
 ## Architecture rules
 
@@ -27,8 +59,8 @@ src/
   sim/      Pure race simulation. No DOM, no canvas, no Math.random (seeded RNG only). Fixed 60 Hz step.
   render/   Pseudo-3D track and car renderer. Reads sim state, never changes it.
   input/    Touch, keyboard and gamepad → intent (lane-, lane+, push).
-  game/     State machine: menu → weekend → moment → ticker → results.
-  career/   Seasons, points, money, upgrades, sponsors, rides, rivals. Pure logic.
+  game/     State machine: menu → starting grid → race → results.
+  career/   Seasons, points, money, ratings, facilities, sponsors, rides, rivals. Pure logic.
   data/     Tracks, series, teams, drivers, sponsors as typed data files.
   ui/       DOM overlays for menus and HUD (crisp text, accessible); the canvas is for the race only.
   audio/    Engine, spotter, crowd.
@@ -37,99 +69,133 @@ tests/      Vitest unit tests + headless balance tests.
 
 1. **The sim is deterministic.** Same seed plus same inputs gives the same race. This makes balance tests, replays and bug reports possible.
 2. **The sim knows nothing about rendering.** You could swap the renderer without touching it.
-3. **Every balance change gets a sim run.** Win-rate targets live in TUNING.md and are checked by a test.
+3. **Every balance change gets a sim run.** Win-rate targets live in TUNING.md and are checked by a test with fixed seeds.
+4. **Field size, lap count and race length are data.** Nothing in the sim assumes 10 cars or 5 laps.
+5. **One visual system.** Colors, type and spacing come from shared tokens from Phase 0 on, so later screens aren't rebuilt.
 
 ---
 
 ## Phase 0: Foundation
-*Goal: the prototype, rebuilt properly, with nothing new added.*
+*Goal: the prototype, rebuilt properly, running in landscape on a real phone.*
 
 - [ ] Vite + TypeScript + Vitest project, ESLint and Prettier, and an `npm run dev` that opens the game
-- [ ] Port the prototype's sim into `src/sim/` (track geometry, cars, AI, draft, slingshot, bump, tires, spotter checks)
+- [ ] Port the prototype's sim into `src/sim/` (track geometry, cars, AI, draft, slingshot, bump, tires, spotter checks), with field size and lap count as inputs
 - [ ] Replace `Math.random` with a seeded RNG, and switch to a fixed-timestep loop
-- [ ] Port the renderer into `src/render/` (segments, curve accumulation, car boxes, sky and stands, minimap)
-- [ ] Port input and HUD
-- [ ] Port `tools/sim-harness.js` to a Vitest balance test that runs N seeded races per difficulty with a bot driver
+- [ ] Port the renderer into `src/render/` (segments, curve accumulation, car boxes, sky and stands, minimap), laid out for landscape
+- [ ] Port input and HUD for landscape: lane buttons left, Push right, touch targets at least 44 px
+- [ ] Design tokens (colors, type scale, spacing) used by the HUD and every later screen
+- [ ] Port `tools/sim-harness.js` to a Vitest balance test that runs a fixed set of seeded races per difficulty with a bot driver
 - [ ] GitHub Actions: typecheck, lint, tests on every push
 - [ ] Deploy preview builds to Vercel so the game can be played on a phone from any branch
+- [ ] Bare Capacitor build installed on both test phones, to catch touch lag, audio unlocking and safe-area problems now
 
-**Exit check:** the TS build plays the same as `prototype/index.html`, and the balance test reproduces the win rates in TUNING.md within ±5 points.
+**Exit check:**
+- The balance test reproduces the prototype's win rates within ±5 points on the fixed seeds.
+- 60 fps on the Android test phone with 10 cars.
+- The Capacitor build plays on both test phones.
+- Two or three people play the preview build and you note what confuses them.
 
 ## Phase 1: Racing feel (the fun check)
-*Goal: one track and one moment that you'd play 20 times in a row.*
+*Goal: one intermediate track and one short race that you'd play 20 times in a row.*
 
-- [ ] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery) and three tracks: short, intermediate, superspeedway
-- [ ] Banking and speed feel per track (camera roll, horizon, speed lines)
-- [ ] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating
-- [ ] Contact model: side contact, bump vs. dump, spins, cautions on Pro and up
+- [ ] Camera: pull it back and up so the pack is visible; try two or three distances on the test phones and pick one
+- [ ] Bigger fields: 20, then 40 cars, holding 60 fps on the Android test phone
+- [ ] Car identity: sponsor colors and mark on the rear bumper, small number in the corner, name tag on the car ahead and cars alongside
+- [ ] Minimap and spotter that stay readable in a 40-car pack
 - [ ] Smooth "tuck in behind" when you change lanes, with no position pop
+- [ ] Contact and damage: side contact, bump vs. dump, spins; damage hurts aero and builds up with every hit over the race (cosmetic on Rookie, lighter on Pro, heavier on Legend where it can end your race), fully repaired after each race
+- [ ] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating, and sane behavior around lapped cars
+- [ ] Legend difficulty for the AI (blocks, holds grudges)
+- [ ] Rebalance: bring Pro into its target range (it's at about 35% now), set Legend, and redefine the targets for full races and bigger fields in TUNING.md
 - [ ] Launch and restart polish (restart zone, choosing inside or outside)
+- [ ] Pause and resume, including when the phone sends the game to the background
+- [ ] Settings with a small save layer: difficulty, left-handed layout, reduced motion, and a color-blind-safe spotter
 - [ ] Placeholder audio (engine pitch, spotter calls) and haptics
-- [ ] Settings: difficulty, left-handed control layout, reduced motion
 - [ ] Playtest build: 5–10 people, a mix of kids and racing fans
 
-**Exit check:** playtesters ask to keep playing. Rookie win rate is ~80% and Pro ~25–30% from P7 (balance test plus a human check).
+**Exit check:**
+- At least 6 of 8 playtesters replay a race unprompted three or more times.
+- Rookie, Pro and Legend hit their win-rate ranges on the fixed seeds, at 20 and 40 cars.
+- 60 fps on the Android test phone with 40 cars.
 
-## Phase 2: Race weekend
-*Goal: a full race that feels like 200 laps in 3–5 minutes.*
+## Phase 2: A full race
+*Goal: a complete race, from the green flag to the checkered flag, at any length on any track type.*
 
-- [ ] Lap-by-lap background sim (fast, no rendering) with cautions, pit cycles and attrition
-- [ ] Moment director: picks which moments the player gets from race events
-- [ ] Moments: Qualifying lap, Start/Restart, Green-flag run, Pit call (decision card), Final laps
-- [ ] Between-moment ticker ("Lap 87: caution, #24 spun in turn 2")
-- [ ] Results screen: finish, laps led, passes, best moment, earnings
-- [ ] Moment hand-off: the field state carries over correctly between sim and play
+- [ ] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway
+- [ ] Banking and speed feel per track (camera roll, horizon, speed lines)
+- [ ] Race length setting (Short, Medium, Long) with lap counts scaled per track
+- [ ] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
+- [ ] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length
+- [ ] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow
+- [ ] Results screen: finish, laps led, passes, best lap, earnings
+- [ ] Save and resume a race in progress if the app is closed
+- [ ] Input log saved with each race's seed, so any race can be replayed for bug reports
+- [ ] First-run tutorial race: teaches lanes, push, draft, bump and slingshot by doing
+- [ ] Playtest: full races on each track type
 
-**Exit check:** a full race on each track type plays in under 5 minutes and the result feels earned.
+**Exit check:**
+- Short, Medium and Long races land within a minute of 5, 10 and 15 minutes on every track type.
+- Tire saving matters: on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races.
+- A new player finishes the tutorial and a Short race without help.
 
 ## Phase 3: Career v1 (one series)
-*Goal: a complete Saturday Night Late Model season.*
+*Goal: a complete season in the regional tour.*
 
-- [ ] Data: one series, 8 tracks (reusing the 3 track types with different scenery and lengths), 20 drivers, teams
+- [ ] Data: the regional tour's 11-race season on 8 tracks (reusing the 3 track types with different scenery and lengths), about 30 drivers, teams and sponsors
 - [ ] Season calendar, points table, championship
-- [ ] Money, the 4 upgrade categories (5 levels each)
+- [ ] Money and the 4 team facilities (levels 1 to 10)
+- [ ] Driver star ratings (half a star to 5 stars, half-star steps) that move with wins and finishing positions, drop after a bad season and with age, and include per-track-type ratings that feed the starting grid
+- [ ] Crew chiefs: hire and fire between seasons like Retro Bowl's coordinators; star rating, a car speed bonus from setups, a boost and faster growth for the driver rating in their specialty, salary, race tips
+- [ ] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [ ] Sponsors with per-race goals and bonuses
 - [ ] Fans/rep and rivals
-- [ ] Save system (auto-save after each race, with save versioning for migrations)
+- [ ] Career save (auto-save after each race, with save versioning for migrations), building on the Phase 1 save layer
 - [ ] Career hub screen: next race, standings, garage, sponsor
+- [ ] Playtest: a full season
 
-**Exit check:** a new player can finish a season on Rookie in about 45 minutes and wants to start season 2.
+**Exit check:** a new tester finishes an 11-race season of Short races on Rookie in 60 to 90 minutes, and at least half of testers start season 2.
 
 ## Phase 4: The ladder
-*Goal: Saturday nights to the Premier Series.*
+*Goal: from the regional tour to the Premier Series.*
 
-- [ ] Series 2–5 data, with car class differences (trucks draft harder, Premier cars are faster)
+- [ ] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40
+- [ ] About 120 fictional drivers across the four series
 - [ ] Ride offers and contracts at season end, based on results, rep and sponsor appeal
-- [ ] Crew chief (tier 3+): pit-call advice plus a stat bonus
 - [ ] Premier Series playoffs
 - [ ] Career stats and trophy room
 
-**Exit check:** a playtester can go from tier 1 to tier 5 in a reasonable amount of play time, and every tier feels different.
+**Exit check:** a bot career run reaches the Premier Series in a target number of seasons (set it in TUNING.md), and playtesters can say how each series feels different.
 
 ## Phase 5: Look and sound
 *Goal: crisp, designed, not prototype-y.*
 
 - [ ] Paint scheme editor: number, three colors, a few patterns, invented sponsor marks
 - [ ] Scenery per track: stands, lights, infield, day/dusk/night
-- [ ] Menus and HUD art pass in a consistent style system
+- [ ] Menus and HUD art pass in the design token system
 - [ ] Final audio: engine layers, spotter voice lines, crowd, UI sounds
-- [ ] Performance pass: 60 fps on a 4-year-old Android phone
+- [ ] Tutorial polish and accessibility pass (text size, contrast, color-blind checks)
+- [ ] Performance pass: 60 fps on the Android test phone over a full Long race with 40 cars
 
-**Exit check:** a screenshot from any screen could go in the App Store listing.
+**Exit check:** a screenshot from any screen could go in the App Store listing, and the performance pass holds.
 
 ## Phase 6: Ship it
-*Goal: in the stores.*
+*Goal: the finished game installed on your own phones. Store release is optional and decided at this point.*
 
-- [ ] Capacitor iOS and Android projects: icons, splash screen, safe areas, orientation
+- [ ] Capacitor iOS and Android projects: icons, splash screen, safe areas, landscape lock
 - [ ] Haptics plugin, keeping the screen awake during races, pausing when backgrounded
-- [ ] In-app purchase for the Unlimited unlock (if that model is chosen)
-- [ ] Privacy-light analytics: races started and finished, difficulty, where players quit
-- [ ] TestFlight and Play internal testing with real players
-- [ ] Store listing: name, screenshots, short video, age rating (target: Everyone)
+- [ ] Install builds on your own phones (TestFlight for iPhone, a direct install for Android)
+- [ ] Decide: keep it personal, or release it free in the stores
 
-**Exit check:** approved and live in both stores.
+**Only if releasing to the stores:**
+- [ ] Privacy-light analytics: races started and finished, difficulty, where players quit (checked against the rules for an Everyone-rated game)
+- [ ] Trademark check on the name and series names
+- [ ] TestFlight and Play internal testing with real players
+- [ ] Store listing: "The Chase: Stock Car Racing" (or similar), screenshots, short video, age rating (target: Everyone)
+
+**Exit check:** the game runs from the home screen on your phones and holds 60 fps through a Long race. If releasing, it's approved and live in both stores.
 
 ## Phase 7: After launch
+- Saturday-night short tracks: a smaller-field series (16–20 cars) at the bottom of the ladder
 - Karts or sprint car prologue
 - Own-team mode (hire, sign, manage)
 - Weekly challenge race with an online leaderboard (Supabase)
@@ -142,5 +208,5 @@ tests/      Vitest unit tests + headless balance tests.
 
 - Take one phase at a time. Ask Claude Code to "work on the next unchecked task in Phase N".
 - Every sim or AI change: run the balance test and paste the before/after win rates into the PR.
-- Every visual change: test at phone (390×844) and desktop sizes.
+- Every visual change: test at phone landscape (844×390) and desktop sizes.
 - Keep `prototype/` as-is for reference. Don't edit it once Phase 0 is done.
