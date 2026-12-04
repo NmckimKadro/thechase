@@ -16,6 +16,8 @@ export interface BoardRow {
   position: number;
   /** Seconds to the player: negative for cars ahead, positive for cars behind. */
   gap: number;
+  /** Whole laps between this car and the player: negative ahead, positive behind. */
+  laps: number;
   isPlayer: boolean;
   /** A break in the list before this row. */
   gapBefore: boolean;
@@ -34,6 +36,7 @@ export function boardRows(race: RaceState): BoardRow[] {
       car,
       position: i + 1,
       gap: (P.s - car.s) / speed,
+      laps: Math.trunc((P.s - car.s) / race.track.length),
       isPlayer: car === P,
       gapBefore,
     };
@@ -58,6 +61,10 @@ export function boardRows(race: RaceState): BoardRow[] {
 
 export function formatGap(r: BoardRow): string {
   if (r.isPlayer) return '';
+  if (r.laps !== 0) {
+    const n = Math.abs(r.laps);
+    return `${r.laps < 0 ? '−' : '+'}${n} ${n === 1 ? 'lap' : 'laps'}`;
+  }
   const g = Math.abs(r.gap);
   const text = g >= 10 ? g.toFixed(0) : g.toFixed(1);
   return r.gap < 0 ? `−${text}` : `+${text}`;

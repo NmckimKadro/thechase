@@ -60,13 +60,36 @@ export const PLAYER = {
 export const AI = {
   rookiePaceMin: 0.94,
   rookiePaceSpread: 0.04,
-  proPaceMin: 0.972,
+  proPaceMin: 0.968,
   proPaceSpread: 0.035,
   draft: 1.03,
   bumpedBoost: 1.03,
   bumpedSeconds: 0.4,
   moveOverAfterRookie: 0.6,
   moveOverAfterPro: 1.6,
+  /** Pace per star of driver rating away from 3 stars (so 5 stars is +0.004). */
+  pacePerStar: 0.002,
+  /** How the field's styles are mixed when a race isn't given a roster. */
+  styleMix: { clean: 0.35, aggressive: 0.25, blocker: 0.2, rookie: 0.2 },
+  /** Multiplies the time a car takes to move over when you're on its bumper. */
+  moveOverScale: { clean: 0.6, aggressive: 1.5, blocker: 1.3, rookie: 0.5 },
+  aggressivePace: 0.002,
+  /** How far ahead an AI car looks for a slower car to pass (aggressive looks further). */
+  passLook: 30,
+  aggressivePassLook: 45,
+  /** Rookie-style drivers: pace swings by ±0.5% and they wander lanes about every 7 s. */
+  rookieWobble: 0.005,
+  rookieWander: 0.15,
+  /** A car being lapped moves over after this long, whatever its style. */
+  lappedMoveOver: 0.3,
+  /** Blockers move into your lane when you're 18 to 40 units back (5 to 27 units of clear road) in the next lane and coming. */
+  blockMinGap: 18,
+  blockMaxGap: 40,
+  blockClosing: 2,
+  blockMeter: 70,
+  /** Chance per second of blocking while the conditions hold. */
+  blockRate: 0.2,
+  blockCooldown: 4,
 } as const;
 
 export const ACCEL = 30;
