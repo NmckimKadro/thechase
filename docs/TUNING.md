@@ -53,6 +53,7 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 ## Spacing rules
 
 - **Bumper to bumper:** cars stop at `CL + 0.4` center to center (they're essentially touching).
+- **Tuck in:** an overlap up to 0.8 units is fixed in one tick (normal bumper riding). A bigger one, from merging just behind a car, eases out at 30 units/s (at least 0.8 per tick) instead of snapping, so there's no position pop.
 - **Lane change is blocked** only when a car in the target lane is between 7 units behind and 9 units ahead of you. That's door-to-door overlap. Anything outside that window is visible on camera and fair game.
 - **Camera:** 24 units behind, 10 high. Cars up to 8 units behind you draw see-through, and cars further back are hidden.
 
@@ -65,11 +66,11 @@ BALANCE_RACES=1000 npm run balance   # more races for small changes
 
 `npm test` runs the same check on 200 fixed seeds (1000 to 1199) and fails if Rookie leaves its target, Pro leaves the interim 20–45% band, or the port drifts more than 5 points from the prototype on the same seeds. Seeded runs are repeatable, but a different set of 100–150 seeds can still swing by about ±8 points, so use 300+ before you trust a small change.
 
-Seeded results on seeds 1000–1199 (the port and the prototype match exactly):
+Seeded results on seeds 1000–1199 (with the Phase 1 tuck-in; the prototype on the same seeds is Rookie 82.5%, Pro 37.0%):
 
 | | Wins | Average finish | Stuck behind a slower car |
 |---|---|---|---|
-| Rookie | 82.5% | P1.88 | 11.6 s |
-| Pro | 37.0% | P3.22 | 10.5 s |
+| Rookie | 82.5% | P1.88 | 11.7 s |
+| Pro | 36.0% | P3.23 | 10.5 s |
 
 The old unseeded harness still works: `node tools/sim-harness.js prototype/index.html 150`. It prints the win count, finishing distribution, average finish and average seconds stuck, for each difficulty.

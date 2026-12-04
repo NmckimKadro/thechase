@@ -26,6 +26,8 @@ import {
   SIDE_BEHIND,
   SIM_DT,
   SPIN_SPEED,
+  TUCK_IN_INSTANT,
+  TUCK_IN_RATE,
 } from './tuning';
 
 export type Difficulty = 'rookie' | 'pro';
@@ -418,12 +420,16 @@ function stepRace(race: RaceState, dt: number): void {
     c.lane += Math.sign(ld) * Math.min(Math.abs(ld), LANE_CHANGE_RATE * dt);
   }
 
-  // No overlapping in a lane: the trailing car stops on the bumper of the one ahead.
+  // No overlapping in a lane: the trailing car stops on the bumper of the one
+  // ahead. A small overlap (normal bumper riding) is fixed at once; a big one,
+  // from merging into a lane just behind a car, is eased out over a few ticks
+  // so the car tucks in instead of popping backwards.
   player.bumping = false;
   for (const c of runningOrder(race)) {
     const [ahead, gap] = carAhead(race, c);
     if (ahead && gap < BUMPER_GAP) {
-      c.s = ahead.s - BUMPER_GAP;
+      const overlap = BUMPER_GAP - gap;
+      c.s -= Math.min(overlap, Math.max(TUCK_IN_INSTANT, TUCK_IN_RATE * dt));
       c.v = Math.min(c.v, ahead.v);
       if (c.isPlayer && race.push && !ahead.isPlayer) {
         player.bumping = true;
