@@ -64,8 +64,13 @@
 
       <div class="overlay" id="overlay">
         <div class="card" id="menu">
-          <h1 class="px">Restart, 5 to go</h1>
-          <p id="menu-sub">Ten cars, double file. You start P7.</p>
+          <h1 class="px" id="menu-title">Lone Pine Motor Speedway</h1>
+          <p id="menu-sub">5 laps. Ten cars, double file. You start P7.</p>
+          <div class="seg three" role="group" aria-label="Track">
+            <button data-track="cedar-hollow" aria-pressed="false"></button>
+            <button data-track="lone-pine" aria-pressed="true"></button>
+            <button data-track="bayshore" aria-pressed="false"></button>
+          </div>
           <div class="seg three" role="group" aria-label="Field size">
             <button data-field="10" aria-pressed="true"><b class="px">10 cars</b></button>
             <button data-field="20" aria-pressed="false"><b class="px">20 cars</b></button>

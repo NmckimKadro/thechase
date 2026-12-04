@@ -17,7 +17,14 @@ export const DRAFT_BY_KIND: Record<TrackKind, number> = {
   superspeedway: 1.25,
 };
 
+/** Scenery sets the sky and lighting; the renderer owns the colors. */
+export type Scenery = 'dusk' | 'night' | 'day';
+
 export interface Track {
+  /** Stable id for saves and the menu, e.g. "cedar-hollow". */
+  id: string;
+  /** Fictional name shown to the player. */
+  name: string;
   kind: TrackKind;
   /** Draft strength, from DRAFT_BY_KIND unless the spec sets it. */
   draft: number;
@@ -33,11 +40,40 @@ export interface Track {
   length: number;
   /** Distance of the start/finish line from s = 0. */
   startLine: number;
+  /** Corner banking in degrees (drawn as camera roll; also why some tracks carry more corner speed). */
+  banking: number;
+  /** Corner speed limit as a share of the standard limit: under 1 means more braking (short tracks). */
+  corner: number;
+  /** Tire wear multiplier: rough, slow-corner tracks wear more. */
+  tireWear: number;
+  /**
+   * Top speed without the draft, as a share of base speed, for every car
+   * (superspeedways: everyone is flat out at the same speed, so the draft decides).
+   * 9 means no cap.
+   */
+  topSpeed: number;
+  /** Share of the corner limit the AI carries (under 1 on short tracks, where the brake point is your edge). */
+  aiCorner: number;
+  /** Speed shown in mph at base speed, so a short track reads slower than a superspeedway. */
+  mph: number;
+  /** Real-world lap length shown in the menu, in miles. */
+  miles: number;
+  scenery: Scenery;
 }
 
 export interface OvalSpec {
+  id?: string;
+  name?: string;
   kind?: TrackKind;
   draft?: number;
+  banking?: number;
+  corner?: number;
+  tireWear?: number;
+  topSpeed?: number;
+  aiCorner?: number;
+  mph?: number;
+  miles?: number;
+  scenery?: Scenery;
   straight: number;
   radius: number;
   laneWidth: number;
@@ -48,16 +84,31 @@ export function createOval(spec: OvalSpec): Track {
   const length = 2 * spec.straight + 2 * Math.PI * spec.radius;
   const kind = spec.kind ?? 'intermediate';
   return {
-    ...spec,
+    id: spec.id ?? 'oval',
+    name: spec.name ?? 'Test Oval',
     kind,
     draft: spec.draft ?? DRAFT_BY_KIND[kind],
+    straight: spec.straight,
+    radius: spec.radius,
+    laneWidth: spec.laneWidth,
+    lanes: spec.lanes,
     length,
     startLine: spec.straight / 2,
+    banking: spec.banking ?? 20,
+    corner: spec.corner ?? 1,
+    tireWear: spec.tireWear ?? 1,
+    topSpeed: spec.topSpeed ?? 9,
+    aiCorner: spec.aiCorner ?? 1,
+    mph: spec.mph ?? 172,
+    miles: spec.miles ?? 1.5,
+    scenery: spec.scenery ?? 'dusk',
   };
 }
 
 /** The prototype's stadium oval, raced as an intermediate. */
 export const PROTOTYPE_OVAL: Track = createOval({
+  id: 'prototype',
+  name: 'Prototype Oval',
   kind: 'intermediate',
   straight: 200,
   radius: 95,

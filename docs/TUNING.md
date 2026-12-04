@@ -10,7 +10,7 @@ Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tool
 
 | | Target win rate | Target average finish | Now (1,000 seeds) | Prototype (150 races) |
 |---|---|---|---|---|
-| Rookie | 75–85% | P1.5–P2.5 | 82.2%, P1.60 | 80–84% wins, avg P1.6–2.1 |
+| Rookie | 75–85% | P1.5–P2.5 | 82.2%, P1.60 (84.0%, P1.52 on 200 seeds with Rookie AI 1.5% slower in corners) | 80–84% wins, avg P1.6–2.1 |
 | Pro | 20–30% | P3–P4 | 25.1%, P3.04 | 29–40% wins, avg P3.1–3.2 |
 | Legend | 5–12% | P4–P5 | 10.4%, P4.29 | not built |
 
@@ -22,7 +22,7 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 
 | | 20 cars: target wins | 20 cars: now (100 seeds) | 40 cars: target wins | 40 cars: now (100 seeds) |
 |---|---|---|---|---|
-| Rookie | 85–96% | 92%, top 5 95%, avg P1.68 | 48–66% | 56%, top 5 72%, avg P5.05 |
+| Rookie | 85–98% | 96%, top 5 98%, avg P1.26 | 50–75% | 69%, top 5 86%, avg P3.60 |
 | Pro | 25–40% | 31%, top 5 82%, avg P3.59 | 5–15% | 9%, top 5 39%, avg P8.49 |
 | Legend | 7–16% | 11%, top 5 69%, avg P5.00 | 1–6% | 2%, top 5 10%, avg P12.89 |
 
@@ -100,6 +100,32 @@ The prototype oval is 60% corners, so this is most of the lap.
 
 Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within (speed over the limit) × 3 + 8 units of the corner.
 
+## Tracks
+
+Three fictional tracks in `src/data/tracks.ts`. Lone Pine is the prototype's oval, so every target above still applies there.
+
+| | Cedar Hollow (short) | Lone Pine (intermediate) | Bayshore (superspeedway) |
+|---|---|---|---|
+| Lap, lanes | 0.5 mi, 3 lanes (straight 110, radius 55) | 1.5 mi, 3 lanes (200, 95) | 2.5 mi, 4 lanes (420, 170) |
+| Corner limit (`corner`) | ×0.92: brake hard | ×1 | ×1.1: flat out |
+| AI corner share (`aiCorner`) | 0.98: the brake point is where you pass | 1 | 1 |
+| Top speed cap (`topSpeed`) | none | none | ×1.015 for everyone, so the draft decides |
+| Draft | 0.25 | 0.5 | 1.25 |
+| Tire wear | ×1 | ×1 | ×0.7 |
+| Shown speed at base | 124 mph | 172 mph | 196 mph |
+
+Tire wear is now spread over race distance (`tireWearDistance` 5,000 units, about 5 laps of Lone Pine) rather than laps, so a short track's many short laps wear the same as fewer long ones.
+
+`npm run balance:tracks` (60 seeds each, 20 cars from P13, about 25,000 units of racing):
+
+| | Cedar Hollow, 44 laps | Lone Pine, 25 laps | Bayshore, 13 laps |
+|---|---|---|---|
+| Rookie | 77% | 85% | 70% |
+| Pro | 18% | 43% | 30% |
+| Legend | 18% | 23% | 42% |
+
+How they got there (40–60 seeds each): with the intermediate's corner model, Cedar Hollow was nearly unwinnable (Rookie 5%) because the corners are 60% of a lap and the AI matched the player through them. Bayshore was a lock (Rookie, Pro and Legend all 97–100%) because flat-out corners let the player's ×1.06 Gas run away; a 1.0 cap flipped it to 0–13%, and 1.015 lands in between. Per-track targets come with the race length setting; Legend over Pro on Bayshore and Pro over target on Lone Pine (seeds 9000+; 31% on seeds 5000+) are next to tune.
+
 ## AI
 
 | Constant | Rookie | Pro |
@@ -168,6 +194,8 @@ Seeded results on seeds 1000–1199. The prototype on the same seeds is Rookie 8
 | Pro, Gas/Brake and corners | 20.5% | P3.96 | 11.0 s |
 | Rookie, no slingshot, draft by track | 81.5% | P1.54 | 6.2 s |
 | Pro, no slingshot, draft by track | 26.0% | P3.03 | 7.7 s |
+| Rookie, AI 1.5% slower in corners (`AI.rookieCorner`) | 84.0% | P1.52 | 7.1 s |
+| Pro, tracks added (no change on the intermediate) | 26.0% | P3.03 | 7.7 s |
 
 Draft by track type, no slingshot, and ±0.006 pace per star on 1,000 seeds: Rookie 80.6% → 75.1% and Pro 22.6% → 18.7% at first; the Rookie AI pace floor went back from 0.962 to 0.955 and Pro tire wear on the gas from 1.2 to 1.1%/s, giving Rookie 82.2% (P1.60) and Pro 25.1% (P3.04). Pro's average finish is inside P3–P4 for the first time, and the balance test now checks Pro against its real target (20–30%, P3–P4.5). The prototype comparison is retired: the slingshot was the prototype's main passing tool.
 
