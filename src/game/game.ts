@@ -83,6 +83,7 @@ export function startGame(): void {
   }
 
   function start() {
+    enterFullscreen();
     race = newRace();
     snapshot();
     loop.carry = 0;
@@ -90,6 +91,32 @@ export function startGame(): void {
     hudKey = '';
     overlay.hidden = true;
     setPushHeld(false);
+  }
+
+  /**
+   * In a phone browser tab, go full screen and hold landscape when a race starts
+   * (Android allows both; iPhone Safari ignores them, and the installed app is
+   * already full screen). Only on touch screens, so desktop play isn't disturbed.
+   */
+  function enterFullscreen() {
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const standalone = window.matchMedia(
+      '(display-mode: fullscreen), (display-mode: standalone)',
+    ).matches;
+    if (!touch || standalone || document.fullscreenElement) return;
+    const root = document.documentElement;
+    if (!root.requestFullscreen) return;
+    root
+      .requestFullscreen({ navigationUI: 'hide' })
+      .then(() => {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (o: string) => Promise<void>;
+        };
+        return orientation.lock?.('landscape');
+      })
+      .catch(() => {
+        // Not allowed here; the game still plays in the tab.
+      });
   }
 
   function showCallout(text: string, seconds: number) {

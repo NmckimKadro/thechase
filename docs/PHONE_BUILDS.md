@@ -20,6 +20,15 @@ Every branch and pull request gets its own link you can open on any phone.
 
 From then on, Vercel comments a preview link on every pull request, and `main` deploys to the production link.
 
+### Install it as an app
+
+The game is an installable web app: once it's on your home screen it opens full screen in landscape, with no browser bars, and plays offline.
+
+- **iPhone (Safari):** open the production link, tap **Share → Add to Home Screen**. Launch it from the new icon.
+- **Android (Chrome):** open the link, tap **⋮ → Install app** (or **Add to Home screen**).
+
+Updates arrive on their own: after a new deploy, the next launch loads the latest build. Played in a normal browser tab on a phone, the game goes full screen when you press **Roll to green**.
+
 ## 3. Native app with Capacitor
 
 The `android/` and `ios/` projects wrap the web build. They're locked to landscape and hide the status bar.
