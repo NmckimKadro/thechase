@@ -4,7 +4,7 @@ The current balance numbers from the prototype, and the targets the balance test
 
 ## Targets (prototype scenario: 5 laps, starting P7 of 10)
 
-These targets cover the prototype's restart-with-five-to-go scenario. The game now runs full races with fields of 24 to 40 cars, so Phase 1 redefines the targets for full races at 20 and 40 cars (see BUILD_PLAN.md).
+These targets cover the prototype's restart-with-five-to-go scenario, which `npm test` checks on every push. Full races have their own targets, below.
 
 Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tools/sim-harness.js`). The bot holds Gas, brakes just enough before each corner to arrive at its lane's limit, and changes to the most open lane when it's within 22 units of the car ahead.
 
@@ -15,6 +15,18 @@ Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tool
 | Legend | 5–12% | P4–P5 | 10.4%, P4.29 | not built |
 
 Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second, 5-lap run. The first prototype was at 44 seconds, and that's what made it feel impossible.
+
+## Targets (full races: 25 laps, starting 60% of the way back)
+
+`npm run balance:full` runs these (100 seeds each by default, a few minutes; CI skips them). A 20-car field from P12 is the low-series case and a 40-car field from P24 the top series. The 40-car field is meant to be harder: in the game, a good driver starts nearer the front (starting spots come from ratings and record), so the bot's P24 start is a worst case.
+
+| | 20 cars: target wins | 20 cars: now (100 seeds) | 40 cars: target wins | 40 cars: now (100 seeds) |
+|---|---|---|---|---|
+| Rookie | 85–96% | 92%, top 5 95%, avg P1.68 | 48–66% | 56%, top 5 72%, avg P5.05 |
+| Pro | 25–40% | 31%, top 5 82%, avg P3.59 | 5–15% | 9%, top 5 39%, avg P8.49 |
+| Legend | 7–16% | 11%, top 5 69%, avg P5.00 | 1–6% | 2%, top 5 10%, avg P12.89 |
+
+Before tire wear was spread over the race length (`tireWearLaps`), tires ran out about 90 seconds in and full races were unwinnable on Pro and Legend: 20 cars Rookie 89.3%, Pro 0.7%, Legend 0%; 40 cars Rookie 54.7%, Pro 0%, Legend 0% (150 seeds).
 
 ## Track and car geometry (track units)
 
@@ -39,7 +51,7 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 | Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
 | Grip (Pro) | 0.92 + 0.08 × tire% |
-| Tire wear (Pro) | 1.1%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose |
+| Tire wear (Pro) | 1.1%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose. These rates are for a 5-lap run (`tireWearLaps`); a longer race scales them by 5 ÷ laps so one set lasts the race (no pit stops) |
 | Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
 
 ## Contact and damage
