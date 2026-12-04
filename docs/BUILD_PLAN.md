@@ -141,7 +141,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [ ] Results screen: finish, laps led, passes, best lap, earnings
 - [ ] Save and resume a race in progress if the app is closed
 - [ ] Input log saved with each race's seed, so any race can be replayed for bug reports
-- [ ] First-run tutorial race: teaches lanes, push, draft, bump and slingshot by doing
+- [ ] First-run tutorial race: teaches lanes, gas and brake into corners, draft and bump by doing
 - [ ] Playtest: full races on each track type
 
 **Exit check:**

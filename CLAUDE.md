@@ -32,13 +32,13 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 
 ## The sim (`src/sim/`)
 - `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race)` advances it one fixed 1/60 s tick; `setPush` (the Gas button: `race.push` held is full speed, released coasts), `setBrake` and `shiftLane` are the player's inputs.
-- The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, spin, damage, loose, slid-up, block, moved-over, lap, finished). The sim never produces text.
+- The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, contact, spin, damage, loose, slid-up, block, moved-over, lap, finished). The sim never produces text.
 - Balance numbers live in `src/sim/tuning.ts`, mirrored in TUNING.md. Track geometry is in `track.ts` (3 or 4 lanes).
-- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks Rookie still matches it within ±5 points (it still does after the Gas and corner changes, by luck of tuning; retire that check if a deliberate change moves it).
+- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which checks Rookie and Pro against their targets. The prototype comparison was retired when the slingshot was removed.
 - AI drivers each have a `rating` and a `style` (clean, aggressive, blocker, rookie) from `aiTraits` (the game passes the roster's) or drawn from the seed on a separate RNG stream (`race.aiRng`) so the prototype's draws don't shift. Use `trackGap` for distances between cars: it wraps around the lap, so lapped cars are handled.
 - Corners: each lane has a corner speed limit (`cornerLimit`, `LINE` in tuning.ts); the bottom is shorter. AI lifts to it; the player has to brake or lift, or goes loose (`race.loose`) and slides up a lane. `inCorner` and `distanceToCorner` are in `track.ts`.
 - Contact and damage: `race.player.damage` (0–100) builds from side contact and dumps (hitting the car ahead too fast), slows the car on Pro/Legend and can end the race on Legend (`player.out`). Constants are `DAMAGE` in `tuning.ts`.
-- The frame-by-frame parity test against the prototype was retired when the sim first changed on purpose (smooth tuck-in, Phase 1). Pro left the prototype comparison when contact damage changed it on purpose.
+- Tracks have a `kind` (short, intermediate, superspeedway) and a `draft` strength that scales the draft bonus: packs only on superspeedways.
 
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
@@ -47,12 +47,12 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - `src/data/roster.ts`: the fictional drivers and sponsors (colors, bumper mark, number, star rating, style). The renderer draws each car's rear livery and name tags from it.
 - **Web app:** `vite-plugin-pwa` in `vite.config.ts` builds the manifest (full screen, landscape) and an offline service worker. Icons are drawn by `node tools/make-icons.cjs` into `public/icons/`. Vercel hosts it (`vercel.json`).
 - `src/ui/tokens.ts`: **the visual system.** Colors, fonts (Jersey 10 for display, system UI for body), type scale, spacing, radii, touch minimum. CSS reads them as `--color-*`, `--text-*`, `--space-*` custom properties; canvas code imports them. A test fails if the CSS uses a raw hex color or an undefined token.
-- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft meter bottom left, Brake, Gas, car damage and tires bottom right (keys: Space gas, Shift or S brake, arrows change lanes).
+- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft cue bottom left, Brake, Gas, car damage and tires bottom right (keys: Space gas, Shift or S brake, arrows change lanes).
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.
-- **Physics:** each car moves toward a target speed (base × pace × push/draft/slingshot/bump multipliers). Cars in the same lane can't overlap; the trailing car is clamped to `CL + 0.4` behind.
-- **Player lane change:** blocked or contact only if a car overlaps door to door (−7 to +9 units). A full draft meter turns a lane change into a slingshot.
+- **Physics:** each car moves toward a target speed (base × pace × push/draft/bump multipliers; the game has since dropped the slingshot and added Gas/Brake and corner limits). Cars in the same lane can't overlap; the trailing car is clamped to `CL + 0.4` behind.
+- **Player lane change:** blocked or contact only if a car overlaps door to door (−7 to +9 units). (The prototype's full draft meter turned a lane change into a slingshot; the game doesn't have one.)
 - **AI:** each car has a preferred lane. It changes lanes to pass when it's stuck behind a slower car, and moves over when you've been on its bumper long enough (0.6 s Rookie, 1.6 s Pro).
 - **Renderer:** classic pseudo-3D. 200 road segments, each with a curve value, and the x offset accumulates per segment. Cars are projected boxes (body, deck, cabin, roof number), drawn far to near. Cars just behind the player draw see-through.
 - **Harness:** `tools/sim-harness.js` strips the DOM, runs the prototype's own `update()` with a bot driver, and prints win rates.

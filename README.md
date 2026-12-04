@@ -3,7 +3,7 @@
 A mobile stock car racing game: Retro Bowl simplicity with real racing.
 Start in a regional tour and race your way up to the big show.
 
-- **Two thumbs:** pick a lane, hold to push. Draft, bump, slingshot.
+- **Two thumbs:** pick a lane, work the gas and brake into the corners. Draft and bump.
 - **Full races, short distances:** drive every lap, from the green flag to the checkered flag, in about 5, 10 or 15 minutes. Fields grow from about 24 cars to 40 as you climb.
 - **Rookie to Legend:** a 7-year-old can win on Rookie, and racing fans can grind on Pro.
 

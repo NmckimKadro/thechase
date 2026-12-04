@@ -37,8 +37,6 @@ export function calloutFor(
             text: e.level >= 75 ? 'Heavy damage' : e.level >= 50 ? 'Car is damaged' : 'Some damage',
             seconds: 1.1,
           };
-    case 'slingshot':
-      return { text: 'Slingshot!', seconds: 1 };
     case 'loose':
       return { text: 'Too hot! Brake before the turn', seconds: 1.1 };
     case 'slid-up':

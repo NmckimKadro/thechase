@@ -70,9 +70,7 @@ export function startGame(): void {
     tireMeter: el('tire-meter'),
     tireLabel: el('tire-label'),
     tireFill: el('tire-fill'),
-    draftMeter: el('draft-meter'),
-    draftLabel: el('draft-label'),
-    draftFill: el('draft-fill'),
+    draftPill: el('draft-pill'),
     spotLow: el('spot-low'),
     spotHigh: el('spot-high'),
   };
@@ -197,7 +195,7 @@ export function startGame(): void {
     h.className = 'px';
     h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
     const p = document.createElement('p');
-    p.textContent = `${moved} from P${startPos}. Slingshots: ${race.stats.slingshots}.${extra}`;
+    p.textContent = `${moved} from P${startPos}.${extra}`;
     const row = document.createElement('div');
     row.className = 'row';
     const again = document.createElement('button');
@@ -227,14 +225,14 @@ export function startGame(): void {
     const ls = live ? spotter(race, -1) : 'clear';
     const hs = live ? spotter(race, 1) : 'clear';
     const tire = race.player.tire;
-    const meter = race.player.meter;
+    const drafting = P.drafting && live;
     const key = [
       pos,
       lap,
       Math.round(P.v),
       Math.round(tire),
       Math.round(race.player.damage),
-      Math.round(meter),
+      drafting,
       ls,
       hs,
       difficulty,
@@ -257,17 +255,14 @@ export function startGame(): void {
     hud.tireFill.style.width = `${tire}%`;
     hud.tireFill.style.backgroundColor =
       tire > 55 ? color.clear : tire > 25 ? color.caution : color.danger;
-    hud.draftFill.style.width = `${meter}%`;
-    const full = meter >= 100;
-    hud.draftMeter.classList.toggle('full', full);
-    hud.draftLabel.textContent = full ? 'Slingshot ready: change lanes' : 'Draft';
+    hud.draftPill.classList.toggle('on', drafting);
+    hud.draftPill.textContent = drafting ? 'In the draft' : 'Draft';
     for (const [b, s, st, word] of [
       [low, hud.spotLow, ls, 'low'],
       [high, hud.spotHigh, hs, 'high'],
     ] as const) {
       b.classList.toggle('car', st === 'car');
       b.classList.toggle('wall', st === 'wall');
-      b.classList.toggle('sling', full);
       s.textContent =
         st === 'car'
           ? `Car ${word}`
@@ -275,9 +270,7 @@ export function startGame(): void {
             ? word === 'low'
               ? 'Apron'
               : 'Wall'
-            : full
-              ? 'Slingshot'
-              : 'Clear';
+            : 'Clear';
     }
   }
 
