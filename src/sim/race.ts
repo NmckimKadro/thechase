@@ -185,7 +185,20 @@ export interface RaceState {
   incidentRng: Rng;
   /** Events since the caller last drained them. */
   events: RaceEvent[];
+  /** Ticks stepped since the race was created. */
+  tick: number;
+  /** Every player input, in order, with the tick it came in on (see `replayRace`). */
+  inputs: InputRecord[];
+  /** The config the race was created with, so it can be replayed. */
+  setup: RaceConfig;
 }
+
+/**
+ * One player input: [tick, kind, value]. Kinds: 0 Gas (1 down, 0 up), 1 Brake
+ * (same), 2 lane change (-1 or 1), 3 start line pick, 4 restart line pick
+ * (0 inside, 1 outside). With the race's setup it replays the race exactly.
+ */
+export type InputRecord = [tick: number, kind: 0 | 1 | 2 | 3 | 4, value: number];
 
 /** The player's race, for the results screen. */
 export interface RaceStats {
@@ -335,6 +348,9 @@ export function createRace(config: RaceConfig): RaceState {
     lastGreen: COUNTDOWN_SECONDS,
     caution: null,
     incidentRng: createRng((config.seed ^ 0x3c6ef372) >>> 0),
+    tick: 0,
+    inputs: [],
+    setup: { ...config, track },
   };
 }
 
@@ -463,15 +479,50 @@ export function toMph(v: number, track?: Track): number {
 // ---------------------------------------------------------------------------
 // Player input
 
+function record(race: RaceState, kind: InputRecord[1], value: number): void {
+  if (race.phase !== 'finished') race.inputs.push([race.tick, kind, value]);
+}
+
+/** Apply one recorded input, as the player did. */
+export function applyInput(race: RaceState, [, kind, value]: InputRecord): void {
+  if (kind === 0) setPush(race, value === 1);
+  else if (kind === 1) setBrake(race, value === 1);
+  else if (kind === 2) shiftLane(race, value < 0 ? -1 : 1);
+  else if (kind === 3) chooseLine(race, value === 0 ? 0 : 1);
+  else chooseRestartLine(race, value === 0 ? 0 : 1);
+}
+
+/**
+ * Run a race again from its setup and input log. Same seed, same inputs on the
+ * same ticks: the same race, tick for tick. Stops at the finish or `maxTicks`.
+ */
+export function replayRace(
+  setup: RaceConfig,
+  inputs: readonly InputRecord[],
+  maxTicks = 60 * 60 * 30,
+): RaceState {
+  const race = createRace(setup);
+  let next = 0;
+  while (race.phase !== 'finished' && race.tick < maxTicks) {
+    for (let input = inputs[next]; input && input[0] <= race.tick; input = inputs[++next]) {
+      applyInput(race, input);
+    }
+    step(race);
+    race.events = [];
+  }
+  return race;
+}
+
 /** Move the player one lane down (-1) or up (+1). */
 export function shiftLane(race: RaceState, dir: -1 | 1): void {
+  record(race, 2, dir);
   const p = playerCar(race);
   if (race.phase === 'countdown') {
-    chooseLine(race, dir < 0 ? 0 : 1);
+    pickStartLine(race, dir < 0 ? 0 : 1);
     return;
   }
   if (race.caution) {
-    chooseRestartLine(race, dir < 0 ? 0 : 1);
+    pickRestartLine(race, dir < 0 ? 0 : 1);
     return;
   }
   if (race.phase !== 'race' || p.spin > 0) return;
@@ -505,6 +556,11 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
  * seconds before green.
  */
 export function chooseLine(race: RaceState, lane: 0 | 1): void {
+  record(race, 3, lane);
+  pickStartLine(race, lane);
+}
+
+function pickStartLine(race: RaceState, lane: 0 | 1): void {
   const p = playerCar(race);
   if (race.phase !== 'countdown' || p.lane === lane) return;
   if (race.clock > COUNTDOWN_SECONDS - CHOOSE_LOCK) {
@@ -526,6 +582,11 @@ export function chooseLine(race: RaceState, lane: 0 | 1): void {
  * leader is `CAUTION.lockDistance` from the restart.
  */
 export function chooseRestartLine(race: RaceState, lane: 0 | 1): void {
+  record(race, 4, lane);
+  pickRestartLine(race, lane);
+}
+
+function pickRestartLine(race: RaceState, lane: 0 | 1): void {
   const c = race.caution;
   if (!c) return;
   const i = c.order.indexOf(playerCar(race).id);
@@ -560,10 +621,12 @@ export function cornerLimit(race: RaceState, c: Car): number {
 
 /** Hold or release the brake. While held it overrides Push. */
 export function setBrake(race: RaceState, down: boolean): void {
+  if (race.brake !== down) record(race, 1, down ? 1 : 0);
   race.brake = down;
 }
 
 export function setPush(race: RaceState, down: boolean): void {
+  if (race.push !== down) record(race, 0, down ? 1 : 0);
   if (!down) {
     race.push = false;
     return;
@@ -588,6 +651,8 @@ export function setPush(race: RaceState, down: boolean): void {
 
 /** Advance the race by one fixed 60 Hz tick. The game loop calls this a whole number of times per frame. */
 export function step(race: RaceState): void {
+  if (race.phase === 'finished') return;
+  race.tick++;
   if (race.phase === 'countdown') stepCountdown(race, SIM_DT);
   else if (race.caution) stepCaution(race, SIM_DT);
   else if (race.phase === 'race') stepRace(race, SIM_DT);

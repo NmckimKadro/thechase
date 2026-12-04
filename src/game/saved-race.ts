@@ -4,12 +4,13 @@
  * exactly where it stopped and runs the same way from there. The track is saved
  * by id and looked up again on load.
  */
-import type { RaceState } from '../sim';
+import type { InputRecord, RaceConfig, RaceState } from '../sim';
 import type { Track } from '../sim/track';
 import type { KeyValueStore } from './settings';
 
 export const SAVED_RACE_KEY = 'thechase.race.v1';
-const VERSION = 1;
+/** 2: the race carries its setup and input log. */
+const VERSION = 2;
 
 interface SavedRace {
   version: number;
@@ -36,6 +37,7 @@ export function saveRace(store: KeyValueStore | null, race: RaceState): void {
       track: undefined,
       events: undefined,
       config: { ...race.config, track: undefined },
+      setup: { ...race.setup, track: undefined },
     },
   };
   try {
@@ -88,16 +90,76 @@ export function loadSavedRace(
       Number.isFinite(r.clock) &&
       Number.isFinite(r.rng.state) &&
       Number.isFinite(r.aiRng.state) &&
-      Number.isFinite(r.incidentRng.state);
+      Number.isFinite(r.incidentRng.state) &&
+      Number.isFinite(r.tick) &&
+      Array.isArray(r.inputs) &&
+      typeof r.setup === 'object';
     if (!ok) return null;
     return {
       ...r,
       config: { ...r.config, track },
+      setup: { ...r.setup, track },
       track,
       events: [],
       push: false,
       brake: false,
     };
+  } catch {
+    return null;
+  }
+}
+
+export const LAST_RACE_KEY = 'thechase.lastrace.v1';
+
+/**
+ * The last finished race: its setup (seed, field, drivers), the track id and
+ * every input, so it can be replayed exactly for a bug report with
+ * `replayRace(record.setup with its track, record.inputs)`.
+ */
+export interface RaceRecord {
+  version: 1;
+  trackId: string;
+  setup: Omit<RaceConfig, 'track'>;
+  inputs: InputRecord[];
+  /** Where the player finished, to check the replay against. */
+  position: number;
+  ticks: number;
+}
+
+export function recordOf(race: RaceState, position: number): RaceRecord {
+  const setup: Omit<RaceConfig, 'track'> & { track?: undefined } = {
+    ...race.setup,
+    track: undefined,
+  };
+  return {
+    version: 1,
+    trackId: race.track.id,
+    setup,
+    inputs: race.inputs,
+    position,
+    ticks: race.tick,
+  };
+}
+
+export function saveLastRace(store: KeyValueStore | null, race: RaceState, position: number): void {
+  if (!store) return;
+  try {
+    store.setItem(LAST_RACE_KEY, JSON.stringify(recordOf(race, position)));
+  } catch {
+    // Storage full or blocked: no replay for this one.
+  }
+}
+
+export function loadLastRace(store: KeyValueStore | null): RaceRecord | null {
+  if (!store) return null;
+  try {
+    const raw = store.getItem(LAST_RACE_KEY);
+    if (!raw) return null;
+    const r = JSON.parse(raw) as Partial<RaceRecord>;
+    if (r.version !== 1 || typeof r.trackId !== 'string' || !r.setup || !Array.isArray(r.inputs)) {
+      return null;
+    }
+    return r as RaceRecord;
   } catch {
     return null;
   }

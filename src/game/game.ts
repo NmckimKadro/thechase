@@ -33,7 +33,7 @@ import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
-import { clearSavedRace, loadSavedRace, saveRace } from './saved-race';
+import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
   deviceStore,
   FIELD_SIZES,
@@ -225,6 +225,8 @@ export function startGame(): void {
 
   function finish(pos: number, out: boolean) {
     clearSavedRace(store);
+    // Kept for bug reports: the seed, the field and every input replay the race.
+    saveLastRace(store, race, pos);
     setPushHeld(false);
     setBrakeHeld(false);
     running = false;
