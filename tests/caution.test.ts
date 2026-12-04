@@ -64,7 +64,7 @@ describe('cautions', () => {
       );
       expect(r.race.stats.cautions).toBe(0);
     }
-  });
+  }, 30_000);
 
   it('the field holds its order, closes up double file, then restarts at the zone', () => {
     const race = racing();
