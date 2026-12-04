@@ -13,7 +13,7 @@
 ## Core loop
 
 ```
-Race weekend → qualify → race → finish → earn money, fans, points
+Race weekend → starting grid → race → finish → earn money, fans, points
      ↑                                              ↓
 Next race  ←  upgrades / sponsor goals / ride offers  ←
 ```
@@ -24,12 +24,21 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 
 | Part | What you do | Notes |
 |---|---|---|
-| **Qualifying** | One timing lap: push through the corners at the right moment, pick your line by lane | Optional on Rookie (auto-qualify mid-pack) |
+| **Starting grid** | No qualifying. The game sets the grid from ratings (see below) | You see your starting spot and why before the race |
 | **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
 | **Green-flag runs** | Work through traffic, manage tires and fuel | Prototype mechanics, longer runs |
 | **Cautions and restarts** | Incidents bring out the yellow; the field bunches up and you pick inside or outside for the restart | Pro and up |
 | **Pit stops** | Drive onto pit road and pick 4 tires, 2 tires, fuel only, or stay out | Track position vs. grip tradeoff |
 | **Final laps** | Draft, bump, slingshot to the win | The prototype's whole scenario |
+
+**Starting grid.** There's no qualifying session. Each driver gets a grid score from:
+
+- **Car ratings:** engine, aero and chassis upgrade levels.
+- **Team rating:** how strong the team you drive for is.
+- **Track-type record:** how well the driver has run on this type of track (short, intermediate, superspeedway). It grows with results, so a driver who has won every race at one short track for years builds a high short-track rating.
+- **A seeded random spread,** so the grid isn't the same every week.
+
+The grid is sorted by score. A veteran with maxed-out ratings and a strong record at that kind of track will usually start on the pole or in the top 3. A rookie on a weak team in the Premier Series will usually start near the back. The same rules set the AI drivers' grid spots.
 
 **Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
 

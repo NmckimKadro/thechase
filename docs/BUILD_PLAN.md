@@ -26,6 +26,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Telling cars apart | Sponsor colors and mark on the rear bumper with a small number in the corner, plus a name tag on the car ahead and cars alongside. |
 | Launch scope | Four series: regional tour, trucks, national, premier (fictional names). Saturday-night short tracks come in an update. |
 | Difficulty | Rookie, Pro and Legend all ship at launch. |
+| Qualifying | None. The starting grid comes from ratings: car (engine, aero, chassis), team, and the driver's record on that type of track, with some randomness. |
 | Business model | Free, plus a one-time Unlimited purchase. No ads at launch, no pay-to-win. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
@@ -52,7 +53,7 @@ src/
   sim/      Pure race simulation. No DOM, no canvas, no Math.random (seeded RNG only). Fixed 60 Hz step.
   render/   Pseudo-3D track and car renderer. Reads sim state, never changes it.
   input/    Touch, keyboard and gamepad → intent (lane-, lane+, push).
-  game/     State machine: menu → qualifying → race → results.
+  game/     State machine: menu → starting grid → race → results.
   career/   Seasons, points, money, upgrades, sponsors, rides, rivals. Pure logic.
   data/     Tracks, series, teams, drivers, sponsors as typed data files.
   ui/       DOM overlays for menus and HUD (crisp text, accessible); the canvas is for the race only.
@@ -112,12 +113,12 @@ tests/      Vitest unit tests + headless balance tests.
 - 60 fps on the Android test phone with 40 cars.
 
 ## Phase 2: A full race
-*Goal: a complete race, from qualifying to the checkered flag, at any length on any track type.*
+*Goal: a complete race, from the green flag to the checkered flag, at any length on any track type.*
 
 - [ ] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery) and three tracks: short, intermediate, superspeedway
 - [ ] Banking and speed feel per track (camera roll, horizon, speed lines)
 - [ ] Race length setting (Short, Medium, Long) with lap counts scaled per track
-- [ ] Qualifying: a timing lap where you push through the corners at the right moment and pick your line by lane
+- [ ] Starting grid from ratings (no qualifying): each driver's grid score blends car ratings, team rating and their record on that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
 - [ ] Tire wear and fuel over a full run; fuel-mileage finishes on Legend
 - [ ] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow
 - [ ] Pit road: drive in, pick 4 tires, 2 tires, fuel only or stay out, and rejoin in the right place
@@ -149,6 +150,7 @@ tests/      Vitest unit tests + headless balance tests.
 ## Phase 4: The ladder
 *Goal: from the regional tour to the Premier Series.*
 
+- [ ] Driver ratings per track type (short, intermediate, superspeedway) that grow with results and feed the starting grid
 - [ ] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40
 - [ ] About 120 fictional drivers across the four series
 - [ ] Ride offers and contracts at season end, based on results, rep and sponsor appeal
