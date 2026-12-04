@@ -16,9 +16,10 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
-import { driverByNumber, type SponsorMark } from '../data/roster';
+import { driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
+import { drawCar, type Livery } from './cars';
 
 const SEGMENTS = 200;
 const DRAW_DISTANCE = 120;
@@ -152,211 +153,6 @@ export function createRenderer(
     ctx.lineTo(x4, y4);
     ctx.closePath();
     ctx.fill();
-  }
-
-  function poly(q: Projected[], col: string) {
-    const first = q[0];
-    if (!first) return;
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(first.X, first.Y);
-    for (let i = 1; i < q.length; i++) {
-      const p = q[i];
-      if (p) ctx.lineTo(p.X, p.Y);
-    }
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Fixed scuff spots on the rear bumper (x, y as fractions of the face), revealed
-  // one at a time as damage builds. Purely cosmetic: the sim owns the real damage.
-  const SCUFFS = [
-    [0.08, 0.62],
-    [0.78, 0.7],
-    [0.3, 0.12],
-    [0.62, 0.08],
-    [0.02, 0.2],
-    [0.86, 0.3],
-  ] as const;
-  function scuffs(x: number, y: number, w: number, h: number, damage: number, col: string) {
-    const n = Math.min(SCUFFS.length, Math.ceil(damage / (100 / SCUFFS.length)));
-    ctx.fillStyle = col;
-    for (const [fx, fy] of SCUFFS.slice(0, n)) {
-      ctx.fillRect(x + fx * w, y + fy * h, Math.max(2, w * 0.14), Math.max(1, h * 0.14));
-    }
-  }
-
-  function carBox(
-    c: Car,
-    s: number,
-    lane: number,
-    livery: Livery,
-    track: Track,
-    P3: (s: number, lat: number, h: number) => Projected | null,
-    damage = 0,
-  ) {
-    const hw = tuning.CAR_WIDTH / 2;
-    const hb = 1.9;
-    const cw = hw * 0.78;
-    const hr = 3.5;
-    const zr = s - tuning.CAR_LENGTH / 2;
-    const zf = s + tuning.CAR_LENGTH / 2;
-    const zc0 = zr + 3.2;
-    const zc1 = s + 1.6;
-    const lat = laneOffset(track, lane);
-    const p = (z: number, dx: number, h: number) => P3(z, lat + dx, h);
-    // Every corner of the body has to be on screen, or the car isn't drawn.
-    const all = (pts: (Projected | null)[]): Projected[] | null =>
-      pts.every((q): q is Projected => q !== null) ? pts : null;
-
-    const r0 = p(zr, 0, 0);
-    if (!r0) return;
-    const base = all([p(zr, -hw, 0), p(zr, hw, 0), p(zf, hw, 0), p(zf, -hw, 0)]);
-    if (!base) return;
-    const shadow = all([
-      p(zr - 0.6, -hw - 0.6, 0),
-      p(zr - 0.6, hw + 0.6, 0),
-      p(zf + 0.4, hw + 0.6, 0),
-      p(zf + 0.4, -hw - 0.6, 0),
-    ]);
-    if (shadow) poly(shadow, SCENE.shadow);
-
-    const color = livery.primary;
-    const side = r0.X < W / 2 ? hw : -hw;
-    const cside = side * 0.78;
-    const dark = shade(color, 0.62);
-    const lite = shade(color, 1.18);
-    const draw = (pts: (Projected | null)[], col: string) => {
-      const q = all(pts);
-      if (q) poly(q, col);
-    };
-
-    draw([p(zr, side, 0), p(zf, side, 0), p(zf, side, hb), p(zr, side, hb)], dark);
-    ctx.fillStyle = SCENE.tire;
-    for (const zz of [zr + 2.4, zf - 2.4]) {
-      const a = p(zz - 1.3, side, 0);
-      const b = p(zz + 1.3, side, 1.1);
-      if (a && b) {
-        ctx.fillRect(Math.min(a.X, b.X), b.Y, Math.max(2, Math.abs(b.X - a.X)), a.Y - b.Y);
-      }
-    }
-    draw([p(zr, -hw, hb), p(zr, hw, hb), p(zf, hw, hb), p(zf, -hw, hb)], lite);
-    draw([p(zr, -hw, 0), p(zr, hw, 0), p(zr, hw, hb), p(zr, -hw, hb)], color);
-
-    const rb = p(zr, -hw, 0);
-    const rt = p(zr, hw, hb);
-    if (rb && rt) rearLivery(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, livery, c.num);
-    if (rb && rt && damage > 0) scuffs(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, damage, dark);
-    draw(
-      [
-        p(zr - 0.15, -hw * 1.02, hb),
-        p(zr - 0.15, hw * 1.02, hb),
-        p(zr - 0.15, hw * 1.02, hb + 0.35),
-        p(zr - 0.15, -hw * 1.02, hb + 0.35),
-      ],
-      SCENE.spoiler,
-    );
-    draw(
-      [
-        p(zc0, cside, hb),
-        p(zc1, cside, hb),
-        p(zc1, cside * 0.92, hr),
-        p(zc0 + 1.4, cside * 0.92, hr),
-      ],
-      SCENE.glass,
-    );
-    draw(
-      [
-        p(zc0 + 1.4, -cw * 0.92, hr),
-        p(zc0 + 1.4, cw * 0.92, hr),
-        p(zc1, cw * 0.92, hr),
-        p(zc1, -cw * 0.92, hr),
-      ],
-      color,
-    );
-    draw(
-      [p(zc0, -cw, hb), p(zc0, cw, hb), p(zc0 + 1.4, cw * 0.92, hr), p(zc0 + 1.4, -cw * 0.92, hr)],
-      SCENE.windshield,
-    );
-  }
-
-  /**
-   * The rear of the car, which is what you see most: sponsor colors, the
-   * sponsor's mark on a bumper band, and the car number in the band's corner.
-   */
-  function rearLivery(x: number, y: number, fw: number, fh: number, livery: Livery, num: string) {
-    ctx.fillStyle = SCENE.taillight;
-    ctx.fillRect(x + fw * 0.07, y + fh * 0.16, fw * 0.17, fh * 0.16);
-    ctx.fillRect(x + fw * 0.76, y + fh * 0.16, fw * 0.17, fh * 0.16);
-    // Bumper band in the sponsor's second color.
-    const bx = x + fw * 0.05;
-    const by = y + fh * 0.4;
-    const bw = fw * 0.9;
-    const bh = fh * 0.38;
-    ctx.fillStyle = livery.secondary;
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.fillStyle = SCENE.bumper;
-    ctx.fillRect(x, y + fh * 0.8, fw, fh * 0.2);
-    if (fw < 14) return;
-    // Mark on the left two thirds of the band, number on the right.
-    const pad = bh * 0.18;
-    drawMark(livery.mark, bx + pad, by + pad, bw * 0.62 - pad * 2, bh - pad * 2, livery.primary);
-    if (fw >= 22) {
-      const size = Math.max(6, Math.round(bh * 0.95));
-      ctx.fillStyle = livery.primary;
-      ctx.font = `${size}px ${font.display}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(num, bx + bw * 0.81, by + bh * 0.54);
-    }
-  }
-
-  function drawMark(mark: SponsorMark, x: number, y: number, w: number, h: number, col: string) {
-    ctx.fillStyle = col;
-    ctx.strokeStyle = col;
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const r = Math.min(w, h) / 2;
-    switch (mark) {
-      case 'stripe':
-        ctx.fillRect(x, cy - h * 0.18, w, h * 0.36);
-        break;
-      case 'bars':
-        for (let i = 0; i < 3; i++) ctx.fillRect(x + (w * (i * 2 + 1)) / 7, y, w / 7, h);
-        break;
-      case 'split':
-        ctx.fillRect(x, y, w * 0.5, h);
-        break;
-      case 'dot':
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      case 'ring':
-        ctx.lineWidth = Math.max(1, r * 0.4);
-        ctx.beginPath();
-        ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
-        ctx.stroke();
-        break;
-      case 'diamond':
-        ctx.beginPath();
-        ctx.moveTo(cx, y);
-        ctx.lineTo(cx + h * 0.7, cy);
-        ctx.lineTo(cx, y + h);
-        ctx.lineTo(cx - h * 0.7, cy);
-        ctx.fill();
-        break;
-      case 'chevron':
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(cx, y + h * 0.55);
-        ctx.lineTo(x + w, y);
-        ctx.lineTo(x + w, y + h * 0.45);
-        ctx.lineTo(cx, y + h);
-        ctx.lineTo(x, y + h * 0.45);
-        ctx.fill();
-        break;
-    }
   }
 
   /** A short name tag above a car: a sponsor-color chip and the driver's last name. */
@@ -626,7 +422,9 @@ export function createRenderer(
       const ghost = !v.c.isPlayer && v.s < pS - 1;
       if (ghost) ctx.globalAlpha = 0.4;
       const dmg = v.c.isPlayer ? race.player.damage : 0;
-      carBox(v.c, v.s, v.lane, liveryFor(v.c, race), track, P3, dmg);
+      const livery = liveryFor(v.c, race);
+      const lat = laneOffset(track, v.lane);
+      drawCar(ctx, { s: v.s, lat, livery, num: v.c.num, damage: dmg }, P3);
       ctx.globalAlpha = 1;
     }
     // Name tags on the car ahead in your lane and the cars alongside.
@@ -745,12 +543,6 @@ export function createRenderer(
       ro.disconnect();
     },
   };
-}
-
-interface Livery {
-  primary: string;
-  secondary: string;
-  mark: SponsorMark;
 }
 
 /** Sponsor colors from the roster by car number, or generated colors for unknown cars. */
