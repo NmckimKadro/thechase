@@ -91,16 +91,20 @@
           <h2 class="px">Settings</h2>
           <p>Saved on this device.</p>
           <div class="seg three" role="group" aria-label="Settings">
+            <button data-setting="sound" aria-pressed="true">
+              <b class="px">Sound</b><span>Engine and spotter calls.</span>
+            </button>
+            <button data-setting="haptics" aria-pressed="true">
+              <b class="px">Vibration</b><span>On contact and at the flag.</span>
+            </button>
             <button data-setting="leftHanded" aria-pressed="false">
-              <b class="px">Left-handed</b
-              ><span>Gas and Brake on the left, lanes on the right.</span>
+              <b class="px">Left-handed</b><span>Gas and Brake on the left.</span>
             </button>
             <button data-setting="reducedMotion" aria-pressed="false">
-              <b class="px">Reduced motion</b><span>No camera roll, shake or flashing.</span>
+              <b class="px">Reduced motion</b><span>No camera roll or shake.</span>
             </button>
             <button data-setting="colorBlind" aria-pressed="false">
-              <b class="px">Color-blind spotter</b
-              ><span>Warnings in yellow and blue, not red and green.</span>
+              <b class="px">Color-blind spotter</b><span>Yellow and blue, not red and green.</span>
             </button>
           </div>
           <button class="go px" id="btn-settings-done">Done</button>

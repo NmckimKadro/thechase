@@ -44,7 +44,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
-- `src/game/settings.ts`: the small save layer. Settings (difficulty, field size, left-handed, reduced motion, color-blind spotter) live in localStorage under `thechase.settings.v1` and are validated field by field on load. The page gets `lefty`, `calm` and `cb` classes; the renderer gets `setOptions`.
+- `src/audio/`: placeholder sound and haptics. `cues.ts` is the pure part (spotter calls, radio lines, vibration patterns, engine tone) and is unit tested; `audio.ts` plays it with Web Audio and the browser's speech voice. Starts on the first tap.
+- `src/game/settings.ts`: the small save layer. Settings (difficulty, field size, sound, vibration, left-handed, reduced motion, color-blind spotter) live in localStorage under `thechase.settings.v1` and are validated field by field on load. The page gets `lefty`, `calm` and `cb` classes; the renderer gets `setOptions`.
 - `src/game/game.ts`: the race screen (menu, countdown, race, results), input, HUD updates. The prototype's 5-lap restart at 10, 20 or 40 cars; `?cam=close|mid|far` or the C key switch camera distance.
 - `src/render/renderer.ts`: the pseudo-3D renderer and minimap. Reads sim state, interpolates car positions, keeps its own camera smoothing.
 - `src/render/cars.ts`: the car art (bold ink outline, flat sponsor paint). Each car is painted once per livery and viewing angle into a cached sprite and scaled to its projected width; cars off to the side or in turns get a side-view frame with the door number. Art colors live in `SCENE` in `palette.ts`.

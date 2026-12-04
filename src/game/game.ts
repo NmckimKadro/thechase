@@ -23,6 +23,8 @@ import { fieldFor, PLAYER } from '../data/roster';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { color } from '../ui/tokens';
+import { createAudio } from '../audio/audio';
+import { spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
 import {
   deviceStore,
@@ -89,6 +91,8 @@ export function startGame(): void {
     store,
     window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
+  const audio = createAudio();
+  let spotWas: [SpotState, SpotState] = ['clear', 'clear'];
   let difficulty: Difficulty = settings.difficulty;
   let fieldSize: FieldSize = settings.fieldSize;
   let race: RaceState = newRace();
@@ -128,6 +132,8 @@ export function startGame(): void {
   }
 
   function start() {
+    audio.unlock();
+    spotWas = ['clear', 'clear'];
     enterFullscreen();
     race = newRace();
     snapshot();
@@ -184,6 +190,7 @@ export function startGame(): void {
     for (const e of drainEvents(race)) {
       if (e.type === 'blocked') nudge(e.dir < 0 ? low : high);
       if (e.type === 'finished') finish(e.position, e.out);
+      audio.event(e);
       const c = calloutFor(e, race);
       if (c) showCallout(c.text, c.seconds);
     }
@@ -250,6 +257,12 @@ export function startGame(): void {
     const live = race.phase === 'race';
     const ls = live ? spotter(race, -1) : 'clear';
     const hs = live ? spotter(race, 1) : 'clear';
+    // The spotter calls a car alongside, and "Clear" once it's gone.
+    const callLow = spotterCall(-1, spotWas[0], ls);
+    const callHigh = spotterCall(1, spotWas[1], hs);
+    spotWas = [ls, hs];
+    const call = callLow && callLow !== 'Clear' ? callLow : (callHigh ?? callLow);
+    if (call && live) audio.say(call);
     const tire = race.player.tire;
     const drafting = P.drafting && live;
     const key = [
@@ -418,7 +431,10 @@ export function startGame(): void {
     if (document.hidden) pause();
   });
   window.addEventListener('pagehide', pause);
+  // Browsers only start sound after a tap or key press.
+  window.addEventListener('pointerdown', () => audio.unlock());
   window.addEventListener('keydown', (e) => {
+    audio.unlock();
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
       if (paused) resume();
       else pause();
@@ -483,13 +499,15 @@ export function startGame(): void {
   });
 
   // Settings: saved on change, applied to the page and the renderer.
-  type Toggle = 'leftHanded' | 'reducedMotion' | 'colorBlind';
+  type Toggle = 'leftHanded' | 'reducedMotion' | 'colorBlind' | 'sound' | 'haptics';
   const toggles = document.querySelectorAll<HTMLButtonElement>('[data-setting]');
   function applySettings() {
     const root = el('game');
     root.classList.toggle('lefty', settings.leftHanded);
     root.classList.toggle('calm', settings.reducedMotion);
     root.classList.toggle('cb', settings.colorBlind);
+    audio.setSound(settings.sound);
+    audio.setHaptics(settings.haptics);
     renderer.setOptions({
       reducedMotion: settings.reducedMotion,
       colorBlind: settings.colorBlind,
@@ -546,6 +564,8 @@ export function startGame(): void {
       }
       alpha = running ? a.alpha : 1;
     }
+    if (live()) audio.engine(playerCar(race).v / tuning.BASE_SPEED, race.push);
+    else audio.idle();
     if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
     updateHud();
