@@ -54,6 +54,8 @@ export function startGame(): void {
   const overlay = el('overlay');
   const menu = el('menu');
   const results = el('results');
+  const pausedCard = el('paused');
+  const pauseBtn = el<HTMLButtonElement>('btn-pause');
   const say = el('say');
   const low = el<HTMLButtonElement>('btn-low');
   const high = el<HTMLButtonElement>('btn-high');
@@ -80,6 +82,8 @@ export function startGame(): void {
   let fieldSize: FieldSize = 10;
   let race: RaceState = newRace();
   let running = false;
+  /** Paused mid-race: the sim stops stepping and input is ignored. */
+  let paused = false;
   const loop = createFixedStep();
   let prevS = new Float64Array(race.cars.length);
   let prevLane = new Float64Array(race.cars.length);
@@ -118,8 +122,11 @@ export function startGame(): void {
     snapshot();
     loop.carry = 0;
     running = true;
+    paused = false;
+    pauseBtn.hidden = false;
     hudKey = '';
     overlay.hidden = true;
+    pausedCard.hidden = true;
     setPushHeld(false);
     setBrakeHeld(false);
   }
@@ -172,9 +179,10 @@ export function startGame(): void {
   }
 
   function finish(pos: number, out: boolean) {
-    running = false;
     setPushHeld(false);
     setBrakeHeld(false);
+    running = false;
+    pauseBtn.hidden = true;
     const startPos = startSlot(fieldSize) + 1;
     const moved =
       pos < startPos
@@ -284,17 +292,58 @@ export function startGame(): void {
     }
   }
 
+  // Pause: from the button, Escape or P, or when the phone sends the game to
+  // the background. The race only moves again when the player taps Resume.
+  function pause() {
+    if (!running || paused) return;
+    setPushHeld(false);
+    setBrakeHeld(false);
+    paused = true;
+    const lap = Math.min(currentLap(race), race.config.laps);
+    el('paused-sub').textContent =
+      race.phase === 'countdown'
+        ? 'Lined up and waiting for green.'
+        : `Lap ${lap} of ${race.config.laps}, running P${position(race, playerCar(race))}.`;
+    menu.hidden = true;
+    results.hidden = true;
+    pausedCard.hidden = false;
+    overlay.hidden = false;
+    el('btn-resume').focus({ preventScroll: true });
+  }
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    loop.carry = 0;
+    pausedCard.hidden = true;
+    overlay.hidden = true;
+  }
+  function quit() {
+    paused = false;
+    running = false;
+    pauseBtn.hidden = true;
+    pausedCard.hidden = true;
+    results.hidden = true;
+    menu.hidden = false;
+    overlay.hidden = false;
+    race = newRace();
+    snapshot();
+    hudKey = '';
+  }
+
   // Input.
+  function live() {
+    return running && !paused;
+  }
   function setPushHeld(down: boolean) {
-    push.classList.toggle('on', down);
-    if (running) setPush(race, down);
+    push.classList.toggle('on', down && live());
+    if (live()) setPush(race, down);
   }
   function setBrakeHeld(down: boolean) {
-    brake.classList.toggle('on', down);
-    if (running) setBrake(race, down);
+    brake.classList.toggle('on', down && live());
+    if (live()) setBrake(race, down);
   }
   function shift(dir: -1 | 1) {
-    if (running) shiftLane(race, dir);
+    if (live()) shiftLane(race, dir);
   }
   function setDifficulty(d: Difficulty) {
     difficulty = d;
@@ -343,7 +392,21 @@ export function startGame(): void {
     setPushHeld(false);
     setBrakeHeld(false);
   });
+  pauseBtn.addEventListener('click', pause);
+  el('btn-resume').addEventListener('click', resume);
+  el('btn-restart').addEventListener('click', start);
+  el('btn-quit').addEventListener('click', quit);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+  });
+  window.addEventListener('pagehide', pause);
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+      if (paused) resume();
+      else pause();
+      return;
+    }
+    if (paused) return;
     if (e.key === ' ') {
       if (running) {
         e.preventDefault();
@@ -411,7 +474,7 @@ export function startGame(): void {
     const elapsed = Math.max(0, (t - last) / 1000);
     last = t;
     let alpha = 1;
-    if (running) {
+    if (live()) {
       const a = advance(loop, elapsed, tuning.SIM_DT);
       for (let i = 0; i < a.steps && running; i++) {
         snapshot();

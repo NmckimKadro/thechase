@@ -171,6 +171,36 @@ p {
   transform: translateX(-50%) scale(1);
 }
 
+/* Pause: top right, just left of the minimap (drawn on the canvas, about 110 px wide). */
+.pausebtn {
+  position: absolute;
+  top: calc(var(--space-2) + var(--safe-t));
+  right: 124px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pausebtn[hidden] {
+  display: none;
+}
+.pausebtn i {
+  width: 5px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--color-ink);
+}
+.gap-top {
+  margin-top: var(--space-2);
+}
+
 /* Thumb clusters: lanes and the draft cue under the left thumb; Brake, Gas,
    car damage and tires under the right. */
 .cluster {
