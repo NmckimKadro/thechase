@@ -117,7 +117,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
 - **Sponsors:** each sponsor has a goal, such as a top 10, leading a lap, or no contact. Hitting it pays a bonus.
 - **Fans / Rep:** wins and clean racing grow your fans. Wrecking people costs rep and creates **rivals**.
 - **Rivals:** AI drivers you've wrecked race you harder and won't give you room.
-- **Crew chief (tier 3+):** gives race tips and adds a small bonus.
+- **Crew chief:** hired and fired like Retro Bowl's coordinators. Each crew chief has a star rating, a specialty (a track type, drafting, tire saving or racecraft) and a salary paid from your winnings. A good one makes your driver ratings in their specialty grow faster and gives race tips. Between seasons you can fire yours and hire from a short list of available crew chiefs.
 
 ## Tracks
 

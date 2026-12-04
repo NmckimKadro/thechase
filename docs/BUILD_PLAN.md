@@ -141,6 +141,7 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Season calendar, points table, championship
 - [ ] Money and the 4 team facilities (levels 1 to 10)
 - [ ] Driver star ratings (half a star to 5 stars, half-star steps) that move with wins and finishing positions, drop after a bad season and with age, and include per-track-type ratings that feed the starting grid
+- [ ] Crew chiefs: hire and fire between seasons like Retro Bowl's coordinators; star rating, specialty that speeds up driver rating growth, salary, race tips
 - [ ] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [ ] Sponsors with per-race goals and bonuses
 - [ ] Fans/rep and rivals
@@ -156,7 +157,6 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40
 - [ ] About 120 fictional drivers across the four series
 - [ ] Ride offers and contracts at season end, based on results, rep and sponsor appeal
-- [ ] Crew chief (truck series and up): a small stat bonus and race tips
 - [ ] Premier Series playoffs
 - [ ] Career stats and trophy room
 
