@@ -42,6 +42,8 @@ export const SCENE = {
   carGlare: 'rgba(255,255,255,.12)',
   roofNumber: '#fff',
   spotterArrow: '232,51,42',
+  /** Color-blind setting: flag yellow (color.flag) instead of red. */
+  spotterArrowSafe: '255,210,63',
   mapBack: 'rgba(10,12,14,.6)',
   mapTrack: 'rgba(220,224,230,.75)',
   mapPlayer: color.flag,

@@ -120,7 +120,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Rebalance: 5-lap targets met (Rookie 82%, Pro 25%, Legend 10%); full-race targets at 20 and 40 cars defined and met (`npm run balance:full`), with tire wear spread over the race length
 - [x] Launch and restart polish: before green the lane buttons pick inside or outside (you swap with the car alongside; locks 1 s before green), and a yellow restart zone line sits 30 units before the start line. Cautions bring restarts in Phase 2
 - [x] Pause and resume, including when the phone sends the game to the background (pause button left of the minimap, Escape or P; the race pauses when the page is hidden and waits for Resume; Restart race and Quit to menu)
-- [ ] Settings with a small save layer: difficulty, left-handed layout, reduced motion, and a color-blind-safe spotter
+- [x] Settings with a small save layer: difficulty, left-handed layout, reduced motion, and a color-blind-safe spotter (`src/game/settings.ts`, saved in localStorage and checked field by field on load; Settings button on the menu)
 - [ ] Placeholder audio (engine pitch, spotter calls) and haptics
 - [ ] Playtest build: 5–10 people, a mix of kids and racing fans
 

@@ -24,11 +24,17 @@ import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { color } from '../ui/tokens';
 import { advance, createFixedStep } from './loop';
+import {
+  deviceStore,
+  FIELD_SIZES,
+  loadSettings,
+  saveSettings,
+  type FieldSize,
+  type Settings,
+} from './settings';
 
 /** The prototype's restart scenario, at a chosen field size, until the race setup screens exist. */
 const LAPS = 5;
-const FIELD_SIZES = [10, 20, 40] as const;
-type FieldSize = (typeof FIELD_SIZES)[number];
 const FIELD_WORDS: Record<FieldSize, string> = { 10: 'Ten', 20: 'Twenty', 40: 'Forty' };
 /** You start about 60% of the way back, like P7 of 10 in the prototype. */
 function startSlot(field: FieldSize): number {
@@ -78,8 +84,13 @@ export function startGame(): void {
   };
 
   const board = createBoard(el('board'));
-  let difficulty: Difficulty = 'rookie';
-  let fieldSize: FieldSize = 10;
+  const store = deviceStore();
+  const settings: Settings = loadSettings(
+    store,
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  let difficulty: Difficulty = settings.difficulty;
+  let fieldSize: FieldSize = settings.fieldSize;
   let race: RaceState = newRace();
   let running = false;
   /** Paused mid-race: the sim stops stepping and input is ignored. */
@@ -227,6 +238,11 @@ export function startGame(): void {
     again.focus({ preventScroll: true });
   }
 
+  /** Meter color for "fine": green, or blue with the color-blind setting. */
+  function good() {
+    return settings.colorBlind ? color.draft : color.clear;
+  }
+
   function updateHud() {
     const P = playerCar(race);
     const lap = currentLap(race);
@@ -261,12 +277,12 @@ export function startGame(): void {
     hud.carLabel.textContent = `Car ${Math.round(health)}%`;
     hud.carFill.style.width = `${health}%`;
     hud.carFill.style.backgroundColor =
-      health > 70 ? color.clear : health > 35 ? color.caution : color.danger;
+      health > 70 ? good() : health > 35 ? color.caution : color.danger;
     hud.tireMeter.hidden = difficulty === 'rookie';
     hud.tireLabel.textContent = `Tires ${Math.round(tire)}%`;
     hud.tireFill.style.width = `${tire}%`;
     hud.tireFill.style.backgroundColor =
-      tire > 55 ? color.clear : tire > 25 ? color.caution : color.danger;
+      tire > 55 ? good() : tire > 25 ? color.caution : color.danger;
     hud.draftPill.classList.toggle('on', drafting);
     hud.draftPill.textContent = drafting ? 'In the draft' : 'Draft';
     for (const [b, s, st, word] of [
@@ -347,6 +363,8 @@ export function startGame(): void {
   }
   function setDifficulty(d: Difficulty) {
     difficulty = d;
+    settings.difficulty = d;
+    saveSettings(store, settings);
     document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.difficulty === d));
     });
@@ -442,22 +460,67 @@ export function startGame(): void {
       ),
     );
   });
+  function setFieldSize(n: FieldSize) {
+    fieldSize = n;
+    settings.fieldSize = n;
+    saveSettings(store, settings);
+    document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((o) => {
+      o.setAttribute('aria-pressed', String(Number(o.dataset.field) === n));
+    });
+    el('menu-sub').textContent =
+      `${FIELD_WORDS[n]} cars, double file. You start P${startSlot(n) + 1}.`;
+    if (!running) {
+      race = newRace();
+      snapshot();
+    }
+    hudKey = '';
+  }
   document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((b) => {
     b.addEventListener('click', () => {
       const n = Number(b.dataset.field);
-      fieldSize = FIELD_SIZES.find((f) => f === n) ?? 10;
-      document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((o) => {
-        o.setAttribute('aria-pressed', String(o === b));
-      });
-      el('menu-sub').textContent =
-        `${FIELD_WORDS[fieldSize]} cars, double file. You start P${startSlot(fieldSize) + 1}.`;
-      if (!running) {
-        race = newRace();
-        snapshot();
-      }
-      hudKey = '';
+      setFieldSize(FIELD_SIZES.find((f) => f === n) ?? 10);
     });
   });
+
+  // Settings: saved on change, applied to the page and the renderer.
+  type Toggle = 'leftHanded' | 'reducedMotion' | 'colorBlind';
+  const toggles = document.querySelectorAll<HTMLButtonElement>('[data-setting]');
+  function applySettings() {
+    const root = el('game');
+    root.classList.toggle('lefty', settings.leftHanded);
+    root.classList.toggle('calm', settings.reducedMotion);
+    root.classList.toggle('cb', settings.colorBlind);
+    renderer.setOptions({
+      reducedMotion: settings.reducedMotion,
+      colorBlind: settings.colorBlind,
+    });
+    toggles.forEach((b) => {
+      const key = b.dataset.setting as Toggle;
+      b.setAttribute('aria-pressed', String(settings[key]));
+    });
+    hudKey = '';
+  }
+  toggles.forEach((b) => {
+    b.addEventListener('click', () => {
+      const key = b.dataset.setting as Toggle;
+      settings[key] = !settings[key];
+      saveSettings(store, settings);
+      applySettings();
+    });
+  });
+  const settingsCard = el('settings');
+  el('btn-settings').addEventListener('click', () => {
+    menu.hidden = true;
+    settingsCard.hidden = false;
+    el('btn-settings-done').focus({ preventScroll: true });
+  });
+  el('btn-settings-done').addEventListener('click', () => {
+    settingsCard.hidden = true;
+    menu.hidden = false;
+  });
+  applySettings();
+  setDifficulty(difficulty);
+  setFieldSize(fieldSize);
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'c' && e.key !== 'C') return;

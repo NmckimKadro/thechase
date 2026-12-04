@@ -197,6 +197,61 @@ p {
   border-radius: 1px;
   background: var(--color-ink);
 }
+/* Left-handed: the clusters swap sides, and Gas stays on the outside edge. */
+.game.lefty .cluster.left {
+  left: auto;
+  right: calc(var(--edge) + var(--safe-r));
+  align-items: end;
+}
+.game.lefty .cluster.right {
+  right: auto;
+  left: calc(var(--edge) + var(--safe-l));
+  align-items: start;
+}
+.game.lefty .pedals {
+  flex-direction: row-reverse;
+}
+/* The running order board fills the top left, so the meters sit beside the
+   pedals instead of above them. */
+.game.lefty .cluster.right {
+  display: grid;
+  grid-template-columns: auto 128px;
+  column-gap: var(--space-2);
+  align-items: end;
+}
+.game.lefty .cluster.right .pedals {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.game.lefty #car-meter {
+  grid-column: 2;
+  grid-row: 1;
+}
+.game.lefty #tire-meter {
+  grid-column: 2;
+  grid-row: 2;
+}
+/* Color-blind spotter: blue for clear, yellow for a car alongside. */
+.game.cb .lane:not(.car):not(.wall):not(.pick) small {
+  color: var(--color-draft);
+}
+.game.cb .lane.car {
+  border-color: var(--color-flag);
+  border-width: 4px;
+}
+.game.cb .lane.car small {
+  color: var(--color-flag);
+}
+/* Reduced motion, from the setting (the system preference sets its default). */
+.game.calm *,
+.game.calm *::before,
+.game.calm *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.row.wide-first {
+  grid-template-columns: 2fr 1fr;
+}
 .gap-top {
   margin-top: var(--space-2);
 }
