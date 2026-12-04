@@ -144,6 +144,8 @@ export interface RaceState {
   playerIndex: number;
   player: PlayerState;
   push: boolean;
+  /** Brake held: the car slows so you can drop back out of a box. Beats Push. */
+  brake: boolean;
   /** Clock time Push was last pressed. */
   pressedAt: number;
   launched: boolean;
@@ -244,6 +246,7 @@ export function createRace(config: RaceConfig): RaceState {
     playerIndex: config.playerSlot,
     player: { tire: 100, meter: 0, sling: 0, boost: 0, bumping: false, damage: 0, out: false },
     push: false,
+    brake: false,
     pressedAt: -9,
     launched: false,
     lastCountdown: 0,
@@ -412,6 +415,11 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
 }
 
 /** Press or release Push. */
+/** Hold or release the brake. While held it overrides Push. */
+export function setBrake(race: RaceState, down: boolean): void {
+  race.brake = down;
+}
+
 export function setPush(race: RaceState, down: boolean): void {
   if (!down) {
     race.push = false;
@@ -484,6 +492,8 @@ function stepRace(race: RaceState, dt: number): void {
       if (c.drafting) target *= PLAYER.draft;
       if (player.sling > 0) target *= PLAYER.slingshot;
       if (player.bumping) target *= PLAYER.bump;
+      // Braking drops you back (to slot into a gap); it beats every boost.
+      if (race.brake && race.phase === 'race') target = BASE_SPEED * PLAYER.brake;
       if (player.boost > 0) {
         target *= PLAYER.launchBoost;
         accel = PLAYER.launchAccel;
@@ -519,7 +529,7 @@ function stepRace(race: RaceState, dt: number): void {
       const overlap = BUMPER_GAP - gap;
       c.s -= Math.min(overlap, Math.max(TUCK_IN_INSTANT, TUCK_IN_RATE * dt));
       c.v = Math.min(c.v, ahead.v);
-      if (c.isPlayer && race.push && !ahead.isPlayer) {
+      if (c.isPlayer && race.push && !race.brake && !ahead.isPlayer) {
         player.bumping = true;
         ahead.bumped = AI.bumpedSeconds;
         ahead.pressure += dt;
@@ -618,7 +628,7 @@ function stepRace(race: RaceState, dt: number): void {
   if (!rookie) {
     player.tire = Math.max(
       0,
-      player.tire - (race.push ? PLAYER.tireWearPush : PLAYER.tireWearCruise) * dt,
+      player.tire - (race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise) * dt,
     );
   }
   if (player.sling > 0) player.sling -= dt;

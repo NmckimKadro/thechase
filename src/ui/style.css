@@ -172,7 +172,7 @@ p {
 }
 
 /* Thumb clusters: lanes and the draft meter under the left thumb (a full meter
-   pays off on a lane change), Push and tires under the right (pushing wears tires). */
+   pays off on a lane change), Brake, Push and tires under the right (pushing wears tires). */
 .cluster {
   position: absolute;
   bottom: calc(var(--edge) + var(--safe-b));
@@ -273,6 +273,23 @@ p {
 }
 .lane.sling:not(.car):not(.wall) small {
   color: var(--color-flag);
+}
+.pedals {
+  display: flex;
+  gap: var(--space-2);
+  align-items: end;
+}
+.brake {
+  width: 84px;
+  height: 104px;
+  font-size: var(--text-lg);
+}
+.brake small {
+  color: var(--color-ink-muted);
+}
+.brake.on {
+  border-color: var(--color-ink);
+  background: var(--color-line);
 }
 .push {
   width: 136px;
