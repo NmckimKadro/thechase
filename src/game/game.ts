@@ -2,7 +2,7 @@
  * The race screen: menu → countdown → race → results. Owns the fixed-timestep
  * loop, feeds player input to the sim, and hands sim state to the renderer.
  */
-import { createRenderer } from '../render/renderer';
+import { CAMERAS, createRenderer, DEFAULT_CAMERA, type CameraName } from '../render/renderer';
 import {
   createRace,
   currentLap,
@@ -22,8 +22,21 @@ import { calloutFor, finishLine } from '../ui/callouts';
 import { color } from '../ui/tokens';
 import { advance, createFixedStep } from './loop';
 
-/** The prototype's scenario until the race setup screens exist. */
-const SCENARIO = { fieldSize: 10, laps: 5, playerSlot: 6 } as const;
+/** The prototype's restart scenario, at a chosen field size, until the race setup screens exist. */
+const LAPS = 5;
+const FIELD_SIZES = [10, 20, 40] as const;
+type FieldSize = (typeof FIELD_SIZES)[number];
+const FIELD_WORDS: Record<FieldSize, string> = { 10: 'Ten', 20: 'Twenty', 40: 'Forty' };
+/** You start about 60% of the way back, like P7 of 10 in the prototype. */
+function startSlot(field: FieldSize): number {
+  return Math.round(field * 0.6);
+}
+
+/** Camera from ?cam=close|mid|far, for comparing distances on a phone. */
+function cameraFromUrl(): CameraName {
+  const name = new URLSearchParams(window.location.search).get('cam');
+  return name && name in CAMERAS ? (name as CameraName) : DEFAULT_CAMERA;
+}
 
 function el<T extends HTMLElement>(id: string): T {
   const e = document.getElementById(id);
@@ -33,7 +46,8 @@ function el<T extends HTMLElement>(id: string): T {
 
 export function startGame(): void {
   const canvas = el<HTMLCanvasElement>('track');
-  const renderer = createRenderer(canvas);
+  let camera = cameraFromUrl();
+  const renderer = createRenderer(canvas, camera);
   const overlay = el('overlay');
   const menu = el('menu');
   const results = el('results');
@@ -57,6 +71,7 @@ export function startGame(): void {
   };
 
   let difficulty: Difficulty = 'rookie';
+  let fieldSize: FieldSize = 10;
   let race: RaceState = newRace();
   let running = false;
   const loop = createFixedStep();
@@ -68,7 +83,13 @@ export function startGame(): void {
   function newRace(): RaceState {
     // The seed comes from the clock here, outside the sim; the race itself is deterministic.
     const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
-    return createRace({ seed, difficulty, ...SCENARIO });
+    return createRace({
+      seed,
+      difficulty,
+      fieldSize,
+      laps: LAPS,
+      playerSlot: startSlot(fieldSize),
+    });
   }
 
   function snapshot() {
@@ -143,7 +164,7 @@ export function startGame(): void {
   function finish(pos: number) {
     running = false;
     setPushHeld(false);
-    const startPos = SCENARIO.playerSlot + 1;
+    const startPos = startSlot(fieldSize) + 1;
     const moved =
       pos < startPos
         ? `Gained ${startPos - pos} ${startPos - pos === 1 ? 'spot' : 'spots'}`
@@ -310,6 +331,30 @@ export function startGame(): void {
     b.addEventListener('click', () =>
       setDifficulty(b.dataset.difficulty === 'pro' ? 'pro' : 'rookie'),
     );
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const n = Number(b.dataset.field);
+      fieldSize = FIELD_SIZES.find((f) => f === n) ?? 10;
+      document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((o) => {
+        o.setAttribute('aria-pressed', String(o === b));
+      });
+      el('menu-sub').textContent =
+        `${FIELD_WORDS[fieldSize]} cars, double file. You start P${startSlot(fieldSize) + 1}.`;
+      if (!running) {
+        race = newRace();
+        snapshot();
+      }
+      hudKey = '';
+    });
+  });
+  // C cycles the camera distance (a testing aid while the distance is being picked).
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'c' && e.key !== 'C') return;
+    const names = Object.keys(CAMERAS) as CameraName[];
+    camera = names[(names.indexOf(camera) + 1) % names.length] ?? DEFAULT_CAMERA;
+    renderer.setCamera(camera);
+    showCallout(`Camera: ${camera}`, 1);
   });
   el('btn-go').addEventListener('click', start);
 

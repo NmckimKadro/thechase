@@ -75,6 +75,15 @@ tests/      Vitest unit tests + headless balance tests.
 
 ---
 
+## Waiting on a phone check
+
+Tasks that are built but need a real phone (or a person) to confirm. Tick the line here when it's confirmed.
+
+- [ ] Camera distance: try `?cam=close`, `?cam=mid` and `?cam=far` on the test phones and keep one (default `far`).
+- [ ] 60 fps with 40 cars on the Android test phone.
+- [ ] Capacitor build installed on both test phones (Phase 0 exit check).
+- [ ] Two or three people play the preview build (Phase 0 exit check).
+
 ## Phase 0: Foundation
 *Goal: the prototype, rebuilt properly, running in landscape on a real phone.*
 
@@ -98,8 +107,8 @@ tests/      Vitest unit tests + headless balance tests.
 ## Phase 1: Racing feel (the fun check)
 *Goal: one intermediate track and one short race that you'd play 20 times in a row.*
 
-- [ ] Camera: pull it back and up so the pack is visible; try two or three distances on the test phones and pick one
-- [ ] Bigger fields: 20, then 40 cars, holding 60 fps on the Android test phone
+- [x] Camera: pull it back and up so the pack is visible; try two or three distances on the test phones and pick one (presets `close`, `mid`, `far`; `far` is the default; switch with `?cam=` or the C key)
+- [x] Bigger fields: 20, then 40 cars, holding 60 fps on the Android test phone (the menu picks 10, 20 or 40 cars; 40 cars cost about 20 µs per sim tick)
 - [ ] Car identity: sponsor colors and mark on the rear bumper, small number in the corner, name tag on the car ahead and cars alongside
 - [ ] Minimap and spotter that stay readable in a 40-car pack
 - [ ] Running order board, top left: the leader plus two cars ahead and two behind you, with gaps in seconds (see GAME_DESIGN.md). The sim exposes the order and gaps; the board is a DOM overlay

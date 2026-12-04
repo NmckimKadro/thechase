@@ -56,7 +56,12 @@
       <div class="overlay" id="overlay">
         <div class="card" id="menu">
           <h1 class="px">Restart, 5 to go</h1>
-          <p>Ten cars, double file. You're P7 on the bottom lane.</p>
+          <p id="menu-sub">Ten cars, double file. You start P7.</p>
+          <div class="seg three" role="group" aria-label="Field size">
+            <button data-field="10" aria-pressed="true"><b class="px">10 cars</b></button>
+            <button data-field="20" aria-pressed="false"><b class="px">20 cars</b></button>
+            <button data-field="40" aria-pressed="false"><b class="px">40 cars</b></button>
+          </div>
           <div class="seg" role="group" aria-label="Difficulty">
             <button data-difficulty="rookie" aria-pressed="true">
               <b class="px">Rookie</b><span>No tire wear. Your spotter won't let you wreck.</span>

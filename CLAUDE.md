@@ -39,7 +39,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
-- `src/game/game.ts`: the race screen (menu, countdown, race, results), input, HUD updates. Still the prototype's 10-car, 5-lap scenario.
+- `src/game/game.ts`: the race screen (menu, countdown, race, results), input, HUD updates. The prototype's 5-lap restart at 10, 20 or 40 cars; `?cam=close|mid|far` or the C key switch camera distance.
 - `src/render/renderer.ts`: the pseudo-3D renderer and minimap. Reads sim state, interpolates car positions, keeps its own camera smoothing.
 - **Web app:** `vite-plugin-pwa` in `vite.config.ts` builds the manifest (full screen, landscape) and an offline service worker. Icons are drawn by `node tools/make-icons.cjs` into `public/icons/`. Vercel hosts it (`vercel.json`).
 - `src/ui/tokens.ts`: **the visual system.** Colors, fonts (Jersey 10 for display, system UI for body), type scale, spacing, radii, touch minimum. CSS reads them as `--color-*`, `--text-*`, `--space-*` custom properties; canvas code imports them. A test fails if the CSS uses a raw hex color or an undefined token.
