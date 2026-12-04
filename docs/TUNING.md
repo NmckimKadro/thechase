@@ -138,6 +138,12 @@ The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes �
 
 Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone Pine 286 s and 13 of Bayshore 285 s, start included, so each length lands within a few seconds a lap of its target.
 
+## Starting grid
+
+No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.
+
+Until the career has teams, AI team ratings follow their stars and yours is level 6 with 3 stars. That puts your median start at P8 of 10, P13 of 20 and P22 of 40 (10th–90th percentile P5–10, P8–17, P12–32), close to the 60%-back start the balance tests use.
+
 ## AI
 
 | Constant | Rookie | Pro |

@@ -371,13 +371,14 @@ function validLane(race: RaceState, lane: number): boolean {
 /** Race position of a car, 1 for the leader. */
 export function position(race: RaceState, c: Car): number {
   let ahead = 0;
-  for (const o of race.cars) if (o !== c && o.s > c.s) ahead++;
+  // Side by side (on the grid), the car with the better starting spot is ahead.
+  for (const o of race.cars) if (o !== c && (o.s > c.s || (o.s === c.s && o.id < c.id))) ahead++;
   return 1 + ahead;
 }
 
 /** Cars in running order, leader first. */
 export function runningOrder(race: RaceState): Car[] {
-  return [...race.cars].sort((a, b) => b.s - a.s);
+  return [...race.cars].sort((a, b) => b.s - a.s || a.id - b.id);
 }
 
 /** The spotter's call for the lane `dir` from the player's target lane. */

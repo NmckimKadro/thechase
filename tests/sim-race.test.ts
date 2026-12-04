@@ -31,8 +31,8 @@ describe('race setup', () => {
     expect(race.cars).toHaveLength(40);
     expect(playerCar(race).isPlayer).toBe(true);
     expect(race.cars.filter((c) => c.isPlayer)).toHaveLength(1);
-    // Slot 25 is the outside of row 13. Cars side by side share a position until one pulls ahead.
-    expect(position(race, playerCar(race))).toBe(25);
+    // Slot 25 is the outside of row 13: side by side, the better starting spot (slot 24) is ahead.
+    expect(position(race, playerCar(race))).toBe(26);
     expect(new Set(race.cars.map((c) => c.num)).size).toBe(40);
     expect(race.cars.map((c) => c.lane)).toEqual(race.cars.map((_, i) => i % 2));
   });

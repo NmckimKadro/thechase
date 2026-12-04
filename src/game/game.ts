@@ -18,6 +18,8 @@ import {
   tuning,
   type Difficulty,
   type RaceState,
+  startingGrid,
+  type GridEntry,
   type Track,
 } from '../sim';
 import { fieldFor, PLAYER } from '../data/roster';
@@ -39,10 +41,8 @@ import {
 } from './settings';
 
 const FIELD_WORDS: Record<FieldSize, string> = { 10: 'Ten', 20: 'Twenty', 40: 'Forty' };
-/** You start about 60% of the way back, like P7 of 10 in the prototype. */
-function startSlot(field: FieldSize): number {
-  return Math.round(field * 0.6);
-}
+/** Your team rating (1-10) until the career has teams: mid-pack. */
+const PLAYER_TEAM = 6;
 
 /** Camera from ?cam=close|mid|far, for comparing distances on a phone. */
 function cameraFromUrl(): CameraName {
@@ -98,6 +98,8 @@ export function startGame(): void {
   let fieldSize: FieldSize = settings.fieldSize;
   let track: Track = trackById(settings.trackId);
   let raceLength: RaceLength = settings.raceLength;
+  /** True while `race` is the one the menu shows (its grid hasn't been raced yet). */
+  let fresh = false;
   let race: RaceState = newRace();
   let running = false;
   /** Paused mid-race: the sim stops stepping and input is ignored. */
@@ -111,15 +113,25 @@ export function startGame(): void {
   function newRace(): RaceState {
     // The seed comes from the clock here, outside the sim; the race itself is deterministic.
     const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
+    // The grid comes from ratings, not qualifying. Until the career has teams,
+    // a driver's team rating follows their stars, and yours is mid-pack.
+    const ai = fieldFor(fieldSize);
+    const entries: GridEntry[] = [
+      { team: PLAYER_TEAM, stars: PLAYER.rating },
+      ...ai.map((d) => ({ team: 1 + (d.rating - 0.5) * 2, stars: d.rating })),
+    ];
+    const order = startingGrid(entries, seed);
+    const aiInOrder = order.filter((i) => i > 0).map((i) => ai[i - 1] ?? PLAYER);
+    fresh = true;
     return createRace({
       seed,
       difficulty,
       fieldSize,
       laps: lapsFor(track, raceLength),
       track,
-      playerSlot: startSlot(fieldSize),
-      aiNumbers: fieldFor(fieldSize).map((d) => d.number),
-      aiTraits: fieldFor(fieldSize).map((d) => ({ rating: d.rating, style: d.style })),
+      playerSlot: order.indexOf(0),
+      aiNumbers: aiInOrder.map((d) => d.number),
+      aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
       playerNumber: PLAYER.number,
     });
   }
@@ -139,7 +151,9 @@ export function startGame(): void {
     audio.unlock();
     spotWas = ['clear', 'clear'];
     enterFullscreen();
-    race = newRace();
+    // Race the grid the menu showed; "Race again" gets a new one.
+    if (!fresh) race = newRace();
+    fresh = false;
     snapshot();
     loop.carry = 0;
     running = true;
@@ -205,7 +219,7 @@ export function startGame(): void {
     setBrakeHeld(false);
     running = false;
     pauseBtn.hidden = true;
-    const startPos = startSlot(fieldSize) + 1;
+    const startPos = race.config.playerSlot + 1;
     const moved =
       pos < startPos
         ? `Gained ${startPos - pos} ${startPos - pos === 1 ? 'spot' : 'spots'}`
@@ -360,6 +374,7 @@ export function startGame(): void {
     overlay.hidden = false;
     race = newRace();
     snapshot();
+    menuText();
     hudKey = '';
   }
 
@@ -388,6 +403,7 @@ export function startGame(): void {
     if (!running) {
       race = newRace();
       snapshot();
+      menuText();
     }
     hudKey = '';
   }
@@ -483,7 +499,7 @@ export function startGame(): void {
   function menuText() {
     el('menu-title').textContent = track.name;
     el('menu-sub').textContent =
-      `${lapsFor(track, raceLength)} laps, about ${RACE_MINUTES[raceLength]} minutes. ${FIELD_WORDS[fieldSize]} cars, you start P${startSlot(fieldSize) + 1}.`;
+      `${lapsFor(track, raceLength)} laps, about ${RACE_MINUTES[raceLength]} minutes. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
   }
   const KIND_WORDS = {
     short: 'Short track',
@@ -497,11 +513,11 @@ export function startGame(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((o) => {
       o.setAttribute('aria-pressed', String(o.dataset.track === t.id));
     });
-    menuText();
     if (!running) {
       race = newRace();
       snapshot();
     }
+    menuText();
     hudKey = '';
   }
   document.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((b) => {
@@ -522,11 +538,11 @@ export function startGame(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-length]').forEach((o) => {
       o.setAttribute('aria-pressed', String(o.dataset.length === l));
     });
-    menuText();
     if (!running) {
       race = newRace();
       snapshot();
     }
+    menuText();
     hudKey = '';
   }
   document.querySelectorAll<HTMLButtonElement>('[data-length]').forEach((b) => {
@@ -542,11 +558,11 @@ export function startGame(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((o) => {
       o.setAttribute('aria-pressed', String(Number(o.dataset.field) === n));
     });
-    menuText();
     if (!running) {
       race = newRace();
       snapshot();
     }
+    menuText();
     hudKey = '';
   }
   document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((b) => {

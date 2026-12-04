@@ -41,6 +41,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - Difficulty is `rookie`, `pro` or `legend`. Legend: AI blocks more, holds grudges (`car.grudge`) after you hit it, tires fall off (`gripFor`), heavy damage ends your race.
 - Corners: each lane has a corner speed limit (`cornerLimit`, `LINE` in tuning.ts); the bottom is shorter. AI lifts to it; the player has to brake or lift, or goes loose (`race.loose`) and slides up a lane. `inCorner` and `distanceToCorner` are in `track.ts`.
 - Contact and damage: `race.player.damage` (0–100) builds from side contact and dumps (hitting the car ahead too fast), slows the car on Pro/Legend and can end the race on Legend (`player.out`). Constants are `DAMAGE` in `tuning.ts`.
+- `startingGrid(entries, seed)` in `grid.ts` orders the grid from team rating and stars plus a seeded spread (no qualifying). Side by side on the grid, the better starting spot counts as ahead in `position` and `runningOrder`.
 - Tracks have a `kind` (short, intermediate, superspeedway) and a `draft` strength that scales the draft bonus: packs only on superspeedways. They also carry `corner` (corner limit scale), `aiCorner`, `topSpeed` (a cap for every car, used on superspeedways), `tireWear`, `mph`, `miles`, `banking` and `scenery`. The three tracks are in `src/data/tracks.ts`; Lone Pine is the prototype oval, where the balance targets were set.
 
 ## The rest of the game
