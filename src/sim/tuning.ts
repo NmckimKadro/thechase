@@ -40,10 +40,14 @@ export const RESTART_ZONE = 30;
  * file and restarts at the restart zone. Speeds are × BASE.
  */
 export const CAUTION = {
-  /** Chance per second of an incident in the field, for 20 cars (scales with field size). */
-  incidentRate: 1 / 420,
+  /**
+   * Chance per second of an incident in the field, for 20 cars (scales with
+   * field size). A caution bunches the field and helps a car coming from the
+   * back, so Legend has far fewer.
+   */
+  incidentRate: { pro: 1 / 600, legend: 1 / 2000 },
   /** No new caution in the first this-many seconds of green, or after one ends. */
-  greenSeconds: 40,
+  greenSeconds: 60,
   /** No new caution once the leader has this many laps or fewer to go. */
   minLapsLeft: 3,
   /** The leader's pace under yellow. */

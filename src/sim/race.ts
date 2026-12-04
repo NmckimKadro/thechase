@@ -852,7 +852,10 @@ function maybeCaution(race: RaceState, eventsBefore: number, dt: number): void {
   if (!leader) return;
   const lapsLeft = (race.finishLine - leader.s) / race.track.length;
   if (race.clock - race.lastGreen < CAUTION.greenSeconds || lapsLeft <= CAUTION.minLapsLeft) return;
-  if (spun === null && roll < CAUTION.incidentRate * (race.cars.length / 20) * dt) {
+  if (
+    spun === null &&
+    roll < CAUTION.incidentRate[race.config.difficulty] * (race.cars.length / 20) * dt
+  ) {
     // Somebody spins on their own. Never the player.
     const ai = race.cars.filter((c) => !c.isPlayer);
     const car = ai[Math.floor(who * ai.length)];

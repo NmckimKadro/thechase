@@ -140,3 +140,9 @@ describe('cautions', () => {
     expect(total / 12).toBeLessThan(2.5);
   }, 60_000);
 });
+
+describe('cautions by difficulty', () => {
+  it('Legend has far fewer random incidents than Pro', () => {
+    expect(CAUTION.incidentRate.legend).toBeLessThan(CAUTION.incidentRate.pro / 2);
+  });
+});
