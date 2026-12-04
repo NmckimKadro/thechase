@@ -250,6 +250,12 @@ Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 
 
 With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 200 seeds): no chief 25.0% wins (P3.04), 3-star chief 27.0% (P2.85), 5-star chief 30.0% (P2.69).
 
+## Sponsors
+
+`SPONSOR` in `src/career/sponsor.ts`. A career starts with $2,000 a race and a $5,000 goal bonus. Offers run from $1,500 to $12,000 a race and $4,000 to $30,000 a bonus, by appeal (0 to 1) with a ±15% spread, for 1 to 3 seasons; three offers each off-season.
+
+Each race has one goal: a finish (50%), lead a lap (15%), no contact (15%) or passes (20%: 5, 8 or 12). The finish goal asks for the first of 1, 3, 5, 10, 15, 20 at or past 70% of the expected spot, and pays ×2 for a win, ×1.5 for a top 3, ×1.2 for a top 5. Twelve passes pays ×1.3. Knocked out of the race, no goal counts.
+
 ## Starting grid
 
 No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.
