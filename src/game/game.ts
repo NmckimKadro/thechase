@@ -317,7 +317,7 @@ export function startGame(): void {
       if (e.detail === 0) shift(d); // keyboard activation
     });
   }
-  // Push and Brake are hold buttons.
+  // Gas and Brake are hold buttons.
   for (const [b, set] of [
     [push, setPushHeld],
     [brake, setBrakeHeld],

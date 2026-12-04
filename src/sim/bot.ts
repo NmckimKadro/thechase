@@ -1,14 +1,16 @@
 /**
  * A bot driver for balance tests and, later, simulated careers. It drives the
- * way tools/sim-harness.js does: perfect launch, holds Push (on Pro it saves
- * tires below 30% until the last lap), and when it's within 22 units of the car
+ * way tools/sim-harness.js did: perfect launch, holds Gas but brakes just enough
+ * before each corner to hit its lane's limit, and when it's within 22 units of the car
  * ahead it moves to whichever free neighboring lane has the most room.
  */
 import {
   carAhead,
+  cornerLimit,
   createRace,
   playerCar,
   position,
+  setBrake,
   setPush,
   shiftLane,
   sideCar,
@@ -17,6 +19,7 @@ import {
   type RaceState,
 } from './race';
 import { SIM_DT } from './tuning';
+import { distanceToCorner } from './track';
 
 export interface BotResult {
   /** Finishing position, or fieldSize + 1 if the race hit the time limit. */
@@ -32,12 +35,13 @@ export interface BotResult {
 }
 
 const LAUNCH_AT = 2.7;
+/** Braking distance per unit/s over the limit (speed × time to shed it at the brake's 30 units/s²). */
+const BRAKE_LOOKAHEAD = 3;
 const CLOSE_GAP = 22;
 
 export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
   const race = createRace(config);
   const P = playerCar(race);
-  const pro = config.difficulty !== 'rookie';
   let t = 0;
   let blocked = 0;
   const contacts: Record<string, number> = {};
@@ -45,10 +49,13 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
   while (race.phase !== 'finished' && t < maxSeconds) {
     if (race.phase === 'countdown' && race.clock >= LAUNCH_AT) setPush(race, true);
     if (race.phase === 'race') {
-      if (pro) {
-        const lastLap = P.s > race.finishLine - race.track.length;
-        setPush(race, race.player.tire > 30 || lastLap);
-      }
+      // Brake for the corner: hit the limit for this lane right at the entry.
+      const toCorner = distanceToCorner(race.track, P.s);
+      const limit = cornerLimit(race, P);
+      const brakeFor =
+        toCorner > 0 && P.v > limit + 1 && toCorner < (P.v - limit) * BRAKE_LOOKAHEAD + 8;
+      setBrake(race, brakeFor);
+      setPush(race, !brakeFor);
       const [ahead, gap] = carAhead(race, P);
       if (ahead && gap < CLOSE_GAP && Math.abs(P.lane - P.laneTarget) < 0.05) {
         blocked += SIM_DT;

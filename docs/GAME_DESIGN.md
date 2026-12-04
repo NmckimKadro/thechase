@@ -4,7 +4,7 @@
 
 ## Pillars
 
-1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other pushes. Everything else is timing.
+1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other works the gas and brake. Everything else is timing, above all how much gas and brake to use into each corner.
 2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 5, 10 or 15 minutes).
 3. **The career is the hook.** You start in a regional tour and work your way up to the top series. Rides, sponsors, rivals, driver ratings and team facilities give you a reason to race again.
 4. **Close racing.** Racing is bumper to bumper and three wide. Passing comes from the draft, the bump and picking your lane, not from raw speed.
@@ -40,7 +40,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 **Damage.** Contact hurts the car's aero, and the more you bump and bang, the more damage builds up and the slower you get for the rest of that race. On Legend, enough damage ends your race. Every car is fully repaired after every race, whatever happened.
 
-**No pit stops.** Tires wear across the whole race and there is no fuel to manage. Pushing early costs grip late, so saving tires is the strategy.
+**No pit stops.** Tires wear across the whole race and there is no fuel to manage. Running the bottom of the corners and sliding wear them fastest, so line choice is how you save tires.
 
 **Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
 
@@ -51,10 +51,12 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | Input | Action |
 |---|---|
 | **Low / High** (left thumb, or ← →) | Move down or up a groove. Each track has 3 or 4 lanes |
-| **Push** (hold, right thumb, or Space) | About 6% more speed, and it wears your tires (Pro and up) |
+| **Gas** (hold, right thumb, or Space) | Full speed. Let go and the car coasts down. Wears tires on Pro and up |
+| **Brake** (hold, right thumb, or Shift / S) | Slows the car hard. Use it before a corner, or to drop back out of a box |
+| **Corners** | Each lane has a corner speed limit: the bottom is shortest but slowest to carry speed and hardest on tires, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there |
 | **Draft** (automatic) | Sit behind a car in its lane and the meter fills. Bumping fills it faster |
 | **Slingshot** | With a full meter, a lane change gives a big burst for about 1.7 seconds |
-| **Launch** | Hold Push as the green flag drops for a jump |
+| **Launch** | Hold Gas as the green flag drops for a jump |
 
 **Spotter.** Every lane button shows *Clear* / *Car low* / *Car high*. Red arrows on screen show cars alongside, and a track map shows the whole field.
 

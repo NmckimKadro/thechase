@@ -115,6 +115,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Smooth "tuck in behind" when you change lanes, with no position pop
 - [x] Contact and damage: side contact, bump vs. dump, spins; damage hurts aero and builds up with every hit over the race (cosmetic on Rookie, lighter on Pro, heavier on Legend where it can end your race), fully repaired after each race
 - [x] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating, and sane behavior around lapped cars
+- [x] Playtest changes (Nolan, Dec 4): Brake button, chase camera that keeps your car centered, Gas instead of Push (let go to coast), corner speed limits per lane with a shorter bottom, going loose and sliding up when you come in hot
 - [ ] Legend difficulty for the AI (blocks, holds grudges)
 - [ ] Rebalance: bring Pro into its target range (it's at about 35% now), set Legend, and redefine the targets for full races and bigger fields in TUNING.md
 - [ ] Launch and restart polish (restart zone, choosing inside or outside)

@@ -31,9 +31,14 @@ export const GRID_FRONT_GAP = 130;
 export const GRID_ROW_GAP = 18;
 
 export const PLAYER = {
+  /** Gas held (`race.push`; the button was called Push before Phase 1): × BASE. */
   push: 1.06,
-  /** Target speed while braking, × BASE. About 15% slower than the pack, so you drop back a car length in under a second. */
-  brake: 0.82,
+  /** Brake held: slows toward 0.6 × BASE at 30 units/s². */
+  brake: 0.6,
+  brakeDecel: 30,
+  /** Gas off: the car coasts toward 0.7 × BASE, losing 8 units/s each second. */
+  coast: 0.7,
+  coastDecel: 8,
   draft: 1.04,
   slingshot: 1.16,
   slingshotSeconds: 1.7,
@@ -51,7 +56,7 @@ export const PLAYER = {
   meterDecay: 12,
   gripBase: 0.92,
   gripFromTires: 0.08,
-  tireWearPush: 1.7,
+  tireWearPush: 1.2,
   tireWearCruise: 0.3,
   contactSpeed: 0.72,
   contactOtherSpeed: 0.92,
@@ -60,7 +65,7 @@ export const PLAYER = {
 } as const;
 
 export const AI = {
-  rookiePaceMin: 0.94,
+  rookiePaceMin: 0.962,
   rookiePaceSpread: 0.04,
   proPaceMin: 0.968,
   proPaceSpread: 0.035,
@@ -99,6 +104,36 @@ export const BRAKE = 45;
 export const SPIN_SPEED = 0.5;
 /** Lanes per second when changing lanes. */
 export const LANE_CHANGE_RATE = 3.5;
+
+/**
+ * The racing line. In the corners the bottom lane is shorter: progress along
+ * the track is scaled by 1 - shortcut × (lateral offset / radius). Higher
+ * lanes carry more speed: the most a car can carry through a corner is
+ * BASE × (cornerLimit + spread × lane / top lane). AI cars lift to that. The
+ * player has to manage it with Gas and Brake: get into the corner at or under
+ * the limit and Gas holds you right at it. Get in hot and the car goes loose,
+ * scrubs below the limit and, after `slideSeconds`, slides up a lane. So the
+ * skill is the brake point.
+ */
+export const LINE = {
+  shortcut: 0.25,
+  /** Corner limit × BASE on the bottom lane; the top lane gets `spread` more. */
+  cornerLimit: 1.0,
+  spread: 0.02,
+  /** Entering (or dropping a lane in) a corner more than this many units/s over the limit makes the car loose. */
+  margin: 1.5,
+  /** Loose, the car scrubs at `scrub` units/s² down to looseFloor × the limit. */
+  scrub: 22,
+  looseFloor: 0.95,
+  /** Seconds loose before the car slides up a lane. */
+  slideSeconds: 0.3,
+  /** Extra tire wear in the corners on the bottom lane, fading to none at the top (0.8 = ×1.8). */
+  lowWear: 0.8,
+  /** Extra tire wear while over the limit. */
+  slideWear: 1,
+  /** AI corner speed per star of rating away from 3 stars. */
+  cornerPerStar: 0.006,
+} as const;
 
 /**
  * Contact and damage. Damage (0-100) only hurts the player's aero: top speed

@@ -6,7 +6,7 @@
  * state; things the UI should announce come out as events, never as text.
  */
 import { createRng, nextFloat, type Rng } from './rng';
-import { PROTOTYPE_OVAL, type Track } from './track';
+import { inCorner, laneOffset, PROTOTYPE_OVAL, type Track } from './track';
 import {
   ACCEL,
   AI,
@@ -27,6 +27,7 @@ import {
   SIM_DT,
   DAMAGE,
   SPIN_SPEED,
+  LINE,
   TUCK_IN_INSTANT,
   TUCK_IN_RATE,
 } from './tuning';
@@ -122,6 +123,10 @@ export type RaceEvent =
   | { type: 'damage'; level: number }
   | { type: 'slingshot' }
   | { type: 'moved-over'; carId: number }
+  /** Too much speed for the corner: the car is scrubbing. */
+  | { type: 'loose' }
+  /** Still too fast: the car slid up a lane. */
+  | { type: 'slid-up' }
   /** An AI car moved into your lane to keep you behind. */
   | { type: 'block'; carId: number }
   | { type: 'lap'; lap: number; lapsToGo: number }
@@ -146,6 +151,12 @@ export interface RaceState {
   push: boolean;
   /** Brake held: the car slows so you can drop back out of a box. Beats Push. */
   brake: boolean;
+  /**
+   * Seconds the player's car has been loose (into a corner too fast for its
+   * lane), 0 when it isn't. While loose it scrubs speed, and after
+   * LINE.slideSeconds it slides up a lane.
+   */
+  loose: number;
   /** Clock time Push was last pressed. */
   pressedAt: number;
   launched: boolean;
@@ -247,6 +258,7 @@ export function createRace(config: RaceConfig): RaceState {
     player: { tire: 100, meter: 0, sling: 0, boost: 0, bumping: false, damage: 0, out: false },
     push: false,
     brake: false,
+    loose: 0,
     pressedAt: -9,
     launched: false,
     lastCountdown: 0,
@@ -415,6 +427,16 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
 }
 
 /** Press or release Push. */
+/**
+ * The most speed a car can carry through a corner on its current line. Higher
+ * lines carry more; better AI drivers carry a little more.
+ */
+export function cornerLimit(race: RaceState, c: Car): number {
+  const skill = c.isPlayer ? 0 : LINE.cornerPerStar * (c.rating - 3);
+  const up = c.lane / Math.max(1, race.track.lanes - 1);
+  return BASE_SPEED * (LINE.cornerLimit + LINE.spread * up + skill);
+}
+
 /** Hold or release the brake. While held it overrides Push. */
 export function setBrake(race: RaceState, down: boolean): void {
   race.brake = down;
@@ -486,14 +508,20 @@ function stepRace(race: RaceState, dt: number): void {
     c.drafting = !!ahead && gap < DRAFT_RANGE;
     let target: number;
     let accel = ACCEL;
+    let decel = BRAKE;
     if (c.isPlayer) {
+      // Gas (race.push) held: full speed. Let go and the car coasts down.
       const grip = rookie ? 1 : PLAYER.gripBase + (PLAYER.gripFromTires * player.tire) / 100;
-      target = BASE_SPEED * grip * (race.push ? PLAYER.push : 1);
+      target = BASE_SPEED * (race.push ? grip * PLAYER.push : PLAYER.coast);
+      if (!race.push) decel = PLAYER.coastDecel;
       if (c.drafting) target *= PLAYER.draft;
       if (player.sling > 0) target *= PLAYER.slingshot;
       if (player.bumping) target *= PLAYER.bump;
-      // Braking drops you back (to slot into a gap); it beats every boost.
-      if (race.brake && race.phase === 'race') target = BASE_SPEED * PLAYER.brake;
+      // Braking beats Gas and every boost.
+      if (race.brake) {
+        target = BASE_SPEED * PLAYER.brake;
+        decel = PLAYER.brakeDecel;
+      }
       if (player.boost > 0) {
         target *= PLAYER.launchBoost;
         accel = PLAYER.launchAccel;
@@ -507,11 +535,34 @@ function stepRace(race: RaceState, dt: number): void {
     }
     if (c.isPlayer) target *= 1 - (player.damage / 100) * damageFor(race.config.difficulty).aero;
     if (c.spin > 0) target *= SPIN_SPEED;
-    c.v += clamp(target - c.v, -BRAKE * dt, accel * dt);
-    c.s += c.v * dt;
+    // The racing line: the top of a corner carries more speed, the bottom is
+    // shorter. AI drivers lift to their lane's limit. You have to do it
+    // yourself with Gas and Brake: carry too much speed and the car scrubs,
+    // then slides up a lane.
+    const corner = inCorner(race.track, c.s);
+    if (corner) {
+      const limit = cornerLimit(race, c);
+      if (!c.isPlayer && target > limit) target = limit;
+      if (c.isPlayer) {
+        if (race.loose === 0 && c.v > limit + LINE.margin && race.phase === 'race') {
+          race.loose = dt;
+          race.events.push({ type: 'loose' });
+        }
+        if (race.loose > 0 && c.v <= limit * (LINE.looseFloor + 0.01)) race.loose = 0;
+        // Loose, the car scrubs below the limit; settled, Gas holds it at the limit.
+        target = Math.min(target, race.loose > 0 ? limit * LINE.looseFloor : limit);
+        if (race.loose > 0) decel = race.brake ? PLAYER.brakeDecel : LINE.scrub;
+      }
+    } else if (c.isPlayer) race.loose = 0;
+    c.v += clamp(target - c.v, -decel * dt, accel * dt);
+    const shortcut = corner
+      ? 1 - (LINE.shortcut * laneOffset(race.track, c.lane)) / race.track.radius
+      : 1;
+    c.s += c.v * shortcut * dt;
     const ld = c.laneTarget - c.lane;
     c.lane += Math.sign(ld) * Math.min(Math.abs(ld), LANE_CHANGE_RATE * dt);
   }
+  slideUp(race, P, dt);
 
   // No overlapping in a lane: the trailing car stops on the bumper of the one
   // ahead. A small overlap (normal bumper riding) is fixed at once; a big one,
@@ -626,10 +677,14 @@ function stepRace(race: RaceState, dt: number): void {
     100,
   );
   if (!rookie) {
-    player.tire = Math.max(
-      0,
-      player.tire - (race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise) * dt,
-    );
+    // The low line through a corner is quick but works the tires hardest.
+    const corner = inCorner(race.track, P.s);
+    const sliding = race.loose > 0 ? LINE.slideWear : 0;
+    const lineWear = corner
+      ? 1 + sliding + LINE.lowWear * (1 - P.lane / Math.max(1, race.track.lanes - 1))
+      : 1;
+    const wear = race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise;
+    player.tire = Math.max(0, player.tire - wear * lineWear * dt);
   }
   if (player.sling > 0) player.sling -= dt;
   if (player.boost > 0) player.boost -= dt;
@@ -688,6 +743,34 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
     kind: hitter.isPlayer ? 'dump' : 'dumped',
   });
   addDamage(race, DAMAGE.dumpBase + closing * DAMAGE.dumpPerSpeed);
+}
+
+/**
+ * Loose in a corner for too long: the player's car slides up a lane, into
+ * anyone who is there.
+ */
+function slideUp(race: RaceState, P: Car, dt: number): void {
+  if (race.loose === 0) return;
+  const before = race.loose;
+  race.loose += dt;
+  if (before >= LINE.slideSeconds || race.loose < LINE.slideSeconds) return;
+  const lane = P.laneTarget + 1;
+  if (!validLane(race, lane)) return; // against the wall: it just scrubs
+  const other = sideCar(race, lane);
+  P.laneTarget = lane;
+  race.events.push({ type: 'slid-up' });
+  if (other && race.config.difficulty !== 'rookie') {
+    P.v *= PLAYER.contactSpeed;
+    other.v *= PLAYER.contactOtherSpeed;
+    race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
+    P.spin = PLAYER.contactSpinSeconds;
+    race.stats.contacts++;
+    race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
+    addDamage(race, DAMAGE.side);
+  } else if (other) {
+    // Rookie: the other car gives way.
+    other.laneTarget = Math.min(race.track.lanes - 1, lane + 1);
+  }
 }
 
 /** A car right on this car's bumper that is a lap or more ahead of it. */

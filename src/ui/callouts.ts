@@ -39,6 +39,10 @@ export function calloutFor(
           };
     case 'slingshot':
       return { text: 'Slingshot!', seconds: 1 };
+    case 'loose':
+      return { text: 'Too hot! Brake before the turn', seconds: 1.1 };
+    case 'slid-up':
+      return { text: 'Slid up a lane', seconds: 0.9 };
     case 'block': {
       const car = race.cars[e.carId];
       return car ? { text: `#${car.num} blocks you`, seconds: 0.9 } : null;
