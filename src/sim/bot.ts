@@ -48,7 +48,11 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
   let blocks = 0;
   while (race.phase !== 'finished' && t < maxSeconds) {
     if (race.phase === 'countdown' && race.clock >= LAUNCH_AT) setPush(race, true);
-    if (race.phase === 'race') {
+    if (race.caution) {
+      // Under yellow the car drives itself: lift, then go at the green.
+      setBrake(race, false);
+      setPush(race, false);
+    } else if (race.phase === 'race') {
       // Brake for the corner: hit the limit for this lane right at the entry.
       const toCorner = distanceToCorner(race.track, P.s);
       const limit = cornerLimit(race, P);

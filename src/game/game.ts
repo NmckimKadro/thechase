@@ -277,8 +277,8 @@ export function startGame(): void {
     const lap = currentLap(race);
     const pos = position(race, P);
     const live = race.phase === 'race';
-    const ls = live ? spotter(race, -1) : 'clear';
-    const hs = live ? spotter(race, 1) : 'clear';
+    const ls = live && !race.caution ? spotter(race, -1) : 'clear';
+    const hs = live && !race.caution ? spotter(race, 1) : 'clear';
     // The spotter calls a car alongside, and "Clear" once it's gone.
     const callLow = spotterCall(-1, spotWas[0], ls);
     const callHigh = spotterCall(1, spotWas[1], hs);
@@ -302,6 +302,8 @@ export function startGame(): void {
       difficulty,
       race.phase,
       P.lane,
+      P.laneTarget,
+      race.caution?.oneToGo ?? 'green',
     ].join('|');
     if (key === hudKey) return;
     hudKey = key;
@@ -326,8 +328,17 @@ export function startGame(): void {
     hud.tireFill.style.width = `${tire}%`;
     hud.tireFill.style.backgroundColor =
       tire > 55 ? good() : tire > 25 ? color.caution : color.danger;
-    hud.draftPill.classList.toggle('on', drafting);
-    hud.draftPill.textContent = drafting ? 'In the draft' : 'Draft';
+    // Under yellow the pill carries the flag instead of the draft.
+    const yellow = race.caution;
+    hud.draftPill.classList.toggle('on', drafting && !yellow);
+    hud.draftPill.classList.toggle('yellow', !!yellow);
+    hud.draftPill.textContent = yellow
+      ? yellow.oneToGo
+        ? 'One to go'
+        : 'Caution'
+      : drafting
+        ? 'In the draft'
+        : 'Draft';
     for (const [b, s, st, word] of [
       [low, hud.spotLow, ls, 'low'],
       [high, hud.spotHigh, hs, 'high'],
@@ -335,8 +346,9 @@ export function startGame(): void {
       b.classList.toggle('car', st === 'car');
       b.classList.toggle('wall', st === 'wall');
       // Before green the lane buttons pick the inside or outside line.
-      const choosing = race.phase === 'countdown';
-      b.classList.toggle('pick', choosing && (word === 'low') === (P.lane === 0));
+      // So do they under yellow, for the restart.
+      const choosing = race.phase === 'countdown' || !!race.caution;
+      b.classList.toggle('pick', choosing && (word === 'low') === (P.laneTarget === 0));
       s.textContent = choosing
         ? word === 'low'
           ? 'Inside'

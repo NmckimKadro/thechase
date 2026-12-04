@@ -13,7 +13,17 @@ export function calloutFor(
         ? { text: 'Too late. Lined up', seconds: 0.9 }
         : { text: e.lane === 0 ? 'Inside line' : 'Outside line', seconds: 0.9 };
     case 'green':
+      if (e.restart) return race.push ? null : { text: 'Green! Go!', seconds: 1 };
       return race.push ? null : { text: 'Green!', seconds: 1 };
+    case 'caution': {
+      const car = race.cars[e.carId];
+      return {
+        text: car && !car.isPlayer ? `Caution. #${car.num} is around` : 'Caution',
+        seconds: 1.6,
+      };
+    }
+    case 'one-to-go':
+      return { text: 'One to go. Pick inside or outside', seconds: 1.8 };
     case 'launch':
       return e.result === 'perfect'
         ? { text: 'Perfect restart!', seconds: 1.2 }
@@ -30,10 +40,10 @@ export function calloutFor(
         : e.kind === 'dump'
           ? { text: 'Too hard! That was a dump, not a bump', seconds: 1.4 }
           : { text: 'You got hit from behind', seconds: 1.2 };
-    case 'spin': {
-      const car = race.cars[e.carId];
-      return car && !car.isPlayer ? { text: `#${car.num} spins!`, seconds: 1 } : null;
-    }
+    case 'spin':
+      // A spin brings out the yellow on Pro and up; the caution call covers it.
+      if (race.caution) return null;
+      return spinText(e.carId, race);
     case 'damage':
       return e.level >= 100
         ? null
@@ -65,6 +75,11 @@ export function calloutFor(
     case 'finished':
       return null;
   }
+}
+
+function spinText(carId: number, race: RaceState): { text: string; seconds: number } | null {
+  const car = race.cars[carId];
+  return car && !car.isPlayer ? { text: `#${car.num} spins!`, seconds: 1 } : null;
 }
 
 export function finishLine(position: number): string {
