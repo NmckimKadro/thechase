@@ -76,10 +76,12 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 |---|---|---|---|---|
 | 0 (later) | Karts / Sprint cars | Kart, winged sprint | 6 races | Tutorial, dirt flavor |
 | 1 (update) | **Saturday Night Late Models** | Late model, 16–20 cars | 8 races | Short tracks, beating and banging |
-| 2 | **Regional Stock Car Tour** (ARCA tier) | Stock car, 24–30 cars | 10 races | First trip to big tracks |
-| 3 | **Truck Series** | Pickup, 32–36 cars | 10 races | Big draft, tight packs |
-| 4 | **National Series** | Stock car, 36–38 cars | 12 races | Top teams scout you here |
-| 5 | **Premier Series** | Premier stock car, 40 cars | 12 races + playoffs | The big show |
+| 2 | **Regional Stock Car Tour** (ARCA tier) | Stock car, 24–30 cars | 11 races | First trip to big tracks |
+| 3 | **Truck Series** | Pickup, 32–36 cars | 14 races | Big draft, tight packs |
+| 4 | **National Series** | Stock car, 36–38 cars | 17 races | Top teams scout you here |
+| 5 | **Premier Series** | Premier stock car, 40 cars | 20 races, including playoffs | The big show |
+
+**Season length** grows as you climb, from 11 races in the regional tour to 20 in the Premier Series.
 
 **At launch:** tiers 2 to 5. The career starts in the regional tour; Saturday nights comes in an update.
 

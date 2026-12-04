@@ -32,6 +32,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
 | Lanes | 3 or 4, set per track. |
 | Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |
+| Season length | Grows with the ladder: 11 races (regional tour), 14 (trucks), 17 (national), 20 (premier, including playoffs). |
 | Store release | Decide later, at Phase 6. The phone build is needed either way. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
@@ -140,7 +141,7 @@ tests/      Vitest unit tests + headless balance tests.
 ## Phase 3: Career v1 (one series)
 *Goal: a complete season in the regional tour.*
 
-- [ ] Data: the regional tour, 8 tracks (reusing the 3 track types with different scenery and lengths), about 30 drivers, teams and sponsors
+- [ ] Data: the regional tour's 11-race season on 8 tracks (reusing the 3 track types with different scenery and lengths), about 30 drivers, teams and sponsors
 - [ ] Season calendar, points table, championship
 - [ ] Money and the 4 team facilities (levels 1 to 10)
 - [ ] Driver star ratings (half a star to 5 stars, half-star steps) that move with wins and finishing positions, drop after a bad season and with age, and include per-track-type ratings that feed the starting grid
@@ -152,7 +153,7 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Career hub screen: next race, standings, garage, sponsor
 - [ ] Playtest: a full season
 
-**Exit check:** a new tester finishes a season of Short races on Rookie in 45 to 75 minutes, and at least half of testers start season 2.
+**Exit check:** a new tester finishes an 11-race season of Short races on Rookie in 60 to 90 minutes, and at least half of testers start season 2.
 
 ## Phase 4: The ladder
 *Goal: from the regional tour to the Premier Series.*
