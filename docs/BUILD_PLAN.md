@@ -32,6 +32,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
 | Lanes | 3 or 4, set per track. |
 | Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |
+| Store release | Decide later, at Phase 6. The phone build is needed either way. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
 ---
@@ -177,16 +178,20 @@ tests/      Vitest unit tests + headless balance tests.
 **Exit check:** a screenshot from any screen could go in the App Store listing, and the performance pass holds.
 
 ## Phase 6: Ship it
-*Goal: in the stores.*
+*Goal: the finished game installed on your own phones. Store release is optional and decided at this point.*
 
 - [ ] Capacitor iOS and Android projects: icons, splash screen, safe areas, landscape lock
 - [ ] Haptics plugin, keeping the screen awake during races, pausing when backgrounded
+- [ ] Install builds on your own phones (TestFlight for iPhone, a direct install for Android)
+- [ ] Decide: keep it personal, or release it free in the stores
+
+**Only if releasing to the stores:**
 - [ ] Privacy-light analytics: races started and finished, difficulty, where players quit (checked against the rules for an Everyone-rated game)
 - [ ] Trademark check on the name and series names
 - [ ] TestFlight and Play internal testing with real players
 - [ ] Store listing: "The Chase: Stock Car Racing" (or similar), screenshots, short video, age rating (target: Everyone)
 
-**Exit check:** approved and live in both stores.
+**Exit check:** the game runs from the home screen on your phones and holds 60 fps through a Long race. If releasing, it's approved and live in both stores.
 
 ## Phase 7: After launch
 - Saturday-night short tracks: a smaller-field series (16–20 cars) at the bottom of the ladder
