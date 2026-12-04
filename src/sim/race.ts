@@ -395,8 +395,8 @@ export function currentLap(race: RaceState): number {
 }
 
 /** Speed in mph for the HUD. */
-export function toMph(v: number): number {
-  return (v / BASE_SPEED) * MPH_AT_BASE;
+export function toMph(v: number, track?: Track): number {
+  return (v / BASE_SPEED) * (track?.mph ?? MPH_AT_BASE);
 }
 
 // ---------------------------------------------------------------------------
@@ -463,7 +463,11 @@ export function chooseLine(race: RaceState, lane: 0 | 1): void {
 export function cornerLimit(race: RaceState, c: Car): number {
   const skill = c.isPlayer ? 0 : LINE.cornerPerStar * (c.rating - 3);
   const up = c.lane / Math.max(1, race.track.lanes - 1);
-  return BASE_SPEED * (LINE.cornerLimit + LINE.spread * up + skill);
+  const limit = BASE_SPEED * (LINE.cornerLimit * race.track.corner + LINE.spread * up + skill);
+  if (c.isPlayer) return limit;
+  // Rookie AI drivers don't carry quite as much speed through the corners.
+  const rookie = race.config.difficulty === 'rookie' ? AI.rookieCorner : 1;
+  return limit * race.track.aiCorner * rookie;
 }
 
 /** Hold or release the brake. While held it overrides Push. */
@@ -541,7 +545,8 @@ function stepRace(race: RaceState, dt: number): void {
     if (c.isPlayer) {
       // Gas (race.push) held: full speed. Let go and the car coasts down.
       const grip = gripFor(race);
-      target = BASE_SPEED * (race.push ? grip * PLAYER.push : PLAYER.coast);
+      target =
+        BASE_SPEED * (race.push ? Math.min(grip * PLAYER.push, race.track.topSpeed) : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
       if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft;
       if (player.bumping) target *= PLAYER.bump;
@@ -557,7 +562,7 @@ function stepRace(race: RaceState, dt: number): void {
     } else {
       target =
         BASE_SPEED *
-        c.pace *
+        Math.min(c.pace, race.track.topSpeed) *
         (c.drafting ? 1 + (AI.draft - 1) * race.track.draft : 1) *
         (c.bumped > 0 ? AI.bumpedBoost : 1);
       // Rookie drivers can't hold a steady pace.
@@ -721,8 +726,9 @@ function stepRace(race: RaceState, dt: number): void {
       (race.config.difficulty === 'legend' ? PLAYER.legendWear : 1);
     // No pit stops: tires have to last the whole race, so wear is spread
     // over the race's length (the rates are set for a 5-lap run).
-    const length = Math.min(1, PLAYER.tireWearLaps / race.config.laps);
-    player.tire = Math.max(0, player.tire - wear * lineWear * length * dt);
+    const distance = race.config.laps * race.track.length;
+    const length = Math.min(1, PLAYER.tireWearDistance / distance);
+    player.tire = Math.max(0, player.tire - wear * lineWear * length * race.track.tireWear * dt);
   }
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;

@@ -18,7 +18,7 @@ import {
 } from '../sim';
 import { driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
-import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
+import { aiColor, PLAYER_COLOR, SCENE, shade, SKY } from './palette';
 import { drawCar, type Livery } from './cars';
 
 const SEGMENTS = 200;
@@ -262,10 +262,11 @@ export function createRenderer(
     ctx.translate(-W / 2, -H * 0.8);
 
     // Sky and stands.
+    const sky = SKY[track.scenery];
     const g = ctx.createLinearGradient(0, -H * 0.3, 0, HY);
-    g.addColorStop(0, SCENE.skyTop);
-    g.addColorStop(0.6, SCENE.skyMid);
-    g.addColorStop(1, SCENE.skyHorizon);
+    g.addColorStop(0, sky.top);
+    g.addColorStop(0.6, sky.mid);
+    g.addColorStop(1, sky.horizon);
     ctx.fillStyle = g;
     ctx.fillRect(-W, -H, W * 3, HY + H);
     const sx = ((skyX % 200) + 200) % 200;
@@ -457,8 +458,8 @@ export function createRenderer(
       }
     }
     const hz = ctx.createLinearGradient(0, HY, 0, HY + H * 0.1);
-    hz.addColorStop(0, `rgba(${SCENE.haze},.38)`);
-    hz.addColorStop(1, `rgba(${SCENE.haze},0)`);
+    hz.addColorStop(0, `rgba(${sky.haze},.38)`);
+    hz.addColorStop(1, `rgba(${sky.haze},0)`);
     ctx.fillStyle = hz;
     ctx.fillRect(-W, HY, W * 3, H * 0.1);
     ctx.restore();
@@ -502,7 +503,8 @@ export function createRenderer(
     // Minimap, top right.
     const mapW = track.straight + 2 * track.radius + 40;
     const mapH = 2 * track.radius + 40;
-    const ms = Math.min(0.22, W / 2200);
+    // Every track's map fits the same box (sized for the prototype oval).
+    const ms = Math.min(0.22, W / 2200) * Math.min(430 / mapW, 230 / mapH);
     if (!mapPath) {
       mapPath = new Path2D();
       for (let s = 0; s <= track.length; s += 2) {

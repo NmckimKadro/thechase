@@ -57,8 +57,8 @@ export const PLAYER = {
   gripFromTires: 0.08,
   tireWearPush: 1.1,
   tireWearCruise: 0.3,
-  /** The wear rates are for a race this many laps long; longer races wear slower so a set lasts the race. */
-  tireWearLaps: 5,
+  /** The wear rates are for a race this long (about 5 laps of the prototype oval); longer races wear slower so a set lasts the race. */
+  tireWearDistance: 5000,
   /** Legend: tires wear this much faster, and grip drops up to `falloff` more below `falloffBelow`% life. */
   legendWear: 1.12,
   falloffBelow: 40,
@@ -94,6 +94,8 @@ export const AI = {
   /** Multiplies the time a car takes to move over when you're on its bumper. */
   moveOverScale: { clean: 0.6, aggressive: 1.5, blocker: 1.3, rookie: 0.5 },
   aggressivePace: 0.002,
+  /** Rookie difficulty: AI cars carry this share of the corner limit (the player always gets all of it). */
+  rookieCorner: 0.985,
   /** How far ahead an AI car looks for a slower car to pass (aggressive looks further). */
   passLook: 30,
   aggressivePassLook: 45,

@@ -22,6 +22,7 @@ npm run dev        # Vite dev server; / is the game, /prototype/ the frozen prot
 npm test           # Vitest: sim unit tests and the balance test (200 seeded races per difficulty)
 npm run balance    # balance table with 300 races per difficulty (BALANCE_RACES=n to change)
 npm run balance:full   # full 25-lap races at 20 and 40 cars (FULL_RACES=n, default 100; a few minutes)
+npm run balance:tracks # each track at 20 cars over the same distance (TRACK_RACES=n, default 60; prints a table)
 npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
 npm run format     # Prettier (format:check in CI)
@@ -40,7 +41,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - Difficulty is `rookie`, `pro` or `legend`. Legend: AI blocks more, holds grudges (`car.grudge`) after you hit it, tires fall off (`gripFor`), heavy damage ends your race.
 - Corners: each lane has a corner speed limit (`cornerLimit`, `LINE` in tuning.ts); the bottom is shorter. AI lifts to it; the player has to brake or lift, or goes loose (`race.loose`) and slides up a lane. `inCorner` and `distanceToCorner` are in `track.ts`.
 - Contact and damage: `race.player.damage` (0–100) builds from side contact and dumps (hitting the car ahead too fast), slows the car on Pro/Legend and can end the race on Legend (`player.out`). Constants are `DAMAGE` in `tuning.ts`.
-- Tracks have a `kind` (short, intermediate, superspeedway) and a `draft` strength that scales the draft bonus: packs only on superspeedways.
+- Tracks have a `kind` (short, intermediate, superspeedway) and a `draft` strength that scales the draft bonus: packs only on superspeedways. They also carry `corner` (corner limit scale), `aiCorner`, `topSpeed` (a cap for every car, used on superspeedways), `tireWear`, `mph`, `miles`, `banking` and `scenery`. The three tracks are in `src/data/tracks.ts`; Lone Pine is the prototype oval, where the balance targets were set.
 
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.

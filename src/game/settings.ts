@@ -11,6 +11,8 @@ export type FieldSize = (typeof FIELD_SIZES)[number];
 export interface Settings {
   difficulty: Difficulty;
   fieldSize: FieldSize;
+  /** The track picked on the menu (an id from src/data/tracks.ts). */
+  trackId: string;
   /** Gas and Brake under the left thumb, lanes under the right. */
   leftHanded: boolean;
   /** No camera roll or shake, no pulsing or sliding UI. */
@@ -35,6 +37,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
   return {
     difficulty: 'rookie',
     fieldSize: 10,
+    trackId: 'lone-pine',
     leftHanded: false,
     reducedMotion: prefersReducedMotion,
     colorBlind: false,
@@ -59,6 +62,7 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
   }
   const field = FIELD_SIZES.find((f) => f === r.fieldSize);
   if (field) out.fieldSize = field;
+  if (typeof r.trackId === 'string' && /^[a-z0-9-]{1,40}$/.test(r.trackId)) out.trackId = r.trackId;
   for (const key of ['leftHanded', 'reducedMotion', 'colorBlind', 'sound', 'haptics'] as const) {
     const v = r[key];
     if (typeof v === 'boolean') out[key] = v;

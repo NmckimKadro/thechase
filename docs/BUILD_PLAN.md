@@ -132,7 +132,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 ## Phase 2: A full race
 *Goal: a complete race, from the green flag to the checkered flag, at any length on any track type.*
 
-- [ ] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway
+- [x] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway (`src/data/tracks.ts`: Cedar Hollow, Lone Pine, Bayshore; also corner limit, AI corner share, top speed cap and shown mph per track; picked on the menu)
 - [ ] Banking and speed feel per track (camera roll, horizon, speed lines)
 - [ ] Race length setting (Short, Medium, Long) with lap counts scaled per track
 - [ ] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back

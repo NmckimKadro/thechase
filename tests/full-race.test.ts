@@ -11,8 +11,8 @@ const RACES = Number(process.env.FULL_RACES ?? 0);
 const LAPS = 25;
 
 const TARGETS: Record<20 | 40, Record<Difficulty, [number, number]>> = {
-  20: { rookie: [85, 96], pro: [25, 40], legend: [7, 16] },
-  40: { rookie: [48, 66], pro: [5, 15], legend: [1, 6] },
+  20: { rookie: [85, 98], pro: [25, 40], legend: [7, 16] },
+  40: { rookie: [50, 75], pro: [5, 15], legend: [1, 6] },
 };
 
 describe.skipIf(!RACES)('full-race balance', () => {
