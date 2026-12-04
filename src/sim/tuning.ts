@@ -40,23 +40,18 @@ export const PLAYER = {
   coast: 0.7,
   coastDecel: 8,
   draft: 1.04,
-  slingshot: 1.16,
-  slingshotSeconds: 1.7,
   bump: 1.03,
   launchBoost: 1.08,
   launchAccel: 60,
   perfectLaunchSeconds: 1.3,
   goodJumpSeconds: 0.9,
-  /** Pressing Push within this many seconds before green (and holding it) is a perfect launch. */
+  /** Pressing Gas within this many seconds before green (and holding it) is a perfect launch. */
   perfectLaunchWindow: 0.4,
-  /** Pressing Push this soon after green still gives a good jump. */
+  /** Pressing Gas this soon after green still gives a good jump. */
   goodJumpWindow: 0.3,
-  meterFillDraft: 55,
-  meterFillBump: 80,
-  meterDecay: 12,
   gripBase: 0.92,
   gripFromTires: 0.08,
-  tireWearPush: 1.2,
+  tireWearPush: 1.1,
   tireWearCruise: 0.3,
   contactSpeed: 0.72,
   contactOtherSpeed: 0.92,
@@ -65,7 +60,7 @@ export const PLAYER = {
 } as const;
 
 export const AI = {
-  rookiePaceMin: 0.962,
+  rookiePaceMin: 0.955,
   rookiePaceSpread: 0.04,
   proPaceMin: 0.968,
   proPaceSpread: 0.035,
@@ -75,7 +70,7 @@ export const AI = {
   moveOverAfterRookie: 0.6,
   moveOverAfterPro: 1.6,
   /** Pace per star of driver rating away from 3 stars (so 5 stars is +0.004). */
-  pacePerStar: 0.002,
+  pacePerStar: 0.006,
   /** How the field's styles are mixed when a race isn't given a roster. */
   styleMix: { clean: 0.35, aggressive: 0.25, blocker: 0.2, rookie: 0.2 },
   /** Multiplies the time a car takes to move over when you're on its bumper. */
@@ -93,7 +88,6 @@ export const AI = {
   blockMinGap: 18,
   blockMaxGap: 40,
   blockClosing: 2,
-  blockMeter: 70,
   /** Chance per second of blocking while the conditions hold. */
   blockRate: 0.2,
   blockCooldown: 4,

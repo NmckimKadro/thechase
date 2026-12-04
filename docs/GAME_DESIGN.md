@@ -28,7 +28,7 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 | **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
 | **Green-flag runs** | Work through traffic and manage your tires | Prototype mechanics, longer runs |
 | **Cautions and restarts** | Incidents bring out the yellow; the field bunches up and you pick inside or outside for the restart | Pro and up |
-| **Final laps** | Draft, bump, slingshot to the win | The prototype's whole scenario |
+| **Final laps** | Draft, bump and nail your corners to the win | The prototype's whole scenario |
 
 **Starting grid.** There's no qualifying session. Each driver gets a grid score from:
 
@@ -54,8 +54,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | **Gas** (hold, right thumb, or Space) | Full speed. Let go and the car coasts down. Wears tires on Pro and up |
 | **Brake** (hold, right thumb, or Shift / S) | Slows the car hard. Use it before a corner, or to drop back out of a box |
 | **Corners** | Each lane has a corner speed limit: the bottom is shortest but slowest to carry speed and hardest on tires, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there |
-| **Draft** (automatic) | Sit behind a car in its lane and the meter fills. Bumping fills it faster |
-| **Slingshot** | With a full meter, a lane change gives a big burst for about 1.7 seconds |
+| **Draft** (automatic) | Sit behind a car in its lane for a little extra speed. It's strong on superspeedways (pack racing) and weak on short tracks, where the field strings out. No slingshot |
 | **Launch** | Hold Gas as the green flag drops for a jump |
 
 **Spotter.** Every lane button shows *Clear* / *Car low* / *Car high*. Red arrows on screen show cars alongside, and a track map shows the whole field.
@@ -105,7 +104,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Short track | Grid spot and a small grip bonus at short tracks | Finishes at short tracks |
   | Intermediate | Same, at intermediates | Finishes at intermediates |
   | Superspeedway | Same, at superspeedways | Finishes at superspeedways |
-  | Drafting | Draft meter fills faster | Laps spent drafting and slingshot passes |
+  | Drafting | More speed from the draft | Laps spent drafting and passes made from the draft |
   | Tire saving | Tires wear slower | Finishing runs with tire life left |
   | Racecraft | Less speed lost in contact, quicker tuck-in after a pass | Clean passes |
   | Restarts | Wider window for a perfect launch | Positions gained on restarts |
@@ -135,7 +134,7 @@ Each track is defined by data: length, corner radius, banking, lane count, tire 
 |---|---|---|
 | Short track, ~0.5 mi | Riverbend Speedway | Bumping, tires, few drafts |
 | Intermediate, ~1.5 mi | Prairie Motor Speedway | Balanced, lane choice matters |
-| Superspeedway, ~2.5 mi | Gulf Coast Superspeedway | Huge pack, slingshot-heavy |
+| Superspeedway, ~2.5 mi | Gulf Coast Superspeedway | Huge pack, draft-heavy |
 | Road course (later) | — | Needs braking zones and a new control layer |
 
 ## Art and audio direction
@@ -145,7 +144,7 @@ Each track is defined by data: length, corner radius, banking, lane count, tire 
 - Dusk or night lighting with light towers.
 - Paint schemes: you pick a car number and colors. Sponsor logos are simple invented marks.
 - Audio: engine pitch tied to speed, a spotter voice ("clear high!", "car low!", "white flag"), and a crowd swell on a pass for the lead.
-- Haptics: a light tick on lane changes, a thud on contact, a pulse on the slingshot.
+- Haptics: a light tick on lane changes, a thud on contact, a pulse when you go loose in a corner.
 
 ## Monetization
 

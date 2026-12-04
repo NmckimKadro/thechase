@@ -100,9 +100,7 @@ export interface Car {
 export interface PlayerState {
   /** Tire life, 0 to 100. */
   tire: number;
-  /** Draft meter, 0 to 100; full turns the next lane change into a slingshot. */
-  meter: number;
-  sling: number;
+  /** Seconds left of the launch boost. */
   boost: number;
   /** Pushing on the bumper of the car ahead this step. */
   bumping: boolean;
@@ -121,7 +119,6 @@ export type RaceEvent =
   | { type: 'contact'; otherId: number; kind: 'side' | 'dump' | 'dumped' }
   | { type: 'spin'; carId: number }
   | { type: 'damage'; level: number }
-  | { type: 'slingshot' }
   | { type: 'moved-over'; carId: number }
   /** Too much speed for the corner: the car is scrubbing. */
   | { type: 'loose' }
@@ -163,7 +160,7 @@ export interface RaceState {
   lastCountdown: number;
   lap: number;
   finishLine: number;
-  stats: { slingshots: number; contacts: number };
+  stats: { contacts: number };
   /** Events since the caller last drained them. */
   events: RaceEvent[];
 }
@@ -255,7 +252,7 @@ export function createRace(config: RaceConfig): RaceState {
     clock: 0,
     cars,
     playerIndex: config.playerSlot,
-    player: { tire: 100, meter: 0, sling: 0, boost: 0, bumping: false, damage: 0, out: false },
+    player: { tire: 100, boost: 0, bumping: false, damage: 0, out: false },
     push: false,
     brake: false,
     loose: 0,
@@ -264,7 +261,7 @@ export function createRace(config: RaceConfig): RaceState {
     lastCountdown: 0,
     lap: 1,
     finishLine: track.startLine + config.laps * track.length,
-    stats: { slingshots: 0, contacts: 0 },
+    stats: { contacts: 0 },
     events: [],
   };
 }
@@ -418,12 +415,6 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     return;
   }
   p.laneTarget = lane;
-  if (race.player.meter >= 100) {
-    race.player.sling = PLAYER.slingshotSeconds;
-    race.player.meter = 0;
-    race.stats.slingshots++;
-    race.events.push({ type: 'slingshot' });
-  }
 }
 
 /** Press or release Push. */
@@ -514,8 +505,7 @@ function stepRace(race: RaceState, dt: number): void {
       const grip = rookie ? 1 : PLAYER.gripBase + (PLAYER.gripFromTires * player.tire) / 100;
       target = BASE_SPEED * (race.push ? grip * PLAYER.push : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
-      if (c.drafting) target *= PLAYER.draft;
-      if (player.sling > 0) target *= PLAYER.slingshot;
+      if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft;
       if (player.bumping) target *= PLAYER.bump;
       // Braking beats Gas and every boost.
       if (race.brake) {
@@ -528,7 +518,10 @@ function stepRace(race: RaceState, dt: number): void {
       }
     } else {
       target =
-        BASE_SPEED * c.pace * (c.drafting ? AI.draft : 1) * (c.bumped > 0 ? AI.bumpedBoost : 1);
+        BASE_SPEED *
+        c.pace *
+        (c.drafting ? 1 + (AI.draft - 1) * race.track.draft : 1) *
+        (c.bumped > 0 ? AI.bumpedBoost : 1);
       // Rookie drivers can't hold a steady pace.
       if (c.style === 'rookie')
         target *= 1 + AI.rookieWobble * Math.sin(race.clock * 0.9 + c.id * 1.7);
@@ -620,7 +613,7 @@ function stepRace(race: RaceState, dt: number): void {
     if (!rookie && c.style === 'blocker' && race.phase === 'race' && !isLapping(race, P, c)) {
       const lane = Math.round(P.laneTarget);
       const adjacent = Math.abs(lane - c.laneTarget) === 1 && Math.abs(P.lane - lane) < 0.1;
-      const threat = P.v > c.v + AI.blockClosing || race.player.meter > AI.blockMeter;
+      const threat = P.v > c.v + AI.blockClosing || P.drafting;
       if (
         adjacent &&
         threat &&
@@ -664,18 +657,7 @@ function stepRace(race: RaceState, dt: number): void {
     }
   }
 
-  // Player meters.
-  player.meter = clamp(
-    player.meter +
-      (player.bumping
-        ? PLAYER.meterFillBump
-        : P.drafting
-          ? PLAYER.meterFillDraft
-          : -PLAYER.meterDecay) *
-        dt,
-    0,
-    100,
-  );
+  // Tires.
   if (!rookie) {
     // The low line through a corner is quick but works the tires hardest.
     const corner = inCorner(race.track, P.s);
@@ -686,7 +668,6 @@ function stepRace(race: RaceState, dt: number): void {
     const wear = race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise;
     player.tire = Math.max(0, player.tire - wear * lineWear * dt);
   }
-  if (player.sling > 0) player.sling -= dt;
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;
 
