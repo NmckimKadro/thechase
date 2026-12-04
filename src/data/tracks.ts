@@ -1,5 +1,5 @@
 /**
- * The tracks. All fictional. One of each kind for now; the career adds more.
+ * The tracks. All fictional. Quick race offers one of each kind; the career visits them all.
  * Geometry is in track units (a car is 13 long); `miles` and `mph` are what the
  * player sees.
  */
@@ -61,7 +61,111 @@ export const BAYSHORE: Track = createOval({
   scenery: 'day',
 });
 
-export const TRACKS: readonly Track[] = [CEDAR_HOLLOW, LONE_PINE, BAYSHORE];
+// The regional tour's other stops (Phase 3). Each reuses its kind's tuning
+// with its own size, banking and scenery.
+
+export const MILLBROOK: Track = createOval({
+  id: 'millbrook',
+  name: 'Millbrook Fairgrounds',
+  kind: 'short',
+  miles: 0.4,
+  lapSeconds: 6,
+  straight: 95,
+  radius: 50,
+  laneWidth: 8,
+  lanes: 3,
+  banking: 12,
+  corner: 0.92,
+  tireWear: 1.3,
+  aiCorner: 0.98,
+  mph: 112,
+  scenery: 'day',
+});
+
+export const GRANITE_FALLS: Track = createOval({
+  id: 'granite-falls',
+  name: 'Granite Falls Speedway',
+  kind: 'short',
+  miles: 0.6,
+  lapSeconds: 7.6,
+  straight: 130,
+  radius: 60,
+  laneWidth: 8,
+  lanes: 3,
+  banking: 20,
+  corner: 0.92,
+  tireWear: 1.3,
+  aiCorner: 0.98,
+  mph: 130,
+  scenery: 'dusk',
+});
+
+export const RED_MESA: Track = createOval({
+  id: 'red-mesa',
+  name: 'Red Mesa Raceway',
+  kind: 'intermediate',
+  miles: 1,
+  lapSeconds: 9.5,
+  straight: 170,
+  radius: 80,
+  laneWidth: 9,
+  lanes: 3,
+  banking: 18,
+  corner: 1,
+  tireWear: 1,
+  mph: 158,
+  scenery: 'day',
+});
+
+export const HARBOR_LIGHTS: Track = createOval({
+  id: 'harbor-lights',
+  name: 'Harbor Lights Speedway',
+  kind: 'intermediate',
+  miles: 2,
+  lapSeconds: 14.7,
+  straight: 260,
+  radius: 120,
+  laneWidth: 9,
+  lanes: 4,
+  banking: 24,
+  corner: 1,
+  tireWear: 1,
+  mph: 182,
+  scenery: 'night',
+});
+
+export const THUNDER_FLATS: Track = createOval({
+  id: 'thunder-flats',
+  name: 'Thunder Flats Superspeedway',
+  kind: 'superspeedway',
+  miles: 2.66,
+  lapSeconds: 22.8,
+  straight: 450,
+  radius: 180,
+  laneWidth: 9,
+  lanes: 4,
+  banking: 33,
+  corner: 1.1,
+  topSpeed: 1.015,
+  tireWear: 0.2,
+  mph: 198,
+  scenery: 'dusk',
+});
+
+/** Every track, quick race ones first. */
+export const TRACKS: readonly Track[] = [
+  CEDAR_HOLLOW,
+  LONE_PINE,
+  BAYSHORE,
+  MILLBROOK,
+  GRANITE_FALLS,
+  RED_MESA,
+  HARBOR_LIGHTS,
+  THUNDER_FLATS,
+];
+
+/** One of each kind for the quick race menu. */
+export const QUICK_RACE_TRACKS: readonly Track[] = [CEDAR_HOLLOW, LONE_PINE, BAYSHORE];
 
 export const DEFAULT_TRACK_ID = 'lone-pine';
 

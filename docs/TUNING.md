@@ -139,6 +139,33 @@ Tire wear by track follows Nolan's direction (Dec 4): superspeedways almost none
 
 How they got there (40–60 seeds each): with the intermediate's corner model, Cedar Hollow was nearly unwinnable (Rookie 5%) because the corners are 60% of a lap and the AI matched the player through them. Bayshore was a lock (Rookie, Pro and Legend all 97–100%) because flat-out corners let the player's ×1.06 Gas run away; a 1.0 cap flipped it to 0–13%, and 1.015 lands in between. Per-track targets come with the race length setting; Legend over Pro on Bayshore and Pro over target on Lone Pine (seeds 9000+; 31% on seeds 5000+) are next to tune.
 
+### The regional tour's tracks (Phase 3)
+
+Five more tracks for the career, each with its kind's tuning (corner, aiCorner, topSpeed, tire wear, draft) and its own size, banking and scenery. Quick race still offers the first three. Lap times are the bot's lap-to-lap time at 20 cars (10 seeds), trimmed by the same 1–4% the first three needed to land Short races on 5 minutes start included.
+
+| Track | Kind | Size, lanes | Lap |
+|---|---|---|---|
+| Millbrook Fairgrounds | short | 0.4 mi, 3 (straight 95, radius 50), 12° | 6.0 s |
+| Granite Falls Speedway | short | 0.6 mi, 3 (130, 60), 20° | 7.6 s |
+| Red Mesa Raceway | intermediate | 1 mi, 3 (170, 80), 18° | 9.5 s |
+| Harbor Lights Speedway | intermediate | 2 mi, 4 (260, 120), 24° | 14.7 s |
+| Thunder Flats Superspeedway | superspeedway | 2.66 mi, 4 (450, 180), 33° | 22.8 s |
+
+`npm run balance:tracks` with all eight (60 seeds, 20 cars from P13, about 25,000 units; the balance bot always pushes, so Pro and Legend on short tracks show what not saving tires costs):
+
+| | Rookie | Pro | Legend |
+|---|---|---|---|
+| Cedar Hollow | 77% | 10% | 0% |
+| Millbrook | 50% | 7% | 0% |
+| Granite Falls | 87% | 5% | 0% |
+| Lone Pine | 85% | 47% | 20% |
+| Red Mesa | 92% | 47% | 13% |
+| Harbor Lights | 100% | 32% | 18% |
+| Bayshore | 70% | 32% | 38% |
+| Thunder Flats | 82% | 37% | 33% |
+
+Millbrook's tight turns make Rookie hard (50%), and Harbor Lights' fourth lane makes it easy (100%). Both go into the career balance pass along with short-track Pro and Legend, which should be measured with a tire-saving bot.
+
 ## Race length
 
 The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's `lapSeconds` (a green-flag lap measured with the bot), at least 3.
