@@ -242,6 +242,12 @@ Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 
 | New driver, starting team | 7.0% / 8% (avg P6.8 of 24) | 0.5% / 0% |
 | 5-star driver, all-10 team | 68.5% / 53% | 63.5% / 55% |
 
+## Crew chiefs
+
+`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star, adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
+
+With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 200 seeds): no chief 25.0% wins (P3.04), 3-star chief 27.0% (P2.85), 5-star chief 30.0% (P2.69).
+
 ## Starting grid
 
 No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.

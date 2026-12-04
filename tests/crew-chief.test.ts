@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import {
+  boostedRatings,
+  chiefGrowth,
+  chiefSetup,
+  chiefTip,
+  crewChiefMarket,
+  salaryFor,
+  SPECIALTIES,
+  type CrewChief,
+} from '../src/career/crew-chief';
+import { newDriver } from '../src/career/driver';
+import { NEUTRAL_CAR } from '../src/sim';
+
+const chief = (stars: number, specialty: CrewChief['specialty'] = 'short'): CrewChief => ({
+  id: 'c',
+  name: 'Test Chief',
+  stars,
+  specialty,
+  salary: salaryFor(stars),
+  age: 45,
+});
+
+describe('crew chiefs', () => {
+  it('offers the same seeded market for the same career and year', () => {
+    const a = crewChiefMarket(7, 2);
+    expect(a).toEqual(crewChiefMarket(7, 2));
+    expect(a).toHaveLength(4);
+    expect(new Set(a.map((c) => c.name)).size).toBe(4);
+    for (const c of a) {
+      expect(c.stars).toBeGreaterThanOrEqual(1);
+      expect(c.stars).toBeLessThanOrEqual(3.5);
+      expect(c.stars * 2).toBe(Math.round(c.stars * 2));
+      expect(c.salary).toBe(salaryFor(c.stars));
+    }
+    expect(crewChiefMarket(7, 3)).not.toEqual(a);
+  });
+
+  it('costs more for more stars', () => {
+    expect(salaryFor(5)).toBeGreaterThan(salaryFor(3));
+    expect(salaryFor(1)).toBe(5000);
+  });
+
+  it('boosts the specialty rating, speeds up its growth, and adds a little speed', () => {
+    const r = newDriver(2).ratings;
+    expect(boostedRatings(r, chief(5)).short).toBe(3);
+    expect(boostedRatings(r, chief(2)).short).toBe(2.5);
+    expect(boostedRatings(r, chief(5)).drafting).toBe(2);
+    expect(boostedRatings(newDriver(5).ratings, chief(5)).short).toBe(5);
+    expect(boostedRatings(r, null)).toBe(r);
+    expect(chiefGrowth({ short: 0.5, drafting: 0.2 }, chief(4)).short).toBeCloseTo(0.8);
+    expect(chiefGrowth({ short: -0.5 }, chief(4)).short).toBe(-0.5);
+    expect(chiefSetup(chief(5)).speed).toBeGreaterThan(1);
+    expect(chiefSetup(null)).toEqual(NEUTRAL_CAR);
+  });
+
+  it('has a plain tip for every specialty and track', () => {
+    for (const s of SPECIALTIES) {
+      for (const k of ['short', 'intermediate', 'superspeedway'] as const) {
+        const tip = chiefTip(chief(3, s), k);
+        expect(tip.length).toBeGreaterThan(10);
+        expect(tip.length).toBeLessThan(90);
+      }
+    }
+  });
+});

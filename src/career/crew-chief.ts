@@ -1,0 +1,164 @@
+/**
+ * Crew chiefs, hired and fired between seasons like Retro Bowl's coordinators.
+ * Each has a star rating, a specialty and a salary. A good one gives the car a
+ * small speed bonus from setups, boosts the driver's rating in the specialty
+ * while on the team, makes that rating grow faster, and has a tip before each
+ * race. All names are made up.
+ */
+import { createRng, nextFloat, NEUTRAL_CAR, type CarSetup, type TrackKind } from '../sim';
+import { MAX_STARS, type RatingKey, type Ratings } from './driver';
+
+export type Specialty = Exclude<RatingKey, 'restarts'>;
+
+export const SPECIALTIES: readonly Specialty[] = [
+  'short',
+  'intermediate',
+  'superspeedway',
+  'drafting',
+  'tireSaving',
+  'racecraft',
+];
+
+export interface CrewChief {
+  id: string;
+  name: string;
+  /** 1 to 5, in half stars. */
+  stars: number;
+  specialty: Specialty;
+  /** Paid per season, out of race winnings. */
+  salary: number;
+  age: number;
+}
+
+export const CREW_CHIEF = {
+  /** Car speed per star, from better setups. */
+  speedPerStar: 0.0004,
+  /** Stars added to the driver's specialty rating: this share of the chief's stars, in half stars. */
+  boostShare: 0.2,
+  /** Progress in the specialty grows this much faster per star. */
+  growthPerStar: 0.15,
+  /** Salary per season: this times stars squared. */
+  salaryPerStar2: 5_000,
+  /** How many chiefs are on the market between seasons. */
+  marketSize: 4,
+} as const;
+
+const FIRST = [
+  'Walt',
+  'Dale',
+  'Rosa',
+  'Hank',
+  'Lyle',
+  'June',
+  'Clay',
+  'Marty',
+  'Toni',
+  'Gus',
+  'Earl',
+  'Nadine',
+  'Bud',
+  'Ike',
+  'Vera',
+  'Royce',
+  'Dot',
+  'Wes',
+  'Cal',
+  'Ada',
+];
+const LAST = [
+  'Pruitt',
+  'Haskins',
+  'Delgado',
+  'Tibbs',
+  'Vance',
+  'Okafor',
+  'Brannon',
+  'Lusk',
+  'Whitaker',
+  'Mabry',
+  'Coker',
+  'Ferrell',
+  'Gaines',
+  'Kilgore',
+  'Sutter',
+  'Ybarra',
+];
+
+export function salaryFor(stars: number): number {
+  return Math.round((CREW_CHIEF.salaryPerStar2 * stars * stars) / 1000) * 1000;
+}
+
+/**
+ * The crew chiefs on the market for a season. Seeded, so the same career and
+ * year always offer the same list. Better chiefs show up as the player rises.
+ */
+export function crewChiefMarket(seed: number, year: number, bestStars = 3.5): CrewChief[] {
+  const rng = createRng((seed ^ Math.imul(year + 1, 0x9e3779b1)) >>> 0);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(nextFloat(rng) * list.length)] as T;
+  const out: CrewChief[] = [];
+  const used = new Set<string>();
+  while (out.length < CREW_CHIEF.marketSize) {
+    const name = `${pick(FIRST)} ${pick(LAST)}`;
+    if (used.has(name)) continue;
+    used.add(name);
+    // From 1 star up to the best on offer, in half stars.
+    const steps = Math.round((bestStars - 1) * 2);
+    const stars = 1 + Math.floor(nextFloat(rng) * (steps + 1)) / 2;
+    out.push({
+      id: `cc-${year}-${out.length}`,
+      name,
+      stars,
+      specialty: pick(SPECIALTIES),
+      salary: salaryFor(stars),
+      age: 34 + Math.floor(nextFloat(rng) * 30),
+    });
+  }
+  return out;
+}
+
+/** The driver's ratings with the chief's boost in the specialty. */
+export function boostedRatings(r: Ratings, chief: CrewChief | null): Ratings {
+  if (!chief) return r;
+  const boost = Math.round(chief.stars * CREW_CHIEF.boostShare * 2) / 2;
+  return { ...r, [chief.specialty]: Math.min(MAX_STARS, r[chief.specialty] + boost) };
+}
+
+/** The setup bonus: a little more speed. */
+export function chiefSetup(chief: CrewChief | null): CarSetup {
+  if (!chief) return NEUTRAL_CAR;
+  return { ...NEUTRAL_CAR, speed: 1 + CREW_CHIEF.speedPerStar * chief.stars };
+}
+
+/** Faster growth in the specialty: scale a race's progress gains. */
+export function chiefGrowth(gains: Partial<Ratings>, chief: CrewChief | null): Partial<Ratings> {
+  if (!chief) return gains;
+  const g = gains[chief.specialty];
+  if (g === undefined || g <= 0) return gains;
+  return { ...gains, [chief.specialty]: g * (1 + CREW_CHIEF.growthPerStar * chief.stars) };
+}
+
+/** A short tip before the race, from the chief's specialty and the track. */
+export function chiefTip(chief: CrewChief, kind: TrackKind): string {
+  if (chief.specialty === kind) {
+    switch (kind) {
+      case 'short':
+        return 'Short tracks eat tires. Brake early and let them burn theirs up first.';
+      case 'intermediate':
+        return 'The high line carries speed here. Pass on the outside off the turns.';
+      case 'superspeedway':
+        return 'Stay in line and wait. The race is won in the last two laps.';
+    }
+  }
+  switch (chief.specialty) {
+    case 'drafting':
+      return 'Tuck in behind someone on the straights. The draft does the work.';
+    case 'tireSaving':
+      return 'Ease off Gas in the turns early on. You will want that grip at the end.';
+    case 'racecraft':
+      return 'Clean passes only. Damage will cost you more than one spot.';
+    default:
+      return kind === 'superspeedway'
+        ? 'Keep it out of trouble. Pack racing is a long game.'
+        : 'Hit your marks in the turns and the spots will come.';
+  }
+}
