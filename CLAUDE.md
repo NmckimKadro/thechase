@@ -48,6 +48,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
 - `src/audio/`: placeholder sound and haptics. `cues.ts` is the pure part (spotter calls, radio lines, vibration patterns, engine tone) and is unit tested; `audio.ts` plays it with Web Audio and the browser's speech voice. Starts on the first tap.
+- `race.stats` has what the results screen shows: laps led, passes (spots gained under green), best lap, contacts and cautions. `src/data/purse.ts` turns a finish into prize money (a placeholder until the career sets each series' purse).
 - `src/data/race-length.ts`: Short, Medium and Long (5, 10, 15 minutes) turned into laps from each track's `lapSeconds`.
 - `src/game/settings.ts`: the small save layer. Settings (difficulty, field size, track, race length, sound, vibration, left-handed, reduced motion, color-blind spotter) live in localStorage under `thechase.settings.v1` and are validated field by field on load. The page gets `lefty`, `calm` and `cb` classes; the renderer gets `setOptions`.
 - `src/game/game.ts`: the race screen (menu, countdown, race, results), input, HUD updates. The menu picks the track, race length (5, 10 or 15 minutes), field (10, 20 or 40 cars) and difficulty; `?cam=close|mid|far` or the C key switch camera distance.

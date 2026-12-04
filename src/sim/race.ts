@@ -174,7 +174,7 @@ export interface RaceState {
   lastCountdown: number;
   lap: number;
   finishLine: number;
-  stats: { contacts: number; cautions: number };
+  stats: RaceStats;
   /** Clock time of the latest green flag (the start or a restart). */
   greenAt: number;
   /** Clock time of the last caution's restart, or the start. */
@@ -185,6 +185,24 @@ export interface RaceState {
   incidentRng: Rng;
   /** Events since the caller last drained them. */
   events: RaceEvent[];
+}
+
+/** The player's race, for the results screen. */
+export interface RaceStats {
+  contacts: number;
+  cautions: number;
+  /** Laps the player led at the line. */
+  lapsLed: number;
+  /** Spots the player gained under green (lost spots don't take them away). */
+  passes: number;
+  /** The player's fastest lap in seconds, or 0 before a full lap. */
+  bestLap: number;
+  /** Clock time the player last crossed the start/finish line, or -1. */
+  lineAt: number;
+  /** Line crossings so far (the first is the start). */
+  crossings: number;
+  /** The player's position last tick, for counting passes. */
+  lastPosition: number;
 }
 
 /** A caution in progress. */
@@ -302,7 +320,16 @@ export function createRace(config: RaceConfig): RaceState {
     lastCountdown: 0,
     lap: 1,
     finishLine: track.startLine + config.laps * track.length,
-    stats: { contacts: 0, cautions: 0 },
+    stats: {
+      contacts: 0,
+      cautions: 0,
+      lapsLed: 0,
+      passes: 0,
+      bestLap: 0,
+      lineAt: -1,
+      crossings: 0,
+      lastPosition: config.playerSlot + 1,
+    },
     events: [],
     greenAt: COUNTDOWN_SECONDS,
     lastGreen: COUNTDOWN_SECONDS,
@@ -803,6 +830,11 @@ function stepRace(race: RaceState, dt: number): void {
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;
 
+  // Passes: spots gained under green.
+  const pos = position(race, P);
+  if (pos < race.stats.lastPosition) race.stats.passes += race.stats.lastPosition - pos;
+  race.stats.lastPosition = pos;
+
   if (lapAndFinish(race)) return;
   maybeCaution(race, eventsBefore, dt);
 }
@@ -811,6 +843,7 @@ function stepRace(race: RaceState, dt: number): void {
 function lapAndFinish(race: RaceState): boolean {
   const { player } = race;
   const P = playerCar(race);
+  lineCrossing(race, P);
   const lap = currentLap(race);
   if (lap !== race.lap) {
     race.lap = lap;
@@ -828,6 +861,21 @@ function lapAndFinish(race: RaceState): boolean {
     return true;
   }
   return false;
+}
+
+/** At the start/finish line: lap time, and a lap led if the player is in front. */
+function lineCrossing(race: RaceState, P: Car): void {
+  const st = race.stats;
+  if (P.s < race.track.startLine) return;
+  const crossed = Math.floor((P.s - race.track.startLine) / race.track.length) + 1;
+  if (crossed <= st.crossings) return;
+  st.crossings = crossed;
+  if (st.lineAt >= 0) {
+    const lap = race.clock - st.lineAt;
+    if (st.bestLap === 0 || lap < st.bestLap) st.bestLap = lap;
+    if (position(race, P) === 1) st.lapsLed++;
+  }
+  st.lineAt = race.clock;
 }
 
 // ---------------------------------------------------------------------------
@@ -952,6 +1000,7 @@ function stepCaution(race: RaceState, dt: number): void {
       car.v = Math.min(car.v, ahead.v);
     }
   }
+  race.stats.lastPosition = position(race, playerCar(race));
   if (lapAndFinish(race)) return;
   if (!c.oneToGo && formed && c.restartAt - leader.s < L / 2) {
     c.oneToGo = true;
