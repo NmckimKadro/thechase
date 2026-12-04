@@ -32,10 +32,11 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 
 ## The sim (`src/sim/`)
 - `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race)` advances it one fixed 1/60 s tick; `setPush` and `shiftLane` are the player's inputs.
-- The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, lap, finished). The sim never produces text.
+- The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, spin, damage, lap, finished). The sim never produces text.
 - Balance numbers live in `src/sim/tuning.ts`, mirrored in TUNING.md. Track geometry is in `track.ts` (3 or 4 lanes).
-- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks the port matches within ±5 points.
-- The frame-by-frame parity test against the prototype was retired when the sim first changed on purpose (smooth tuck-in, Phase 1). The balance test still runs the prototype on the same seeds and requires the port to stay within ±5 points until the Phase 1 rebalance.
+- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks Rookie still matches it within ±5 points.
+- Contact and damage: `race.player.damage` (0–100) builds from side contact and dumps (hitting the car ahead too fast), slows the car on Pro/Legend and can end the race on Legend (`player.out`). Constants are `DAMAGE` in `tuning.ts`.
+- The frame-by-frame parity test against the prototype was retired when the sim first changed on purpose (smooth tuck-in, Phase 1). Pro left the prototype comparison when contact damage changed it on purpose.
 
 ## The rest of the game
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
@@ -44,7 +45,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - `src/data/roster.ts`: the fictional drivers and sponsors (colors, bumper mark, number). The renderer draws each car's rear livery and name tags from it.
 - **Web app:** `vite-plugin-pwa` in `vite.config.ts` builds the manifest (full screen, landscape) and an offline service worker. Icons are drawn by `node tools/make-icons.cjs` into `public/icons/`. Vercel hosts it (`vercel.json`).
 - `src/ui/tokens.ts`: **the visual system.** Colors, fonts (Jersey 10 for display, system UI for body), type scale, spacing, radii, touch minimum. CSS reads them as `--color-*`, `--text-*`, `--space-*` custom properties; canvas code imports them. A test fails if the CSS uses a raw hex color or an undefined token.
-- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft meter bottom left, Push and tires bottom right.
+- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft meter bottom left, Push, car damage and tires bottom right.
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.

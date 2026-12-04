@@ -21,7 +21,22 @@ export function calloutFor(
         ? { text: e.dir < 0 ? 'Car low! Hold it' : 'Car high! Hold it', seconds: 1 }
         : null;
     case 'contact':
-      return { text: 'Contact! You got squeezed', seconds: 1.2 };
+      return e.kind === 'side'
+        ? { text: 'Contact! You got squeezed', seconds: 1.2 }
+        : e.kind === 'dump'
+          ? { text: 'Too hard! That was a dump, not a bump', seconds: 1.4 }
+          : { text: 'You got hit from behind', seconds: 1.2 };
+    case 'spin': {
+      const car = race.cars[e.carId];
+      return car && !car.isPlayer ? { text: `#${car.num} spins!`, seconds: 1 } : null;
+    }
+    case 'damage':
+      return e.level >= 100
+        ? null
+        : {
+            text: e.level >= 75 ? 'Heavy damage' : e.level >= 50 ? 'Car is damaged' : 'Some damage',
+            seconds: 1.1,
+          };
     case 'slingshot':
       return { text: 'Slingshot!', seconds: 1 };
     case 'moved-over': {

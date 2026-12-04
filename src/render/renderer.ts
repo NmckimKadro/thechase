@@ -168,6 +168,24 @@ export function createRenderer(
     ctx.fill();
   }
 
+  // Fixed scuff spots on the rear bumper (x, y as fractions of the face), revealed
+  // one at a time as damage builds. Purely cosmetic: the sim owns the real damage.
+  const SCUFFS = [
+    [0.08, 0.62],
+    [0.78, 0.7],
+    [0.3, 0.12],
+    [0.62, 0.08],
+    [0.02, 0.2],
+    [0.86, 0.3],
+  ] as const;
+  function scuffs(x: number, y: number, w: number, h: number, damage: number, col: string) {
+    const n = Math.min(SCUFFS.length, Math.ceil(damage / (100 / SCUFFS.length)));
+    ctx.fillStyle = col;
+    for (const [fx, fy] of SCUFFS.slice(0, n)) {
+      ctx.fillRect(x + fx * w, y + fy * h, Math.max(2, w * 0.14), Math.max(1, h * 0.14));
+    }
+  }
+
   function carBox(
     c: Car,
     s: number,
@@ -175,6 +193,7 @@ export function createRenderer(
     livery: Livery,
     track: Track,
     P3: (s: number, lat: number, h: number) => Projected | null,
+    damage = 0,
   ) {
     const hw = tuning.CAR_WIDTH / 2;
     const hb = 1.9;
@@ -227,6 +246,7 @@ export function createRenderer(
     const rb = p(zr, -hw, 0);
     const rt = p(zr, hw, hb);
     if (rb && rt) rearLivery(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, livery, c.num);
+    if (rb && rt && damage > 0) scuffs(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, damage, dark);
     draw(
       [
         p(zr - 0.15, -hw * 1.02, hb),
@@ -593,7 +613,8 @@ export function createRenderer(
       // Cars behind the player draw see-through, so they never hide the road ahead.
       const ghost = !v.c.isPlayer && v.s < pS - 1;
       if (ghost) ctx.globalAlpha = 0.4;
-      carBox(v.c, v.s, v.lane, liveryFor(v.c, race), track, P3);
+      const dmg = v.c.isPlayer ? race.player.damage : 0;
+      carBox(v.c, v.s, v.lane, liveryFor(v.c, race), track, P3, dmg);
       ctx.globalAlpha = 1;
     }
     // Name tags on the car ahead in your lane and the cars alongside.

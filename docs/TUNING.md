@@ -41,6 +41,24 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 | Tire wear (Pro) | 1.7%/s pushing, 0.3%/s otherwise |
 | Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
 
+## Contact and damage
+
+Damage runs from 0 to 100 and builds with every hit over a race. It's always fully repaired after the race. Damage slows the player's car by `damage% × aero` at full damage.
+
+| Constant | Rookie | Pro | Legend |
+|---|---|---|---|
+| Damage taken (× base) | ×1 (cosmetic only) | ×0.7 | ×1 |
+| Top-speed loss at 100% damage | none | 6% | 9% |
+| Can end your race at 100% | no | no | yes |
+
+| Contact | Value |
+|---|---|
+| Side contact (bad lane change) | +14 damage |
+| Bump vs. dump | Closing faster than 20 units/s when you hit the car ahead is a dump; slower is a bump (bump-draft, no damage) |
+| Dump damage | 6 + 0.8 × closing speed |
+| Dump effect | Car hit ×0.8 speed (and spins for 0.9 s on Pro and Legend), hitter ×0.9 |
+| Who can dump | You can dump anyone. AI cars only dump you on Legend; elsewhere they lift in time |
+
 ## AI
 
 | Constant | Rookie | Pro |
@@ -64,13 +82,17 @@ npm run balance                      # 300 seeded races per difficulty, prints t
 BALANCE_RACES=1000 npm run balance   # more races for small changes
 ```
 
-`npm test` runs the same check on 200 fixed seeds (1000 to 1199) and fails if Rookie leaves its target, Pro leaves the interim 20–45% band, or the port drifts more than 5 points from the prototype on the same seeds. Seeded runs are repeatable, but a different set of 100–150 seeds can still swing by about ±8 points, so use 300+ before you trust a small change.
+`npm test` runs the same check on 200 fixed seeds (1000 to 1199) and fails if Rookie leaves its target, Pro leaves the interim 20–45% band, or Rookie drifts more than 5 points from the prototype on the same seeds. Pro is no longer compared with the prototype: contact damage changed it on purpose. Seeded runs are repeatable, but a different set of 100–150 seeds can still swing by about ±8 points, so use 300+ before you trust a small change.
 
-Seeded results on seeds 1000–1199 (with the Phase 1 tuck-in; the prototype on the same seeds is Rookie 82.5%, Pro 37.0%):
+Seeded results on seeds 1000–1199. The prototype on the same seeds is Rookie 82.5% (avg P1.88), Pro 37.0% (avg P3.22).
 
 | | Wins | Average finish | Stuck behind a slower car |
 |---|---|---|---|
-| Rookie | 82.5% | P1.88 | 11.7 s |
-| Pro | 36.0% | P3.23 | 10.5 s |
+| Rookie, tuck-in | 82.5% | P1.88 | 11.7 s |
+| Pro, tuck-in | 36.0% | P3.23 | 10.5 s |
+| Rookie, with contact and damage | 83.0% | P1.86 | 11.7 s |
+| Pro, with contact and damage | 28.0% | P4.27 | 9.6 s |
+
+Contact and damage brought Pro into its 20–30% target, but the average finish (P4.27) is now a little past P3–P4: a dump costs the bot a lot of spots. The Phase 1 rebalance looks at that along with the full-race targets.
 
 The old unseeded harness still works: `node tools/sim-harness.js prototype/index.html 150`. It prints the win count, finishing distribution, average finish and average seconds stuck, for each difficulty.

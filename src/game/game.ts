@@ -62,6 +62,9 @@ export function startGame(): void {
     of: el('hud-of'),
     lap: el('hud-lap'),
     mph: el('hud-mph'),
+    carMeter: el('car-meter'),
+    carLabel: el('car-label'),
+    carFill: el('car-fill'),
     tireMeter: el('tire-meter'),
     tireLabel: el('tire-label'),
     tireFill: el('tire-fill'),
@@ -160,13 +163,13 @@ export function startGame(): void {
   function handleEvents() {
     for (const e of drainEvents(race)) {
       if (e.type === 'blocked') nudge(e.dir < 0 ? low : high);
-      if (e.type === 'finished') finish(e.position);
+      if (e.type === 'finished') finish(e.position, e.out);
       const c = calloutFor(e, race);
       if (c) showCallout(c.text, c.seconds);
     }
   }
 
-  function finish(pos: number) {
+  function finish(pos: number, out: boolean) {
     running = false;
     setPushHeld(false);
     const startPos = startSlot(fieldSize) + 1;
@@ -177,8 +180,8 @@ export function startGame(): void {
           ? `Lost ${pos - startPos} ${pos - startPos === 1 ? 'spot' : 'spots'}`
           : 'Held position';
     const extra =
-      difficulty === 'pro'
-        ? ` Contact: ${race.stats.contacts}. Tires left: ${Math.round(race.player.tire)}%.`
+      difficulty !== 'rookie'
+        ? ` Contact: ${race.stats.contacts}. Damage: ${Math.round(race.player.damage)}%. Tires left: ${Math.round(race.player.tire)}%.`
         : '';
     const other = difficulty === 'rookie' ? 'Pro' : 'Rookie';
     results.innerHTML = '';
@@ -187,7 +190,7 @@ export function startGame(): void {
     big.textContent = `P${pos}`;
     const h = document.createElement('h2');
     h.className = 'px';
-    h.textContent = finishLine(pos);
+    h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
     const p = document.createElement('p');
     p.textContent = `${moved} from P${startPos}. Slingshots: ${race.stats.slingshots}.${extra}`;
     const row = document.createElement('div');
@@ -225,6 +228,7 @@ export function startGame(): void {
       lap,
       Math.round(P.v),
       Math.round(tire),
+      Math.round(race.player.damage),
       Math.round(meter),
       ls,
       hs,
@@ -236,7 +240,13 @@ export function startGame(): void {
     hud.of.textContent = `/${race.cars.length}`;
     hud.lap.textContent = `${lap}/${race.config.laps}`;
     hud.mph.textContent = `${Math.round(toMph(P.v))}`;
-    // Rookie has no tire wear, so there's nothing to watch.
+    // Rookie damage is cosmetic and there's no tire wear, so there's nothing to watch.
+    const health = 100 - race.player.damage;
+    hud.carMeter.hidden = difficulty === 'rookie';
+    hud.carLabel.textContent = `Car ${Math.round(health)}%`;
+    hud.carFill.style.width = `${health}%`;
+    hud.carFill.style.backgroundColor =
+      health > 70 ? color.clear : health > 35 ? color.caution : color.danger;
     hud.tireMeter.hidden = difficulty === 'rookie';
     hud.tireLabel.textContent = `Tires ${Math.round(tire)}%`;
     hud.tireFill.style.width = `${tire}%`;

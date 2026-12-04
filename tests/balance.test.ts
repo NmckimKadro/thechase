@@ -41,7 +41,7 @@ function portRun(difficulty: Difficulty): Summary {
 }
 
 /** The harness bot from tools/sim-harness.js, driving the prototype itself on the same seeds. */
-function prototypeRun(difficulty: Difficulty): Summary {
+function prototypeRun(difficulty: 'rookie' | 'pro'): Summary {
   const rng = createRng(0);
   const proto = loadPrototype(() => nextFloat(rng));
   return summarize(
@@ -103,14 +103,23 @@ describe(`balance: ${RACES} seeded races per difficulty`, () => {
     console.log(`\nBalance (${RACES} races each)\n${rows.join('\n')}\n`);
   });
 
-  it('reproduces the prototype within ±5 points on the same seeds', { timeout: 120_000 }, () => {
-    for (const d of ['rookie', 'pro'] as const) {
-      const proto = prototypeRun(d);
-      console.log(`${d} prototype: wins ${pct(proto.winRate)}, avg P${proto.avgFinish.toFixed(2)}`);
-      expect(Math.abs(port[d].winRate - proto.winRate), d).toBeLessThanOrEqual(0.05);
-      expect(Math.abs(port[d].avgFinish - proto.avgFinish), d).toBeLessThanOrEqual(0.5);
-    }
-  });
+  // Contact damage (Phase 1) changed Pro on purpose: dumps now cost speed and
+  // spins. Rookie has no aero damage, so it still has to match the prototype.
+  // The prototype's Pro numbers on these seeds are recorded in TUNING.md.
+  it(
+    'Rookie reproduces the prototype within ±5 points on the same seeds',
+    { timeout: 120_000 },
+    () => {
+      for (const d of ['rookie'] as const) {
+        const proto = prototypeRun(d);
+        console.log(
+          `${d} prototype: wins ${pct(proto.winRate)}, avg P${proto.avgFinish.toFixed(2)}`,
+        );
+        expect(Math.abs(port[d].winRate - proto.winRate), d).toBeLessThanOrEqual(0.05);
+        expect(Math.abs(port[d].avgFinish - proto.avgFinish), d).toBeLessThanOrEqual(0.5);
+      }
+    },
+  );
 
   // Targets from docs/TUNING.md.
   it('Rookie is in its target range: 75–85% wins, average P1.5–2.5', () => {

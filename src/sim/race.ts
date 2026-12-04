@@ -25,12 +25,13 @@ import {
   SIDE_AHEAD,
   SIDE_BEHIND,
   SIM_DT,
+  DAMAGE,
   SPIN_SPEED,
   TUCK_IN_INSTANT,
   TUCK_IN_RATE,
 } from './tuning';
 
-export type Difficulty = 'rookie' | 'pro';
+export type Difficulty = 'rookie' | 'pro' | 'legend';
 export type Phase = 'countdown' | 'race' | 'finished';
 export type Spot = 'clear' | 'car' | 'wall';
 
@@ -84,6 +85,10 @@ export interface PlayerState {
   boost: number;
   /** Pushing on the bumper of the car ahead this step. */
   bumping: boolean;
+  /** Aero damage from contact, 0 to 100. Builds over the race; repaired after it. */
+  damage: number;
+  /** Out of the race (Legend only, from heavy damage). */
+  out: boolean;
 }
 
 export type RaceEvent =
@@ -91,11 +96,14 @@ export type RaceEvent =
   | { type: 'green' }
   | { type: 'launch'; result: 'perfect' | 'early' | 'good' }
   | { type: 'blocked'; dir: -1 | 1; reason: 'wall' | 'car' }
-  | { type: 'contact'; otherId: number }
+  /** side: you changed lanes into a car. dump: you hit the car ahead hard. dumped: a car hit you. */
+  | { type: 'contact'; otherId: number; kind: 'side' | 'dump' | 'dumped' }
+  | { type: 'spin'; carId: number }
+  | { type: 'damage'; level: number }
   | { type: 'slingshot' }
   | { type: 'moved-over'; carId: number }
   | { type: 'lap'; lap: number; lapsToGo: number }
-  | { type: 'finished'; position: number };
+  | { type: 'finished'; position: number; out: boolean };
 
 export interface RaceState {
   config: Readonly<Required<Omit<RaceConfig, 'aiNumbers'>>>;
@@ -146,7 +154,7 @@ export function createRace(config: RaceConfig): RaceState {
     throw new Error('playerSlot must be inside the field');
   }
   const rng = createRng(config.seed);
-  const pro = config.difficulty === 'pro';
+  const pro = config.difficulty !== 'rookie';
   const playerNumber = config.playerNumber ?? '88';
   const numbers = aiNumbers(config.fieldSize - 1, config.aiNumbers, playerNumber);
   const cars: Car[] = [];
@@ -197,7 +205,7 @@ export function createRace(config: RaceConfig): RaceState {
     clock: 0,
     cars,
     playerIndex: config.playerSlot,
-    player: { tire: 100, meter: 0, sling: 0, boost: 0, bumping: false },
+    player: { tire: 100, meter: 0, sling: 0, boost: 0, bumping: false, damage: 0, out: false },
     push: false,
     pressedAt: -9,
     launched: false,
@@ -320,7 +328,8 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
     p.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
-    race.events.push({ type: 'contact', otherId: other.id });
+    race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
+    addDamage(race, DAMAGE.side);
     return;
   }
   p.laneTarget = lane;
@@ -413,6 +422,7 @@ function stepRace(race: RaceState, dt: number): void {
       target =
         BASE_SPEED * c.pace * (c.drafting ? AI.draft : 1) * (c.bumped > 0 ? AI.bumpedBoost : 1);
     }
+    if (c.isPlayer) target *= 1 - (player.damage / 100) * damageFor(race.config.difficulty).aero;
     if (c.spin > 0) target *= SPIN_SPEED;
     c.v += clamp(target - c.v, -BRAKE * dt, accel * dt);
     c.s += c.v * dt;
@@ -428,6 +438,11 @@ function stepRace(race: RaceState, dt: number): void {
   for (const c of runningOrder(race)) {
     const [ahead, gap] = carAhead(race, c);
     if (ahead && gap < BUMPER_GAP) {
+      const closing = c.v - ahead.v;
+      // The player can dump the car ahead; AI cars only dump the player on Legend
+      // (elsewhere they lift in time).
+      const aiDumps = ahead.isPlayer && race.config.difficulty === 'legend';
+      if (closing > DAMAGE.dumpSpeed && (c.isPlayer || aiDumps)) dump(race, c, ahead, closing);
       const overlap = BUMPER_GAP - gap;
       c.s -= Math.min(overlap, Math.max(TUCK_IN_INSTANT, TUCK_IN_RATE * dt));
       c.v = Math.min(c.v, ahead.v);
@@ -445,6 +460,7 @@ function stepRace(race: RaceState, dt: number): void {
     if (c.isPlayer) continue;
     c.cooldown -= dt;
     if (c.bumped > 0) c.bumped -= dt;
+    if (c.spin > 0) c.spin -= dt;
     const onBumper = P.s < c.s && c.s - P.s < CAR_LENGTH + 4 && Math.abs(P.lane - c.lane) < 0.6;
     c.pressure = onBumper ? c.pressure + dt : Math.max(0, c.pressure - dt);
     if (c.cooldown > 0 || Math.abs(c.lane - c.laneTarget) > 0.05) continue;
@@ -505,11 +521,54 @@ function stepRace(race: RaceState, dt: number): void {
     race.lap = lap;
     race.events.push({ type: 'lap', lap, lapsToGo: race.config.laps - lap + 1 });
   }
-  if (P.s >= race.finishLine) {
+  if (P.s >= race.finishLine || player.out) {
     race.phase = 'finished';
     race.push = false;
-    race.events.push({ type: 'finished', position: position(race, P) });
+    const out = player.out;
+    race.events.push({
+      type: 'finished',
+      position: out ? race.cars.length : position(race, P),
+      out,
+    });
   }
+}
+
+/** Damage settings for the race's difficulty. */
+export function damageFor(d: Difficulty): { scale: number; aero: number; canEndRace: boolean } {
+  return DAMAGE[d];
+}
+
+function addDamage(race: RaceState, amount: number): void {
+  const p = race.player;
+  const cfg = damageFor(race.config.difficulty);
+  const before = p.damage;
+  p.damage = Math.min(100, p.damage + amount * cfg.scale);
+  if (Math.floor(p.damage / 25) > Math.floor(before / 25)) {
+    race.events.push({ type: 'damage', level: p.damage });
+  }
+  if (cfg.canEndRace && p.damage >= 100) p.out = true;
+}
+
+/**
+ * A hard hit from behind ("dump", not a bump). Both cars lose speed. On Pro
+ * and up the car that was hit spins; the player takes damage either way.
+ */
+function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
+  const rookie = race.config.difficulty === 'rookie';
+  hit.v = Math.max(hit.v * DAMAGE.dumpHitSpeed, hit.v - closing * 0.3);
+  hitter.v *= DAMAGE.dumpHitterSpeed;
+  if (!rookie && hit.spin <= 0) {
+    hit.spin = DAMAGE.dumpSpinSeconds;
+    race.events.push({ type: 'spin', carId: hit.id });
+  }
+  const other = hitter.isPlayer ? hit : hitter;
+  race.stats.contacts++;
+  race.events.push({
+    type: 'contact',
+    otherId: other.id,
+    kind: hitter.isPlayer ? 'dump' : 'dumped',
+  });
+  addDamage(race, DAMAGE.dumpBase + closing * DAMAGE.dumpPerSpeed);
 }
 
 function clamp(v: number, lo: number, hi: number): number {
