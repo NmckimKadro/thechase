@@ -18,9 +18,20 @@ import { font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 
 const SEGMENTS = 200;
-const DRAW_DISTANCE = 90;
-const CAM_BACK = 24;
-const CAM_HEIGHT = 10;
+const DRAW_DISTANCE = 120;
+
+/**
+ * Chase camera presets: distance behind the player's car, height, and where the
+ * horizon sits (fraction of screen height). "close" is the prototype's camera;
+ * Phase 1 pulls it back so more of the pack is on screen.
+ */
+export const CAMERAS = {
+  close: { back: 24, height: 10, horizon: 0.36 },
+  mid: { back: 34, height: 15, horizon: 0.33 },
+  far: { back: 46, height: 21, horizon: 0.3 },
+} as const;
+export type CameraName = keyof typeof CAMERAS;
+export const DEFAULT_CAMERA: CameraName = 'far';
 const CURVE = 0.25;
 const WALL_HEIGHT = 3.4;
 const NEAR = 0.8;
@@ -78,10 +89,15 @@ function layoutFor(track: Track): TrackLayout {
 
 export interface Renderer {
   draw(frame: Frame): void;
+  setCamera(name: CameraName): void;
   destroy(): void;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement): Renderer {
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  camera: CameraName = DEFAULT_CAMERA,
+): Renderer {
+  let cam: { back: number; height: number; horizon: number } = CAMERAS[camera];
   const ctxOrNull = canvas.getContext('2d', { alpha: false });
   if (!ctxOrNull) throw new Error('2D canvas not available');
   const ctx = ctxOrNull;
@@ -288,8 +304,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     // Landscape framing: horizon a little above a third of the way down.
     const F = Math.min(W / 2, H * 0.9);
     const FY = Math.min(H * 0.9, F * 1.7);
-    const HY = H * 0.36;
-    const camZ = pS - CAM_BACK;
+    const HY = H * cam.horizon;
+    const camZ = pS - cam.back;
     const base = Math.floor(camZ / L.segLength);
     const frac = camZ / L.segLength - base;
     const cur = segC(Math.floor(pS / L.segLength));
@@ -312,7 +328,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     const xsAt = (n: number) => xs[n] ?? 0;
     const pj = (z: number, wx: number): Projected => {
       const s = depth / z;
-      return { X: W / 2 + (wx - camX - shake) * s * F, Y: HY + CAM_HEIGHT * s * FY, s };
+      return { X: W / 2 + (wx - camX - shake) * s * F, Y: HY + cam.height * s * FY, s };
     };
     const lx = (p: Projected, o: number) => p.X + o * p.s * F;
 
@@ -474,15 +490,16 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       const sc = depth / z;
       return {
         X: W / 2 + (cx + lat - camX - shake) * sc * F,
-        Y: HY + (CAM_HEIGHT - h) * sc * FY,
+        Y: HY + (cam.height - h) * sc * FY,
         s: sc,
       };
     };
     const visible = race.cars
       .map((c) => ({ c, s: carS(c), lane: carLane(c) }))
-      .filter((v) => v.c.isPlayer || v.s - pS > -8)
+      .filter((v) => v.c.isPlayer || v.s > camZ + 16)
       .sort((p, q) => q.s - p.s);
     for (const v of visible) {
+      // Cars behind the player draw see-through, so they never hide the road ahead.
       const ghost = !v.c.isPlayer && v.s < pS - 1;
       if (ghost) ctx.globalAlpha = 0.4;
       carBox(v.c, v.s, v.lane, carColor(v.c, race), track, P3);
@@ -514,7 +531,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         ctx.stroke();
       }
       // Arrow beside the player's car, kept above the thumb clusters in the bottom corners.
-      const py = Math.min(HY + CAM_HEIGHT * (depth / CAM_BACK) * FY, H * 0.5 + 30);
+      const py = Math.min(HY + cam.height * (depth / cam.back) * FY, H * 0.5 + 30);
       for (const [d, ax] of [
         [-1, 14],
         [1, W - 14],
@@ -562,6 +579,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
 
   return {
     draw,
+    setCamera(name: CameraName) {
+      cam = CAMERAS[name];
+    },
     destroy() {
       ro.disconnect();
     },

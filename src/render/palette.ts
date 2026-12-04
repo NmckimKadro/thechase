@@ -82,8 +82,19 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${hex(f(0))}${hex(f(8))}${hex(f(4))}`;
 }
 
-/** Darken (f < 1) or lighten (f > 1) a #rrggbb color. */
+const shadeCache = new Map<string, string>();
+
+/** Darken (f < 1) or lighten (f > 1) a #rrggbb color. Cached: the renderer asks every frame. */
 export function shade(hex: string, f: number): string {
+  const key = hex + f;
+  const hit = shadeCache.get(key);
+  if (hit) return hit;
+  const out = shadeUncached(hex, f);
+  shadeCache.set(key, out);
+  return out;
+}
+
+function shadeUncached(hex: string, f: number): string {
   const n = parseInt(hex.slice(1), 16);
   const r = n >> 16;
   const g = (n >> 8) & 255;
