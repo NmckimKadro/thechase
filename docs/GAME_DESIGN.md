@@ -26,9 +26,8 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 |---|---|---|
 | **Starting grid** | No qualifying. The game sets the grid from ratings (see below) | You see your starting spot and why before the race |
 | **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
-| **Green-flag runs** | Work through traffic, manage tires and fuel | Prototype mechanics, longer runs |
+| **Green-flag runs** | Work through traffic and manage your tires | Prototype mechanics, longer runs |
 | **Cautions and restarts** | Incidents bring out the yellow; the field bunches up and you pick inside or outside for the restart | Pro and up |
-| **Pit stops** | Drive onto pit road and pick 4 tires, 2 tires, fuel only, or stay out | Track position vs. grip tradeoff |
 | **Final laps** | Draft, bump, slingshot to the win | The prototype's whole scenario |
 
 **Starting grid.** There's no qualifying session. Each driver gets a grid score from:
@@ -38,6 +37,8 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 - **A seeded random spread,** so the grid isn't the same every week.
 
 The grid is sorted by score. A veteran with maxed-out ratings and a strong record at that kind of track will usually start on the pole or in the top 3. A rookie on a weak team in the Premier Series will usually start near the back. The same rules set the AI drivers' grid spots.
+
+**No pit stops.** Tires wear across the whole race and there is no fuel to manage. Pushing early costs grip late, so saving tires is the strategy.
 
 **Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
 
@@ -62,7 +63,6 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | Tire wear | Off | On | Aggressive, with falloff late in a run |
 | Bad lane change | Spotter blocks it | Contact | Contact, possible spin or DNF |
 | AI | Slower, moves over under pressure | Races hard, yields slowly | Blocks, holds grudges |
-| Fuel | Off | Simple | Fuel-mileage finishes |
 | Damage | Cosmetic | Costs speed | Can end your race |
 | Target win rate (skilled player, from mid-pack) | ~80% | ~25–30% | ~10% |
 
@@ -108,7 +108,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   |---|---|---|
   | Engine shop | Training facilities | Top speed |
   | Chassis shop | Training facilities | Grip, tire wear and draft strength |
-  | Crew | Rehab facilities | Faster pit stops; damage costs less speed and is repaired before the next race |
+  | Body shop | Rehab facilities | Damage costs less speed, and the car is repaired before the next race |
   | Fan zone | Stadium | More fans, prize money and sponsor offers |
 
 - **Team rating:** the average facility level, shown on ride offers.
@@ -117,7 +117,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
 - **Sponsors:** each sponsor has a goal, such as a top 10, leading a lap, or no contact. Hitting it pays a bonus.
 - **Fans / Rep:** wins and clean racing grow your fans. Wrecking people costs rep and creates **rivals**.
 - **Rivals:** AI drivers you've wrecked race you harder and won't give you room.
-- **Crew chief (tier 3+):** gives a pit-call recommendation and adds a small bonus.
+- **Crew chief (tier 3+):** gives race tips and adds a small bonus.
 
 ## Tracks
 

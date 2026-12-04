@@ -26,8 +26,9 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Telling cars apart | Sponsor colors and mark on the rear bumper with a small number in the corner, plus a name tag on the car ahead and cars alongside. |
 | Launch scope | Four series: regional tour, trucks, national, premier (fictional names). Saturday-night short tracks come in an update. |
 | Difficulty | Rookie, Pro and Legend all ship at launch. |
+| Pit stops | None. Tires wear across the whole race, so saving them is the strategy. No fuel. |
 | Qualifying | None. The starting grid comes from the team rating and the driver's rating for that type of track, with some randomness. |
-| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, crew, fan zone) at levels 1 to 10, bought with money. |
+| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, body shop, fan zone) at levels 1 to 10, bought with money. |
 | Business model | Free, plus a one-time Unlimited purchase. No ads at launch, no pay-to-win. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
@@ -120,9 +121,8 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Banking and speed feel per track (camera roll, horizon, speed lines)
 - [ ] Race length setting (Short, Medium, Long) with lap counts scaled per track
 - [ ] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
-- [ ] Tire wear and fuel over a full run; fuel-mileage finishes on Legend
+- [ ] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length
 - [ ] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow
-- [ ] Pit road: drive in, pick 4 tires, 2 tires, fuel only or stay out, and rejoin in the right place
 - [ ] Results screen: finish, laps led, passes, best lap, earnings
 - [ ] Save and resume a race in progress if the app is closed
 - [ ] Input log saved with each race's seed, so any race can be replayed for bug reports
@@ -131,7 +131,7 @@ tests/      Vitest unit tests + headless balance tests.
 
 **Exit check:**
 - Short, Medium and Long races land within a minute of 5, 10 and 15 minutes on every track type.
-- Pit strategy changes the result: in the bot test, the best pit call beats the worst by at least two places on average in Medium races.
+- Tire saving matters: on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races.
 - A new player finishes the tutorial and a Short race without help.
 
 ## Phase 3: Career v1 (one series)
@@ -156,7 +156,7 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40
 - [ ] About 120 fictional drivers across the four series
 - [ ] Ride offers and contracts at season end, based on results, rep and sponsor appeal
-- [ ] Crew chief (truck series and up): pit-call advice plus a stat bonus
+- [ ] Crew chief (truck series and up): a small stat bonus and race tips
 - [ ] Premier Series playoffs
 - [ ] Career stats and trophy room
 
