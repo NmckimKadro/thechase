@@ -50,7 +50,7 @@ function scriptedRun(seed: number, difficulty: Difficulty) {
       shiftLane(race, 1);
     }
     proto.update(DT);
-    step(race, DT);
+    step(race);
     frames++;
 
     const pc = proto.cars();

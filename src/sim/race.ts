@@ -24,6 +24,7 @@ import {
   PLAYER,
   SIDE_AHEAD,
   SIDE_BEHIND,
+  SIM_DT,
   SPIN_SPEED,
 } from './tuning';
 
@@ -352,10 +353,10 @@ export function setPush(race: RaceState, down: boolean): void {
 // ---------------------------------------------------------------------------
 // Step
 
-/** Advance the race by `dt` seconds. */
-export function step(race: RaceState, dt: number): void {
-  if (race.phase === 'countdown') stepCountdown(race, dt);
-  else if (race.phase === 'race') stepRace(race, dt);
+/** Advance the race by one fixed 60 Hz tick. The game loop calls this a whole number of times per frame. */
+export function step(race: RaceState): void {
+  if (race.phase === 'countdown') stepCountdown(race, SIM_DT);
+  else if (race.phase === 'race') stepRace(race, SIM_DT);
 }
 
 function stepCountdown(race: RaceState, dt: number): void {

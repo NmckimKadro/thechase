@@ -80,10 +80,10 @@ tests/      Vitest unit tests + headless balance tests.
 
 - [x] Vite + TypeScript + Vitest project, ESLint and Prettier, and an `npm run dev` that opens the game
 - [x] Port the prototype's sim into `src/sim/` (track geometry, cars, AI, draft, slingshot, bump, tires, spotter checks), with field size and lap count as inputs
-- [ ] Replace `Math.random` with a seeded RNG, and switch to a fixed-timestep loop (the seeded RNG landed with the sim port; the fixed-timestep game loop is left)
-- [ ] Port the renderer into `src/render/` (segments, curve accumulation, car boxes, sky and stands, minimap), laid out for landscape
-- [ ] Port input and HUD for landscape: lane buttons left, Push right, touch targets at least 44 px
-- [ ] Design tokens (colors, type scale, spacing) used by the HUD and every later screen
+- [x] Replace `Math.random` with a seeded RNG, and switch to a fixed-timestep loop
+- [x] Port the renderer into `src/render/` (segments, curve accumulation, car boxes, sky and stands, minimap), laid out for landscape
+- [x] Port input and HUD for landscape: lane buttons left, Push right, touch targets at least 44 px
+- [x] Design tokens (colors, type scale, spacing) used by the HUD and every later screen
 - [ ] Port `tools/sim-harness.js` to a Vitest balance test that runs a fixed set of seeded races per difficulty with a bot driver
 - [ ] GitHub Actions: typecheck, lint, tests on every push
 - [ ] Deploy preview builds to Vercel so the game can be played on a phone from any branch

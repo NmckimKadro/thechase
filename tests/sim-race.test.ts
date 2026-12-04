@@ -14,14 +14,12 @@ import {
   type RaceEvent,
 } from '../src/sim';
 
-const DT = 1 / 60;
-
 function runToFinish(config: RaceConfig, maxSeconds = 600) {
   const race = createRace(config);
   const events: RaceEvent[] = [];
   setPush(race, true);
   for (let f = 0; f < maxSeconds * 60 && race.phase !== 'finished'; f++) {
-    step(race, DT);
+    step(race);
     events.push(...drainEvents(race));
   }
   return { race, events };
@@ -80,7 +78,7 @@ describe('race length and field size are inputs', () => {
       playerSlot: 0,
       track,
     });
-    while (race.phase !== 'race') step(race, DT);
+    while (race.phase !== 'race') step(race);
     // Pole sits in lane 0: the wall is below and three lanes are above.
     expect(spotter(race, -1)).toBe('wall');
     expect(spotter(race, 1)).not.toBe('wall');

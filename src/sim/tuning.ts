@@ -2,6 +2,10 @@
  * Balance numbers, ported unchanged from the prototype. docs/TUNING.md documents
  * each one; change both together, and run the balance test before and after.
  */
+/** The sim always steps at 60 Hz, whatever the screen's refresh rate. */
+export const SIM_HZ = 60;
+export const SIM_DT = 1 / SIM_HZ;
+
 export const CAR_LENGTH = 13;
 export const CAR_WIDTH = 7;
 /** Base speed in track units per second (shown as about 172 mph). */
