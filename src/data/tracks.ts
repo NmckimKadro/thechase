@@ -18,7 +18,7 @@ export const CEDAR_HOLLOW: Track = createOval({
   banking: 26,
   // Tight, slow corners: brake hard. The AI is a little slower through them, so the brake point is where you pass.
   corner: 0.92,
-  tireWear: 1,
+  tireWear: 1.3,
   aiCorner: 0.98,
   mph: 124,
   scenery: 'night',
@@ -56,7 +56,7 @@ export const BAYSHORE: Track = createOval({
   // Flat out all the way around (corners never bind) and everyone has nearly the same top speed: the draft decides it.
   corner: 1.1,
   topSpeed: 1.015,
-  tireWear: 0.7,
+  tireWear: 0.2,
   mph: 196,
   scenery: 'day',
 });
