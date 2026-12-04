@@ -33,6 +33,8 @@
 
       <div class="say px" id="say" aria-live="polite"></div>
 
+      <button class="pausebtn" id="btn-pause" aria-label="Pause" hidden><i></i><i></i></button>
+
       <div class="cluster left">
         <div class="pill" id="draft-pill">Draft</div>
         <div class="lanes">
@@ -81,6 +83,15 @@
             </button>
           </div>
           <button class="go px" id="btn-go">Roll to green</button>
+        </div>
+        <div class="card" id="paused" hidden>
+          <h2 class="px">Paused</h2>
+          <p id="paused-sub">The race waits for you.</p>
+          <button class="go px" id="btn-resume">Resume</button>
+          <div class="row gap-top">
+            <button class="ghost px" id="btn-restart">Restart race</button>
+            <button class="ghost px" id="btn-quit">Quit to menu</button>
+          </div>
         </div>
         <div class="card" id="results" hidden></div>
       </div>
