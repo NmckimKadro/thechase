@@ -79,6 +79,7 @@ export function createBoard(list: HTMLElement): Board {
   const prevTop = new Map<number, number>();
   let lastKey = '';
   let lastGapUpdate = 0;
+  let lastRace: RaceState | null = null;
 
   function rowEl(car: Car): HTMLElement {
     let el = rowsById.get(car.id);
@@ -107,6 +108,15 @@ export function createBoard(list: HTMLElement): Board {
 
   return {
     update(race) {
+      // A new race reuses car ids with different drivers: start the rows over.
+      if (race !== lastRace) {
+        lastRace = race;
+        rowsById.clear();
+        prevTop.clear();
+        list.replaceChildren();
+        lastKey = '';
+        lastGapUpdate = -1;
+      }
       const rows = boardRows(race);
       const key = rows.map((r) => `${r.car.id}:${r.gapBefore ? 1 : 0}`).join(',');
       const orderChanged = key !== lastKey;
