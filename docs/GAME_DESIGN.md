@@ -107,11 +107,9 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Facility | Retro Bowl equivalent | What it does |
   |---|---|---|
   | Engine shop | Training facilities | Top speed |
-  | Wind tunnel | Training facilities | Draft strength and slingshot |
-  | Chassis shop | Training facilities | Grip and tire wear |
-  | Pit crew training center | Training facilities | Faster pit stops |
-  | Body shop | Rehab facilities | Damage costs less speed, and you start the next race repaired |
-  | Fan zone and hospitality | Stadium | More fans, prize money and sponsor offers |
+  | Chassis shop | Training facilities | Grip, tire wear and draft strength |
+  | Crew | Rehab facilities | Faster pit stops; damage costs less speed and is repaired before the next race |
+  | Fan zone | Stadium | More fans, prize money and sponsor offers |
 
 - **Team rating:** the average facility level, shown on ride offers.
 - **Ratings go both ways.** Driver ratings move with wins and finishing positions, so a bad season can cost stars, and they decline with age late in a career.

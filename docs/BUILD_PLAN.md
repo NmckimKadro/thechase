@@ -27,7 +27,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Launch scope | Four series: regional tour, trucks, national, premier (fictional names). Saturday-night short tracks come in an update. |
 | Difficulty | Rookie, Pro and Legend all ship at launch. |
 | Qualifying | None. The starting grid comes from the team rating and the driver's rating for that type of track, with some randomness. |
-| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 6 team facilities at levels 1 to 10, bought with money. |
+| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, crew, fan zone) at levels 1 to 10, bought with money. |
 | Business model | Free, plus a one-time Unlimited purchase. No ads at launch, no pay-to-win. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
@@ -139,7 +139,7 @@ tests/      Vitest unit tests + headless balance tests.
 
 - [ ] Data: the regional tour, 8 tracks (reusing the 3 track types with different scenery and lengths), about 30 drivers, teams and sponsors
 - [ ] Season calendar, points table, championship
-- [ ] Money and the 6 team facilities (levels 1 to 10)
+- [ ] Money and the 4 team facilities (levels 1 to 10)
 - [ ] Driver star ratings (half a star to 5 stars, half-star steps) that move with wins and finishing positions, drop after a bad season and with age, and include per-track-type ratings that feed the starting grid
 - [ ] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [ ] Sponsors with per-race goals and bonuses
