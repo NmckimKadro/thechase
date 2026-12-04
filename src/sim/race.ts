@@ -94,6 +94,8 @@ export interface Car {
   bumped: number;
   /** Star rating, 0.5 to 5 (the player's is 3 until career ratings exist). */
   rating: number;
+  /** Legend: seconds left of a grudge against the player after contact. */
+  grudge: number;
   style: DriverStyle;
 }
 
@@ -124,6 +126,8 @@ export type RaceEvent =
   | { type: 'loose' }
   /** Still too fast: the car slid up a lane. */
   | { type: 'slid-up' }
+  /** Legend: a car you hit will race you harder for a while. */
+  | { type: 'grudge'; carId: number }
   /** An AI car moved into your lane to keep you behind. */
   | { type: 'block'; carId: number }
   | { type: 'lap'; lap: number; lapsToGo: number }
@@ -220,15 +224,20 @@ export function createRace(config: RaceConfig): RaceState {
       bumped: 0,
       rating: 3,
       style: 'clean',
+      grudge: 0,
     };
     if (!isPlayer) {
       const traits = config.aiTraits?.[ai] ?? randomTraits(traitRng);
       ai++;
       car.rating = clamp(traits.rating, 0.5, 5);
       car.style = traits.style;
-      car.pace = pro
-        ? AI.proPaceMin + nextFloat(rng) * AI.proPaceSpread
-        : AI.rookiePaceMin + nextFloat(rng) * AI.rookiePaceSpread;
+      const r = nextFloat(rng);
+      car.pace =
+        config.difficulty === 'legend'
+          ? AI.legendPaceMin + r * AI.legendPaceSpread
+          : pro
+            ? AI.proPaceMin + r * AI.proPaceSpread
+            : AI.rookiePaceMin + r * AI.rookiePaceSpread;
       car.pace += AI.pacePerStar * (car.rating - 3);
       if (car.style === 'aggressive') car.pace += AI.aggressivePace;
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
@@ -411,6 +420,7 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     p.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
     race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
+    holdGrudge(race, other);
     addDamage(race, DAMAGE.side);
     return;
   }
@@ -502,7 +512,7 @@ function stepRace(race: RaceState, dt: number): void {
     let decel = BRAKE;
     if (c.isPlayer) {
       // Gas (race.push) held: full speed. Let go and the car coasts down.
-      const grip = rookie ? 1 : PLAYER.gripBase + (PLAYER.gripFromTires * player.tire) / 100;
+      const grip = gripFor(race);
       target = BASE_SPEED * (race.push ? grip * PLAYER.push : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
       if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft;
@@ -582,12 +592,18 @@ function stepRace(race: RaceState, dt: number): void {
   }
 
   // AI lane choices.
-  const moveOverBase = rookie ? AI.moveOverAfterRookie : AI.moveOverAfterPro;
+  const legend = race.config.difficulty === 'legend';
+  const moveOverBase = rookie
+    ? AI.moveOverAfterRookie
+    : legend
+      ? AI.moveOverAfterLegend
+      : AI.moveOverAfterPro;
   for (const c of cars) {
     if (c.isPlayer) continue;
     c.cooldown -= dt;
     if (c.bumped > 0) c.bumped -= dt;
     if (c.spin > 0) c.spin -= dt;
+    if (c.grudge > 0) c.grudge -= dt;
     const behindP = trackGap(race, c, P);
     const sameLaneP = Math.abs(P.lane - c.lane) < 0.6;
     const onBumper = behindP < 0 && behindP > -(CAR_LENGTH + 4) && sameLaneP;
@@ -598,7 +614,9 @@ function stepRace(race: RaceState, dt: number): void {
     // On Rookie every car moves over quickly; on Pro and up it depends on the driver.
     const styleScale = rookie ? 1 : AI.moveOverScale[c.style];
     const moveOverAfter = lapper ? AI.lappedMoveOver : moveOverBase * styleScale;
-    if (c.pressure > moveOverAfter) {
+    // A car holding a grudge won't move over for you.
+    const yields = lapper || c.grudge <= 0;
+    if (yields && c.pressure > moveOverAfter) {
       for (const lane of [c.laneTarget + 1, c.laneTarget - 1]) {
         if (!validLane(race, lane) || !laneClearFor(race, lane, c)) continue;
         c.laneTarget = lane;
@@ -610,7 +628,12 @@ function stepRace(race: RaceState, dt: number): void {
       if (c.cooldown > 0) continue;
     }
     // Blockers (Pro and up) slide into your lane when you close in alongside.
-    if (!rookie && c.style === 'blocker' && race.phase === 'race' && !isLapping(race, P, c)) {
+    // On Legend aggressive drivers block too, and so does anyone with a grudge.
+    const blocks =
+      !rookie && (c.style === 'blocker' || c.grudge > 0 || (legend && c.style === 'aggressive'));
+    const blockRate =
+      c.grudge > 0 ? AI.grudgeBlockRate : legend ? AI.legendBlockRate : AI.blockRate;
+    if (blocks && race.phase === 'race' && !isLapping(race, P, c)) {
       const lane = Math.round(P.laneTarget);
       const adjacent = Math.abs(lane - c.laneTarget) === 1 && Math.abs(P.lane - lane) < 0.1;
       const threat = P.v > c.v + AI.blockClosing || P.drafting;
@@ -620,7 +643,7 @@ function stepRace(race: RaceState, dt: number): void {
         behindP < -AI.blockMinGap &&
         behindP > -AI.blockMaxGap &&
         laneClearFor(race, lane, c, P) &&
-        nextFloat(race.aiRng) < AI.blockRate * dt
+        nextFloat(race.aiRng) < blockRate * dt
       ) {
         c.laneTarget = lane;
         c.cooldown = AI.blockCooldown;
@@ -665,7 +688,9 @@ function stepRace(race: RaceState, dt: number): void {
     const lineWear = corner
       ? 1 + sliding + LINE.lowWear * (1 - P.lane / Math.max(1, race.track.lanes - 1))
       : 1;
-    const wear = race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise;
+    const wear =
+      (race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise) *
+      (race.config.difficulty === 'legend' ? PLAYER.legendWear : 1);
     player.tire = Math.max(0, player.tire - wear * lineWear * dt);
   }
   if (player.boost > 0) player.boost -= dt;
@@ -717,6 +742,7 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
     race.events.push({ type: 'spin', carId: hit.id });
   }
   const other = hitter.isPlayer ? hit : hitter;
+  if (hitter.isPlayer) holdGrudge(race, hit);
   race.stats.contacts++;
   race.events.push({
     type: 'contact',
@@ -724,6 +750,28 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
     kind: hitter.isPlayer ? 'dump' : 'dumped',
   });
   addDamage(race, DAMAGE.dumpBase + closing * DAMAGE.dumpPerSpeed);
+}
+
+/**
+ * The player's grip from tire life: 1 on Rookie (no wear). On Legend it also
+ * falls off a cliff below `PLAYER.falloffBelow`% tires.
+ */
+export function gripFor(race: RaceState): number {
+  const d = race.config.difficulty;
+  if (d === 'rookie') return 1;
+  const tire = race.player.tire;
+  let grip = PLAYER.gripBase + (PLAYER.gripFromTires * tire) / 100;
+  if (d === 'legend' && tire < PLAYER.falloffBelow) {
+    grip -= (PLAYER.falloff * (PLAYER.falloffBelow - tire)) / PLAYER.falloffBelow;
+  }
+  return grip;
+}
+
+/** Legend: a car you made contact with holds a grudge for a while. */
+function holdGrudge(race: RaceState, c: Car): void {
+  if (race.config.difficulty !== 'legend' || c.isPlayer) return;
+  if (c.grudge <= 0) race.events.push({ type: 'grudge', carId: c.id });
+  c.grudge = AI.grudgeSeconds;
 }
 
 /**
@@ -747,6 +795,7 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
     P.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
     race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
+    holdGrudge(race, other);
     addDamage(race, DAMAGE.side);
   } else if (other) {
     // Rookie: the other car gives way.

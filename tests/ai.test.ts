@@ -132,3 +132,47 @@ describe('lapped cars', () => {
     expect(slow.laneTarget).not.toBe(0);
   });
 });
+
+describe('Legend grudges', () => {
+  it('a car you dump holds a grudge on Legend and stops moving over for you', () => {
+    const race = green(
+      createRace({
+        seed: 3,
+        difficulty: 'legend',
+        fieldSize: 2,
+        laps: 5,
+        playerSlot: 1,
+        aiTraits: [{ rating: 3, style: 'clean' }],
+      }),
+    );
+    const P = playerCar(race);
+    const C = race.cars.find((c) => !c.isPlayer);
+    if (!C) throw new Error('no AI car');
+    P.lane = P.laneTarget = C.lane = C.laneTarget = 0;
+    P.s = C.s - 4;
+    P.v = C.v + 30;
+    step(race);
+    expect(drainEvents(race).some((e) => e.type === 'grudge' && e.carId === C.id)).toBe(true);
+    expect(C.grudge).toBeGreaterThan(0);
+    // Ride its bumper for 4 s: a clean driver would have moved over by now.
+    for (let f = 0; f < 240; f++) {
+      P.s = C.s - CAR_LENGTH - 1;
+      step(race);
+    }
+    expect(C.laneTarget).toBe(0);
+  });
+
+  it('no grudges below Legend', () => {
+    const race = green(
+      createRace({ seed: 3, difficulty: 'pro', fieldSize: 2, laps: 5, playerSlot: 1 }),
+    );
+    const P = playerCar(race);
+    const C = race.cars.find((c) => !c.isPlayer);
+    if (!C) throw new Error('no AI car');
+    P.lane = P.laneTarget = C.lane = C.laneTarget = 0;
+    P.s = C.s - 4;
+    P.v = C.v + 30;
+    step(race);
+    expect(C.grudge).toBe(0);
+  });
+});

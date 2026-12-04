@@ -53,6 +53,10 @@ export const PLAYER = {
   gripFromTires: 0.08,
   tireWearPush: 1.1,
   tireWearCruise: 0.3,
+  /** Legend: tires wear this much faster, and grip drops up to `falloff` more below `falloffBelow`% life. */
+  legendWear: 1.12,
+  falloffBelow: 40,
+  falloff: 0.04,
   contactSpeed: 0.72,
   contactOtherSpeed: 0.92,
   contactTireLoss: 8,
@@ -69,6 +73,14 @@ export const AI = {
   bumpedSeconds: 0.4,
   moveOverAfterRookie: 0.6,
   moveOverAfterPro: 1.6,
+  moveOverAfterLegend: 2.2,
+  legendPaceMin: 0.968,
+  legendPaceSpread: 0.035,
+  /** Legend: blockers and aggressive drivers block, more often. */
+  legendBlockRate: 0.6,
+  /** Legend: a car you hit holds a grudge this long: it won't move over and it blocks you. */
+  grudgeSeconds: 25,
+  grudgeBlockRate: 2,
   /** Pace per star of driver rating away from 3 stars (so 5 stars is +0.004). */
   pacePerStar: 0.006,
   /** How the field's styles are mixed when a race isn't given a roster. */

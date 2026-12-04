@@ -42,10 +42,10 @@ function portRun(difficulty: Difficulty): Summary {
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 describe(`balance: ${RACES} seeded races per difficulty`, () => {
-  const port = { rookie: portRun('rookie'), pro: portRun('pro') };
+  const port = { rookie: portRun('rookie'), pro: portRun('pro'), legend: portRun('legend') };
 
   it('prints the balance table', () => {
-    const rows = (['rookie', 'pro'] as const).map(
+    const rows = (['rookie', 'pro', 'legend'] as const).map(
       (d) =>
         `${d.padEnd(7)} wins ${pct(port[d].winRate).padStart(6)}  avg P${port[d].avgFinish.toFixed(2)}  stuck ${port[d].blockedSeconds.toFixed(1)} s  ${JSON.stringify(port[d].dist)}`,
     );
@@ -65,6 +65,11 @@ describe(`balance: ${RACES} seeded races per difficulty`, () => {
     expect(port.pro.winRate).toBeLessThanOrEqual(0.3);
     expect(port.pro.avgFinish).toBeGreaterThanOrEqual(3);
     expect(port.pro.avgFinish).toBeLessThanOrEqual(4.5);
+  });
+
+  it('Legend is in its target range: 5–12% wins', () => {
+    expect(port.legend.winRate).toBeGreaterThanOrEqual(0.05);
+    expect(port.legend.winRate).toBeLessThanOrEqual(0.12);
   });
 
   it('time stuck behind slower cars stays under 15 seconds', () => {

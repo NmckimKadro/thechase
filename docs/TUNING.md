@@ -8,11 +8,11 @@ These targets cover the prototype's restart-with-five-to-go scenario. The game n
 
 Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tools/sim-harness.js`). The bot holds Gas, brakes just enough before each corner to arrive at its lane's limit, and changes to the most open lane when it's within 22 units of the car ahead.
 
-| | Target win rate | Target average finish | Prototype (150 races) |
-|---|---|---|---|
-| Rookie | 75–85% | P1.5–P2.5 | 80–84% wins, avg P1.6–2.1 |
-| Pro | 20–30% | P3–P4 | 29–40% wins, avg P3.1–3.2 (a little hot: tune down in Phase 1) |
-| Legend | 5–12% | P4–P5 | not built |
+| | Target win rate | Target average finish | Now (1,000 seeds) | Prototype (150 races) |
+|---|---|---|---|---|
+| Rookie | 75–85% | P1.5–P2.5 | 82.2%, P1.60 | 80–84% wins, avg P1.6–2.1 |
+| Pro | 20–30% | P3–P4 | 25.1%, P3.04 | 29–40% wins, avg P3.1–3.2 |
+| Legend | 5–12% | P4–P5 | 10.4%, P4.29 | not built |
 
 Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second, 5-lap run. The first prototype was at 44 seconds, and that's what made it feel impossible.
 
@@ -96,6 +96,19 @@ Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to 
 | Draft bonus | ×1.03 at full strength, scaled by the track | same |
 | Moves over after being pressured on its bumper | 0.6 s | 1.6 s |
 | Bumped car speed boost | ×1.03 for 0.4 s | same |
+
+### Legend
+
+| Constant | Value |
+|---|---|
+| AI pace | 0.968–1.003 × BASE (same as Pro) |
+| Moves over after you've been on its bumper | 2.2 s (× style) |
+| Who blocks | Blockers and aggressive drivers, 0.6 chances a second |
+| Grudge | A car you hit (side contact or a dump) holds a grudge for 25 s: it won't move over for you and blocks at 2 chances a second |
+| Tires | Wear ×1.12; below 40% life grip drops up to 0.04 more |
+| AI dumps | AI cars can dump you (Pro: they lift in time) |
+
+The first try (Legend AI pace 0.975, tire wear ×1.25) won 0.5% of races. Pace went to Pro's 0.968 and wear to ×1.12: 10.4% wins, avg P4.29 on 1,000 seeds (8.0%, P4.42 on seeds 1000–1199). Tire wear is the touchiest lever: ×1.0 gives 20%, ×1.1 gives 12%.
 
 ### Driver styles and ratings
 
