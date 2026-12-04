@@ -178,6 +178,7 @@ export type RaceEvent =
   | { type: 'loose' }
   /** Still too fast: the car slid up a lane. */
   | { type: 'slid-up' }
+  | { type: 'wall' }
   /** Legend: a car you hit will race you harder for a while. */
   | { type: 'grudge'; carId: number }
   /** An AI car moved into your lane to keep you behind. */
@@ -1233,6 +1234,21 @@ function holdGrudge(race: RaceState, c: Car): void {
 }
 
 /**
+ * Too fast in the top lane: there's no lane left to slide into, so the car
+ * scrapes the wall. It loses speed and tire, wobbles, and takes damage (none
+ * on Rookie, which has no damage effect).
+ */
+function hitWall(race: RaceState, P: Car): void {
+  P.v *= DAMAGE.wallSpeed;
+  P.spin = Math.max(P.spin, DAMAGE.wallSpinSeconds);
+  race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
+  race.loose = 0;
+  race.stats.contacts++;
+  race.events.push({ type: 'wall' });
+  addDamage(race, DAMAGE.wall);
+}
+
+/**
  * Loose in a corner for too long: the player's car slides up a lane, into
  * anyone who is there.
  */
@@ -1242,7 +1258,10 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
   race.loose += dt;
   if (before >= LINE.slideSeconds || race.loose < LINE.slideSeconds) return;
   const lane = P.laneTarget + 1;
-  if (!validLane(race, lane)) return; // against the wall: it just scrubs
+  if (!validLane(race, lane)) {
+    hitWall(race, P);
+    return;
+  }
   const other = sideCar(race, lane);
   P.laneTarget = lane;
   race.events.push({ type: 'slid-up' });

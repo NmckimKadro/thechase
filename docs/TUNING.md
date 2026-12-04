@@ -24,7 +24,7 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 |---|---|---|---|---|
 | Rookie | 85–98% | 96%, top 5 98%, avg P1.26 | 50–75% | 69%, top 5 86%, avg P3.60 |
 | Pro | 30–45% (25–40% before cautions) | 41%, top 5 82%, avg P3.21 | 5–15% | 11%, top 5 33%, avg P8.40 |
-| Legend | 7–16% | 16%, top 5 67%, avg P4.81 | 1–6% | 2%, top 5 15%, avg P11.75 |
+| Legend | 12–28% (7–16% with rare Legend cautions) | 23%, top 5 71%, avg P4.35 | 2–10% (was 1–6%) | 7%, top 5 19%, avg P11.11 |
 
 Before tire wear was spread over the race length (`tireWearLaps`), tires ran out about 90 seconds in and full races were unwinnable on Pro and Legend: 20 cars Rookie 89.3%, Pro 0.7%, Legend 0%; 40 cars Rookie 54.7%, Pro 0%, Legend 0% (150 seeds).
 
@@ -180,7 +180,7 @@ Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone
 
 ## Cautions
 
-`CAUTION` in tuning.ts. Pro and up only. A spin (from a dump) brings out the yellow, and so does a random incident: 1 in 600 per second on Pro and 1 in 2,000 on Legend at 20 cars, scaled by field size. None in the first 60 seconds of green after the start or a restart, and none once the leader has 3 laps or fewer to go. Under yellow the leader runs 0.55 × base; everyone else closes up to a double-file spot (18 units a row, the outside car 3 back so positions hold) at 0.6 units/s per unit of gap, between 0.3 and 0.95 × base. The restart comes at the restart zone after 1 lap, or up to 3 if the field hasn't closed to within 25 units; "one to go" is called half a lap before, and the inside/outside choice locks 60 units out.
+`CAUTION` in tuning.ts. Pro and up only. A spin (from a dump) brings out the yellow, and so does a random incident: 1 in 600 per second on Pro and Legend at 20 cars, scaled by field size. None in the first 60 seconds of green after the start or a restart, and none once the leader has 3 laps or fewer to go. Under yellow the leader runs 0.55 × base; everyone else closes up to a double-file spot (18 units a row, the outside car 3 back so positions hold) at 0.6 units/s per unit of gap, between 0.3 and 0.95 × base. The restart comes at the restart zone after 1 lap, or up to 3 if the field hasn't closed to within 25 units; "one to go" is called half a lap before, and the inside/outside choice locks 60 units out.
 
 A caution erases the leader's gap, which helps a fast car from the back a lot. On 100 full races (seeds 5000–5099, 20 cars from P12) the first version, with 1 in 420 per second on both, took Pro from 31% to 43% and Legend from 13% to 30%. Making the AI faster to compensate didn't work (Pro +0.003 and Legend +0.007 AI pace put the 5-lap test at Pro 15%, Legend 2%), and an AI restart boost or no restart jump for the bot changed little. So cautions stay a comeback chance on Pro (its 20-car target moved from 25–40% to 30–45%) and are rare on Legend.
 
@@ -188,8 +188,15 @@ A caution erases the leader's gap, which helps a fast car from the back a lot. O
 |---|---|---|---|---|
 | Before cautions | 31%, P3.56 | 13%, P4.96 | 9%, P8.68 | 0%, P12.80 |
 | Cautions (Pro 1/600, Legend 1/2000) | 41%, P3.21 | 16%, P4.81 | 11%, P8.40 | 2%, P11.75 |
+| Cautions (both 1/600, now) | 41%, P3.21 | 23%, P4.35 | 11%, P8.40 | 7%, P11.11 |
 
 About 0.4 cautions per 5-minute Pro race at 20 cars and 0.6 at 40. The 5-lap test can't have one (it's under 60 seconds), and it's unchanged: Rookie 84.0%, Pro 23.7%, Legend 7.0% on 300 seeds. By track at 20 cars (60 seeds), Pro: Cedar Hollow 18% → 22%, Lone Pine 42% → 47%, Bayshore 30% → 32%; Legend: 12% → 12%, 20% → 20%, 42% → 38%.
+
+Nolan's call (Dec 4): cautions work like a normal race on every difficulty that has them, so Legend now gets them as often as Pro. That made Legend full races easier (20 cars 16% → 23%, 40 cars 2% → 7%), so its full-race targets moved to 12–28% and 2–10%, as Pro's did. Legend stays well under Pro, and the 5-lap test (no cautions) is unchanged at Rookie 84.0%, Pro 25.0%, Legend 8.0%.
+
+## Wall
+
+Too fast into a corner in the top lane, there's no lane to slide into, so the car hits the wall (`DAMAGE.wallSpeed` ×0.75 speed, a 0.6 s wobble, 8% tire, 12 damage, counts as a contact). The balance bot brakes for its lane's limit and never hits it, so the balance numbers don't move: Rookie 84.0%, Pro 25.0%, Legend 8.0% before and after.
 
 ## Season points
 

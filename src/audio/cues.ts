@@ -49,6 +49,8 @@ export function hapticFor(e: RaceEvent): number | number[] | null {
       return null;
     case 'loose':
       return 25;
+    case 'wall':
+      return 110;
     case 'blocked':
       return e.reason === 'car' ? 15 : null;
     case 'finished':
