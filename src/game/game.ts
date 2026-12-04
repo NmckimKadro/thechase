@@ -23,7 +23,7 @@ import {
   type Track,
 } from '../sim';
 import { fieldFor, PLAYER } from '../data/roster';
-import { trackById } from '../data/tracks';
+import { trackById, TRACKS } from '../data/tracks';
 import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
@@ -33,6 +33,7 @@ import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
+import { clearSavedRace, loadSavedRace, saveRace } from './saved-race';
 import {
   deviceStore,
   FIELD_SIZES,
@@ -214,6 +215,8 @@ export function startGame(): void {
     for (const e of drainEvents(race)) {
       if (e.type === 'blocked') nudge(e.dir < 0 ? low : high);
       if (e.type === 'finished') finish(e.position, e.out);
+      // Saved every lap, and on pause, in case the app is closed.
+      if (e.type === 'lap') saveRace(store, race);
       audio.event(e);
       const c = calloutFor(e, race);
       if (c) showCallout(c.text, c.seconds);
@@ -221,6 +224,7 @@ export function startGame(): void {
   }
 
   function finish(pos: number, out: boolean) {
+    clearSavedRace(store);
     setPushHeld(false);
     setBrakeHeld(false);
     running = false;
@@ -420,6 +424,7 @@ export function startGame(): void {
     setPushHeld(false);
     setBrakeHeld(false);
     paused = true;
+    saveRace(store, race);
     const lap = Math.min(currentLap(race), race.config.laps);
     el('paused-sub').textContent =
       race.phase === 'countdown'
@@ -439,6 +444,7 @@ export function startGame(): void {
     overlay.hidden = true;
   }
   function quit() {
+    clearSavedRace(store);
     paused = false;
     running = false;
     pauseBtn.hidden = true;
@@ -450,6 +456,29 @@ export function startGame(): void {
     snapshot();
     menuText();
     hudKey = '';
+  }
+
+  /**
+   * A race saved when the app was closed: put it back, paused, so the player
+   * picks Resume (or Restart, or Quit).
+   */
+  function resumeSaved() {
+    const saved = loadSavedRace(store, (id) => TRACKS.find((t) => t.id === id));
+    if (!saved) return;
+    const size = FIELD_SIZES.find((f) => f === saved.config.fieldSize);
+    if (size) setFieldSize(size);
+    setDifficulty(saved.config.difficulty);
+    setTrack(saved.track);
+    race = saved;
+    fresh = false;
+    snapshot();
+    running = true;
+    paused = false;
+    pauseBtn.hidden = false;
+    menu.hidden = true;
+    hudKey = '';
+    pause();
+    el('paused-sub').textContent = `Picking up where you left off. ${el('paused-sub').textContent}`;
   }
 
   // Input.
@@ -689,6 +718,7 @@ export function startGame(): void {
   setFieldSize(fieldSize);
   setTrack(track);
   setRaceLength(raceLength);
+  resumeSaved();
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'c' && e.key !== 'C') return;
