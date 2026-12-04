@@ -111,7 +111,7 @@ Three fictional tracks in `src/data/tracks.ts`. Lone Pine is the prototype's ova
 | AI corner share (`aiCorner`) | 0.98: the brake point is where you pass | 1 | 1 |
 | Top speed cap (`topSpeed`) | none | none | ×1.015 for everyone, so the draft decides |
 | Draft | 0.25 | 0.5 | 1.25 |
-| Tire wear | ×1 | ×1 | ×0.7 |
+| Tire wear | ×1.3: you tear through them | ×1 | ×0.2: they barely wear |
 | Shown speed at base | 124 mph | 172 mph | 196 mph |
 
 Tire wear is now spread over race distance (`tireWearDistance` 5,000 units, about 5 laps of Lone Pine) rather than laps, so a short track's many short laps wear the same as fewer long ones.
@@ -121,8 +121,10 @@ Tire wear is now spread over race distance (`tireWearDistance` 5,000 units, abou
 | | Cedar Hollow, 44 laps | Lone Pine, 25 laps | Bayshore, 13 laps |
 |---|---|---|---|
 | Rookie | 77% | 85% | 70% |
-| Pro | 18% | 43% | 30% |
-| Legend | 18% | 23% | 42% |
+| Pro | 25% | 43% | 30% |
+| Legend | 10% | 23% | 40% |
+
+Tire wear by track follows Nolan's direction (Dec 4): superspeedways almost none, intermediates medium, short tracks heavy. With the always-on-the-gas bot over 25,000 units, tires end at 0–4% at Cedar Hollow (×1.6 and ×1.3 tried: Pro 13% / 25%, Legend 8% / 10%, so ×1.3), about 29% at Lone Pine and 85–87% at Bayshore (×0.2; Pro 30%, Legend 40%, no change from ×0.7). Rookie has no tire wear, so its numbers don't move.
 
 How they got there (40–60 seeds each): with the intermediate's corner model, Cedar Hollow was nearly unwinnable (Rookie 5%) because the corners are 60% of a lap and the AI matched the player through them. Bayshore was a lock (Rookie, Pro and Legend all 97–100%) because flat-out corners let the player's ×1.06 Gas run away; a 1.0 cap flipped it to 0–13%, and 1.015 lands in between. Per-track targets come with the race length setting; Legend over Pro on Bayshore and Pro over target on Lone Pine (seeds 9000+; 31% on seeds 5000+) are next to tune.
 
