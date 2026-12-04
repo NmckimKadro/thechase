@@ -691,7 +691,10 @@ function stepRace(race: RaceState, dt: number): void {
     const wear =
       (race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise) *
       (race.config.difficulty === 'legend' ? PLAYER.legendWear : 1);
-    player.tire = Math.max(0, player.tire - wear * lineWear * dt);
+    // No pit stops: tires have to last the whole race, so wear is spread
+    // over the race's length (the rates are set for a 5-lap run).
+    const length = Math.min(1, PLAYER.tireWearLaps / race.config.laps);
+    player.tire = Math.max(0, player.tire - wear * lineWear * length * dt);
   }
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;

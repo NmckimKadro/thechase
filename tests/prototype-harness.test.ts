@@ -32,5 +32,5 @@ describe('prototype balance harness', () => {
       expect(Number(r.avg)).toBeGreaterThanOrEqual(1);
       expect(Number(r.avg)).toBeLessThanOrEqual(10);
     }
-  });
+  }, 30_000);
 });

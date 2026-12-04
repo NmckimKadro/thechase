@@ -21,6 +21,7 @@ npm install
 npm run dev        # Vite dev server; / is the game, /prototype/ the frozen prototype
 npm test           # Vitest: sim unit tests and the balance test (200 seeded races per difficulty)
 npm run balance    # balance table with 300 races per difficulty (BALANCE_RACES=n to change)
+npm run balance:full   # full 25-lap races at 20 and 40 cars (FULL_RACES=n, default 100; a few minutes)
 npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
 npm run format     # Prettier (format:check in CI)

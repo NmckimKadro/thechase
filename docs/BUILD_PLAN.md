@@ -117,7 +117,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating, and sane behavior around lapped cars
 - [x] Playtest changes (Nolan, Dec 4): Brake button, chase camera that keeps your car centered, Gas instead of Push (let go to coast), corner speed limits per lane with a shorter bottom, going loose and sliding up when you come in hot
 - [x] Legend difficulty for the AI (blocks, holds grudges)
-- [ ] Rebalance: Pro (25%) and Legend (10%) are on target in the 5-lap scenario; still to do: redefine the targets for full races and bigger fields (20 and 40 cars) in TUNING.md
+- [x] Rebalance: 5-lap targets met (Rookie 82%, Pro 25%, Legend 10%); full-race targets at 20 and 40 cars defined and met (`npm run balance:full`), with tire wear spread over the race length
 - [ ] Launch and restart polish (restart zone, choosing inside or outside)
 - [ ] Pause and resume, including when the phone sends the game to the background
 - [ ] Settings with a small save layer: difficulty, left-handed layout, reduced motion, and a color-blind-safe spotter

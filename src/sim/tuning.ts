@@ -53,6 +53,8 @@ export const PLAYER = {
   gripFromTires: 0.08,
   tireWearPush: 1.1,
   tireWearCruise: 0.3,
+  /** The wear rates are for a race this many laps long; longer races wear slower so a set lasts the race. */
+  tireWearLaps: 5,
   /** Legend: tires wear this much faster, and grip drops up to `falloff` more below `falloffBelow`% life. */
   legendWear: 1.12,
   falloffBelow: 40,
