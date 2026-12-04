@@ -82,7 +82,28 @@
               <b class="px">Legend</b><span>Cars block and hold grudges. Wrecks end races.</span>
             </button>
           </div>
-          <button class="go px" id="btn-go">Roll to green</button>
+          <div class="row wide-first">
+            <button class="go px" id="btn-go">Roll to green</button>
+            <button class="ghost px" id="btn-settings">Settings</button>
+          </div>
+        </div>
+        <div class="card" id="settings" hidden>
+          <h2 class="px">Settings</h2>
+          <p>Saved on this device.</p>
+          <div class="seg three" role="group" aria-label="Settings">
+            <button data-setting="leftHanded" aria-pressed="false">
+              <b class="px">Left-handed</b
+              ><span>Gas and Brake on the left, lanes on the right.</span>
+            </button>
+            <button data-setting="reducedMotion" aria-pressed="false">
+              <b class="px">Reduced motion</b><span>No camera roll, shake or flashing.</span>
+            </button>
+            <button data-setting="colorBlind" aria-pressed="false">
+              <b class="px">Color-blind spotter</b
+              ><span>Warnings in yellow and blue, not red and green.</span>
+            </button>
+          </div>
+          <button class="go px" id="btn-settings-done">Done</button>
         </div>
         <div class="card" id="paused" hidden>
           <h2 class="px">Paused</h2>

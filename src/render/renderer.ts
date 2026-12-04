@@ -93,9 +93,16 @@ function layoutFor(track: Track): TrackLayout {
   };
 }
 
+export interface RenderOptions {
+  reducedMotion: boolean;
+  colorBlind: boolean;
+}
+
 export interface Renderer {
   draw(frame: Frame): void;
   setCamera(name: CameraName): void;
+  /** Player settings that change the drawing: no roll or shake; yellow spotter arrows. */
+  setOptions(options: RenderOptions): void;
   destroy(): void;
 }
 
@@ -127,6 +134,7 @@ export function createRenderer(
   const xs = new Float32Array(DRAW_DISTANCE + 2);
   let camX = 0;
   let roll = 0;
+  let options: RenderOptions = { reducedMotion: false, colorBlind: false };
   let skyX = 0;
   let depth = 0.9;
   let lastRace: RaceState | null = null;
@@ -223,9 +231,9 @@ export function createRenderer(
     const targetDepth = pl.boost > 0 ? 0.84 : 0.9;
     depth += (targetDepth - depth) * Math.min(1, fdt * 6);
     camX += (laneOffset(track, pLane) * 0.85 - camX) * Math.min(1, fdt * 7);
-    roll += ((cur ? 0.05 : 0) - roll) * Math.min(1, fdt * 2.5);
+    roll += ((cur && !options.reducedMotion ? 0.05 : 0) - roll) * Math.min(1, fdt * 2.5);
     skyX += cur * P.v * fdt * 9;
-    const shake = P.spin > 0 ? Math.sin(now / 28) * P.spin * 4 : 0;
+    const shake = P.spin > 0 && !options.reducedMotion ? Math.sin(now / 28) * P.spin * 4 : 0;
 
     let x = 0;
     let dx = -segC(base) * frac;
@@ -457,7 +465,7 @@ export function createRenderer(
 
     // Speed lines and spotter arrows.
     if (race.phase === 'race') {
-      const on = pl.boost > 0 || P.drafting;
+      const on = (pl.boost > 0 || P.drafting) && !options.reducedMotion;
       if (on) {
         const col = pl.boost > 0 ? '255,210,63' : '255,255,255';
         const R0 = Math.hypot(W, H) * 0.5;
@@ -480,7 +488,9 @@ export function createRenderer(
         [1, W - 14],
       ] as const) {
         if (spotter(race, d) !== 'car') continue;
-        ctx.fillStyle = `rgba(${SCENE.spotterArrow},${0.7 + 0.3 * Math.sin(now / 90)})`;
+        const arrow = options.colorBlind ? SCENE.spotterArrowSafe : SCENE.spotterArrow;
+        const pulse = options.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(now / 90);
+        ctx.fillStyle = `rgba(${arrow},${pulse})`;
         ctx.beginPath();
         ctx.moveTo(ax, py - 30);
         ctx.lineTo(ax - d * 18, py - 48);
@@ -545,6 +555,9 @@ export function createRenderer(
     draw,
     setCamera(name: CameraName) {
       cam = CAMERAS[name];
+    },
+    setOptions(next: RenderOptions) {
+      options = { ...next };
     },
     destroy() {
       ro.disconnect();
