@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">The Chase</string>
+    <string name="title_activity_main">The Chase</string>
+    <string name="package_name">com.nmckimkadro.thechase</string>
+    <string name="custom_url_scheme">com.nmckimkadro.thechase</string>
+</resources>

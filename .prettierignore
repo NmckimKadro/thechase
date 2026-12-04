@@ -6,3 +6,5 @@ prototype/
 tools/
 docs/
 *.md
+android/
+ios/

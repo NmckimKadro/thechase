@@ -86,8 +86,8 @@ tests/      Vitest unit tests + headless balance tests.
 - [x] Design tokens (colors, type scale, spacing) used by the HUD and every later screen
 - [x] Port `tools/sim-harness.js` to a Vitest balance test that runs a fixed set of seeded races per difficulty with a bot driver
 - [x] GitHub Actions: typecheck, lint, tests on every push
-- [ ] Deploy preview builds to Vercel so the game can be played on a phone from any branch
-- [ ] Bare Capacitor build installed on both test phones, to catch touch lag, audio unlocking and safe-area problems now
+- [ ] Deploy preview builds to Vercel so the game can be played on a phone from any branch (`vercel.json` is in; waiting on importing the repo into a Vercel account, see PHONE_BUILDS.md)
+- [ ] Bare Capacitor build installed on both test phones, to catch touch lag, audio unlocking and safe-area problems now (the `android/` and `ios/` projects exist, landscape-locked; installing needs the phones, see PHONE_BUILDS.md)
 
 **Exit check:**
 - The balance test reproduces the prototype's win rates within ±5 points on the fixed seeds.
