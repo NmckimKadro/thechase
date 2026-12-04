@@ -32,16 +32,14 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 | Constant | Value |
 |---|---|
 | Gas speed | ×1.06 |
-| Draft speed (behind a car, gap < 45) | ×1.04 |
+| Draft speed (behind a car, gap < 45) | ×1.04 at full strength, scaled by the track's draft strength (below) |
 | Gas (held) | Target ×1.06 (× grip on Pro) |
 | Gas off (coasting) | Target ×0.7, slowing 8 units/s each second |
-| Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas, draft and slingshot |
-| Slingshot | ×1.16 for 1.7 s |
-| Bump-draft (on the gas on a bumper) | ×1.03, meter fills at 80/s |
-| Draft meter fill / decay | 55/s while drafting, 12/s otherwise |
+| Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas and the draft |
+| Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
 | Grip (Pro) | 0.92 + 0.08 × tire% |
-| Tire wear (Pro) | 1.2%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose |
+| Tire wear (Pro) | 1.1%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose |
 | Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
 
 ## Contact and damage
@@ -62,6 +60,18 @@ Damage runs from 0 to 100 and builds with every hit over a race. It's always ful
 | Dump effect | Car hit ×0.8 speed (and spins for 0.9 s on Pro and Legend), hitter ×0.9 |
 | Who can dump | You can dump anyone. AI cars only dump you on Legend; elsewhere they lift in time |
 
+## Drafting by track type
+
+Pack racing belongs on superspeedways. Elsewhere the draft is weaker, so faster cars pull away and the field strings out over a run. Each track has a draft strength; the draft bonus above is scaled by it (`DRAFT_BY_KIND` in `track.ts`).
+
+| Track type | Draft strength | Player draft | AI draft |
+|---|---|---|---|
+| Short | 0.25 | ×1.01 | ×1.0075 |
+| Intermediate (the prototype oval) | 0.5 | ×1.02 | ×1.015 |
+| Superspeedway | 1.25 | ×1.05 | ×1.0375 |
+
+There's no slingshot (Nolan, Dec 4: drafting stays, the slingshot goes). AI pace per star of rating went from ±0.002 to ±0.006 so ratings spread the field too. After a 25-lap run (about 3 minutes) the field covers 6–10 seconds on the intermediate, against about 2 seconds after the 5-lap restart scenario.
+
 ## Corners and the racing line
 
 The prototype oval is 60% corners, so this is most of the lap.
@@ -81,9 +91,9 @@ Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to 
 
 | Constant | Rookie | Pro |
 |---|---|---|
-| Pace | 0.962–1.002 × BASE (was 0.94–0.98 before Gas and corners) | 0.968–1.003 × BASE (was 0.972–1.007 before driver styles) |
-| Pace from rating | ±0.002 per star away from 3 stars | same |
-| Draft bonus | ×1.03 | ×1.03 |
+| Pace | 0.955–0.995 × BASE (0.94–0.98 in the prototype) | 0.968–1.003 × BASE (was 0.972–1.007 before driver styles) |
+| Pace from rating | ±0.006 per star away from 3 stars | same |
+| Draft bonus | ×1.03 at full strength, scaled by the track | same |
 | Moves over after being pressured on its bumper | 0.6 s | 1.6 s |
 | Bumped car speed boost | ×1.03 for 0.4 s | same |
 
@@ -95,7 +105,7 @@ Every AI driver has a star rating (0.5 to 5, half steps) and a style. The roster
 |---|---|---|
 | Clean | ×0.6 | |
 | Aggressive | ×1.5 | Pace +0.002; looks 45 units ahead for a car to pass (others 30) |
-| Blocker | ×1.3 | Pro and up: moves into your lane when you're 18–40 units back in the next lane and closing (2+ units/s faster, or your draft meter over 70). 1.2 chances a second, then waits 4 s |
+| Blocker | ×1.3 | Pro and up: moves into your lane when you're 18–40 units back in the next lane and closing (2+ units/s faster, or in the draft). 1.2 chances a second, then waits 4 s |
 | Rookie | ×0.5 | Pace swings ±0.5%; wanders to another lane about every 7 s |
 
 On Rookie difficulty every car moves over after 0.6 s whatever its style, and nobody blocks.
@@ -116,7 +126,7 @@ npm run balance                      # 300 seeded races per difficulty, prints t
 BALANCE_RACES=1000 npm run balance   # more races for small changes
 ```
 
-`npm test` runs the same check on 200 fixed seeds (1000 to 1199) and fails if Rookie leaves its target, Pro leaves the interim 20–45% band, or Rookie drifts more than 5 points from the prototype on the same seeds. Pro is no longer compared with the prototype: contact damage changed it on purpose. Seeded runs are repeatable, but a different set of 100–150 seeds can still swing by about ±8 points, so use 300+ before you trust a small change.
+`npm test` runs the same check on 200 fixed seeds (1000 to 1199) and fails if Rookie or Pro leaves its target or time stuck behind slower cars passes 15 seconds. Seeded runs are repeatable, but a different set of 100–150 seeds can still swing by about ±8 points, so use 300+ before you trust a small change.
 
 Seeded results on seeds 1000–1199. The prototype on the same seeds is Rookie 82.5% (avg P1.88), Pro 37.0% (avg P3.22).
 
@@ -130,6 +140,10 @@ Seeded results on seeds 1000–1199. The prototype on the same seeds is Rookie 8
 | Pro, with driver styles (AI pace 0.968) | 28.0% | P4.18 | 8.6 s |
 | Rookie, Gas/Brake and corners | 80.5% | P1.67 | 10.3 s |
 | Pro, Gas/Brake and corners | 20.5% | P3.96 | 11.0 s |
+| Rookie, no slingshot, draft by track | 81.5% | P1.54 | 6.2 s |
+| Pro, no slingshot, draft by track | 26.0% | P3.03 | 7.7 s |
+
+Draft by track type, no slingshot, and ±0.006 pace per star on 1,000 seeds: Rookie 80.6% → 75.1% and Pro 22.6% → 18.7% at first; the Rookie AI pace floor went back from 0.962 to 0.955 and Pro tire wear on the gas from 1.2 to 1.1%/s, giving Rookie 82.2% (P1.60) and Pro 25.1% (P3.04). Pro's average finish is inside P3–P4 for the first time, and the balance test now checks Pro against its real target (20–30%, P3–P4.5). The prototype comparison is retired: the slingshot was the prototype's main passing tool.
 
 Gas, Brake and corner limits (playtest feedback) on 1,000 seeds: Rookie 79.2% → 80.6% (avg P1.68), Pro 23.2% → 22.6% (avg P3.82, now inside P3–P4). Getting there took the Rookie AI pace floor from 0.94 to 0.962 and Pro tire wear on the gas from 1.7 to 1.2%/s; the bottom lane's extra wear and its shortcut made the first try Rookie 86% and Pro 18%.
 

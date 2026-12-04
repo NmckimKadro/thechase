@@ -171,8 +171,8 @@ p {
   transform: translateX(-50%) scale(1);
 }
 
-/* Thumb clusters: lanes and the draft meter under the left thumb (a full meter
-   pays off on a lane change), Brake, Push and tires under the right (pushing wears tires). */
+/* Thumb clusters: lanes and the draft cue under the left thumb; Brake, Gas,
+   car damage and tires under the right. */
 .cluster {
   position: absolute;
   bottom: calc(var(--edge) + var(--safe-b));
@@ -219,11 +219,18 @@ p {
   width: 100%;
   background: var(--color-clear);
 }
-.meter.full .label {
-  color: var(--color-flag);
+.pill {
+  align-self: start;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  background: var(--color-glass);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  transition: color var(--motion-fast);
 }
-.meter.full .bar i {
-  background: var(--color-flag);
+.pill.on {
+  color: var(--color-flag);
 }
 
 .lanes {
@@ -266,13 +273,6 @@ p {
 }
 .lane.wall small {
   color: var(--color-ink-muted);
-}
-.lane.sling:not(.car):not(.wall) {
-  border-color: var(--color-flag);
-  background: var(--color-flag-deep);
-}
-.lane.sling:not(.car):not(.wall) small {
-  color: var(--color-flag);
 }
 .pedals {
   display: flex;

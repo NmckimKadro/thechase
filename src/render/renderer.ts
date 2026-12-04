@@ -218,7 +218,7 @@ export function createRenderer(
     const cur = segC(Math.floor(pS / L.segLength));
 
     const pl = race.player;
-    const targetDepth = pl.sling > 0 ? 0.78 : pl.boost > 0 ? 0.84 : 0.9;
+    const targetDepth = pl.boost > 0 ? 0.84 : 0.9;
     depth += (targetDepth - depth) * Math.min(1, fdt * 6);
     camX += (laneOffset(track, pLane) * 0.85 - camX) * Math.min(1, fdt * 7);
     roll += ((cur ? 0.05 : 0) - roll) * Math.min(1, fdt * 2.5);
@@ -450,16 +450,16 @@ export function createRenderer(
 
     // Speed lines and spotter arrows.
     if (race.phase === 'race') {
-      const on = pl.sling > 0 || pl.boost > 0 || P.drafting;
+      const on = pl.boost > 0 || P.drafting;
       if (on) {
-        const col = pl.sling > 0 ? '255,150,40' : pl.boost > 0 ? '255,210,63' : '255,255,255';
+        const col = pl.boost > 0 ? '255,210,63' : '255,255,255';
         const R0 = Math.hypot(W, H) * 0.5;
-        ctx.strokeStyle = `rgba(${col},${P.drafting && !(pl.sling > 0) ? 0.22 : 0.5})`;
+        ctx.strokeStyle = `rgba(${col},${P.drafting && !(pl.boost > 0) ? 0.22 : 0.5})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let k = 0; k < 14; k++) {
           const ang = k * 2.399 + 0.3;
-          const t = (now / (pl.sling > 0 ? 60 : 110) + k * 0.37) % 1;
+          const t = (now / 110 + k * 0.37) % 1;
           const r = R0 * (0.45 + t * 0.7);
           ctx.moveTo(W / 2 + Math.cos(ang) * r, HY + Math.sin(ang) * r * 0.8);
           ctx.lineTo(W / 2 + Math.cos(ang) * (r + 40), HY + Math.sin(ang) * (r + 40) * 0.8);

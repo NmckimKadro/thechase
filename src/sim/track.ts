@@ -3,7 +3,24 @@
  * A car's position along the track is `s`, its distance along the centerline.
  * `s` keeps increasing (no wrap); `pos` wraps it for drawing.
  */
+/** Track types. Drafting is strongest on superspeedways and weakest on short tracks. */
+export type TrackKind = 'short' | 'intermediate' | 'superspeedway';
+
+/**
+ * How strong the draft is on each kind of track, as a share of the full
+ * draft bonus. Pack racing only happens on superspeedways; elsewhere the field
+ * strings out.
+ */
+export const DRAFT_BY_KIND: Record<TrackKind, number> = {
+  short: 0.25,
+  intermediate: 0.5,
+  superspeedway: 1.25,
+};
+
 export interface Track {
+  kind: TrackKind;
+  /** Draft strength, from DRAFT_BY_KIND unless the spec sets it. */
+  draft: number;
   /** Straightaway length. */
   straight: number;
   /** Corner radius at the centerline. */
@@ -19,6 +36,8 @@ export interface Track {
 }
 
 export interface OvalSpec {
+  kind?: TrackKind;
+  draft?: number;
   straight: number;
   radius: number;
   laneWidth: number;
@@ -27,11 +46,19 @@ export interface OvalSpec {
 
 export function createOval(spec: OvalSpec): Track {
   const length = 2 * spec.straight + 2 * Math.PI * spec.radius;
-  return { ...spec, length, startLine: spec.straight / 2 };
+  const kind = spec.kind ?? 'intermediate';
+  return {
+    ...spec,
+    kind,
+    draft: spec.draft ?? DRAFT_BY_KIND[kind],
+    length,
+    startLine: spec.straight / 2,
+  };
 }
 
-/** The prototype's stadium oval. */
+/** The prototype's stadium oval, raced as an intermediate. */
 export const PROTOTYPE_OVAL: Track = createOval({
+  kind: 'intermediate',
   straight: 200,
   radius: 95,
   laneWidth: 9,
