@@ -157,7 +157,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Season calendar, points table, championship
 - [x] Money and the 4 team facilities (levels 1 to 10)
 - [x] Driver star ratings (half a star to 5 stars, half-star steps) that move with wins and finishing positions, drop after a bad season and with age, and include per-track-type ratings that feed the starting grid
-- [ ] Crew chiefs: hire and fire between seasons like Retro Bowl's coordinators; star rating, a car speed bonus from setups, a boost and faster growth for the driver rating in their specialty, salary, race tips
+- [x] Crew chiefs: hire and fire between seasons like Retro Bowl's coordinators; star rating, a car speed bonus from setups, a boost and faster growth for the driver rating in their specialty, salary, race tips
 - [ ] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [ ] Sponsors with per-race goals and bonuses
 - [ ] Fans/rep and rivals
