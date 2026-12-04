@@ -17,14 +17,20 @@ export interface Earnings {
   total: number;
 }
 
-export function earningsFor(position: number, fieldSize: number, lapsLed: number): Earnings {
+/** `scale` multiplies the whole purse (the career's fan zone, see `purseScale`). */
+export function earningsFor(
+  position: number,
+  fieldSize: number,
+  lapsLed: number,
+  scale = 1,
+): Earnings {
   const field = Math.max(1, fieldSize);
   const winner = WINNER_PURSE * (field / 20);
   // 1 for the winner down to 0 for last, curved so the top spots pay most.
   const t = field === 1 ? 1 : 1 - (Math.min(position, field) - 1) / (field - 1);
   const share = LAST_SHARE + (1 - LAST_SHARE) * t * t;
-  const finish = Math.round((winner * share) / 100) * 100;
-  const led = lapsLed * LAP_LED_BONUS;
+  const finish = Math.round((winner * share * scale) / 100) * 100;
+  const led = Math.round(lapsLed * LAP_LED_BONUS * scale);
   return { finish, lapsLed: led, total: finish + led };
 }
 
