@@ -206,6 +206,8 @@ export interface RaceStats {
   cautions: number;
   /** Laps the player led at the line. */
   lapsLed: number;
+  /** Ids of every car that was leading when the player crossed the line. */
+  leaders: number[];
   /** Spots the player gained under green (lost spots don't take them away). */
   passes: number;
   /** The player's fastest lap in seconds, or 0 before a full lap. */
@@ -337,6 +339,7 @@ export function createRace(config: RaceConfig): RaceState {
       contacts: 0,
       cautions: 0,
       lapsLed: 0,
+      leaders: [],
       passes: 0,
       bestLap: 0,
       lineAt: -1,
@@ -942,6 +945,8 @@ function lineCrossing(race: RaceState, P: Car): void {
     const lap = race.clock - st.lineAt;
     if (st.bestLap === 0 || lap < st.bestLap) st.bestLap = lap;
     if (position(race, P) === 1) st.lapsLed++;
+    const leader = runningOrder(race)[0];
+    if (leader && !st.leaders.includes(leader.id)) st.leaders.push(leader.id);
   }
   st.lineAt = race.clock;
 }

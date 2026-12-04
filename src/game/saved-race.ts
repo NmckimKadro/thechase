@@ -100,6 +100,8 @@ export function loadSavedRace(
       config: { ...r.config, track },
       setup: { ...r.setup, track },
       track,
+      // Saves from before leaders were tracked.
+      stats: { ...r.stats, leaders: r.stats.leaders ?? [] },
       events: [],
       push: false,
       brake: false,

@@ -191,6 +191,10 @@ A caution erases the leader's gap, which helps a fast car from the back a lot. O
 
 About 0.4 cautions per 5-minute Pro race at 20 cars and 0.6 at 40. The 5-lap test can't have one (it's under 60 seconds), and it's unchanged: Rookie 84.0%, Pro 23.7%, Legend 7.0% on 300 seeds. By track at 20 cars (60 seeds), Pro: Cedar Hollow 18% → 22%, Lone Pine 42% → 47%, Bayshore 30% → 32%; Legend: 12% → 12%, 20% → 20%, 42% → 38%.
 
+## Season points
+
+`src/career/season.ts`. 40 for a win, 35 for second, then one less each spot down to 17 for 20th; 21st and back get 1. Leading at least one lap is worth 1 more. Ties in the standings go to wins, then top fives, then best finish. A driver knocked out on Legend is scored last.
+
 ## Starting grid
 
 No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.
