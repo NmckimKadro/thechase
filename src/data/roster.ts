@@ -1,0 +1,306 @@
+/**
+ * The field: fictional drivers and sponsors. Every name here is made up
+ * (hard rule 1: no real drivers, teams or sponsors). The career phases grow
+ * this into full series rosters; for now one list fills fields of up to 40.
+ */
+
+/** Simple invented sponsor marks, drawn as flat shapes on the rear bumper. */
+export type SponsorMark = 'stripe' | 'chevron' | 'dot' | 'diamond' | 'split' | 'ring' | 'bars';
+
+export interface Sponsor {
+  name: string;
+  /** Main body color. */
+  primary: string;
+  /** Bumper band and mark color. */
+  secondary: string;
+  mark: SponsorMark;
+}
+
+export interface Driver {
+  first: string;
+  last: string;
+  number: string;
+  sponsor: Sponsor;
+}
+
+const s = (name: string, primary: string, secondary: string, mark: SponsorMark): Sponsor => ({
+  name,
+  primary,
+  secondary,
+  mark,
+});
+
+/** The player's car until the paint editor exists. */
+export const PLAYER: Driver = {
+  first: 'You',
+  last: 'You',
+  number: '88',
+  sponsor: s('Night Owl Coffee', '#e8332a', '#f1f0ea', 'chevron'),
+};
+
+/** AI drivers in grid order. The first nine keep the prototype's numbers and colors. */
+export const DRIVERS: readonly Driver[] = [
+  {
+    first: 'Cole',
+    last: 'Ashby',
+    number: '3',
+    sponsor: s('Bluecap Oil', '#1f6feb', '#f1f0ea', 'stripe'),
+  },
+  {
+    first: 'Rhett',
+    last: 'Brannock',
+    number: '24',
+    sponsor: s('Goldleaf Feed', '#f2c230', '#1d2024', 'bars'),
+  },
+  {
+    first: 'Dani',
+    last: 'Castellano',
+    number: '9',
+    sponsor: s('Fernway Seed', '#2bb673', '#f1f0ea', 'diamond'),
+  },
+  {
+    first: 'Wade',
+    last: 'Delacroix',
+    number: '11',
+    sponsor: s('Violet Hill Mattress', '#7a3cff', '#ffd23f', 'dot'),
+  },
+  {
+    first: 'Tess',
+    last: 'Esterly',
+    number: '48',
+    sponsor: s('Ember Grills', '#ff8a00', '#1d2024', 'split'),
+  },
+  {
+    first: 'Bo',
+    last: 'Farrow',
+    number: '2',
+    sponsor: s('Whitecrest Dairy', '#e9e9e4', '#1f6feb', 'ring'),
+  },
+  {
+    first: 'Luke',
+    last: 'Galloway',
+    number: '5',
+    sponsor: s('Tidewater Marine', '#00a6c8', '#f1f0ea', 'chevron'),
+  },
+  {
+    first: 'June',
+    last: 'Hadley',
+    number: '17',
+    sponsor: s('Copperline Wire', '#c07a2c', '#1d2024', 'stripe'),
+  },
+  {
+    first: 'Max',
+    last: 'Ingram',
+    number: '21',
+    sponsor: s('Pinkerton Candy', '#ff4fa3', '#f1f0ea', 'dot'),
+  },
+  {
+    first: 'Ray',
+    last: 'Jessup',
+    number: '7',
+    sponsor: s('Ironbark Tools', '#3d4a3a', '#f2c230', 'bars'),
+  },
+  {
+    first: 'Ada',
+    last: 'Kincaid',
+    number: '14',
+    sponsor: s('Northfork Rail', '#8a1c2b', '#f1f0ea', 'split'),
+  },
+  {
+    first: 'Gus',
+    last: 'Lowrey',
+    number: '33',
+    sponsor: s('Sandhill Glass', '#d9c59a', '#7a4b1c', 'diamond'),
+  },
+  {
+    first: 'Nell',
+    last: 'Mabry',
+    number: '42',
+    sponsor: s('Lakeshore Bank', '#0f3d7a', '#7fd3ff', 'ring'),
+  },
+  {
+    first: 'Otis',
+    last: 'Nettles',
+    number: '6',
+    sponsor: s('Redtail Roofing', '#b8322b', '#1d2024', 'chevron'),
+  },
+  {
+    first: 'Pia',
+    last: 'Oakes',
+    number: '19',
+    sponsor: s('Mintleaf Gum', '#7ee0b5', '#1d2024', 'stripe'),
+  },
+  {
+    first: 'Hank',
+    last: 'Quarles',
+    number: '27',
+    sponsor: s('Stonegate Lumber', '#6b5a45', '#f2c230', 'bars'),
+  },
+  {
+    first: 'Ivy',
+    last: 'Rourke',
+    number: '31',
+    sponsor: s('Sunfield Juice', '#ffb000', '#2bb673', 'dot'),
+  },
+  {
+    first: 'Dex',
+    last: 'Sandoval',
+    number: '38',
+    sponsor: s('Cobalt Freight', '#2d4fd6', '#ff8a00', 'split'),
+  },
+  {
+    first: 'Mae',
+    last: 'Tolliver',
+    number: '41',
+    sponsor: s('Prairie Hardware', '#4c7a2f', '#f1f0ea', 'diamond'),
+  },
+  {
+    first: 'Abe',
+    last: 'Underhill',
+    number: '43',
+    sponsor: s('Blackwater Coffee', '#1d2024', '#e8332a', 'chevron'),
+  },
+  {
+    first: 'Lou',
+    last: 'Vance',
+    number: '47',
+    sponsor: s('Silverpine Tile', '#a3a7ad', '#0f3d7a', 'ring'),
+  },
+  {
+    first: 'Kit',
+    last: 'Whitfield',
+    number: '51',
+    sponsor: s('Harvest Moon Pies', '#f08a5d', '#3b3d70', 'dot'),
+  },
+  {
+    first: 'Zed',
+    last: 'Ziegler',
+    number: '54',
+    sponsor: s('Voltline Batteries', '#d4f03c', '#1d2024', 'bars'),
+  },
+  {
+    first: 'Sam',
+    last: 'Archer',
+    number: '1',
+    sponsor: s('Crestview Windows', '#5ec2e8', '#1d2024', 'stripe'),
+  },
+  {
+    first: 'Jo',
+    last: 'Boone',
+    number: '4',
+    sponsor: s('Hollow Creek Jerky', '#7a3b1c', '#f2c230', 'split'),
+  },
+  {
+    first: 'Ty',
+    last: 'Crowder',
+    number: '8',
+    sponsor: s('Granite State Paint', '#5a6270', '#ffd23f', 'diamond'),
+  },
+  {
+    first: 'Cy',
+    last: 'Dunlap',
+    number: '10',
+    sponsor: s('Riverbend Pharmacy', '#2bb6a3', '#f1f0ea', 'ring'),
+  },
+  {
+    first: 'Em',
+    last: 'Eads',
+    number: '12',
+    sponsor: s('Firefly Fireworks', '#ff5a4f', '#ffd23f', 'chevron'),
+  },
+  {
+    first: 'Al',
+    last: 'Fennell',
+    number: '15',
+    sponsor: s('Bayou Hot Sauce', '#9b1d1d', '#ff8a00', 'dot'),
+  },
+  {
+    first: 'Vi',
+    last: 'Greer',
+    number: '16',
+    sponsor: s('Lavender Lane Soap', '#b99cff', '#1d2024', 'stripe'),
+  },
+  {
+    first: 'Ned',
+    last: 'Holloway',
+    number: '20',
+    sponsor: s('Orchard Cider', '#6fbf3a', '#8a1c2b', 'bars'),
+  },
+  {
+    first: 'Fay',
+    last: 'Ivey',
+    number: '22',
+    sponsor: s('Polar Ice Co', '#e6f4ff', '#2d4fd6', 'split'),
+  },
+  {
+    first: 'Rex',
+    last: 'Judd',
+    number: '23',
+    sponsor: s('Rustbelt Steel', '#8c4a2f', '#d9d9d2', 'diamond'),
+  },
+  {
+    first: 'Bea',
+    last: 'Kessler',
+    number: '26',
+    sponsor: s('Canyon Ridge Water', '#3a8fb7', '#f2c230', 'ring'),
+  },
+  {
+    first: 'Lem',
+    last: 'Larkin',
+    number: '28',
+    sponsor: s('Thunderhead Tents', '#3b3d70', '#ff8a00', 'chevron'),
+  },
+  {
+    first: 'Opal',
+    last: 'Merritt',
+    number: '29',
+    sponsor: s('Clover Farm Eggs', '#f1f0ea', '#2bb673', 'dot'),
+  },
+  {
+    first: 'Huck',
+    last: 'Nash',
+    number: '32',
+    sponsor: s('Gravel Road Boots', '#a0703f', '#1d2024', 'stripe'),
+  },
+  {
+    first: 'Rue',
+    last: 'Ogden',
+    number: '34',
+    sponsor: s('Neon Arcade', '#ff2fd0', '#00e5ff', 'bars'),
+  },
+  {
+    first: 'Wes',
+    last: 'Pike',
+    number: '36',
+    sponsor: s('Old Mill Flour', '#efe3c4', '#8a1c2b', 'split'),
+  },
+  {
+    first: 'Cal',
+    last: 'Ramsey',
+    number: '39',
+    sponsor: s('Highline Antennas', '#3f4bff', '#f1f0ea', 'diamond'),
+  },
+  {
+    first: 'Dot',
+    last: 'Strickland',
+    number: '44',
+    sponsor: s('Peach State Preserves', '#ffab76', '#4c7a2f', 'ring'),
+  },
+  {
+    first: 'Jay',
+    last: 'Tatum',
+    number: '45',
+    sponsor: s('Hammerhead Tools', '#2a2d31', '#5fd47a', 'chevron'),
+  },
+];
+
+/** The drivers for a field of `size` cars, the player included. */
+export function fieldFor(size: number): Driver[] {
+  return DRIVERS.slice(0, Math.max(0, size - 1));
+}
+
+/** Look up a driver by car number. */
+export function driverByNumber(num: string): Driver | undefined {
+  if (num === PLAYER.number) return PLAYER;
+  return DRIVERS.find((d) => d.number === num);
+}

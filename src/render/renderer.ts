@@ -5,6 +5,7 @@
  * zoom on boost) is render-only state kept here.
  */
 import {
+  carAhead,
   laneOffset,
   playerCar,
   pos,
@@ -14,7 +15,8 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
-import { font } from '../ui/tokens';
+import { driverByNumber, type SponsorMark } from '../data/roster';
+import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 
 const SEGMENTS = 200;
@@ -169,7 +171,7 @@ export function createRenderer(
     c: Car,
     s: number,
     lane: number,
-    color: string,
+    livery: Livery,
     track: Track,
     P3: (s: number, lat: number, h: number) => Projected | null,
   ) {
@@ -199,6 +201,7 @@ export function createRenderer(
     ]);
     if (shadow) poly(shadow, SCENE.shadow);
 
+    const color = livery.primary;
     const side = r0.X < W / 2 ? hw : -hw;
     const cside = side * 0.78;
     const dark = shade(color, 0.62);
@@ -222,18 +225,7 @@ export function createRenderer(
 
     const rb = p(zr, -hw, 0);
     const rt = p(zr, hw, hb);
-    if (rb && rt) {
-      const fw = rt.X - rb.X;
-      const fh = rb.Y - rt.Y;
-      ctx.fillStyle = SCENE.bumper;
-      ctx.fillRect(rb.X - fw * 0.02, rb.Y - fh * 0.42, fw * 0.17, fh * 0.42);
-      ctx.fillRect(rt.X - fw * 0.15, rb.Y - fh * 0.42, fw * 0.17, fh * 0.42);
-      ctx.fillStyle = SCENE.taillight;
-      ctx.fillRect(rb.X + fw * 0.07, rt.Y + fh * 0.22, fw * 0.17, fh * 0.16);
-      ctx.fillRect(rt.X - fw * 0.24, rt.Y + fh * 0.22, fw * 0.17, fh * 0.16);
-      ctx.fillStyle = SCENE.diffuser;
-      ctx.fillRect(rb.X + fw * 0.12, rb.Y - fh * 0.3, fw * 0.76, fh * 0.13);
-    }
+    if (rb && rt) rearLivery(rb.X, rt.Y, rt.X - rb.X, rb.Y - rt.Y, livery, c.num);
     draw(
       [
         p(zr - 0.15, -hw * 1.02, hb),
@@ -265,19 +257,117 @@ export function createRenderer(
       [p(zc0, -cw, hb), p(zc0, cw, hb), p(zc0 + 1.4, cw * 0.92, hr), p(zc0 + 1.4, -cw * 0.92, hr)],
       SCENE.windshield,
     );
-    const n1 = p(zc0 + 1.4, -cw * 0.6, hr);
-    const n2 = p(zc1, cw * 0.6, hr);
-    if (n1 && n2) {
-      const tw = Math.abs(n2.X - n1.X);
-      if (tw > 12) {
-        const size = Math.round(Math.min(tw * 0.55, Math.abs(n1.Y - n2.Y) * 1.4 + tw * 0.2));
-        ctx.fillStyle = SCENE.roofNumber;
-        ctx.font = `${size}px ${font.display}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(c.num, (n1.X + n2.X) / 2, (n1.Y + n2.Y) / 2);
-      }
+  }
+
+  /**
+   * The rear of the car, which is what you see most: sponsor colors, the
+   * sponsor's mark on a bumper band, and the car number in the band's corner.
+   */
+  function rearLivery(x: number, y: number, fw: number, fh: number, livery: Livery, num: string) {
+    ctx.fillStyle = SCENE.taillight;
+    ctx.fillRect(x + fw * 0.07, y + fh * 0.16, fw * 0.17, fh * 0.16);
+    ctx.fillRect(x + fw * 0.76, y + fh * 0.16, fw * 0.17, fh * 0.16);
+    // Bumper band in the sponsor's second color.
+    const bx = x + fw * 0.05;
+    const by = y + fh * 0.4;
+    const bw = fw * 0.9;
+    const bh = fh * 0.38;
+    ctx.fillStyle = livery.secondary;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = SCENE.bumper;
+    ctx.fillRect(x, y + fh * 0.8, fw, fh * 0.2);
+    if (fw < 14) return;
+    // Mark on the left two thirds of the band, number on the right.
+    const pad = bh * 0.18;
+    drawMark(livery.mark, bx + pad, by + pad, bw * 0.62 - pad * 2, bh - pad * 2, livery.primary);
+    if (fw >= 22) {
+      const size = Math.max(6, Math.round(bh * 0.95));
+      ctx.fillStyle = livery.primary;
+      ctx.font = `${size}px ${font.display}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(num, bx + bw * 0.81, by + bh * 0.54);
     }
+  }
+
+  function drawMark(mark: SponsorMark, x: number, y: number, w: number, h: number, col: string) {
+    ctx.fillStyle = col;
+    ctx.strokeStyle = col;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const r = Math.min(w, h) / 2;
+    switch (mark) {
+      case 'stripe':
+        ctx.fillRect(x, cy - h * 0.18, w, h * 0.36);
+        break;
+      case 'bars':
+        for (let i = 0; i < 3; i++) ctx.fillRect(x + (w * (i * 2 + 1)) / 7, y, w / 7, h);
+        break;
+      case 'split':
+        ctx.fillRect(x, y, w * 0.5, h);
+        break;
+      case 'dot':
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      case 'ring':
+        ctx.lineWidth = Math.max(1, r * 0.4);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'diamond':
+        ctx.beginPath();
+        ctx.moveTo(cx, y);
+        ctx.lineTo(cx + h * 0.7, cy);
+        ctx.lineTo(cx, y + h);
+        ctx.lineTo(cx - h * 0.7, cy);
+        ctx.fill();
+        break;
+      case 'chevron':
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(cx, y + h * 0.55);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x + w, y + h * 0.45);
+        ctx.lineTo(cx, y + h);
+        ctx.lineTo(x, y + h * 0.45);
+        ctx.fill();
+        break;
+    }
+  }
+
+  /** A short name tag above a car: a sponsor-color chip and the driver's last name. */
+  const tagBoxes: { x: number; y: number; w: number; h: number }[] = [];
+
+  function nameTag(X: number, Y: number, name: string, chip: string) {
+    const size = 12;
+    ctx.font = `${size}px ${font.body}`;
+    const tw = ctx.measureText(name).width;
+    const w = tw + 18;
+    const h = 18;
+    const x = Math.round(X - w / 2);
+    let y = Math.round(Y - h - 2);
+    // Nudge up until it clears the tags already drawn this frame.
+    for (let tries = 0; tries < 4; tries++) {
+      const hit = tagBoxes.find(
+        (b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y,
+      );
+      if (!hit) break;
+      y = hit.y - h - 2;
+    }
+    tagBoxes.push({ x, y, w, h });
+    ctx.fillStyle = color.glass;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 4);
+    ctx.fill();
+    ctx.fillStyle = chip;
+    ctx.fillRect(x + 5, y + 5, 4, h - 10);
+    ctx.fillStyle = color.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(name, x + 13, y + h / 2 + 0.5);
   }
 
   function draw(frame: Frame) {
@@ -496,14 +586,28 @@ export function createRenderer(
     };
     const visible = race.cars
       .map((c) => ({ c, s: carS(c), lane: carLane(c) }))
-      .filter((v) => v.c.isPlayer || v.s > camZ + 16)
+      .filter((v) => v.c.isPlayer || v.s > camZ + 26)
       .sort((p, q) => q.s - p.s);
     for (const v of visible) {
       // Cars behind the player draw see-through, so they never hide the road ahead.
       const ghost = !v.c.isPlayer && v.s < pS - 1;
       if (ghost) ctx.globalAlpha = 0.4;
-      carBox(v.c, v.s, v.lane, carColor(v.c, race), track, P3);
+      carBox(v.c, v.s, v.lane, liveryFor(v.c, race), track, P3);
       ctx.globalAlpha = 1;
+    }
+    // Name tags on the car ahead in your lane and the cars alongside.
+    if (race.phase !== 'countdown' || race.clock > 1) {
+      const [ahead, gapAhead] = carAhead(race, P);
+      tagBoxes.length = 0;
+      for (const v of visible) {
+        if (v.c.isPlayer) continue;
+        const alongside = v.s - pS > -8 && v.s - pS < 18 && Math.abs(v.lane - pLane) > 0.6;
+        const isAhead = v.c === ahead && gapAhead < 70;
+        if (!alongside && !isAhead) continue;
+        const top = P3(v.s - tuning.CAR_LENGTH / 2, laneOffset(track, v.lane), 4.2);
+        const d = driverByNumber(v.c.num);
+        if (top && d) nameTag(top.X, top.Y, d.last, d.sponsor.primary);
+      }
     }
     const hz = ctx.createLinearGradient(0, HY, 0, HY + H * 0.1);
     hz.addColorStop(0, `rgba(${SCENE.haze},.38)`);
@@ -569,7 +673,7 @@ export function createRenderer(
     ctx.stroke(mapPath);
     for (const c of race.cars) {
       const [mx, my] = pos(track, carS(c), laneOffset(track, carLane(c)));
-      ctx.fillStyle = c.isPlayer ? SCENE.mapPlayer : carColor(c, race);
+      ctx.fillStyle = c.isPlayer ? SCENE.mapPlayer : liveryFor(c, race).primary;
       ctx.beginPath();
       ctx.arc(mx, my, c.isPlayer ? 11 : 7.5, 0, 2 * Math.PI);
       ctx.fill();
@@ -588,8 +692,17 @@ export function createRenderer(
   };
 }
 
-/** AI cars are colored in grid order, skipping the player, as in the prototype. */
-function carColor(c: Car, race: RaceState): string {
-  if (c.isPlayer) return PLAYER_COLOR;
-  return aiColor(c.id < race.playerIndex ? c.id : c.id - 1);
+interface Livery {
+  primary: string;
+  secondary: string;
+  mark: SponsorMark;
+}
+
+/** Sponsor colors from the roster by car number, or generated colors for unknown cars. */
+function liveryFor(c: Car, race: RaceState): Livery {
+  const d = driverByNumber(c.num);
+  if (d) return d.sponsor;
+  if (c.isPlayer) return { primary: PLAYER_COLOR, secondary: SCENE.roofNumber, mark: 'chevron' };
+  const primary = aiColor(c.id < race.playerIndex ? c.id : c.id - 1);
+  return { primary, secondary: shade(primary, 0.5), mark: 'stripe' };
 }
