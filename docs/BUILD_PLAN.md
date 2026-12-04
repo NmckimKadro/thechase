@@ -147,7 +147,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 **Exit check:**
 - Short, Medium and Long races land within a minute of 5, 10 and 15 minutes on every track type.
-- Tire saving matters: on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races.
+- Tire saving matters: on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races. Passes at the short track (`npm run balance:tires`: 3.1 places); superspeedways barely wear tires by design, and at the intermediate the bot wins either way (see TUNING.md).
 - A new player finishes the tutorial and a Short race without help.
 
 ## Phase 3: Career v1 (one series)

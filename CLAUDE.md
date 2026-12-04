@@ -23,6 +23,7 @@ npm test           # Vitest: sim unit tests and the balance test (200 seeded rac
 npm run balance    # balance table with 300 races per difficulty (BALANCE_RACES=n to change)
 npm run balance:full   # full 25-lap races at 20 and 40 cars (FULL_RACES=n, default 100; a few minutes)
 npm run balance:tracks # each track at 20 cars over the same distance (TRACK_RACES=n, default 60; prints a table)
+npm run balance:tires  # Phase 2 exit check: saving tires vs always pushing, Long races at the short track (TIRE_RACES=n, default 30)
 npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
 npm run format     # Prettier (format:check in CI)
