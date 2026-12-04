@@ -37,7 +37,8 @@ ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM g
 - `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
 - `src/game/game.ts`: the race screen (menu, countdown, race, results), input, HUD updates. Still the prototype's 10-car, 5-lap scenario.
 - `src/render/renderer.ts`: the pseudo-3D renderer and minimap. Reads sim state, interpolates car positions, keeps its own camera smoothing.
-- `src/ui/`: callout text for sim events and the race-screen CSS (placeholder values until the design tokens task).
+- `src/ui/tokens.ts`: **the visual system.** Colors, fonts (Jersey 10 for display, system UI for body), type scale, spacing, radii, touch minimum. CSS reads them as `--color-*`, `--text-*`, `--space-*` custom properties; canvas code imports them. A test fails if the CSS uses a raw hex color or an undefined token.
+- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position and lap top left (the running order board grows there), minimap top right, lanes and the draft meter bottom left, Push and tires bottom right.
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.

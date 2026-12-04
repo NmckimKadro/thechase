@@ -19,6 +19,7 @@ import {
   type RaceState,
 } from '../sim';
 import { calloutFor, finishLine } from '../ui/callouts';
+import { color } from '../ui/tokens';
 import { advance, createFixedStep } from './loop';
 
 /** The prototype's scenario until the race setup screens exist. */
@@ -42,13 +43,15 @@ export function startGame(): void {
   const push = el<HTMLButtonElement>('btn-push');
   const hud = {
     pos: el('hud-pos'),
+    of: el('hud-of'),
     lap: el('hud-lap'),
     mph: el('hud-mph'),
-    tires: el('hud-tires'),
-    tiresLabel: el('hud-tires-label'),
-    draft: el('hud-draft'),
-    draftLabel: el('hud-draft-label'),
-    draftBox: el('hud-draft-box'),
+    tireMeter: el('tire-meter'),
+    tireLabel: el('tire-label'),
+    tireFill: el('tire-fill'),
+    draftMeter: el('draft-meter'),
+    draftLabel: el('draft-label'),
+    draftFill: el('draft-fill'),
     spotLow: el('spot-low'),
     spotHigh: el('spot-high'),
   };
@@ -177,22 +180,26 @@ export function startGame(): void {
     if (key === hudKey) return;
     hudKey = key;
     hud.pos.textContent = `P${pos}`;
+    hud.of.textContent = `/${race.cars.length}`;
     hud.lap.textContent = `${lap}/${race.config.laps}`;
     hud.mph.textContent = `${Math.round(toMph(P.v))}`;
-    hud.tiresLabel.textContent =
-      difficulty === 'rookie' ? 'Tires (no wear)' : `Tires ${Math.round(tire)}%`;
-    hud.tires.style.width = `${tire}%`;
-    hud.tires.style.background = tire > 55 ? '#4cc36b' : tire > 25 ? '#f2c230' : '#e8332a';
-    hud.draft.style.width = `${meter}%`;
+    // Rookie has no tire wear, so there's nothing to watch.
+    hud.tireMeter.hidden = difficulty === 'rookie';
+    hud.tireLabel.textContent = `Tires ${Math.round(tire)}%`;
+    hud.tireFill.style.width = `${tire}%`;
+    hud.tireFill.style.backgroundColor =
+      tire > 55 ? color.clear : tire > 25 ? color.caution : color.danger;
+    hud.draftFill.style.width = `${meter}%`;
     const full = meter >= 100;
-    hud.draftBox.classList.toggle('full', full);
-    hud.draftLabel.textContent = full ? 'Slingshot ready' : 'Draft';
+    hud.draftMeter.classList.toggle('full', full);
+    hud.draftLabel.textContent = full ? 'Slingshot ready: change lanes' : 'Draft';
     for (const [b, s, st, word] of [
       [low, hud.spotLow, ls, 'low'],
       [high, hud.spotHigh, hs, 'high'],
     ] as const) {
       b.classList.toggle('car', st === 'car');
       b.classList.toggle('wall', st === 'wall');
+      b.classList.toggle('sling', full);
       s.textContent =
         st === 'car'
           ? `Car ${word}`
@@ -200,7 +207,9 @@ export function startGame(): void {
             ? word === 'low'
               ? 'Apron'
               : 'Wall'
-            : 'Clear';
+            : full
+              ? 'Slingshot'
+              : 'Clear';
     }
   }
 

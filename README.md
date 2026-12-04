@@ -24,4 +24,4 @@ Controls: **Low / High** buttons or ← →, hold **Push** or Space.
 | `CLAUDE.md` | Working rules for Claude Code |
 
 ## Status
-**Phase 0** in progress: the sim, game loop and renderer run in TypeScript; next are the landscape controls and HUD with design tokens (see the build plan).
+**Phase 0** in progress: the sim, game loop and renderer run in TypeScript; next are the balance test port, CI and phone builds (see the build plan).

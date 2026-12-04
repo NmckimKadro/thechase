@@ -1,19 +1,12 @@
-/* Placeholder styling for the race screen. The design-token task replaces the
-   literal values here with the shared visual system. */
+/* Race screen. Every value comes from the design tokens in src/ui/tokens.ts,
+   which main.ts applies as custom properties before the first frame. */
 :root {
   color-scheme: dark;
-  --bg: #141619;
-  --panel: rgba(20, 22, 25, 0.82);
-  --panel-solid: #1d2024;
-  --ink: #f1f0ea;
-  --mute: #a3a7ad;
-  --red: #e8332a;
-  --yellow: #ffd23f;
-  --green: #4cc36b;
-  --line: #2e3238;
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --edge: var(--space-3);
 }
 * {
   box-sizing: border-box;
@@ -22,13 +15,9 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
-  color: var(--ink);
-  font:
-    16px/1.4 system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: var(--text-md) / 1.4 var(--font-body);
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -36,17 +25,20 @@ body {
   -webkit-touch-callout: none;
 }
 .px {
-  font-family: 'Pixelify Sans', system-ui, sans-serif;
-  /* Pixelify's fl ligature reads as an A. */
+  font-family: var(--font-display);
   font-variant-ligatures: none;
+  font-variant-numeric: tabular-nums;
 }
 button {
   font: inherit;
   color: inherit;
 }
 button:focus-visible {
-  outline: 3px solid var(--yellow);
+  outline: 3px solid var(--color-flag);
   outline-offset: 2px;
+}
+p {
+  margin: 0;
 }
 
 .game {
@@ -62,139 +54,180 @@ button:focus-visible {
   display: block;
 }
 
-/* HUD: one compact strip, top center (top left is kept for the running order board). */
-.hud {
+/* Position and lap, top left. The running order board grows out of this corner in Phase 1. */
+.standing {
   position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 16px;
-  align-items: end;
-  padding: 6px 12px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  top: calc(var(--edge) + var(--safe-t));
+  left: calc(var(--edge) + var(--safe-l));
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
   pointer-events: none;
 }
-.hud .k {
-  display: block;
-  font-size: 11px;
-  color: var(--mute);
-  white-space: nowrap;
-}
-.hud .v {
-  font-size: 20px;
+.standing .pos {
+  font-size: var(--text-xxl);
   line-height: 1;
+  color: var(--color-flag);
+}
+.standing .of {
+  font-size: var(--text-lg);
+  color: var(--color-ink-muted);
+}
+.standing .meta {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
   white-space: nowrap;
 }
-#hud-pos {
-  color: var(--yellow);
-}
-.hud .meter {
-  width: 88px;
-}
-.bar {
-  height: 8px;
-  background: #0c0e10;
-  border-radius: 3px;
-  overflow: hidden;
-  margin-top: 4px;
-}
-.bar i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  background: var(--green);
-}
-#hud-draft {
-  width: 0;
-  background: #7fd3ff;
-}
-.full #hud-draft {
-  background: var(--yellow);
-}
-.full .k {
-  color: var(--yellow);
+.standing .meta b {
+  font-weight: 400;
+  font-size: var(--text-md);
+  color: var(--color-ink);
 }
 
 .say {
   position: absolute;
   left: 50%;
-  top: 64px;
+  top: calc(var(--edge) + var(--safe-t));
   transform: translateX(-50%) scale(0.9);
-  background: rgba(10, 12, 14, 0.86);
-  color: var(--yellow);
-  font-size: 22px;
-  padding: 6px 14px;
-  border-radius: 8px;
+  padding: var(--space-1) var(--space-4);
+  background: var(--color-glass);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-flag);
+  font-size: var(--text-xl);
+  white-space: nowrap;
   opacity: 0;
   transition:
-    opacity 0.15s,
-    transform 0.15s;
+    opacity var(--motion-fast),
+    transform var(--motion-fast);
   pointer-events: none;
-  white-space: nowrap;
 }
 .say.on {
   opacity: 1;
   transform: translateX(-50%) scale(1);
 }
 
-/* Thumb controls: lanes under the left thumb, Push under the right. */
-.lanes {
+/* Thumb clusters: lanes and the draft meter under the left thumb (a full meter
+   pays off on a lane change), Push and tires under the right (pushing wears tires). */
+.cluster {
   position: absolute;
-  left: calc(12px + var(--safe-l));
-  bottom: calc(12px + var(--safe-b));
+  bottom: calc(var(--edge) + var(--safe-b));
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.cluster.left {
+  left: calc(var(--edge) + var(--safe-l));
+}
+.cluster.right {
+  right: calc(var(--edge) + var(--safe-r));
+  align-items: end;
+}
+.meter {
+  width: 100%;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  background: var(--color-glass);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+.meter .label {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.bar {
+  height: var(--space-2);
+  margin-top: var(--space-1);
+  background: var(--color-track);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--color-draft);
+  transition: background-color var(--motion-base);
+}
+#tire-fill {
+  width: 100%;
+  background: var(--color-clear);
+}
+.meter.full .label {
+  color: var(--color-flag);
+}
+.meter.full .bar i {
+  background: var(--color-flag);
+}
+
+.lanes {
+  display: flex;
+  gap: var(--space-2);
 }
 .pad {
-  width: 88px;
-  height: 72px;
-  border-radius: 14px;
-  border: 2px solid var(--line);
-  background: var(--panel);
-  font-size: 19px;
-  cursor: pointer;
-  touch-action: none;
   display: grid;
   place-content: center;
   gap: 2px;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-glass);
+  cursor: pointer;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color var(--motion-fast),
+    background-color var(--motion-fast);
 }
 .pad small {
-  font:
-    600 12px/1.2 system-ui,
-    sans-serif;
-  color: #7ee08f;
+  font: 600 var(--text-xs) / 1.2 var(--font-body);
+  color: var(--color-clear);
 }
-.pad.car {
-  border-color: var(--red);
+.lane {
+  width: 96px;
+  height: 76px;
+  font-size: var(--text-lg);
 }
-.pad.car small {
-  color: #ff8a80;
+.lane.car {
+  border-color: var(--color-danger);
 }
-.pad.wall small {
-  color: var(--mute);
+.lane.car small {
+  color: var(--color-danger);
+}
+.lane.wall {
+  color: var(--color-ink-muted);
+}
+.lane.wall small {
+  color: var(--color-ink-muted);
+}
+.lane.sling:not(.car):not(.wall) {
+  border-color: var(--color-flag);
+  background: var(--color-flag-deep);
+}
+.lane.sling:not(.car):not(.wall) small {
+  color: var(--color-flag);
 }
 .push {
-  position: absolute;
-  right: calc(12px + var(--safe-r));
-  bottom: calc(12px + var(--safe-b));
-  width: 128px;
+  width: 136px;
   height: 104px;
-  font-size: 24px;
-  background: rgba(42, 23, 22, 0.85);
-  border-color: var(--red);
+  font-size: var(--text-xl);
+  border-color: var(--color-red);
+  background: var(--color-red-deep);
 }
 .push small {
-  color: var(--mute);
+  color: var(--color-ink-muted);
 }
 .push.on {
-  background: var(--red);
+  background: var(--color-red);
 }
 .push.on small {
-  color: #fff;
+  color: var(--color-ink);
 }
 .nope {
   animation: nope 0.25s;
@@ -208,94 +241,95 @@ button:focus-visible {
   }
 }
 
+/* Menu and results cards. */
 .overlay {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(12, 14, 16, 0.78);
-  padding: 12px;
+  padding: var(--space-3);
+  background: var(--color-scrim);
   overflow: auto;
 }
 .overlay[hidden] {
   display: none;
 }
 .card {
-  max-width: 520px;
   width: 100%;
-  background: var(--panel-solid);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
+  max-width: 520px;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
 }
 .card h1,
 .card h2 {
-  margin: 0 0 2px;
-  font-size: 26px;
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xl);
+  font-weight: 400;
   line-height: 1.1;
-  font-weight: 700;
 }
 .card p {
-  margin: 0 0 10px;
-  color: var(--mute);
+  margin: 0 0 var(--space-3);
+  color: var(--color-ink-muted);
 }
 .seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .seg button {
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
   text-align: left;
-  background: #121417;
-  border: 2px solid var(--line);
-  border-radius: 10px;
-  padding: 8px 10px;
+  background: var(--color-surface-sunk);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  min-height: 44px;
 }
 .seg button[aria-pressed='true'] {
-  border-color: var(--yellow);
-  background: #1f1c10;
+  border-color: var(--color-flag);
+  background: var(--color-flag-deep);
 }
 .seg b {
   display: block;
-  font-size: 18px;
+  font-size: var(--text-lg);
+  font-weight: 400;
 }
 .seg span {
   display: block;
-  font-size: 13px;
-  color: var(--mute);
+  font-size: var(--text-sm);
   line-height: 1.3;
+  color: var(--color-ink-muted);
 }
 .go,
 .ghost {
   width: 100%;
   min-height: 48px;
-  border-radius: 10px;
-  font-size: 21px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-lg);
   cursor: pointer;
 }
 .go {
-  background: var(--red);
-  color: #fff;
+  background: var(--color-red);
+  color: var(--color-ink);
   border: 0;
 }
 .ghost {
   background: transparent;
-  border: 2px solid var(--line);
+  border: 2px solid var(--color-line-strong);
 }
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .big {
-  font-size: 56px;
+  margin: 0 0 var(--space-1) !important;
+  font-size: var(--text-hero);
   line-height: 1;
-  margin: 0 0 4px !important;
-  color: var(--yellow) !important;
-  font-weight: 700;
+  color: var(--color-flag) !important;
 }
 
 /* Landscape only: in portrait, ask the player to turn the phone. */
@@ -304,10 +338,10 @@ button:focus-visible {
   inset: 0;
   display: none;
   place-items: center;
-  background: var(--bg);
+  padding: var(--space-5);
+  background: var(--color-bg);
   text-align: center;
-  padding: 24px;
-  font-size: 22px;
+  font-size: var(--text-lg);
 }
 @media (orientation: portrait) and (max-width: 700px) {
   .rotate {

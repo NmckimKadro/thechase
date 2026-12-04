@@ -1,6 +1,8 @@
+import { color } from '../ui/tokens';
+
 /**
- * Colors the renderer draws with. Placeholder values from the prototype; the
- * design-token task moves them into the shared visual system.
+ * Colors the renderer draws with. Scenery colors are art and live here; anything
+ * that is also UI (the player's red, flag yellow) comes from the design tokens.
  */
 export const SCENE = {
   skyTop: '#141c36',
@@ -40,10 +42,10 @@ export const SCENE = {
   spotterArrow: '232,51,42',
   mapBack: 'rgba(10,12,14,.6)',
   mapTrack: 'rgba(220,224,230,.75)',
-  mapPlayer: '#ffd23f',
+  mapPlayer: color.flag,
 } as const;
 
-export const PLAYER_COLOR = '#e8332a';
+export const PLAYER_COLOR = color.red;
 
 /** The prototype's nine AI colors, then evenly spread hues for bigger fields. */
 const AI_COLORS = [

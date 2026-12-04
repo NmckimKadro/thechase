@@ -14,6 +14,7 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
+import { font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 
 const SEGMENTS = 200;
@@ -255,7 +256,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       if (tw > 12) {
         const size = Math.round(Math.min(tw * 0.55, Math.abs(n1.Y - n2.Y) * 1.4 + tw * 0.2));
         ctx.fillStyle = SCENE.roofNumber;
-        ctx.font = `700 ${size}px "Pixelify Sans", system-ui, sans-serif`;
+        ctx.font = `${size}px ${font.display}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(c.num, (n1.X + n2.X) / 2, (n1.Y + n2.Y) / 2);
@@ -512,7 +513,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         }
         ctx.stroke();
       }
-      const py = HY + CAM_HEIGHT * (depth / CAM_BACK) * FY;
+      // Arrow beside the player's car, kept above the thumb clusters in the bottom corners.
+      const py = Math.min(HY + CAM_HEIGHT * (depth / CAM_BACK) * FY, H * 0.5 + 30);
       for (const [d, ax] of [
         [-1, 14],
         [1, W - 14],
