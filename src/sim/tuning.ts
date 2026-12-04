@@ -32,6 +32,8 @@ export const GRID_ROW_GAP = 18;
 
 export const PLAYER = {
   push: 1.06,
+  /** Target speed while braking, × BASE. About 15% slower than the pack, so you drop back a car length in under a second. */
+  brake: 0.82,
   draft: 1.04,
   slingshot: 1.16,
   slingshotSeconds: 1.7,

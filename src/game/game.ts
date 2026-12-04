@@ -9,6 +9,7 @@ import {
   drainEvents,
   playerCar,
   position,
+  setBrake,
   setPush,
   shiftLane,
   spotter,
@@ -57,6 +58,7 @@ export function startGame(): void {
   const low = el<HTMLButtonElement>('btn-low');
   const high = el<HTMLButtonElement>('btn-high');
   const push = el<HTMLButtonElement>('btn-push');
+  const brake = el<HTMLButtonElement>('btn-brake');
   const hud = {
     pos: el('hud-pos'),
     of: el('hud-of'),
@@ -121,6 +123,7 @@ export function startGame(): void {
     hudKey = '';
     overlay.hidden = true;
     setPushHeld(false);
+    setBrakeHeld(false);
   }
 
   /**
@@ -173,6 +176,7 @@ export function startGame(): void {
   function finish(pos: number, out: boolean) {
     running = false;
     setPushHeld(false);
+    setBrakeHeld(false);
     const startPos = startSlot(fieldSize) + 1;
     const moved =
       pos < startPos
@@ -282,6 +286,10 @@ export function startGame(): void {
     push.classList.toggle('on', down);
     if (running) setPush(race, down);
   }
+  function setBrakeHeld(down: boolean) {
+    brake.classList.toggle('on', down);
+    if (running) setBrake(race, down);
+  }
   function shift(dir: -1 | 1) {
     if (running) shiftLane(race, dir);
   }
@@ -309,26 +317,39 @@ export function startGame(): void {
       if (e.detail === 0) shift(d); // keyboard activation
     });
   }
-  push.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    try {
-      push.setPointerCapture(e.pointerId);
-    } catch {
-      // Capture can fail if the pointer is already gone; holding still works.
+  // Push and Brake are hold buttons.
+  for (const [b, set] of [
+    [push, setPushHeld],
+    [brake, setBrakeHeld],
+  ] as const) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try {
+        b.setPointerCapture(e.pointerId);
+      } catch {
+        // Capture can fail if the pointer is already gone; holding still works.
+      }
+      set(true);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      b.addEventListener(ev, () => set(false));
     }
-    setPushHeld(true);
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-    push.addEventListener(ev, () => setPushHeld(false));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  push.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('blur', () => setPushHeld(false));
+  window.addEventListener('blur', () => {
+    setPushHeld(false);
+    setBrakeHeld(false);
+  });
   window.addEventListener('keydown', (e) => {
     if (e.key === ' ') {
       if (running) {
         e.preventDefault();
         setPushHeld(true);
       }
+      return;
+    }
+    if (e.key === 'Shift' || e.key === 's' || e.key === 'S') {
+      if (running) setBrakeHeld(true);
       return;
     }
     if (e.repeat) return;
@@ -342,6 +363,7 @@ export function startGame(): void {
   });
   window.addEventListener('keyup', (e) => {
     if (e.key === ' ') setPushHeld(false);
+    if (e.key === 'Shift' || e.key === 's' || e.key === 'S') setBrakeHeld(false);
   });
   document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
     b.addEventListener('click', () =>

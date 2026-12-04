@@ -33,6 +33,7 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 |---|---|
 | Push speed | ×1.06 |
 | Draft speed (behind a car, gap < 45) | ×1.04 |
+| Brake (held) | Target ×0.82, overrides Push, draft and slingshot; no Push tire wear |
 | Slingshot | ×1.16 for 1.7 s |
 | Bump-draft (pushing on a bumper) | ×1.03, meter fills at 80/s |
 | Draft meter fill / decay | 55/s while drafting, 12/s otherwise |
