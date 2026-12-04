@@ -39,7 +39,12 @@ const LAUNCH_AT = 2.7;
 const BRAKE_LOOKAHEAD = 3;
 const CLOSE_GAP = 22;
 
-export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
+export function runBotRace(
+  config: RaceConfig,
+  maxSeconds = 200,
+  /** Called after every tick, before the events are cleared (for tests and probes). */
+  onTick?: (race: RaceState) => void,
+): BotResult {
   const race = createRace(config);
   const P = playerCar(race);
   let t = 0;
@@ -48,7 +53,11 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
   let blocks = 0;
   while (race.phase !== 'finished' && t < maxSeconds) {
     if (race.phase === 'countdown' && race.clock >= LAUNCH_AT) setPush(race, true);
-    if (race.phase === 'race') {
+    if (race.caution) {
+      // Under yellow the car drives itself: lift, then go at the green.
+      setBrake(race, false);
+      setPush(race, false);
+    } else if (race.phase === 'race') {
       // Brake for the corner: hit the limit for this lane right at the entry.
       const toCorner = distanceToCorner(race.track, P.s);
       const limit = cornerLimit(race, P);
@@ -83,6 +92,7 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
       }
     }
     step(race);
+    onTick?.(race);
     for (const e of race.events) {
       if (e.type === 'contact') contacts[e.kind] = (contacts[e.kind] ?? 0) + 1;
       if (e.type === 'block') blocks++;

@@ -19,6 +19,10 @@ export function radioFor(e: RaceEvent): string | null {
   switch (e.type) {
     case 'green':
       return 'Green, green, green';
+    case 'caution':
+      return 'Caution, caution. Slow it down';
+    case 'one-to-go':
+      return 'One to go. Line it up';
     case 'lap':
       return e.lapsToGo === 1 ? 'White flag' : e.lapsToGo <= 3 ? `${e.lapsToGo} to go` : null;
     case 'loose':
@@ -35,6 +39,8 @@ export function hapticFor(e: RaceEvent): number | number[] | null {
   switch (e.type) {
     case 'green':
       return 40;
+    case 'caution':
+      return [30, 60, 30];
     case 'launch':
       return e.result === 'perfect' ? [20, 40, 20] : null;
     case 'contact':

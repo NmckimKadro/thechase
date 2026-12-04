@@ -45,7 +45,7 @@ export function speedoReading(race: RaceState): SpeedoReading {
   const fill = dial(P.v);
   const turn = inCorner(track, P.s);
   const coming = turn || distanceToCorner(track, P.s) < Math.max(P.v, 1) * LOOK_AHEAD;
-  if (!coming || race.phase !== 'race') {
+  if (!coming || race.phase !== 'race' || race.caution) {
     return { mph, fill, mark: null, markMph: 0, state: 'none', label: '' };
   }
   const limit = cornerLimit(race, P);

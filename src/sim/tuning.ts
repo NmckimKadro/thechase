@@ -34,6 +34,44 @@ export const CHOOSE_LOCK = 1;
 /** The restart zone starts this far before the line; the leader is inside it when green drops. */
 export const RESTART_ZONE = 30;
 
+/**
+ * Cautions (Pro and up): a spin, or a random incident somewhere in the field,
+ * brings out the yellow. The field slows behind the leader, closes up double
+ * file and restarts at the restart zone. Speeds are × BASE.
+ */
+export const CAUTION = {
+  /**
+   * Chance per second of an incident in the field, for 20 cars (scales with
+   * field size). A caution bunches the field and helps a car coming from the
+   * back, so Legend has far fewer.
+   */
+  incidentRate: { pro: 1 / 600, legend: 1 / 2000 },
+  /** No new caution in the first this-many seconds of green, or after one ends. */
+  greenSeconds: 60,
+  /** No new caution once the leader has this many laps or fewer to go. */
+  minLapsLeft: 3,
+  /** The leader's pace under yellow. */
+  pace: 0.55,
+  /** Cars behind close up at this much speed (units/s) per unit of gap to their spot. */
+  catchUp: 0.6,
+  /** Fastest a car runs while closing up. */
+  catchMax: 0.95,
+  /** Slowest a car runs when it's ahead of its spot. */
+  catchMin: 0.3,
+  /** Distance between rows of the double-file line. */
+  rowGap: 18,
+  /** The second car in a row sits this far back, so it stays a spot behind. */
+  stagger: 3,
+  /** Laps the leader runs under yellow before the restart. */
+  laps: 1,
+  /** If the field hasn't closed up, it runs more laps under yellow, up to this many. */
+  maxLaps: 3,
+  /** The field counts as lined up when every car is this close to its spot. */
+  formedWithin: 25,
+  /** The inside/outside choice locks when the leader is this close to the restart. */
+  lockDistance: 60,
+} as const;
+
 export const PLAYER = {
   /** Gas held (`race.push`; the button was called Push before Phase 1): × BASE. */
   push: 1.06,

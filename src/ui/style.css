@@ -317,6 +317,10 @@ p {
 .pill.on {
   color: var(--color-flag);
 }
+.pill.yellow {
+  color: var(--color-flag-deep);
+  background: var(--color-flag);
+}
 
 .lanes {
   display: flex;

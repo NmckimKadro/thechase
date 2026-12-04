@@ -23,8 +23,8 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 | | 20 cars: target wins | 20 cars: now (100 seeds) | 40 cars: target wins | 40 cars: now (100 seeds) |
 |---|---|---|---|---|
 | Rookie | 85–98% | 96%, top 5 98%, avg P1.26 | 50–75% | 69%, top 5 86%, avg P3.60 |
-| Pro | 25–40% | 31%, top 5 82%, avg P3.59 | 5–15% | 9%, top 5 39%, avg P8.49 |
-| Legend | 7–16% | 11%, top 5 69%, avg P5.00 | 1–6% | 2%, top 5 10%, avg P12.89 |
+| Pro | 30–45% (25–40% before cautions) | 41%, top 5 82%, avg P3.21 | 5–15% | 11%, top 5 33%, avg P8.40 |
+| Legend | 7–16% | 16%, top 5 67%, avg P4.81 | 1–6% | 2%, top 5 15%, avg P11.75 |
 
 Before tire wear was spread over the race length (`tireWearLaps`), tires ran out about 90 seconds in and full races were unwinnable on Pro and Legend: 20 cars Rookie 89.3%, Pro 0.7%, Legend 0%; 40 cars Rookie 54.7%, Pro 0%, Legend 0% (150 seeds).
 
@@ -139,6 +139,19 @@ The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes �
 | Bayshore | 21.9 s | 14 laps | 27 laps | 41 laps |
 
 Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone Pine 286 s and 13 of Bayshore 285 s, start included, so each length lands within a few seconds a lap of its target.
+
+## Cautions
+
+`CAUTION` in tuning.ts. Pro and up only. A spin (from a dump) brings out the yellow, and so does a random incident: 1 in 600 per second on Pro and 1 in 2,000 on Legend at 20 cars, scaled by field size. None in the first 60 seconds of green after the start or a restart, and none once the leader has 3 laps or fewer to go. Under yellow the leader runs 0.55 × base; everyone else closes up to a double-file spot (18 units a row, the outside car 3 back so positions hold) at 0.6 units/s per unit of gap, between 0.3 and 0.95 × base. The restart comes at the restart zone after 1 lap, or up to 3 if the field hasn't closed to within 25 units; "one to go" is called half a lap before, and the inside/outside choice locks 60 units out.
+
+A caution erases the leader's gap, which helps a fast car from the back a lot. On 100 full races (seeds 5000–5099, 20 cars from P12) the first version, with 1 in 420 per second on both, took Pro from 31% to 43% and Legend from 13% to 30%. Making the AI faster to compensate didn't work (Pro +0.003 and Legend +0.007 AI pace put the 5-lap test at Pro 15%, Legend 2%), and an AI restart boost or no restart jump for the bot changed little. So cautions stay a comeback chance on Pro (its 20-car target moved from 25–40% to 30–45%) and are rare on Legend.
+
+| 100 full races, 25 laps | 20 cars Pro | 20 cars Legend | 40 cars Pro | 40 cars Legend |
+|---|---|---|---|---|
+| Before cautions | 31%, P3.56 | 13%, P4.96 | 9%, P8.68 | 0%, P12.80 |
+| Cautions (Pro 1/600, Legend 1/2000) | 41%, P3.21 | 16%, P4.81 | 11%, P8.40 | 2%, P11.75 |
+
+About 0.4 cautions per 5-minute Pro race at 20 cars and 0.6 at 40. The 5-lap test can't have one (it's under 60 seconds), and it's unchanged: Rookie 84.0%, Pro 23.7%, Legend 7.0% on 300 seeds. By track at 20 cars (60 seeds), Pro: Cedar Hollow 18% → 22%, Lone Pine 42% → 47%, Bayshore 30% → 32%; Legend: 12% → 12%, 20% → 20%, 42% → 38%.
 
 ## Starting grid
 

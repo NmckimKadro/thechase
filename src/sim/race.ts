@@ -13,6 +13,7 @@ import {
   BASE_SPEED,
   BRAKE,
   BUMPER_GAP,
+  CAUTION,
   CAR_LENGTH,
   COUNTDOWN_SECONDS,
   COUNTDOWN_SPEED,
@@ -20,6 +21,7 @@ import {
   GRID_FRONT_GAP,
   GRID_ROW_GAP,
   CHOOSE_LOCK,
+  RESTART_ZONE,
   LANE_CHANGE_RATE,
   MPH_AT_BASE,
   PLAYER,
@@ -115,7 +117,12 @@ export interface PlayerState {
 
 export type RaceEvent =
   | { type: 'countdown'; n: number }
-  | { type: 'green' }
+  /** Green flag: the start, or a restart after a caution. */
+  | { type: 'green'; restart?: boolean }
+  /** Yellow flag. `carId` is the car that spun. */
+  | { type: 'caution'; carId: number }
+  /** The field is lined up: the restart comes at the zone next time by. */
+  | { type: 'one-to-go' }
   /** Inside (0) or outside (1) picked for the start; `locked` when it's too late to change. */
   | { type: 'choose'; lane: 0 | 1; locked: boolean }
   | { type: 'launch'; result: 'perfect' | 'early' | 'good' }
@@ -167,9 +174,31 @@ export interface RaceState {
   lastCountdown: number;
   lap: number;
   finishLine: number;
-  stats: { contacts: number };
+  stats: { contacts: number; cautions: number };
+  /** Clock time of the latest green flag (the start or a restart). */
+  greenAt: number;
+  /** Clock time of the last caution's restart, or the start. */
+  lastGreen: number;
+  /** The caution in progress, or null under green. */
+  caution: Caution | null;
+  /** A third random stream for incidents, so cautions don't shift the other draws. */
+  incidentRng: Rng;
   /** Events since the caller last drained them. */
   events: RaceEvent[];
+}
+
+/** A caution in progress. */
+export interface Caution {
+  /** Car ids in line, leader first: the order when the yellow came out. */
+  order: number[];
+  /** The lane each spot in `order` lines up in: 0 inside, 1 outside. */
+  lanes: (0 | 1)[];
+  /** The leader's s where the green flag drops (the restart zone). */
+  restartAt: number;
+  /** Laps run under this yellow. */
+  laps: number;
+  /** "One to go" has been called for `restartAt`. */
+  oneToGo: boolean;
 }
 
 const PROTOTYPE_AI_NUMBERS = ['3', '24', '9', '11', '48', '2', '5', '17', '21'];
@@ -273,8 +302,12 @@ export function createRace(config: RaceConfig): RaceState {
     lastCountdown: 0,
     lap: 1,
     finishLine: track.startLine + config.laps * track.length,
-    stats: { contacts: 0 },
+    stats: { contacts: 0, cautions: 0 },
     events: [],
+    greenAt: COUNTDOWN_SECONDS,
+    lastGreen: COUNTDOWN_SECONDS,
+    caution: null,
+    incidentRng: createRng((config.seed ^ 0x3c6ef372) >>> 0),
   };
 }
 
@@ -410,6 +443,10 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     chooseLine(race, dir < 0 ? 0 : 1);
     return;
   }
+  if (race.caution) {
+    chooseRestartLine(race, dir < 0 ? 0 : 1);
+    return;
+  }
   if (race.phase !== 'race' || p.spin > 0) return;
   const lane = p.laneTarget + dir;
   if (!validLane(race, lane)) {
@@ -456,7 +493,30 @@ export function chooseLine(race: RaceState, lane: 0 | 1): void {
   race.events.push({ type: 'choose', lane, locked: false });
 }
 
-/** Press or release Push. */
+/**
+ * Under yellow, pick the inside (0) or outside (1) line for the restart: you
+ * swap spots with the car beside you in the double-file line. Locks when the
+ * leader is `CAUTION.lockDistance` from the restart.
+ */
+export function chooseRestartLine(race: RaceState, lane: 0 | 1): void {
+  const c = race.caution;
+  if (!c) return;
+  const i = c.order.indexOf(playerCar(race).id);
+  const mine = c.lanes[i] ?? 0;
+  if (mine === lane) return;
+  const leader = race.cars[c.order[0] ?? 0];
+  if (leader && c.restartAt - leader.s < CAUTION.lockDistance && c.oneToGo) {
+    race.events.push({ type: 'choose', lane: mine, locked: true });
+    return;
+  }
+  // Swap lanes with the car alongside; positions stay as they are.
+  const j = i ^ 1;
+  if (j >= c.order.length) return; // last car, nobody alongside
+  c.lanes[i] = lane;
+  c.lanes[j] = mine;
+  race.events.push({ type: 'choose', lane, locked: false });
+}
+
 /**
  * The most speed a car can carry through a corner on its current line. Higher
  * lines carry more; better AI drivers carry a little more.
@@ -487,7 +547,8 @@ export function setPush(race: RaceState, down: boolean): void {
   if (
     race.phase === 'race' &&
     !race.launched &&
-    race.clock - COUNTDOWN_SECONDS < PLAYER.goodJumpWindow
+    !race.caution &&
+    race.clock - race.greenAt < PLAYER.goodJumpWindow
   ) {
     race.player.boost = PLAYER.goodJumpSeconds;
     race.launched = true;
@@ -501,6 +562,7 @@ export function setPush(race: RaceState, down: boolean): void {
 /** Advance the race by one fixed 60 Hz tick. The game loop calls this a whole number of times per frame. */
 export function step(race: RaceState): void {
   if (race.phase === 'countdown') stepCountdown(race, SIM_DT);
+  else if (race.caution) stepCaution(race, SIM_DT);
   else if (race.phase === 'race') stepRace(race, SIM_DT);
 }
 
@@ -515,15 +577,21 @@ function stepCountdown(race: RaceState, dt: number): void {
   if (race.clock >= COUNTDOWN_SECONDS) {
     race.phase = 'race';
     race.events.push({ type: 'green' });
-    if (race.push) {
-      race.launched = true;
-      if (race.pressedAt >= COUNTDOWN_SECONDS - PLAYER.perfectLaunchWindow) {
-        race.player.boost = PLAYER.perfectLaunchSeconds;
-        race.events.push({ type: 'launch', result: 'perfect' });
-      } else {
-        race.events.push({ type: 'launch', result: 'early' });
-      }
-    }
+    launchAtGreen(race);
+  }
+}
+
+/** Green flag with Gas already down: a perfect launch if it was pressed late enough. */
+function launchAtGreen(race: RaceState): void {
+  race.greenAt = race.clock;
+  race.launched = false;
+  if (!race.push) return;
+  race.launched = true;
+  if (race.pressedAt >= race.clock - PLAYER.perfectLaunchWindow) {
+    race.player.boost = PLAYER.perfectLaunchSeconds;
+    race.events.push({ type: 'launch', result: 'perfect' });
+  } else {
+    race.events.push({ type: 'launch', result: 'early' });
   }
 }
 
@@ -532,9 +600,10 @@ function stepRace(race: RaceState, dt: number): void {
   const P = playerCar(race);
   const rookie = race.config.difficulty === 'rookie';
   race.clock += dt;
-  if (!race.launched && race.clock - COUNTDOWN_SECONDS > PLAYER.goodJumpWindow) {
+  if (!race.launched && race.clock - race.greenAt > PLAYER.goodJumpWindow) {
     race.launched = true;
   }
+  const eventsBefore = race.events.length;
 
   // Speed and position.
   for (const c of cars) {
@@ -734,6 +803,14 @@ function stepRace(race: RaceState, dt: number): void {
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;
 
+  if (lapAndFinish(race)) return;
+  maybeCaution(race, eventsBefore, dt);
+}
+
+/** Lap events, and the checkered flag. True when the race just finished. */
+function lapAndFinish(race: RaceState): boolean {
+  const { player } = race;
+  const P = playerCar(race);
   const lap = currentLap(race);
   if (lap !== race.lap) {
     race.lap = lap;
@@ -748,7 +825,153 @@ function stepRace(race: RaceState, dt: number): void {
       position: out ? race.cars.length : position(race, P),
       out,
     });
+    return true;
   }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Cautions
+
+/**
+ * Pro and up: a spin this tick, or a random incident in the field, brings out
+ * the yellow, as long as there's been some green racing and the end is not too
+ * close.
+ */
+function maybeCaution(race: RaceState, eventsBefore: number, dt: number): void {
+  if (race.config.difficulty === 'rookie' || race.phase !== 'race') return;
+  let spun: number | null = null;
+  for (let i = eventsBefore; i < race.events.length; i++) {
+    const e = race.events[i];
+    if (e?.type === 'spin') spun = e.carId;
+  }
+  // Always draw, so the incident stream doesn't depend on what else happened.
+  const roll = nextFloat(race.incidentRng);
+  const who = nextFloat(race.incidentRng);
+  const leader = runningOrder(race)[0];
+  if (!leader) return;
+  const lapsLeft = (race.finishLine - leader.s) / race.track.length;
+  if (race.clock - race.lastGreen < CAUTION.greenSeconds || lapsLeft <= CAUTION.minLapsLeft) return;
+  if (
+    spun === null &&
+    roll < CAUTION.incidentRate[race.config.difficulty] * (race.cars.length / 20) * dt
+  ) {
+    // Somebody spins on their own. Never the player.
+    const ai = race.cars.filter((c) => !c.isPlayer);
+    const car = ai[Math.floor(who * ai.length)];
+    if (!car) return;
+    car.spin = DAMAGE.dumpSpinSeconds;
+    car.v *= DAMAGE.dumpHitSpeed;
+    race.events.push({ type: 'spin', carId: car.id });
+    spun = car.id;
+  }
+  if (spun !== null) startCaution(race, spun);
+}
+
+function startCaution(race: RaceState, carId: number): void {
+  const L = race.track.length;
+  const order = lineOrder(race);
+  const leader = race.cars[order[0] ?? 0];
+  if (!leader) return;
+  race.caution = {
+    order,
+    lanes: order.map((_, i) => (i % 2 === 0 ? 0 : 1)),
+    restartAt: restartPoint(race, leader.s + CAUTION.laps * L),
+    laps: 0,
+    oneToGo: false,
+  };
+  race.stats.cautions++;
+  race.loose = 0;
+  race.player.boost = 0;
+  race.events.push({ type: 'caution', carId });
+}
+
+/**
+ * The line behind the leader as cars sit on the track right now. A lapped car
+ * that is ahead of the leader on the track goes to the back (it gets waved
+ * around and gets that lap back).
+ */
+function lineOrder(race: RaceState): number[] {
+  const L = race.track.length;
+  const leader = runningOrder(race)[0];
+  if (!leader) return [];
+  const behind = (c: Car) => (((leader.s - c.s) % L) + L) % L;
+  return [...race.cars].sort((a, b) => behind(a) - behind(b) || a.id - b.id).map((c) => c.id);
+}
+
+/** The first restart zone (just before the line) at or after `s`. */
+function restartPoint(race: RaceState, s: number): number {
+  const { startLine, length } = race.track;
+  const zone = startLine - RESTART_ZONE;
+  return zone + Math.ceil((s - zone) / length) * length;
+}
+
+/**
+ * Under yellow: the leader paces, everyone else closes up to their spot in a
+ * double-file line, inside then outside. No passing, no wear, no damage; the
+ * game drives the car, and the player only picks a line for the restart.
+ */
+function stepCaution(race: RaceState, dt: number): void {
+  const c = race.caution;
+  if (!c) return;
+  race.clock += dt;
+  const L = race.track.length;
+  const leader = race.cars[c.order[0] ?? 0];
+  if (!leader) return;
+  let formed = true;
+  c.order.forEach((id, i) => {
+    const car = race.cars[id];
+    if (!car) return;
+    // The second car in each row sits a nose back, so positions hold.
+    const slot = Math.floor(i / 2) * CAUTION.rowGap + (i % 2) * CAUTION.stagger;
+    const behind = i === 0 ? 0 : (((leader.s - car.s) % L) + L) % L;
+    const err = behind - slot;
+    if (Math.abs(err) > CAUTION.formedWithin) formed = false;
+    let target = clamp(
+      BASE_SPEED * CAUTION.pace + err * CAUTION.catchUp,
+      BASE_SPEED * CAUTION.catchMin,
+      BASE_SPEED * CAUTION.catchMax,
+    );
+    if (inCorner(race.track, car.s)) target = Math.min(target, cornerLimit(race, car));
+    if (car.spin > 0) {
+      target *= SPIN_SPEED;
+      car.spin -= dt;
+    }
+    car.v += clamp(target - car.v, -BRAKE * dt, ACCEL * dt);
+    car.s += car.v * dt;
+    car.laneTarget = c.lanes[i] ?? 0;
+    car.drafting = false;
+    const ld = car.laneTarget - car.lane;
+    car.lane += Math.sign(ld) * Math.min(Math.abs(ld), LANE_CHANGE_RATE * dt);
+  });
+  // Nobody runs into anybody under yellow.
+  for (const car of runningOrder(race)) {
+    const [ahead, gap] = carAhead(race, car);
+    if (ahead && gap < BUMPER_GAP) {
+      car.s -= Math.min(BUMPER_GAP - gap, Math.max(TUCK_IN_INSTANT, TUCK_IN_RATE * dt));
+      car.v = Math.min(car.v, ahead.v);
+    }
+  }
+  if (lapAndFinish(race)) return;
+  if (!c.oneToGo && formed && c.restartAt - leader.s < L / 2) {
+    c.oneToGo = true;
+    race.events.push({ type: 'one-to-go' });
+  }
+  if (leader.s < c.restartAt) return;
+  c.laps++;
+  if (!c.oneToGo && c.laps < CAUTION.maxLaps) {
+    // Not lined up yet: another lap under yellow.
+    c.restartAt += L;
+    return;
+  }
+  race.caution = null;
+  race.lastGreen = race.clock;
+  for (const car of race.cars) {
+    if (!car.isPlayer) car.cooldown = Math.max(car.cooldown, 1);
+    car.pressure = 0;
+  }
+  race.events.push({ type: 'green', restart: true });
+  launchAtGreen(race);
 }
 
 /** Damage settings for the race's difficulty. */
