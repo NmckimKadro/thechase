@@ -6,7 +6,7 @@
 
 1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other pushes. Everything else is timing.
 2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 5, 10 or 15 minutes).
-3. **The career is the hook.** You start on Saturday nights at a short track and work your way up to the top series. Rides, sponsors, rivals and upgrades give you a reason to race again.
+3. **The career is the hook.** You start in a regional tour and work your way up to the top series. Rides, sponsors, rivals, driver ratings and team facilities give you a reason to race again.
 4. **Close racing.** Racing is bumper to bumper and three wide. Passing comes from the draft, the bump and picking your lane, not from raw speed.
 5. **Crisp retro look.** Low-poly, flat-shaded, chase camera, dusk and night races. It should look designed, not generated.
 
@@ -15,7 +15,7 @@
 ```
 Race weekend → starting grid → race → finish → earn money, fans, points
      ↑                                              ↓
-Next race  ←  upgrades / sponsor goals / ride offers  ←
+Next race  ←  facilities / ratings / sponsor goals / ride offers  ←
 ```
 
 ## Race weekend structure
@@ -33,9 +33,8 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 
 **Starting grid.** There's no qualifying session. Each driver gets a grid score from:
 
-- **Car ratings:** engine, aero and chassis upgrade levels.
-- **Team rating:** how strong the team you drive for is.
-- **Track-type record:** how well the driver has run on this type of track (short, intermediate, superspeedway). It grows with results, so a driver who has won every race at one short track for years builds a high short-track rating.
+- **Team rating:** the average of the team's facility levels (see Management layer).
+- **Track-type rating:** the driver's star rating for this type of track (short, intermediate, superspeedway). It grows with results, so a driver who has won every race at one short track for years builds a high short-track rating.
 - **A seeded random spread,** so the grid isn't the same every week.
 
 The grid is sorted by score. A veteran with maxed-out ratings and a strong record at that kind of track will usually start on the pole or in the top 3. A rookie on a weak team in the Premier Series will usually start near the back. The same rules set the AI drivers' grid spots.
@@ -88,8 +87,34 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 
 ## Management layer (keep it light)
 
-- **Money:** race winnings plus sponsor bonuses. It buys upgrades.
-- **Upgrades:** Engine (top speed), Aero (draft strength), Chassis (tire wear and grip), Pit crew (pit-call time). Five levels each, reset or carried over when you change teams.
+The feel to aim for is Retro Bowl's: player star ratings that grow as you play, plus team facilities you spend money on.
+
+- **Money:** race winnings plus sponsor bonuses. It buys facility levels.
+- **Driver ratings:** half a star to 5 stars, moving in half-star steps, earned with race experience. They go with you when you change teams.
+
+  | Rating | What it does in a race | How it grows |
+  |---|---|---|
+  | Short track | Grid spot and a small grip bonus at short tracks | Finishes at short tracks |
+  | Intermediate | Same, at intermediates | Finishes at intermediates |
+  | Superspeedway | Same, at superspeedways | Finishes at superspeedways |
+  | Drafting | Draft meter fills faster | Laps spent drafting and slingshot passes |
+  | Tire saving | Tires wear slower | Finishing runs with tire life left |
+  | Racecraft | Less speed lost in contact, quicker tuck-in after a pass | Clean passes |
+  | Restarts | Wider window for a perfect launch | Positions gained on restarts |
+
+- **Team facilities:** levels 1 to 10, bought with money. They belong to the team, so a new ride means new facilities.
+
+  | Facility | Retro Bowl equivalent | What it does |
+  |---|---|---|
+  | Engine shop | Training facilities | Top speed |
+  | Wind tunnel | Training facilities | Draft strength and slingshot |
+  | Chassis shop | Training facilities | Grip and tire wear |
+  | Pit crew training center | Training facilities | Faster pit stops |
+  | Body shop | Rehab facilities | Damage costs less speed, and you start the next race repaired |
+  | Fan zone and hospitality | Stadium | More fans, prize money and sponsor offers |
+
+- **Team rating:** the average facility level, shown on ride offers.
+- **Still open:** can driver ratings drop (age, a bad season)? Do facilities lose a level each season unless maintained?
 - **Sponsors:** each sponsor has a goal, such as a top 10, leading a lap, or no contact. Hitting it pays a bonus.
 - **Fans / Rep:** wins and clean racing grow your fans. Wrecking people costs rep and creates **rivals**.
 - **Rivals:** AI drivers you've wrecked race you harder and won't give you room.
@@ -117,7 +142,7 @@ Each track is defined by data: length, corner radius, banking, lane count, tire 
 
 ## Monetization
 
-Follow the Retro Bowl model: free to play, with a one-time **Unlimited** purchase that unlocks unlimited upgrades and paint schemes. **No ads at launch**, which keeps an Everyone-rated game clear of ad-tracking privacy rules. **No pay-to-win speed.**
+Follow the Retro Bowl model: free to play, with a one-time **Unlimited** purchase that unlocks unlimited facility upgrades and paint schemes. **No ads at launch**, which keeps an Everyone-rated game clear of ad-tracking privacy rules. **No pay-to-win speed.**
 
 ## Open questions
 
