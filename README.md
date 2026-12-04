@@ -8,7 +8,7 @@ Start in a regional tour and race your way up to the big show.
 - **Rookie to Legend:** a 7-year-old can win on Rookie, and racing fans can grind on Pro.
 
 ## Try the prototype
-Open `prototype/index.html` in any browser (it works on a phone). The prototype is the **"Last 5 to Go"** scenario: a restart with five laps left, starting 7th.
+Run `npm install` then `npm run dev` (Node 22.12 or newer), or open `prototype/index.html` in any browser (it works on a phone). The prototype is the **"Last 5 to Go"** scenario: a restart with five laps left, starting 7th.
 
 Controls: **Low / High** buttons or ← →, hold **Push** or Space.
 
@@ -24,4 +24,4 @@ Controls: **Low / High** buttons or ← →, hold **Push** or Space.
 | `CLAUDE.md` | Working rules for Claude Code |
 
 ## Status
-Prototype done. Next up: **Phase 0**, porting to TypeScript + Vite (see the build plan).
+**Phase 0** in progress: the Vite + TypeScript project is set up; next is porting the sim into `src/sim/` (see the build plan).

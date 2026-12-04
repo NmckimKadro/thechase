@@ -1,0 +1,59 @@
+/**
+ * Track geometry. A stadium oval: two straights joined by two half circles.
+ * A car's position along the track is `s`, its distance along the centerline.
+ * `s` keeps increasing (no wrap); `pos` wraps it for drawing.
+ */
+export interface Track {
+  /** Straightaway length. */
+  straight: number;
+  /** Corner radius at the centerline. */
+  radius: number;
+  /** Lateral distance between lane centers. */
+  laneWidth: number;
+  /** Number of racing lanes (3 or 4). Lane 0 is the bottom (inside) lane. */
+  lanes: number;
+  /** Lap length along the centerline. */
+  length: number;
+  /** Distance of the start/finish line from s = 0. */
+  startLine: number;
+}
+
+export interface OvalSpec {
+  straight: number;
+  radius: number;
+  laneWidth: number;
+  lanes: number;
+}
+
+export function createOval(spec: OvalSpec): Track {
+  const length = 2 * spec.straight + 2 * Math.PI * spec.radius;
+  return { ...spec, length, startLine: spec.straight / 2 };
+}
+
+/** The prototype's stadium oval. */
+export const PROTOTYPE_OVAL: Track = createOval({
+  straight: 200,
+  radius: 95,
+  laneWidth: 9,
+  lanes: 3,
+});
+
+/** Lateral offset of a (fractional) lane from the centerline. */
+export function laneOffset(track: Track, lane: number): number {
+  return (lane - (track.lanes - 1) / 2) * track.laneWidth;
+}
+
+/** Top-down x/y of a point `offset` units outside the centerline at distance `s`. */
+export function pos(track: Track, s: number, offset: number): [number, number] {
+  const { straight: ls, radius: r, length: tl } = track;
+  const PI = Math.PI;
+  s = ((s % tl) + tl) % tl;
+  if (s < ls) return [-ls / 2 + s, r + offset];
+  if (s < ls + PI * r) {
+    const a = PI / 2 - (s - ls) / r;
+    return [ls / 2 + (r + offset) * Math.cos(a), (r + offset) * Math.sin(a)];
+  }
+  if (s < 2 * ls + PI * r) return [ls / 2 - (s - ls - PI * r), -(r + offset)];
+  const a = -PI / 2 - (s - 2 * ls - PI * r) / r;
+  return [-ls / 2 + (r + offset) * Math.cos(a), (r + offset) * Math.sin(a)];
+}
