@@ -19,6 +19,7 @@ import {
   type RaceState,
 } from '../sim';
 import { fieldFor, PLAYER } from '../data/roster';
+import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { color } from '../ui/tokens';
 import { advance, createFixedStep } from './loop';
@@ -71,6 +72,7 @@ export function startGame(): void {
     spotHigh: el('spot-high'),
   };
 
+  const board = createBoard(el('board'));
   let difficulty: Difficulty = 'rookie';
   let fieldSize: FieldSize = 10;
   let race: RaceState = newRace();
@@ -379,6 +381,7 @@ export function startGame(): void {
     if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
     updateHud();
+    board.update(race);
     requestAnimationFrame(frame);
   }
   snapshot();

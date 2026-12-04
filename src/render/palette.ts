@@ -43,6 +43,9 @@ export const SCENE = {
   mapBack: 'rgba(10,12,14,.6)',
   mapTrack: 'rgba(220,224,230,.75)',
   mapPlayer: color.flag,
+  mapField: 'rgba(163,167,173,.55)',
+  mapLeader: '#f1f0ea',
+  mapOutline: '#141619',
 } as const;
 
 export const PLAYER_COLOR = color.red;

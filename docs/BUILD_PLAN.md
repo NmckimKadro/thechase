@@ -110,8 +110,8 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Camera: pull it back and up so the pack is visible; try two or three distances on the test phones and pick one (presets `close`, `mid`, `far`; `far` is the default; switch with `?cam=` or the C key)
 - [x] Bigger fields: 20, then 40 cars, holding 60 fps on the Android test phone (the menu picks 10, 20 or 40 cars; 40 cars cost about 20 µs per sim tick)
 - [x] Car identity: sponsor colors and mark on the rear bumper, small number in the corner, name tag on the car ahead and cars alongside
-- [ ] Minimap and spotter that stay readable in a 40-car pack
-- [ ] Running order board, top left: the leader plus two cars ahead and two behind you, with gaps in seconds (see GAME_DESIGN.md). The sim exposes the order and gaps; the board is a DOM overlay
+- [x] Minimap and spotter that stay readable in a 40-car pack
+- [x] Running order board, top left: the leader plus two cars ahead and two behind you, with gaps in seconds (see GAME_DESIGN.md). The sim exposes the order and gaps; the board is a DOM overlay
 - [ ] Smooth "tuck in behind" when you change lanes, with no position pop
 - [ ] Contact and damage: side contact, bump vs. dump, spins; damage hurts aero and builds up with every hit over the race (cosmetic on Rookie, lighter on Pro, heavier on Legend where it can end your race), fully repaired after each race
 - [ ] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating, and sane behavior around lapped cars
