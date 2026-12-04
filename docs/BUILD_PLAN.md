@@ -29,7 +29,9 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Pit stops | None. Tires wear across the whole race, so saving them is the strategy. No fuel. |
 | Qualifying | None. The starting grid comes from the team rating and the driver's rating for that type of track, with some randomness. |
 | Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, body shop, fan zone) at levels 1 to 10, bought with money. |
-| Business model | Free, plus a one-time Unlimited purchase. No ads at launch, no pay-to-win. |
+| Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
+| Lanes | 3 or 4, set per track. |
+| Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
 ---
@@ -41,7 +43,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Language | **TypeScript** | Same skills as the web stack, and the prototype is already JS |
 | Build | **Vite** | Fast dev server, simple builds |
 | Rendering | **Canvas 2D pseudo-3D** (kept from the prototype) | Runs smoothly on cheap phones, no engine to learn, and the look is a style choice |
-| Native apps | **Capacitor** (iOS and Android) | Wraps the web build into real App Store and Play Store apps, with haptics and in-app purchase plugins |
+| Native apps | **Capacitor** (iOS and Android) | Wraps the web build into real App Store and Play Store apps, with haptics and other native plugins |
 | Saves | Capacitor Preferences, falling back to localStorage | Local first; the career lives on the device |
 | Online (post-launch) | **Supabase** | Leaderboards and weekly challenge races |
 | Tests | **Vitest** | Unit tests plus headless race-sim balance tests |
@@ -99,7 +101,7 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Car identity: sponsor colors and mark on the rear bumper, small number in the corner, name tag on the car ahead and cars alongside
 - [ ] Minimap and spotter that stay readable in a 40-car pack
 - [ ] Smooth "tuck in behind" when you change lanes, with no position pop
-- [ ] Contact and damage: side contact, bump vs. dump, spins; damage is cosmetic on Rookie, costs speed on Pro, can end your race on Legend
+- [ ] Contact and damage: side contact, bump vs. dump, spins; damage hurts aero and builds up with every hit over the race (cosmetic on Rookie, lighter on Pro, heavier on Legend where it can end your race), fully repaired after each race
 - [ ] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating, and sane behavior around lapped cars
 - [ ] Legend difficulty for the AI (blocks, holds grudges)
 - [ ] Rebalance: bring Pro into its target range (it's at about 35% now), set Legend, and redefine the targets for full races and bigger fields in TUNING.md
@@ -117,7 +119,7 @@ tests/      Vitest unit tests + headless balance tests.
 ## Phase 2: A full race
 *Goal: a complete race, from the green flag to the checkered flag, at any length on any track type.*
 
-- [ ] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery) and three tracks: short, intermediate, superspeedway
+- [ ] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway
 - [ ] Banking and speed feel per track (camera roll, horizon, speed lines)
 - [ ] Race length setting (Short, Medium, Long) with lap counts scaled per track
 - [ ] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
@@ -179,7 +181,6 @@ tests/      Vitest unit tests + headless balance tests.
 
 - [ ] Capacitor iOS and Android projects: icons, splash screen, safe areas, landscape lock
 - [ ] Haptics plugin, keeping the screen awake during races, pausing when backgrounded
-- [ ] In-app purchase for the Unlimited unlock
 - [ ] Privacy-light analytics: races started and finished, difficulty, where players quit (checked against the rules for an Everyone-rated game)
 - [ ] Trademark check on the name and series names
 - [ ] TestFlight and Play internal testing with real players

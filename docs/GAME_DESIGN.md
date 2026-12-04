@@ -38,6 +38,8 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 
 The grid is sorted by score. A veteran with maxed-out ratings and a strong record at that kind of track will usually start on the pole or in the top 3. A rookie on a weak team in the Premier Series will usually start near the back. The same rules set the AI drivers' grid spots.
 
+**Damage.** Contact hurts the car's aero, and the more you bump and bang, the more damage builds up and the slower you get for the rest of that race. On Legend, enough damage ends your race. Every car is fully repaired after every race, whatever happened.
+
 **No pit stops.** Tires wear across the whole race and there is no fuel to manage. Pushing early costs grip late, so saving tires is the strategy.
 
 **Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
@@ -48,7 +50,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 | Input | Action |
 |---|---|
-| **Low / High** (left thumb, or ← →) | Move down or up a groove. There are 3 lanes, and some tracks may get 4 |
+| **Low / High** (left thumb, or ← →) | Move down or up a groove. Each track has 3 or 4 lanes |
 | **Push** (hold, right thumb, or Space) | About 6% more speed, and it wears your tires (Pro and up) |
 | **Draft** (automatic) | Sit behind a car in its lane and the meter fills. Bumping fills it faster |
 | **Slingshot** | With a full meter, a lane change gives a big burst for about 1.7 seconds |
@@ -63,7 +65,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | Tire wear | Off | On | Aggressive, with falloff late in a run |
 | Bad lane change | Spotter blocks it | Contact | Contact, possible spin or DNF |
 | AI | Slower, moves over under pressure | Races hard, yields slowly | Blocks, holds grudges |
-| Damage | Cosmetic | Costs speed | Can end your race |
+| Damage | Cosmetic | Lighter: hurts aero and costs speed | Heavier: hurts aero, costs more speed, can end your race |
 | Target win rate (skilled player, from mid-pack) | ~80% | ~25–30% | ~10% |
 
 ## Career ladder
@@ -108,7 +110,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   |---|---|---|
   | Engine shop | Training facilities | Top speed |
   | Chassis shop | Training facilities | Grip, tire wear and draft strength |
-  | Body shop | Rehab facilities | Damage costs less speed, and the car is repaired before the next race |
+  | Body shop | Rehab facilities | Contact does less damage, so you lose less speed |
   | Fan zone | Stadium | More fans, prize money and sponsor offers |
 
 - **Team rating:** the average facility level, shown on ride offers.
@@ -141,10 +143,9 @@ Each track is defined by data: length, corner radius, banking, lane count, tire 
 
 ## Monetization
 
-Follow the Retro Bowl model: free to play, with a one-time **Unlimited** purchase that unlocks unlimited facility upgrades and paint schemes. **No ads at launch**, which keeps an Everyone-rated game clear of ad-tracking privacy rules. **No pay-to-win speed.**
+None. The game is built mainly for its creator to play, so there is no paid version, no in-app purchase and no ads. Everything is unlocked, and the only goal is that it's fun.
 
 ## Open questions
 
-- Is it 3 or 4 lanes on superspeedways?
 - Is there a kart or sprint car prologue at launch, or post-launch? (Leaning post-launch.)
 - Fictional names for the four launch series (working names above).
