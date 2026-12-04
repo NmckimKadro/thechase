@@ -21,7 +21,8 @@ import {
   type Track,
 } from '../sim';
 import { fieldFor, PLAYER } from '../data/roster';
-import { LONE_PINE, trackById } from '../data/tracks';
+import { trackById } from '../data/tracks';
+import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { color } from '../ui/tokens';
@@ -37,13 +38,6 @@ import {
   type Settings,
 } from './settings';
 
-/**
- * A quick race on the chosen track, about as long as the prototype's 5-lap
- * restart, until the race length setting exists.
- */
-function lapsFor(track: Track): number {
-  return Math.max(3, Math.round((5 * LONE_PINE.length) / track.length));
-}
 const FIELD_WORDS: Record<FieldSize, string> = { 10: 'Ten', 20: 'Twenty', 40: 'Forty' };
 /** You start about 60% of the way back, like P7 of 10 in the prototype. */
 function startSlot(field: FieldSize): number {
@@ -103,6 +97,7 @@ export function startGame(): void {
   let difficulty: Difficulty = settings.difficulty;
   let fieldSize: FieldSize = settings.fieldSize;
   let track: Track = trackById(settings.trackId);
+  let raceLength: RaceLength = settings.raceLength;
   let race: RaceState = newRace();
   let running = false;
   /** Paused mid-race: the sim stops stepping and input is ignored. */
@@ -120,7 +115,7 @@ export function startGame(): void {
       seed,
       difficulty,
       fieldSize,
-      laps: lapsFor(track),
+      laps: lapsFor(track, raceLength),
       track,
       playerSlot: startSlot(fieldSize),
       aiNumbers: fieldFor(fieldSize).map((d) => d.number),
@@ -488,7 +483,7 @@ export function startGame(): void {
   function menuText() {
     el('menu-title').textContent = track.name;
     el('menu-sub').textContent =
-      `${lapsFor(track)} laps. ${FIELD_WORDS[fieldSize]} cars, double file. You start P${startSlot(fieldSize) + 1}.`;
+      `${lapsFor(track, raceLength)} laps, about ${RACE_MINUTES[raceLength]} minutes. ${FIELD_WORDS[fieldSize]} cars, you start P${startSlot(fieldSize) + 1}.`;
   }
   const KIND_WORDS = {
     short: 'Short track',
@@ -519,6 +514,26 @@ export function startGame(): void {
     about.textContent = `${t.name.replace(/ (Motor |International )?Speedway$/, '')}, ${t.miles} mi`;
     b.append(name, about);
     b.addEventListener('click', () => setTrack(t));
+  });
+  function setRaceLength(l: RaceLength) {
+    raceLength = l;
+    settings.raceLength = l;
+    saveSettings(store, settings);
+    document.querySelectorAll<HTMLButtonElement>('[data-length]').forEach((o) => {
+      o.setAttribute('aria-pressed', String(o.dataset.length === l));
+    });
+    menuText();
+    if (!running) {
+      race = newRace();
+      snapshot();
+    }
+    hudKey = '';
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-length]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const l = b.dataset.length;
+      setRaceLength(l === 'medium' || l === 'long' ? l : 'short');
+    });
   });
   function setFieldSize(n: FieldSize) {
     fieldSize = n;
@@ -583,6 +598,7 @@ export function startGame(): void {
   setDifficulty(difficulty);
   setFieldSize(fieldSize);
   setTrack(track);
+  setRaceLength(raceLength);
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'c' && e.key !== 'C') return;

@@ -126,6 +126,18 @@ Tire wear is now spread over race distance (`tireWearDistance` 5,000 units, abou
 
 How they got there (40–60 seeds each): with the intermediate's corner model, Cedar Hollow was nearly unwinnable (Rookie 5%) because the corners are 60% of a lap and the AI matched the player through them. Bayshore was a lock (Rookie, Pro and Legend all 97–100%) because flat-out corners let the player's ×1.06 Gas run away; a 1.0 cap flipped it to 0–13%, and 1.015 lands in between. Per-track targets come with the race length setting; Legend over Pro on Bayshore and Pro over target on Lone Pine (seeds 9000+; 31% on seeds 5000+) are next to tune.
 
+## Race length
+
+The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's `lapSeconds` (a green-flag lap measured with the bot), at least 3.
+
+| | Lap time | Short (5 min) | Medium (10 min) | Long (15 min) |
+|---|---|---|---|---|
+| Cedar Hollow | 6.9 s | 43 laps | 87 laps | 130 laps |
+| Lone Pine | 11.4 s | 26 laps | 53 laps | 79 laps |
+| Bayshore | 21.9 s | 14 laps | 27 laps | 41 laps |
+
+Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone Pine 286 s and 13 of Bayshore 285 s, start included, so each length lands within a few seconds a lap of its target.
+
 ## AI
 
 | Constant | Rookie | Pro |

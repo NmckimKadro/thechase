@@ -65,16 +65,23 @@
       <div class="overlay" id="overlay">
         <div class="card" id="menu">
           <h1 class="px" id="menu-title">Lone Pine Motor Speedway</h1>
-          <p id="menu-sub">5 laps. Ten cars, double file. You start P7.</p>
+          <p id="menu-sub">26 laps, about 5 minutes. Ten cars, you start P7.</p>
           <div class="seg three" role="group" aria-label="Track">
             <button data-track="cedar-hollow" aria-pressed="false"></button>
             <button data-track="lone-pine" aria-pressed="true"></button>
             <button data-track="bayshore" aria-pressed="false"></button>
           </div>
-          <div class="seg three" role="group" aria-label="Field size">
-            <button data-field="10" aria-pressed="true"><b class="px">10 cars</b></button>
-            <button data-field="20" aria-pressed="false"><b class="px">20 cars</b></button>
-            <button data-field="40" aria-pressed="false"><b class="px">40 cars</b></button>
+          <div class="pair">
+            <div class="seg three compact" role="group" aria-label="Race length">
+              <button data-length="short" aria-pressed="true"><b class="px">5 min</b></button>
+              <button data-length="medium" aria-pressed="false"><b class="px">10 min</b></button>
+              <button data-length="long" aria-pressed="false"><b class="px">15 min</b></button>
+            </div>
+            <div class="seg three compact" role="group" aria-label="Field size">
+              <button data-field="10" aria-pressed="true"><b class="px">10 cars</b></button>
+              <button data-field="20" aria-pressed="false"><b class="px">20 cars</b></button>
+              <button data-field="40" aria-pressed="false"><b class="px">40 cars</b></button>
+            </div>
           </div>
           <div class="seg three" role="group" aria-label="Difficulty">
             <button data-difficulty="rookie" aria-pressed="true">

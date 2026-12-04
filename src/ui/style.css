@@ -451,6 +451,19 @@ p {
 .seg.three {
   grid-template-columns: repeat(3, 1fr);
 }
+/* Two short button groups side by side (race length and field size). */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.seg.compact {
+  gap: var(--space-1);
+}
+.seg.compact button {
+  padding: var(--space-2) var(--space-1);
+  text-align: center;
+}
 .seg.three button {
   text-align: center;
   padding: var(--space-1) var(--space-2);
