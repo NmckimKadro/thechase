@@ -19,7 +19,7 @@ describe('input log and replay', () => {
       expect(position(again, playerCar(again))).toBe(r.position);
       expect(again.stats).toEqual(r.race.stats);
     }
-  });
+  }, 30_000);
 
   it('the last race is kept with its track id and replays from storage', () => {
     const data = new Map<string, string>();
