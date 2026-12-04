@@ -63,10 +63,26 @@ Damage runs from 0 to 100 and builds with every hit over a race. It's always ful
 
 | Constant | Rookie | Pro |
 |---|---|---|
-| Pace | 0.94–0.98 × BASE | 0.972–1.007 × BASE |
+| Pace | 0.94–0.98 × BASE | 0.968–1.003 × BASE (was 0.972–1.007 before driver styles) |
+| Pace from rating | ±0.002 per star away from 3 stars | same |
 | Draft bonus | ×1.03 | ×1.03 |
 | Moves over after being pressured on its bumper | 0.6 s | 1.6 s |
 | Bumped car speed boost | ×1.03 for 0.4 s | same |
+
+### Driver styles and ratings
+
+Every AI driver has a star rating (0.5 to 5, half steps) and a style. The roster in `src/data/roster.ts` sets both; a race with no roster (the balance test) draws them from the seed: ratings mostly 2.5 to 3.5, styles 35% Clean, 25% Aggressive, 20% Blocker, 20% Rookie.
+
+| Style | Moves over when you're on its bumper (× the base time, Pro and up) | Other |
+|---|---|---|
+| Clean | ×0.6 | |
+| Aggressive | ×1.5 | Pace +0.002; looks 45 units ahead for a car to pass (others 30) |
+| Blocker | ×1.3 | Pro and up: moves into your lane when you're 18–40 units back in the next lane and closing (2+ units/s faster, or your draft meter over 70). 1.2 chances a second, then waits 4 s |
+| Rookie | ×0.5 | Pace swings ±0.5%; wanders to another lane about every 7 s |
+
+On Rookie difficulty every car moves over after 0.6 s whatever its style, and nobody blocks.
+
+**Lapped cars** move over after 0.3 s for any car lapping them, whatever their style. Gaps between cars are measured around the track, so a car a lap down is "ahead" of you on the track (drafting, blocking a lane, drawn on screen) while the running order still counts it a lap down. The board shows "+1 lap" instead of seconds.
 
 ## Spacing rules
 
@@ -92,6 +108,10 @@ Seeded results on seeds 1000–1199. The prototype on the same seeds is Rookie 8
 | Pro, tuck-in | 36.0% | P3.23 | 10.5 s |
 | Rookie, with contact and damage | 83.0% | P1.86 | 11.7 s |
 | Pro, with contact and damage | 28.0% | P4.27 | 9.6 s |
+| Rookie, with driver styles | 82.5% | P1.95 | 11.6 s |
+| Pro, with driver styles (AI pace 0.968) | 28.0% | P4.18 | 8.6 s |
+
+Driver styles made Pro harder. On 1,000 seeds (1000–1999), Pro went from 20.9% wins to 16.1% with styles, so the Pro AI pace floor came down from 0.972 to 0.968, which put it at 23.2%. The 200-seed set above runs a few points hot compared with 1,000 seeds, so check big changes on 1,000.
 
 Contact and damage brought Pro into its 20–30% target, but the average finish (P4.27) is now a little past P3–P4: a dump costs the bot a lot of spots. The Phase 1 rebalance looks at that along with the full-race targets.
 

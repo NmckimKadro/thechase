@@ -606,7 +606,12 @@ export function createRenderer(
       };
     };
     const visible = race.cars
-      .map((c) => ({ c, s: carS(c), lane: carLane(c) }))
+      .map((c) => {
+        // Draw each car where it is on the track relative to you, so a car a
+        // lap down still shows up in front of you.
+        const d = carS(c) - pS;
+        return { c, s: pS + d - track.length * Math.round(d / track.length), lane: carLane(c) };
+      })
       .filter((v) => v.c.isPlayer || v.s > camZ + 26)
       .sort((p, q) => q.s - p.s);
     for (const v of visible) {

@@ -41,6 +41,16 @@ describe('running order board', () => {
     expect(formatGap(behind)).toBe('+0.3');
   });
 
+  it('cars a lap or more away show laps instead of seconds', () => {
+    const race = raceWithPlayerAt(20);
+    const leader = boardRows(race)[0];
+    if (!leader) throw new Error('missing row');
+    leader.car.s += race.track.length * 2;
+    const again = boardRows(race)[0];
+    if (!again) throw new Error('missing row');
+    expect(formatGap(again)).toBe('\u22122 laps');
+  });
+
   it('works in a small field and mid-race', () => {
     const race = createRace({
       seed: 1,

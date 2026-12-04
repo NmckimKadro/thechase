@@ -96,6 +96,7 @@ export function startGame(): void {
       laps: LAPS,
       playerSlot: startSlot(fieldSize),
       aiNumbers: fieldFor(fieldSize).map((d) => d.number),
+      aiTraits: fieldFor(fieldSize).map((d) => ({ rating: d.rating, style: d.style })),
       playerNumber: PLAYER.number,
     });
   }

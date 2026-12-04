@@ -26,6 +26,8 @@ export interface BotResult {
   blockedSeconds: number;
   /** Contacts by kind (side, dump, dumped). */
   contacts: Record<string, number>;
+  /** Times an AI car blocked the bot. */
+  blocks: number;
   race: RaceState;
 }
 
@@ -39,6 +41,7 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
   let t = 0;
   let blocked = 0;
   const contacts: Record<string, number> = {};
+  let blocks = 0;
   while (race.phase !== 'finished' && t < maxSeconds) {
     if (race.phase === 'countdown' && race.clock >= LAUNCH_AT) setPush(race, true);
     if (race.phase === 'race') {
@@ -75,6 +78,7 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
     step(race);
     for (const e of race.events) {
       if (e.type === 'contact') contacts[e.kind] = (contacts[e.kind] ?? 0) + 1;
+      if (e.type === 'block') blocks++;
     }
     race.events = [];
     t += SIM_DT;
@@ -85,6 +89,7 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
     finished,
     blockedSeconds: blocked,
     contacts,
+    blocks,
     race,
   };
 }

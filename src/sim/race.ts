@@ -35,6 +35,21 @@ export type Difficulty = 'rookie' | 'pro' | 'legend';
 export type Phase = 'countdown' | 'race' | 'finished';
 export type Spot = 'clear' | 'car' | 'wall';
 
+/**
+ * How an AI driver races. clean: gives room and moves over quickly.
+ * aggressive: a bit quicker, passes early, slow to move over. blocker: on Pro
+ * and up, moves into your lane when you close in. rookie: uneven pace,
+ * wanders lanes, moves over quickly.
+ */
+export type DriverStyle = 'clean' | 'aggressive' | 'blocker' | 'rookie';
+export const DRIVER_STYLES: readonly DriverStyle[] = ['clean', 'aggressive', 'blocker', 'rookie'];
+
+/** An AI driver's traits: a star rating (0.5 to 5, half steps) and a style. */
+export interface DriverTraits {
+  rating: number;
+  style: DriverStyle;
+}
+
 export interface RaceConfig {
   seed: number;
   difficulty: Difficulty;
@@ -46,6 +61,8 @@ export interface RaceConfig {
   track?: Track;
   /** Car numbers for the AI cars, in grid order. Missing ones are generated. */
   aiNumbers?: readonly string[];
+  /** Traits for the AI cars, in grid order. Missing ones are drawn from the seed. */
+  aiTraits?: readonly DriverTraits[];
   playerNumber?: string;
 }
 
@@ -74,6 +91,9 @@ export interface Car {
   pressure: number;
   /** Seconds left of the bump-draft boost from being pushed. */
   bumped: number;
+  /** Star rating, 0.5 to 5 (the player's is 3 until career ratings exist). */
+  rating: number;
+  style: DriverStyle;
 }
 
 export interface PlayerState {
@@ -102,13 +122,20 @@ export type RaceEvent =
   | { type: 'damage'; level: number }
   | { type: 'slingshot' }
   | { type: 'moved-over'; carId: number }
+  /** An AI car moved into your lane to keep you behind. */
+  | { type: 'block'; carId: number }
   | { type: 'lap'; lap: number; lapsToGo: number }
   | { type: 'finished'; position: number; out: boolean };
 
 export interface RaceState {
-  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers'>>>;
+  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits'>>>;
   track: Track;
   rng: Rng;
+  /**
+   * A second random stream for AI personality choices, so they don't shift
+   * the prototype's draws on the main one.
+   */
+  aiRng: Rng;
   phase: Phase;
   /** Seconds since the countdown started. */
   clock: number;
@@ -157,6 +184,7 @@ export function createRace(config: RaceConfig): RaceState {
   const pro = config.difficulty !== 'rookie';
   const playerNumber = config.playerNumber ?? '88';
   const numbers = aiNumbers(config.fieldSize - 1, config.aiNumbers, playerNumber);
+  const traitRng = createRng((config.seed ^ 0x5bd1e995) >>> 0);
   const cars: Car[] = [];
   let ai = 0;
   for (let i = 0; i < config.fieldSize; i++) {
@@ -167,7 +195,7 @@ export function createRace(config: RaceConfig): RaceState {
     const cooldown = 1 + nextFloat(rng);
     const car: Car = {
       id: i,
-      num: isPlayer ? playerNumber : (numbers[ai++] ?? '?'),
+      num: isPlayer ? playerNumber : (numbers[ai] ?? '?'),
       isPlayer,
       s: track.startLine - GRID_FRONT_GAP - row * GRID_ROW_GAP,
       lane,
@@ -180,11 +208,19 @@ export function createRace(config: RaceConfig): RaceState {
       cooldown,
       pressure: 0,
       bumped: 0,
+      rating: 3,
+      style: 'clean',
     };
     if (!isPlayer) {
+      const traits = config.aiTraits?.[ai] ?? randomTraits(traitRng);
+      ai++;
+      car.rating = clamp(traits.rating, 0.5, 5);
+      car.style = traits.style;
       car.pace = pro
         ? AI.proPaceMin + nextFloat(rng) * AI.proPaceSpread
         : AI.rookiePaceMin + nextFloat(rng) * AI.rookiePaceSpread;
+      car.pace += AI.pacePerStar * (car.rating - 3);
+      if (car.style === 'aggressive') car.pace += AI.aggressivePace;
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
     }
     cars.push(car);
@@ -201,6 +237,7 @@ export function createRace(config: RaceConfig): RaceState {
     },
     track,
     rng,
+    aiRng: createRng((config.seed ^ 0x2545f491) >>> 0),
     phase: 'countdown',
     clock: 0,
     cars,
@@ -215,6 +252,39 @@ export function createRace(config: RaceConfig): RaceState {
     stats: { slingshots: 0, contacts: 0 },
     events: [],
   };
+}
+
+/** Traits for an AI car with none given: mostly 2.5 to 3.5 stars, a mix of styles. */
+function randomTraits(rng: Rng): DriverTraits {
+  const bell = nextFloat(rng) + nextFloat(rng) - 1; // -1..1, peaked at 0
+  const rating = Math.round((3 + bell * 2) * 2) / 2;
+  const r = nextFloat(rng);
+  let acc = 0;
+  let style: DriverStyle = 'clean';
+  for (const st of DRIVER_STYLES) {
+    acc += AI.styleMix[st];
+    if (r < acc) {
+      style = st;
+      break;
+    }
+  }
+  return { rating, style };
+}
+
+/**
+ * How far `to` is ahead of `from` on the track, between minus and plus half a
+ * lap. Positions keep counting up, so a car being lapped is a whole lap
+ * "behind" in raw distance but right in front of you on the track.
+ */
+export function trackGap(race: RaceState, from: Car, to: Car): number {
+  const L = race.track.length;
+  const d = to.s - from.s;
+  return d - L * Math.round(d / L);
+}
+
+/** True when `a` is at least most of a lap ahead of `b` (it's lapping it). */
+function isLapping(race: RaceState, a: Car, b: Car): boolean {
+  return a.s - b.s > race.track.length / 2;
 }
 
 export function playerCar(race: RaceState): Car {
@@ -239,7 +309,7 @@ export function carAhead(race: RaceState, c: Car): [Car | null, number] {
   let gap = 1e9;
   for (const o of race.cars) {
     if (o === c || Math.abs(o.lane - c.lane) >= 0.6) continue;
-    const d = o.s - c.s;
+    const d = trackGap(race, c, o);
     if (d > 0 && d < gap) {
       gap = d;
       ahead = o;
@@ -255,19 +325,19 @@ function inLane(o: Car, lane: number): boolean {
 /** A car door to door with the player in `lane`, if any. */
 export function sideCar(race: RaceState, lane: number): Car | undefined {
   const p = playerCar(race);
-  return race.cars.find(
-    (o) => o !== p && inLane(o, lane) && o.s - p.s > -SIDE_BEHIND && o.s - p.s < SIDE_AHEAD,
-  );
+  return race.cars.find((o) => {
+    if (o === p || !inLane(o, lane)) return false;
+    const d = trackGap(race, p, o);
+    return d > -SIDE_BEHIND && d < SIDE_AHEAD;
+  });
 }
 
-function laneClearFor(race: RaceState, lane: number, c: Car): boolean {
-  return !race.cars.some(
-    (o) =>
-      o !== c &&
-      inLane(o, lane) &&
-      o.s - c.s > -(o.isPlayer ? 30 : 18) &&
-      o.s - c.s < CAR_LENGTH + 6,
-  );
+function laneClearFor(race: RaceState, lane: number, c: Car, ignore?: Car): boolean {
+  return !race.cars.some((o) => {
+    if (o === c || o === ignore || !inLane(o, lane)) return false;
+    const d = trackGap(race, c, o);
+    return d > -(o.isPlayer ? 30 : 18) && d < CAR_LENGTH + 6;
+  });
 }
 
 function validLane(race: RaceState, lane: number): boolean {
@@ -421,6 +491,9 @@ function stepRace(race: RaceState, dt: number): void {
     } else {
       target =
         BASE_SPEED * c.pace * (c.drafting ? AI.draft : 1) * (c.bumped > 0 ? AI.bumpedBoost : 1);
+      // Rookie drivers can't hold a steady pace.
+      if (c.style === 'rookie')
+        target *= 1 + AI.rookieWobble * Math.sin(race.clock * 0.9 + c.id * 1.7);
     }
     if (c.isPlayer) target *= 1 - (player.damage / 100) * damageFor(race.config.difficulty).aero;
     if (c.spin > 0) target *= SPIN_SPEED;
@@ -455,28 +528,57 @@ function stepRace(race: RaceState, dt: number): void {
   }
 
   // AI lane choices.
-  const moveOverAfter = rookie ? AI.moveOverAfterRookie : AI.moveOverAfterPro;
+  const moveOverBase = rookie ? AI.moveOverAfterRookie : AI.moveOverAfterPro;
   for (const c of cars) {
     if (c.isPlayer) continue;
     c.cooldown -= dt;
     if (c.bumped > 0) c.bumped -= dt;
     if (c.spin > 0) c.spin -= dt;
-    const onBumper = P.s < c.s && c.s - P.s < CAR_LENGTH + 4 && Math.abs(P.lane - c.lane) < 0.6;
-    c.pressure = onBumper ? c.pressure + dt : Math.max(0, c.pressure - dt);
+    const behindP = trackGap(race, c, P);
+    const sameLaneP = Math.abs(P.lane - c.lane) < 0.6;
+    const onBumper = behindP < 0 && behindP > -(CAR_LENGTH + 4) && sameLaneP;
+    // A car being lapped gets out of the way quickly, whoever is lapping it.
+    const lapper = lappingCarOnBumper(race, c);
+    c.pressure = onBumper || lapper ? c.pressure + dt : Math.max(0, c.pressure - dt);
     if (c.cooldown > 0 || Math.abs(c.lane - c.laneTarget) > 0.05) continue;
+    // On Rookie every car moves over quickly; on Pro and up it depends on the driver.
+    const styleScale = rookie ? 1 : AI.moveOverScale[c.style];
+    const moveOverAfter = lapper ? AI.lappedMoveOver : moveOverBase * styleScale;
     if (c.pressure > moveOverAfter) {
       for (const lane of [c.laneTarget + 1, c.laneTarget - 1]) {
         if (!validLane(race, lane) || !laneClearFor(race, lane, c)) continue;
         c.laneTarget = lane;
         c.cooldown = 3;
         c.pressure = 0;
-        if (rookie) race.events.push({ type: 'moved-over', carId: c.id });
+        if (rookie && !lapper) race.events.push({ type: 'moved-over', carId: c.id });
         break;
       }
       if (c.cooldown > 0) continue;
     }
+    // Blockers (Pro and up) slide into your lane when you close in alongside.
+    if (!rookie && c.style === 'blocker' && race.phase === 'race' && !isLapping(race, P, c)) {
+      const lane = Math.round(P.laneTarget);
+      const adjacent = Math.abs(lane - c.laneTarget) === 1 && Math.abs(P.lane - lane) < 0.1;
+      const threat = P.v > c.v + AI.blockClosing || race.player.meter > AI.blockMeter;
+      if (
+        adjacent &&
+        threat &&
+        behindP < -AI.blockMinGap &&
+        behindP > -AI.blockMaxGap &&
+        laneClearFor(race, lane, c, P) &&
+        nextFloat(race.aiRng) < AI.blockRate * dt
+      ) {
+        c.laneTarget = lane;
+        c.cooldown = AI.blockCooldown;
+        race.events.push({ type: 'block', carId: c.id });
+        continue;
+      }
+    }
     const [ahead, gap] = carAhead(race, c);
-    if (ahead && gap < 30 && ahead.v < BASE_SPEED * c.pace * 0.995) {
+    const aggressive = c.style === 'aggressive';
+    const look = aggressive ? AI.aggressivePassLook : AI.passLook;
+    const slower = aggressive ? 0.998 : 0.995;
+    if (ahead && gap < look && ahead.v < BASE_SPEED * c.pace * slower) {
       for (const lane of [c.laneTarget - 1, c.laneTarget + 1]) {
         if (!validLane(race, lane)) continue;
         if (laneClearFor(race, lane, c)) {
@@ -488,6 +590,13 @@ function stepRace(race: RaceState, dt: number): void {
     } else if (c.laneTarget !== c.preferredLane && nextFloat(race.rng) < 0.15 * dt) {
       const lane = c.laneTarget + Math.sign(c.preferredLane - c.laneTarget);
       if (laneClearFor(race, lane, c)) {
+        c.laneTarget = lane;
+        c.cooldown = 2.5;
+      }
+    } else if (c.style === 'rookie' && nextFloat(race.aiRng) < AI.rookieWander * dt) {
+      // Rookies wander between lanes now and then.
+      const lane = c.laneTarget + (nextFloat(race.aiRng) < 0.5 ? -1 : 1);
+      if (validLane(race, lane) && laneClearFor(race, lane, c)) {
         c.laneTarget = lane;
         c.cooldown = 2.5;
       }
@@ -569,6 +678,16 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
     kind: hitter.isPlayer ? 'dump' : 'dumped',
   });
   addDamage(race, DAMAGE.dumpBase + closing * DAMAGE.dumpPerSpeed);
+}
+
+/** A car right on this car's bumper that is a lap or more ahead of it. */
+function lappingCarOnBumper(race: RaceState, c: Car): boolean {
+  for (const o of race.cars) {
+    if (o === c || Math.abs(o.lane - c.lane) >= 0.6 || !isLapping(race, o, c)) continue;
+    const d = trackGap(race, c, o);
+    if (d < 0 && d > -(CAR_LENGTH + 4)) return true;
+  }
+  return false;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
