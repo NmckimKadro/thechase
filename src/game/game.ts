@@ -186,7 +186,9 @@ export function startGame(): void {
       difficulty !== 'rookie'
         ? ` Contact: ${race.stats.contacts}. Damage: ${Math.round(race.player.damage)}%. Tires left: ${Math.round(race.player.tire)}%.`
         : '';
-    const other = difficulty === 'rookie' ? 'Pro' : 'Rookie';
+    // Offer the next step up, or a step down from Legend.
+    const other: Difficulty =
+      difficulty === 'rookie' ? 'pro' : difficulty === 'pro' ? 'legend' : 'pro';
     results.innerHTML = '';
     const big = document.createElement('p');
     big.className = 'big px';
@@ -204,9 +206,9 @@ export function startGame(): void {
     again.onclick = start;
     const swap = document.createElement('button');
     swap.className = 'ghost px';
-    swap.textContent = `Try ${other}`;
+    swap.textContent = `Try ${other[0]?.toUpperCase()}${other.slice(1)}`;
     swap.onclick = () => {
-      setDifficulty(difficulty === 'rookie' ? 'pro' : 'rookie');
+      setDifficulty(other);
       start();
     };
     row.append(again, swap);
@@ -360,7 +362,13 @@ export function startGame(): void {
   });
   document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
     b.addEventListener('click', () =>
-      setDifficulty(b.dataset.difficulty === 'pro' ? 'pro' : 'rookie'),
+      setDifficulty(
+        b.dataset.difficulty === 'legend'
+          ? 'legend'
+          : b.dataset.difficulty === 'pro'
+            ? 'pro'
+            : 'rookie',
+      ),
     );
   });
   document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((b) => {
