@@ -18,6 +18,7 @@ import {
   type Difficulty,
   type RaceState,
 } from '../sim';
+import { fieldFor, PLAYER } from '../data/roster';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { color } from '../ui/tokens';
 import { advance, createFixedStep } from './loop';
@@ -89,6 +90,8 @@ export function startGame(): void {
       fieldSize,
       laps: LAPS,
       playerSlot: startSlot(fieldSize),
+      aiNumbers: fieldFor(fieldSize).map((d) => d.number),
+      playerNumber: PLAYER.number,
     });
   }
 
