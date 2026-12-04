@@ -14,7 +14,6 @@ import {
   shiftLane,
   spotter,
   step,
-  toMph,
   tuning,
   type Difficulty,
   type RaceState,
@@ -27,6 +26,7 @@ import { trackById } from '../data/tracks';
 import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
+import { speedoReading } from '../ui/speedo';
 import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { spotterCall, type SpotState } from '../audio/cues';
@@ -75,6 +75,10 @@ export function startGame(): void {
     of: el('hud-of'),
     lap: el('hud-lap'),
     mph: el('hud-mph'),
+    speedo: el('speedo'),
+    speedoFill: el('speedo-fill'),
+    speedoMark: el('speedo-mark'),
+    speedoLabel: el('speedo-label'),
     carMeter: el('car-meter'),
     carLabel: el('car-label'),
     carFill: el('car-fill'),
@@ -283,10 +287,13 @@ export function startGame(): void {
     if (call && live) audio.say(call);
     const tire = race.player.tire;
     const drafting = P.drafting && live;
+    const sp = speedoReading(race);
     const key = [
       pos,
       lap,
-      Math.round(P.v),
+      Math.round(P.v * 4),
+      sp.state,
+      sp.markMph,
       Math.round(tire),
       Math.round(race.player.damage),
       drafting,
@@ -301,7 +308,12 @@ export function startGame(): void {
     hud.pos.textContent = `P${pos}`;
     hud.of.textContent = `/${race.cars.length}`;
     hud.lap.textContent = `${lap}/${race.config.laps}`;
-    hud.mph.textContent = `${Math.round(toMph(P.v, race.track))}`;
+    hud.mph.textContent = `${sp.mph}`;
+    hud.speedoFill.style.width = `${sp.fill * 100}%`;
+    hud.speedoMark.hidden = sp.mark === null;
+    if (sp.mark !== null) hud.speedoMark.style.left = `${sp.mark * 100}%`;
+    hud.speedo.dataset.state = sp.state;
+    hud.speedoLabel.textContent = sp.label;
     // Rookie damage is cosmetic and there's no tire wear, so there's nothing to watch.
     const health = 100 - race.player.damage;
     hud.carMeter.hidden = difficulty === 'rookie';

@@ -1,0 +1,57 @@
+/**
+ * The speedometer, bottom middle: your speed, and when a turn is coming up (or
+ * you're in one), a mark at the most speed your lane carries through it. Over
+ * the mark the car goes loose. Pure, so it can be tested.
+ */
+import {
+  cornerLimit,
+  distanceToCorner,
+  inCorner,
+  playerCar,
+  toMph,
+  tuning,
+  type RaceState,
+} from '../sim';
+
+/** ok: at or under the turn's speed. near: just over (it scrubs). over: it will go loose. */
+export type SpeedoState = 'none' | 'ok' | 'near' | 'over';
+
+export interface SpeedoReading {
+  mph: number;
+  /** Speed as a share of the dial, 0 to 1. */
+  fill: number;
+  /** Where the turn's speed sits on the dial, 0 to 1, or null with no turn coming. */
+  mark: number | null;
+  markMph: number;
+  state: SpeedoState;
+  label: string;
+}
+
+/**
+ * The dial runs from DIAL_MIN to DIAL_MAX × base speed: the band where racing
+ * happens (Gas plus a full draft fits), so a few mph over the mark shows.
+ */
+export const DIAL_MIN = 0.55;
+export const DIAL_MAX = 1.15;
+/** The turn mark shows this many seconds before the turn, at your speed. */
+export const LOOK_AHEAD = 2.5;
+
+export function speedoReading(race: RaceState): SpeedoReading {
+  const P = playerCar(race);
+  const { track } = race;
+  const dial = (v: number) =>
+    Math.min(1, Math.max(0, (v / tuning.BASE_SPEED - DIAL_MIN) / (DIAL_MAX - DIAL_MIN)));
+  const mph = Math.round(toMph(P.v, track));
+  const fill = dial(P.v);
+  const turn = inCorner(track, P.s);
+  const coming = turn || distanceToCorner(track, P.s) < Math.max(P.v, 1) * LOOK_AHEAD;
+  if (!coming || race.phase !== 'race') {
+    return { mph, fill, mark: null, markMph: 0, state: 'none', label: '' };
+  }
+  const limit = cornerLimit(race, P);
+  const markMph = Math.round(toMph(limit, track));
+  const state: SpeedoState =
+    P.v <= limit + 0.25 ? 'ok' : P.v <= limit + tuning.LINE.margin ? 'near' : 'over';
+  const label = state === 'ok' ? `Turn: ${markMph} max` : turn ? 'Too fast' : 'Brake for the turn';
+  return { mph, fill, mark: dial(limit), markMph, state, label };
+}

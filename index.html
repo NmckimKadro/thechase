@@ -25,7 +25,6 @@
           <p class="pos px"><span id="hud-pos">P7</span><span class="of" id="hud-of">/10</span></p>
           <p class="meta">
             <span>Lap <b class="px" id="hud-lap">1/5</b></span>
-            <span><b class="px" id="hud-mph">0</b> mph</span>
           </p>
         </div>
         <ol class="board" id="board" aria-label="Running order"></ol>
@@ -34,6 +33,15 @@
       <div class="say px" id="say" aria-live="polite"></div>
 
       <button class="pausebtn" id="btn-pause" aria-label="Pause" hidden><i></i><i></i></button>
+
+      <div class="speedo" id="speedo" aria-hidden="true">
+        <p class="read"><b class="px" id="hud-mph">0</b><span>mph</span></p>
+        <div class="dial">
+          <i id="speedo-fill"></i>
+          <em id="speedo-mark" hidden></em>
+        </div>
+        <span class="label" id="speedo-label"></span>
+      </div>
 
       <div class="cluster left">
         <div class="pill" id="draft-pill">Draft</div>
