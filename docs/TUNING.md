@@ -1,0 +1,63 @@
+# Tuning
+
+The current balance numbers from the prototype, and the targets the balance test checks.
+
+## Targets (Final-laps moment, 5 laps, starting P7 of 10)
+
+Measured with the bot driver in `tools/sim-harness.js`. The bot holds Push (in Pro, it saves tires below 30% until the last lap) and changes to the most open lane when it's within 22 units of the car ahead.
+
+| | Target win rate | Target average finish | Prototype (150 races) |
+|---|---|---|---|
+| Rookie | 75–85% | P1.5–P2.5 | 80–84% wins, avg P1.6–2.1 |
+| Pro | 20–30% | P3–P4 | 29–40% wins, avg P3.1–3.2 (a little hot: tune down in Phase 1) |
+| Legend | 5–12% | P4–P5 | not built |
+
+Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second moment. The first prototype was at 44 seconds, and that's what made it feel impossible.
+
+## Track and car geometry (track units)
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `LS` | 200 | Straightaway length |
+| `R` | 95 | Corner radius (centerline) |
+| `TL` | ~997 | Lap length |
+| `LW` | 9 | Lane width (3 lanes) |
+| `CL` / `CW` | 13 / 7 | Car length / width |
+| `BASE` | 88 | Base speed, units/sec (~11.3 s lap; shown as ~172 mph) |
+
+## Player
+
+| Constant | Value |
+|---|---|
+| Push speed | ×1.06 |
+| Draft speed (behind a car, gap < 45) | ×1.04 |
+| Slingshot | ×1.16 for 1.7 s |
+| Bump-draft (pushing on a bumper) | ×1.03, meter fills at 80/s |
+| Draft meter fill / decay | 55/s while drafting, 12/s otherwise |
+| Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
+| Grip (Pro) | 0.92 + 0.08 × tire% |
+| Tire wear (Pro) | 1.7%/s pushing, 0.3%/s otherwise |
+| Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
+
+## AI
+
+| Constant | Rookie | Pro |
+|---|---|---|
+| Pace | 0.94–0.98 × BASE | 0.972–1.007 × BASE |
+| Draft bonus | ×1.03 | ×1.03 |
+| Moves over after being pressured on its bumper | 0.6 s | 1.6 s |
+| Bumped car speed boost | ×1.03 for 0.4 s | same |
+
+## Spacing rules
+
+- **Bumper to bumper:** cars stop at `CL + 0.4` center to center (they're essentially touching).
+- **Lane change is blocked** only when a car in the target lane is between 7 units behind and 9 units ahead of you. That's door-to-door overlap. Anything outside that window is visible on camera and fair game.
+- **Camera:** 24 units behind, 10 high. Cars up to 8 units behind you draw see-through, and cars further back are hidden.
+
+## How to run the balance check
+
+```bash
+node tools/sim-harness.js prototype/index.html 150
+```
+
+Runs of 100–150 races swing by about ±8 points, so use 300+ before you trust a small change. It prints the win count, finishing distribution, average finish and average seconds stuck, for each difficulty.

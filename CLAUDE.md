@@ -1,0 +1,38 @@
+# The Chase: notes for Claude Code
+
+A mobile stock car racing game in the style of Retro Bowl: simple two-thumb controls, short "moment"-based races, and a career that runs from Saturday-night short tracks up to a premier series.
+
+## Read first
+- `docs/GAME_DESIGN.md`: what the game is. Pillars, moments, controls, difficulty, career ladder.
+- `docs/BUILD_PLAN.md`: phases and task checklists, plus the tech stack and architecture rules. **Work on the next unchecked task in the current phase** unless told otherwise, and tick the box when it's done.
+- `docs/TUNING.md`: every balance number and the win-rate targets.
+- `prototype/index.html`: the working chase-cam prototype, in one file. It's the reference for how the game should feel. Don't edit it after Phase 0; port from it.
+
+## Hard rules
+1. **No real trademarks in game content.** No NASCAR, ARCA, Xfinity, Cup, real team, sponsor, track or driver names. Everything is fictional. (Fine to mention in docs and comments as a reference point.)
+2. **The sim is pure and deterministic.** `src/sim/` has no DOM, no canvas, no `Math.random` (seeded RNG only), and a fixed 60 Hz step. The renderer reads sim state and never writes to it.
+3. **Balance changes need numbers.** Any change to speed, draft, AI, contact or tires: run the balance test before and after, and report the win rates against the targets in TUNING.md. Update TUNING.md when a constant changes.
+4. **Mobile first.** Check every UI change at 390×844 portrait as well as desktop. Touch targets are at least 44 px. Controls sit under the thumbs. The game has to hold 60 fps on mid-range phones.
+5. **Taste.** Crisp and designed, not "vibe coded". There's one visual system (colors, type, spacing tokens), no generic gradients or emoji icons, and copy written in plain language.
+
+## Commands
+Until Phase 0 lands, there's only the prototype and the harness:
+```bash
+# play the prototype: open prototype/index.html in a browser
+node tools/sim-harness.js prototype/index.html 300   # balance check
+```
+After Phase 0, keep this list up to date:
+```bash
+npm run dev        # Vite dev server
+npm test           # Vitest, including the balance tests
+npm run build      # production build
+npm run typecheck && npm run lint
+```
+
+## How the prototype works (quick map)
+- **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.
+- **Physics:** each car moves toward a target speed (base × pace × push/draft/slingshot/bump multipliers). Cars in the same lane can't overlap; the trailing car is clamped to `CL + 0.4` behind.
+- **Player lane change:** blocked or contact only if a car overlaps door to door (−7 to +9 units). A full draft meter turns a lane change into a slingshot.
+- **AI:** each car has a preferred lane. It changes lanes to pass when it's stuck behind a slower car, and moves over when you've been on its bumper long enough (0.6 s Rookie, 1.6 s Pro).
+- **Renderer:** classic pseudo-3D. 200 road segments, each with a curve value, and the x offset accumulates per segment. Cars are projected boxes (body, deck, cabin, roof number), drawn far to near. Cars just behind the player draw see-through.
+- **Harness:** `tools/sim-harness.js` strips the DOM, runs the prototype's own `update()` with a bot driver, and prints win rates.
