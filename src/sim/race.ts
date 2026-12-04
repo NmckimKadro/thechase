@@ -83,11 +83,34 @@ export interface CarSetup {
   tireWear: number;
   /** Draft bonus (chassis shop). */
   draft: number;
-  /** Damage taken (body shop): under 1 takes less. */
+  /** Damage taken (body shop, racecraft): under 1 takes less. */
   damage: number;
+  /** Corner speed limit (the driver's rating for the track type). */
+  grip: number;
+  /** Launch timing windows at the start and restarts (restarts rating). */
+  launch: number;
 }
 
-export const NEUTRAL_CAR: CarSetup = { speed: 1, tireWear: 1, draft: 1, damage: 1 };
+export const NEUTRAL_CAR: CarSetup = {
+  speed: 1,
+  tireWear: 1,
+  draft: 1,
+  damage: 1,
+  grip: 1,
+  launch: 1,
+};
+
+/** Two setups together (the team's car and the driver), multiplied. */
+export function combineSetups(a: CarSetup, b: CarSetup): CarSetup {
+  return {
+    speed: a.speed * b.speed,
+    tireWear: a.tireWear * b.tireWear,
+    draft: a.draft * b.draft,
+    damage: a.damage * b.damage,
+    grip: a.grip * b.grip,
+    launch: a.launch * b.launch,
+  };
+}
 
 export interface Car {
   id: number;
@@ -239,7 +262,16 @@ export interface RaceStats {
   crossings: number;
   /** The player's position last tick, for counting passes. */
   lastPosition: number;
+  /** Seconds the player spent in the draft under green. */
+  draftSeconds: number;
+  /** Spots gained in the first seconds after each restart (net, never below 0). */
+  restartGains: number;
+  /** The player's position at the last restart until it's scored, or -1. */
+  restartFrom: number;
 }
+
+/** Restart gains are counted this many seconds after the green. */
+const RESTART_WINDOW = 10;
 
 /** A caution in progress. */
 export interface Caution {
@@ -367,6 +399,9 @@ export function createRace(config: RaceConfig): RaceState {
       lineAt: -1,
       crossings: 0,
       lastPosition: config.playerSlot + 1,
+      draftSeconds: 0,
+      restartGains: 0,
+      restartFrom: -1,
     },
     events: [],
     greenAt: COUNTDOWN_SECONDS,
@@ -640,7 +675,7 @@ export function cornerLimit(race: RaceState, c: Car): number {
   const limit = BASE_SPEED * (LINE.cornerLimit * race.track.corner + LINE.spread * up + skill);
   if (c.isPlayer) {
     const worn = Math.max(0, LINE.tireCornerBelow - race.player.tire) / LINE.tireCornerBelow;
-    return limit * (1 - LINE.tireCorner * worn);
+    return limit * (1 - LINE.tireCorner * worn) * (race.config.car ?? NEUTRAL_CAR).grip;
   }
   // Rookie AI drivers don't carry quite as much speed through the corners.
   const rookie = race.config.difficulty === 'rookie' ? AI.rookieCorner : 1;
@@ -666,7 +701,7 @@ export function setPush(race: RaceState, down: boolean): void {
     race.phase === 'race' &&
     !race.launched &&
     !race.caution &&
-    race.clock - race.greenAt < PLAYER.goodJumpWindow
+    race.clock - race.greenAt < PLAYER.goodJumpWindow * (race.config.car ?? NEUTRAL_CAR).launch
   ) {
     race.player.boost = PLAYER.goodJumpSeconds;
     race.launched = true;
@@ -707,7 +742,8 @@ function launchAtGreen(race: RaceState): void {
   race.launched = false;
   if (!race.push) return;
   race.launched = true;
-  if (race.pressedAt >= race.clock - PLAYER.perfectLaunchWindow) {
+  const launch = (race.config.car ?? NEUTRAL_CAR).launch;
+  if (race.pressedAt >= race.clock - PLAYER.perfectLaunchWindow * launch) {
     race.player.boost = PLAYER.perfectLaunchSeconds;
     race.events.push({ type: 'launch', result: 'perfect' });
   } else {
@@ -720,7 +756,10 @@ function stepRace(race: RaceState, dt: number): void {
   const P = playerCar(race);
   const rookie = race.config.difficulty === 'rookie';
   race.clock += dt;
-  if (!race.launched && race.clock - race.greenAt > PLAYER.goodJumpWindow) {
+  if (
+    !race.launched &&
+    race.clock - race.greenAt > PLAYER.goodJumpWindow * (race.config.car ?? NEUTRAL_CAR).launch
+  ) {
     race.launched = true;
   }
   const eventsBefore = race.events.length;
@@ -933,6 +972,12 @@ function stepRace(race: RaceState, dt: number): void {
   const pos = position(race, P);
   if (pos < race.stats.lastPosition) race.stats.passes += race.stats.lastPosition - pos;
   race.stats.lastPosition = pos;
+  if (P.drafting) race.stats.draftSeconds += dt;
+  const st = race.stats;
+  if (st.restartFrom > 0 && race.clock - race.lastGreen >= RESTART_WINDOW) {
+    st.restartGains += Math.max(0, st.restartFrom - pos);
+    st.restartFrom = -1;
+  }
 
   if (lapAndFinish(race)) return;
   maybeCaution(race, eventsBefore, dt);
@@ -1121,6 +1166,7 @@ function stepCaution(race: RaceState, dt: number): void {
     car.pressure = 0;
   }
   race.events.push({ type: 'green', restart: true });
+  race.stats.restartFrom = position(race, playerCar(race));
   launchAtGreen(race);
 }
 
