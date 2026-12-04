@@ -1,0 +1,154 @@
+/**
+ * The Regional Stock Car Tour (working name): the first career series. An
+ * 11-race season on 8 tracks, 24 cars, eight teams. All fictional.
+ */
+import { DRIVERS, PLAYER, type Driver } from './roster';
+import { trackById } from './tracks';
+import type { Track } from '../sim';
+
+/** The four team facilities, each level 1 to 10 (see GAME_DESIGN.md, Management layer). */
+export interface Facilities {
+  /** Top speed. */
+  engine: number;
+  /** Grip, tire wear and draft. */
+  chassis: number;
+  /** Contact does less damage. */
+  body: number;
+  /** Fans, prize money and sponsor offers. */
+  fanZone: number;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  facilities: Facilities;
+  /** Car numbers of the team's drivers. */
+  drivers: readonly string[];
+}
+
+export interface SeasonRace {
+  /** Round number, from 1. */
+  round: number;
+  name: string;
+  trackId: string;
+}
+
+export interface Series {
+  id: string;
+  name: string;
+  fieldSize: number;
+  teams: readonly Team[];
+  schedule: readonly SeasonRace[];
+}
+
+const f = (engine: number, chassis: number, body: number, fanZone: number): Facilities => ({
+  engine,
+  chassis,
+  body,
+  fanZone,
+});
+
+/** The player's team at the start of a career: a small outfit. */
+export const PLAYER_TEAM_ID = 'kettle-creek';
+
+const TEAMS: readonly Team[] = [
+  {
+    id: 'kettle-creek',
+    name: 'Kettle Creek Racing',
+    facilities: f(3, 3, 2, 2),
+    drivers: [PLAYER.number],
+  },
+  {
+    id: 'ashby-motorsports',
+    name: 'Ashby Motorsports',
+    facilities: f(7, 6, 6, 5),
+    drivers: ['3', '9', '14'],
+  },
+  {
+    id: 'redline-works',
+    name: 'Redline Works',
+    facilities: f(6, 6, 5, 4),
+    drivers: ['24', '33', '42'],
+  },
+  { id: 'bayou-speed', name: 'Bayou Speed', facilities: f(5, 6, 5, 5), drivers: ['11', '48', '6'] },
+  {
+    id: 'northstar-racing',
+    name: 'Northstar Racing',
+    facilities: f(5, 5, 5, 4),
+    drivers: ['2', '5', '19'],
+  },
+  {
+    id: 'hollis-brothers',
+    name: 'Hollis Brothers',
+    facilities: f(4, 5, 4, 3),
+    drivers: ['17', '21', '27'],
+  },
+  {
+    id: 'tri-county',
+    name: 'Tri-County Racing',
+    facilities: f(4, 4, 4, 4),
+    drivers: ['7', '31', '38'],
+  },
+  {
+    id: 'switchback',
+    name: 'Switchback Motorsports',
+    facilities: f(3, 4, 3, 3),
+    drivers: ['41', '43', '47'],
+  },
+  {
+    id: 'prairie-fire',
+    name: 'Prairie Fire Racing',
+    facilities: f(3, 3, 3, 3),
+    drivers: ['51', '54'],
+  },
+];
+
+const SCHEDULE: readonly SeasonRace[] = [
+  { round: 1, name: 'Bayshore 150', trackId: 'bayshore' },
+  { round: 2, name: 'Millbrook Spring Classic', trackId: 'millbrook' },
+  { round: 3, name: 'Lone Pine 200', trackId: 'lone-pine' },
+  { round: 4, name: 'Granite Falls 100', trackId: 'granite-falls' },
+  { round: 5, name: 'Red Mesa 150', trackId: 'red-mesa' },
+  { round: 6, name: 'Cedar Hollow Night Race', trackId: 'cedar-hollow' },
+  { round: 7, name: 'Harbor Lights 200', trackId: 'harbor-lights' },
+  { round: 8, name: 'Thunder Flats 250', trackId: 'thunder-flats' },
+  { round: 9, name: 'Millbrook Harvest 100', trackId: 'millbrook' },
+  { round: 10, name: 'Red Mesa Fall 150', trackId: 'red-mesa' },
+  { round: 11, name: 'Lone Pine Championship 200', trackId: 'lone-pine' },
+];
+
+export const REGIONAL_TOUR: Series = {
+  id: 'regional',
+  name: 'Regional Stock Car Tour',
+  fieldSize: 24,
+  teams: TEAMS,
+  schedule: SCHEDULE,
+};
+
+/** The AI drivers in a series, in team order. */
+export function seriesDrivers(series: Series): Driver[] {
+  const out: Driver[] = [];
+  for (const team of series.teams) {
+    for (const num of team.drivers) {
+      if (num === PLAYER.number) continue;
+      const d = DRIVERS.find((x) => x.number === num);
+      if (d) out.push(d);
+    }
+  }
+  return out;
+}
+
+/** The team a car number drives for. */
+export function teamOf(series: Series, num: string): Team | undefined {
+  return series.teams.find((t) => t.drivers.includes(num));
+}
+
+/** Team rating: the average facility level, 1 to 10. */
+export function teamRating(team: Team): number {
+  const { engine, chassis, body, fanZone } = team.facilities;
+  return (engine + chassis + body + fanZone) / 4;
+}
+
+export function raceTrack(race: SeasonRace): Track {
+  return trackById(race.trackId);
+}

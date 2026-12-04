@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TRACK_ID, LONE_PINE, TRACKS, trackById } from '../src/data/tracks';
+import {
+  DEFAULT_TRACK_ID,
+  LONE_PINE,
+  QUICK_RACE_TRACKS,
+  TRACKS,
+  trackById,
+} from '../src/data/tracks';
 import { createRace, cornerLimit, playerCar, PROTOTYPE_OVAL, toMph } from '../src/sim';
 
 describe('tracks', () => {
-  it('has one of each kind, with 3 or 4 lanes and unique ids', () => {
-    expect(TRACKS.map((t) => t.kind).sort()).toEqual(['intermediate', 'short', 'superspeedway']);
+  it('quick race has one of each kind; every track has 3 or 4 lanes and a unique id', () => {
+    expect(QUICK_RACE_TRACKS.map((t) => t.kind).sort()).toEqual([
+      'intermediate',
+      'short',
+      'superspeedway',
+    ]);
+    expect(TRACKS.length).toBe(8);
     expect(new Set(TRACKS.map((t) => t.id)).size).toBe(TRACKS.length);
     for (const t of TRACKS) expect([3, 4]).toContain(t.lanes);
     expect(trackById(DEFAULT_TRACK_ID)).toBe(LONE_PINE);
