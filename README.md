@@ -7,8 +7,8 @@ Start in a regional tour and race your way up to the big show.
 - **Full races, short distances:** drive every lap, from the green flag to the checkered flag, in about 5, 10 or 15 minutes. Fields grow from about 24 cars to 40 as you climb.
 - **Rookie to Legend:** a 7-year-old can win on Rookie, and racing fans can grind on Pro.
 
-## Try the prototype
-Run `npm install` then `npm run dev` (Node 22.12 or newer), or open `prototype/index.html` in any browser (it works on a phone). The prototype is the **"Last 5 to Go"** scenario: a restart with five laps left, starting 7th.
+## Play it
+Run `npm install` then `npm run dev` (Node 22.12 or newer) and turn your phone sideways. For now the game is the prototype's **"Last 5 to Go"** scenario: a restart with five laps left, starting 7th. The original single-file prototype is still at `prototype/index.html`.
 
 Controls: **Low / High** buttons or ← →, hold **Push** or Space.
 
@@ -24,4 +24,4 @@ Controls: **Low / High** buttons or ← →, hold **Push** or Space.
 | `CLAUDE.md` | Working rules for Claude Code |
 
 ## Status
-**Phase 0** in progress: the Vite + TypeScript project is set up; next is porting the sim into `src/sim/` (see the build plan).
+**Phase 0** in progress: the sim, game loop and renderer run in TypeScript; next are the landscape controls and HUD with design tokens (see the build plan).

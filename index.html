@@ -2,11 +2,71 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
     <meta name="theme-color" content="#141619" />
     <title>The Chase</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
-  <body style="margin: 0; background: #141619">
+  <body>
+    <main class="game" id="game">
+      <canvas id="track" aria-label="Chase camera view of the race"></canvas>
+
+      <div class="hud px" id="hud" aria-live="off">
+        <div><span class="k">Pos</span><span class="v" id="hud-pos">P7</span></div>
+        <div><span class="k">Lap</span><span class="v" id="hud-lap">1/5</span></div>
+        <div><span class="k">Speed</span><span class="v" id="hud-mph">0</span></div>
+        <div class="meter" id="hud-tires-box">
+          <span class="k" id="hud-tires-label">Tires</span>
+          <div class="bar"><i id="hud-tires"></i></div>
+        </div>
+        <div class="meter" id="hud-draft-box">
+          <span class="k" id="hud-draft-label">Draft</span>
+          <div class="bar"><i id="hud-draft"></i></div>
+        </div>
+      </div>
+
+      <div class="say px" id="say" aria-live="polite"></div>
+
+      <div class="lanes">
+        <button class="pad px" id="btn-low" aria-label="Move down a lane">
+          Low<small id="spot-low">Clear</small>
+        </button>
+        <button class="pad px" id="btn-high" aria-label="Move up a lane">
+          High<small id="spot-high">Clear</small>
+        </button>
+      </div>
+      <button class="pad push px" id="btn-push">Push<small>hold</small></button>
+
+      <div class="overlay" id="overlay">
+        <div class="card" id="menu">
+          <h1 class="px">Restart, 5 to go</h1>
+          <p>Ten cars, double file. You're P7 on the bottom lane.</p>
+          <div class="seg" role="group" aria-label="Difficulty">
+            <button data-difficulty="rookie" aria-pressed="true">
+              <b class="px">Rookie</b><span>No tire wear. Your spotter won't let you wreck.</span>
+            </button>
+            <button data-difficulty="pro" aria-pressed="false">
+              <b class="px">Pro</b
+              ><span>Pushing burns tires. A bad lane change causes contact.</span>
+            </button>
+          </div>
+          <button class="go px" id="btn-go">Roll to green</button>
+        </div>
+        <div class="card" id="results" hidden></div>
+      </div>
+
+      <div class="rotate" id="rotate">
+        <p class="px">Turn your phone sideways to race.</p>
+      </div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

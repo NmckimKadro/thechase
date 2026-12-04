@@ -1,0 +1,302 @@
+/**
+ * The race screen: menu → countdown → race → results. Owns the fixed-timestep
+ * loop, feeds player input to the sim, and hands sim state to the renderer.
+ */
+import { createRenderer } from '../render/renderer';
+import {
+  createRace,
+  currentLap,
+  drainEvents,
+  playerCar,
+  position,
+  setPush,
+  shiftLane,
+  spotter,
+  step,
+  toMph,
+  tuning,
+  type Difficulty,
+  type RaceState,
+} from '../sim';
+import { calloutFor, finishLine } from '../ui/callouts';
+import { advance, createFixedStep } from './loop';
+
+/** The prototype's scenario until the race setup screens exist. */
+const SCENARIO = { fieldSize: 10, laps: 5, playerSlot: 6 } as const;
+
+function el<T extends HTMLElement>(id: string): T {
+  const e = document.getElementById(id);
+  if (!e) throw new Error(`missing #${id}`);
+  return e as T;
+}
+
+export function startGame(): void {
+  const canvas = el<HTMLCanvasElement>('track');
+  const renderer = createRenderer(canvas);
+  const overlay = el('overlay');
+  const menu = el('menu');
+  const results = el('results');
+  const say = el('say');
+  const low = el<HTMLButtonElement>('btn-low');
+  const high = el<HTMLButtonElement>('btn-high');
+  const push = el<HTMLButtonElement>('btn-push');
+  const hud = {
+    pos: el('hud-pos'),
+    lap: el('hud-lap'),
+    mph: el('hud-mph'),
+    tires: el('hud-tires'),
+    tiresLabel: el('hud-tires-label'),
+    draft: el('hud-draft'),
+    draftLabel: el('hud-draft-label'),
+    draftBox: el('hud-draft-box'),
+    spotLow: el('spot-low'),
+    spotHigh: el('spot-high'),
+  };
+
+  let difficulty: Difficulty = 'rookie';
+  let race: RaceState = newRace();
+  let running = false;
+  const loop = createFixedStep();
+  let prevS = new Float64Array(race.cars.length);
+  let prevLane = new Float64Array(race.cars.length);
+  let sayTimer = 0;
+  let hudKey = '';
+
+  function newRace(): RaceState {
+    // The seed comes from the clock here, outside the sim; the race itself is deterministic.
+    const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
+    return createRace({ seed, difficulty, ...SCENARIO });
+  }
+
+  function snapshot() {
+    if (prevS.length !== race.cars.length) {
+      prevS = new Float64Array(race.cars.length);
+      prevLane = new Float64Array(race.cars.length);
+    }
+    for (const c of race.cars) {
+      prevS[c.id] = c.s;
+      prevLane[c.id] = c.lane;
+    }
+  }
+
+  function start() {
+    race = newRace();
+    snapshot();
+    loop.carry = 0;
+    running = true;
+    hudKey = '';
+    overlay.hidden = true;
+    setPushHeld(false);
+  }
+
+  function showCallout(text: string, seconds: number) {
+    say.textContent = text;
+    say.classList.add('on');
+    sayTimer = seconds;
+  }
+
+  function nudge(b: HTMLElement) {
+    b.classList.remove('nope');
+    void b.offsetWidth;
+    b.classList.add('nope');
+  }
+
+  function handleEvents() {
+    for (const e of drainEvents(race)) {
+      if (e.type === 'blocked') nudge(e.dir < 0 ? low : high);
+      if (e.type === 'finished') finish(e.position);
+      const c = calloutFor(e, race);
+      if (c) showCallout(c.text, c.seconds);
+    }
+  }
+
+  function finish(pos: number) {
+    running = false;
+    setPushHeld(false);
+    const startPos = SCENARIO.playerSlot + 1;
+    const moved =
+      pos < startPos
+        ? `Gained ${startPos - pos} ${startPos - pos === 1 ? 'spot' : 'spots'}`
+        : pos > startPos
+          ? `Lost ${pos - startPos} ${pos - startPos === 1 ? 'spot' : 'spots'}`
+          : 'Held position';
+    const extra =
+      difficulty === 'pro'
+        ? ` Contact: ${race.stats.contacts}. Tires left: ${Math.round(race.player.tire)}%.`
+        : '';
+    const other = difficulty === 'rookie' ? 'Pro' : 'Rookie';
+    results.innerHTML = '';
+    const big = document.createElement('p');
+    big.className = 'big px';
+    big.textContent = `P${pos}`;
+    const h = document.createElement('h2');
+    h.className = 'px';
+    h.textContent = finishLine(pos);
+    const p = document.createElement('p');
+    p.textContent = `${moved} from P${startPos}. Slingshots: ${race.stats.slingshots}.${extra}`;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const again = document.createElement('button');
+    again.className = 'go px';
+    again.textContent = 'Race again';
+    again.onclick = start;
+    const swap = document.createElement('button');
+    swap.className = 'ghost px';
+    swap.textContent = `Try ${other}`;
+    swap.onclick = () => {
+      setDifficulty(difficulty === 'rookie' ? 'pro' : 'rookie');
+      start();
+    };
+    row.append(again, swap);
+    results.append(big, h, p, row);
+    menu.hidden = true;
+    results.hidden = false;
+    overlay.hidden = false;
+    again.focus({ preventScroll: true });
+  }
+
+  function updateHud() {
+    const P = playerCar(race);
+    const lap = currentLap(race);
+    const pos = position(race, P);
+    const live = race.phase === 'race';
+    const ls = live ? spotter(race, -1) : 'clear';
+    const hs = live ? spotter(race, 1) : 'clear';
+    const tire = race.player.tire;
+    const meter = race.player.meter;
+    const key = [
+      pos,
+      lap,
+      Math.round(P.v),
+      Math.round(tire),
+      Math.round(meter),
+      ls,
+      hs,
+      difficulty,
+    ].join('|');
+    if (key === hudKey) return;
+    hudKey = key;
+    hud.pos.textContent = `P${pos}`;
+    hud.lap.textContent = `${lap}/${race.config.laps}`;
+    hud.mph.textContent = `${Math.round(toMph(P.v))}`;
+    hud.tiresLabel.textContent =
+      difficulty === 'rookie' ? 'Tires (no wear)' : `Tires ${Math.round(tire)}%`;
+    hud.tires.style.width = `${tire}%`;
+    hud.tires.style.background = tire > 55 ? '#4cc36b' : tire > 25 ? '#f2c230' : '#e8332a';
+    hud.draft.style.width = `${meter}%`;
+    const full = meter >= 100;
+    hud.draftBox.classList.toggle('full', full);
+    hud.draftLabel.textContent = full ? 'Slingshot ready' : 'Draft';
+    for (const [b, s, st, word] of [
+      [low, hud.spotLow, ls, 'low'],
+      [high, hud.spotHigh, hs, 'high'],
+    ] as const) {
+      b.classList.toggle('car', st === 'car');
+      b.classList.toggle('wall', st === 'wall');
+      s.textContent =
+        st === 'car'
+          ? `Car ${word}`
+          : st === 'wall'
+            ? word === 'low'
+              ? 'Apron'
+              : 'Wall'
+            : 'Clear';
+    }
+  }
+
+  // Input.
+  function setPushHeld(down: boolean) {
+    push.classList.toggle('on', down);
+    if (running) setPush(race, down);
+  }
+  function shift(dir: -1 | 1) {
+    if (running) shiftLane(race, dir);
+  }
+  function setDifficulty(d: Difficulty) {
+    difficulty = d;
+    document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.difficulty === d));
+    });
+    if (!running) {
+      race = newRace();
+      snapshot();
+    }
+    hudKey = '';
+  }
+
+  for (const [b, d] of [
+    [low, -1],
+    [high, 1],
+  ] as const) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      shift(d);
+    });
+    b.addEventListener('click', (e) => {
+      if (e.detail === 0) shift(d); // keyboard activation
+    });
+  }
+  push.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try {
+      push.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture can fail if the pointer is already gone; holding still works.
+    }
+    setPushHeld(true);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    push.addEventListener(ev, () => setPushHeld(false));
+  }
+  push.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('blur', () => setPushHeld(false));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === ' ') {
+      if (running) {
+        e.preventDefault();
+        setPushHeld(true);
+      }
+      return;
+    }
+    if (e.repeat) return;
+    if (['ArrowLeft', 'ArrowDown', 'a', 'A'].includes(e.key)) {
+      if (running) e.preventDefault();
+      shift(-1);
+    } else if (['ArrowRight', 'ArrowUp', 'd', 'D'].includes(e.key)) {
+      if (running) e.preventDefault();
+      shift(1);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === ' ') setPushHeld(false);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
+    b.addEventListener('click', () =>
+      setDifficulty(b.dataset.difficulty === 'pro' ? 'pro' : 'rookie'),
+    );
+  });
+  el('btn-go').addEventListener('click', start);
+
+  // Frame loop: whole 60 Hz sim ticks, then draw between the last two.
+  let last = performance.now();
+  function frame(t: number) {
+    const elapsed = Math.max(0, (t - last) / 1000);
+    last = t;
+    let alpha = 1;
+    if (running) {
+      const a = advance(loop, elapsed, tuning.SIM_DT);
+      for (let i = 0; i < a.steps && running; i++) {
+        snapshot();
+        step(race);
+        handleEvents();
+      }
+      alpha = running ? a.alpha : 1;
+    }
+    if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
+    renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
+    updateHud();
+    requestAnimationFrame(frame);
+  }
+  snapshot();
+  requestAnimationFrame(frame);
+}

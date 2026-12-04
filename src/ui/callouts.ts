@@ -1,0 +1,47 @@
+import type { RaceEvent, RaceState } from '../sim';
+
+/** Plain-language text for a sim event, or null when it needs no callout. */
+export function calloutFor(
+  e: RaceEvent,
+  race: RaceState,
+): { text: string; seconds: number } | null {
+  switch (e.type) {
+    case 'countdown':
+      return { text: String(e.n), seconds: 0.9 };
+    case 'green':
+      return race.push ? null : { text: 'Green!', seconds: 1 };
+    case 'launch':
+      return e.result === 'perfect'
+        ? { text: 'Perfect restart!', seconds: 1.2 }
+        : e.result === 'good'
+          ? { text: 'Good jump!', seconds: 1 }
+          : { text: 'Too early. No jump.', seconds: 1.2 };
+    case 'blocked':
+      return e.reason === 'car'
+        ? { text: e.dir < 0 ? 'Car low! Hold it' : 'Car high! Hold it', seconds: 1 }
+        : null;
+    case 'contact':
+      return { text: 'Contact! You got squeezed', seconds: 1.2 };
+    case 'slingshot':
+      return { text: 'Slingshot!', seconds: 1 };
+    case 'moved-over': {
+      const car = race.cars[e.carId];
+      return car ? { text: `#${car.num} moves over`, seconds: 0.9 } : null;
+    }
+    case 'lap':
+      return {
+        text: e.lapsToGo === 1 ? 'White flag!' : `${e.lapsToGo} to go`,
+        seconds: 1.3,
+      };
+    case 'finished':
+      return null;
+  }
+}
+
+export function finishLine(position: number): string {
+  if (position === 1) return 'Checkered flag. You won it.';
+  if (position <= 3) return 'Podium finish.';
+  if (position <= 5) return 'Top five.';
+  if (position <= 7) return 'Decent run.';
+  return 'Rough one.';
+}

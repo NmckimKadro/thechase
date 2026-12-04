@@ -18,7 +18,7 @@ A mobile stock car racing game in the style of Retro Bowl: simple two-thumb cont
 ## Commands
 ```bash
 npm install
-npm run dev        # Vite dev server; / opens the game (the prototype until the port lands)
+npm run dev        # Vite dev server; / is the game, /prototype/ the frozen prototype
 npm test           # Vitest: sim unit tests, a frame-by-frame parity test against the prototype, harness smoke test
 npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
@@ -28,10 +28,16 @@ node tools/sim-harness.js prototype/index.html 300   # prototype balance check
 ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM globals. Keep this list up to date as scripts change.
 
 ## The sim (`src/sim/`)
-- `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race, dt)` advances it; `setPush` and `shiftLane` are the player's inputs.
+- `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race)` advances it one fixed 1/60 s tick; `setPush` and `shiftLane` are the player's inputs.
 - The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, lap, finished). The sim never produces text.
 - Balance numbers live in `src/sim/tuning.ts`, mirrored in TUNING.md. Track geometry is in `track.ts` (3 or 4 lanes).
 - `tests/sim-parity.test.ts` feeds the prototype and the port the same random numbers and inputs and checks every car on every frame. If you change behavior on purpose, that test is expected to break: retire it then, and rely on the balance test.
+
+## The rest of the game
+- `src/game/loop.ts`: the fixed-timestep loop. Each frame runs a whole number of sim ticks (at most 5) and gives the renderer `alpha` to draw between the last two.
+- `src/game/game.ts`: the race screen (menu, countdown, race, results), input, HUD updates. Still the prototype's 10-car, 5-lap scenario.
+- `src/render/renderer.ts`: the pseudo-3D renderer and minimap. Reads sim state, interpolates car positions, keeps its own camera smoothing.
+- `src/ui/`: callout text for sim events and the race-screen CSS (placeholder values until the design tokens task).
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.
