@@ -58,6 +58,8 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 **Spotter.** Every lane button shows *Clear* / *Car low* / *Car high*. Red arrows on screen show cars alongside, and a track map shows the whole field.
 
+**Running order.** A compact board in the top-left corner, above the lane buttons, shows the race order live. It always shows the leader. If you're back in the pack, it also shows the two cars ahead of you and the two behind, each with its gap to you in seconds (for example "+0.4" and "−1.2"). When you're near the front, it shows the top five in order. Each row has the position, number, driver name and the sponsor color as a chip. Positions update as cars pass, with a short slide so you can see who moved. It flips to the right side with the left-handed layout.
+
 ## Difficulty
 
 | | Rookie | Pro | Legend |

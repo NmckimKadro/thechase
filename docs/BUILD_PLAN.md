@@ -102,6 +102,7 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Bigger fields: 20, then 40 cars, holding 60 fps on the Android test phone
 - [ ] Car identity: sponsor colors and mark on the rear bumper, small number in the corner, name tag on the car ahead and cars alongside
 - [ ] Minimap and spotter that stay readable in a 40-car pack
+- [ ] Running order board, top left: the leader plus two cars ahead and two behind you, with gaps in seconds (see GAME_DESIGN.md). The sim exposes the order and gaps; the board is a DOM overlay
 - [ ] Smooth "tuck in behind" when you change lanes, with no position pop
 - [ ] Contact and damage: side contact, bump vs. dump, spins; damage hurts aero and builds up with every hit over the race (cosmetic on Rookie, lighter on Pro, heavier on Legend where it can end your race), fully repaired after each race
 - [ ] AI personalities: Clean, Aggressive, Blocker, Rookie, with a per-driver rating, and sane behavior around lapped cars
