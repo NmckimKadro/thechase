@@ -9,6 +9,7 @@ import {
   laneOffset,
   playerCar,
   pos,
+  runningOrder,
   spotter,
   tuning,
   type Car,
@@ -671,13 +672,34 @@ export function createRenderer(
     ctx.strokeStyle = SCENE.mapTrack;
     ctx.lineWidth = 26;
     ctx.stroke(mapPath);
-    for (const c of race.cars) {
+    // In a big pack, only the leader and the cars racing you keep their colors;
+    // the rest are gray, and the player is drawn last, on top, with an outline.
+    const order = runningOrder(race);
+    const me = order.indexOf(P);
+    const leader = order[0];
+    for (let i = order.length - 1; i >= 0; i--) {
+      const c = order[i];
+      if (!c || c.isPlayer) continue;
       const [mx, my] = pos(track, carS(c), laneOffset(track, carLane(c)));
-      ctx.fillStyle = c.isPlayer ? SCENE.mapPlayer : liveryFor(c, race).primary;
+      const near = Math.abs(i - me) <= 2 || race.cars.length <= 12;
+      ctx.fillStyle = near || c === leader ? liveryFor(c, race).primary : SCENE.mapField;
       ctx.beginPath();
-      ctx.arc(mx, my, c.isPlayer ? 11 : 7.5, 0, 2 * Math.PI);
+      ctx.arc(mx, my, near ? 8 : 6.5, 0, 2 * Math.PI);
       ctx.fill();
+      if (c === leader) {
+        ctx.strokeStyle = SCENE.mapLeader;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
     }
+    const [px, py2] = pos(track, pS, laneOffset(track, pLane));
+    ctx.fillStyle = SCENE.mapPlayer;
+    ctx.strokeStyle = SCENE.mapOutline;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(px, py2, 12, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 

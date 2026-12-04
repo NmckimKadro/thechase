@@ -44,7 +44,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and bu
 - `src/data/roster.ts`: the fictional drivers and sponsors (colors, bumper mark, number). The renderer draws each car's rear livery and name tags from it.
 - **Web app:** `vite-plugin-pwa` in `vite.config.ts` builds the manifest (full screen, landscape) and an offline service worker. Icons are drawn by `node tools/make-icons.cjs` into `public/icons/`. Vercel hosts it (`vercel.json`).
 - `src/ui/tokens.ts`: **the visual system.** Colors, fonts (Jersey 10 for display, system UI for body), type scale, spacing, radii, touch minimum. CSS reads them as `--color-*`, `--text-*`, `--space-*` custom properties; canvas code imports them. A test fails if the CSS uses a raw hex color or an undefined token.
-- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position and lap top left (the running order board grows there), minimap top right, lanes and the draft meter bottom left, Push and tires bottom right.
+- `src/ui/`: also callout text for sim events and the race-screen CSS. HUD layout: position, lap and the running order board (`board.ts`) top left, minimap top right, lanes and the draft meter bottom left, Push and tires bottom right.
 
 ## How the prototype works (quick map)
 - **Track:** a stadium oval. A car's position is `s`, its distance along the centerline (it keeps increasing, no wrap), plus a `lane` (a float from 0 to 2). `pos(s, offset)` gives top-down x/y for the minimap.

@@ -21,11 +21,14 @@
       <canvas id="track" aria-label="Chase camera view of the race"></canvas>
 
       <section class="standing" aria-label="Race position">
-        <p class="pos px"><span id="hud-pos">P7</span><span class="of" id="hud-of">/10</span></p>
-        <p class="meta">
-          <span>Lap <b class="px" id="hud-lap">1/5</b></span>
-          <span><b class="px" id="hud-mph">0</b> mph</span>
-        </p>
+        <div class="head">
+          <p class="pos px"><span id="hud-pos">P7</span><span class="of" id="hud-of">/10</span></p>
+          <p class="meta">
+            <span>Lap <b class="px" id="hud-lap">1/5</b></span>
+            <span><b class="px" id="hud-mph">0</b> mph</span>
+          </p>
+        </div>
+        <ol class="board" id="board" aria-label="Running order"></ol>
       </section>
 
       <div class="say px" id="say" aria-live="polite"></div>
