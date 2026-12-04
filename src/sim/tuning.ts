@@ -74,3 +74,23 @@ export const BRAKE = 45;
 export const SPIN_SPEED = 0.5;
 /** Lanes per second when changing lanes. */
 export const LANE_CHANGE_RATE = 3.5;
+
+/**
+ * Contact and damage. Damage (0-100) only hurts the player's aero: top speed
+ * drops by up to `aero` at 100. Rookie damage is cosmetic; Legend damage can
+ * end your race. Everything is repaired after the race.
+ */
+export const DAMAGE = {
+  rookie: { scale: 1, aero: 0, canEndRace: false },
+  pro: { scale: 0.7, aero: 0.06, canEndRace: false },
+  legend: { scale: 1, aero: 0.09, canEndRace: true },
+  /** Changing lanes into a car (Pro and up). */
+  side: 14,
+  /** Closing speed (units/s) above which contact from behind is a dump, not a bump. */
+  dumpSpeed: 20,
+  dumpBase: 6,
+  dumpPerSpeed: 0.8,
+  dumpSpinSeconds: 0.9,
+  dumpHitSpeed: 0.8,
+  dumpHitterSpeed: 0.9,
+} as const;

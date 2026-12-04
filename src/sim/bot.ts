@@ -24,6 +24,8 @@ export interface BotResult {
   finished: boolean;
   /** Seconds spent stuck within 22 units of a car ahead. */
   blockedSeconds: number;
+  /** Contacts by kind (side, dump, dumped). */
+  contacts: Record<string, number>;
   race: RaceState;
 }
 
@@ -33,9 +35,10 @@ const CLOSE_GAP = 22;
 export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
   const race = createRace(config);
   const P = playerCar(race);
-  const pro = config.difficulty === 'pro';
+  const pro = config.difficulty !== 'rookie';
   let t = 0;
   let blocked = 0;
+  const contacts: Record<string, number> = {};
   while (race.phase !== 'finished' && t < maxSeconds) {
     if (race.phase === 'countdown' && race.clock >= LAUNCH_AT) setPush(race, true);
     if (race.phase === 'race') {
@@ -70,14 +73,18 @@ export function runBotRace(config: RaceConfig, maxSeconds = 200): BotResult {
       }
     }
     step(race);
+    for (const e of race.events) {
+      if (e.type === 'contact') contacts[e.kind] = (contacts[e.kind] ?? 0) + 1;
+    }
+    race.events = [];
     t += SIM_DT;
   }
-  race.events = [];
   const finished = race.phase === 'finished';
   return {
     position: finished ? position(race, P) : race.cars.length + 1,
     finished,
     blockedSeconds: blocked,
+    contacts,
     race,
   };
 }
