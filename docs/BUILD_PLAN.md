@@ -140,7 +140,8 @@ tests/      Vitest unit tests + headless balance tests.
 - [ ] Data: the regional tour, 8 tracks (reusing the 3 track types with different scenery and lengths), about 30 drivers, teams and sponsors
 - [ ] Season calendar, points table, championship
 - [ ] Money and the 6 team facilities (levels 1 to 10)
-- [ ] Driver star ratings (half a star to 5 stars, half-star steps) that grow with race experience, including per-track-type ratings that feed the starting grid
+- [ ] Driver star ratings (half a star to 5 stars, half-star steps) that move with wins and finishing positions, drop after a bad season and with age, and include per-track-type ratings that feed the starting grid
+- [ ] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [ ] Sponsors with per-race goals and bonuses
 - [ ] Fans/rep and rivals
 - [ ] Career save (auto-save after each race, with save versioning for migrations), building on the Phase 1 save layer

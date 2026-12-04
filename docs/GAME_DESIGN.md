@@ -114,7 +114,8 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Fan zone and hospitality | Stadium | More fans, prize money and sponsor offers |
 
 - **Team rating:** the average facility level, shown on ride offers.
-- **Still open:** can driver ratings drop (age, a bad season)? Do facilities lose a level each season unless maintained?
+- **Ratings go both ways.** Driver ratings move with wins and finishing positions, so a bad season can cost stars, and they decline with age late in a career.
+- **Facilities need upkeep.** Each facility slips slightly at the end of every season, and more if it hasn't been upgraded in a long time, so money has to keep going into the shop.
 - **Sponsors:** each sponsor has a goal, such as a top 10, leading a lap, or no contact. Hitting it pays a bonus.
 - **Fans / Rep:** wins and clean racing grow your fans. Wrecking people costs rep and creates **rivals**.
 - **Rivals:** AI drivers you've wrecked race you harder and won't give you room.
