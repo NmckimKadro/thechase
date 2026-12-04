@@ -33,6 +33,13 @@ export interface Prototype {
   pushDown(): void;
   pushUp(): void;
   rank(c: ProtoCar): number;
+  /** The harness bot's view: held input, launch timing and spacing helpers. */
+  input(): { push: boolean };
+  setPressedAt(t: number): void;
+  aheadOf(c: ProtoCar): [ProtoCar | null, number];
+  sideHit(lane: number): ProtoCar | undefined;
+  finishLine(): number;
+  lapLength(): number;
 }
 
 const root = resolve(import.meta.dirname, '..');
@@ -79,6 +86,8 @@ export function loadPrototype(random: () => number): Prototype {
 return {
   cars: () => cars, player: () => P, state: () => state, stats: () => stats,
   setDifficulty: (d) => { diff = d }, start, update, shift, pushDown, pushUp, rank,
+  input: () => inp, setPressedAt: (t) => { pressT = t }, aheadOf, sideHit,
+  finishLine: () => FIN, lapLength: () => TL,
 };
 }`;
   const names = Object.keys(stubs);

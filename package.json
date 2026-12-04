@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "balance": "BALANCE_RACES=${BALANCE_RACES:-300} vitest run tests/balance.test.ts --silent=false"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

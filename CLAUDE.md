@@ -19,18 +19,20 @@ A mobile stock car racing game in the style of Retro Bowl: simple two-thumb cont
 ```bash
 npm install
 npm run dev        # Vite dev server; / is the game, /prototype/ the frozen prototype
-npm test           # Vitest: sim unit tests, a frame-by-frame parity test against the prototype, harness smoke test
+npm test           # Vitest: sim unit tests, prototype parity, balance test (200 seeded races per difficulty)
+npm run balance    # balance table with 300 races per difficulty (BALANCE_RACES=n to change)
 npm run build      # typecheck + production build into dist/
 npm run typecheck && npm run lint
 npm run format     # Prettier (format:check in CI)
-node tools/sim-harness.js prototype/index.html 300   # prototype balance check
+node tools/sim-harness.js prototype/index.html 300   # the original prototype harness (unseeded)
 ```
-ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM globals. Keep this list up to date as scripts change.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and build on every push. ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM globals. Keep this list up to date as scripts change.
 
 ## The sim (`src/sim/`)
 - `createRace({ seed, difficulty, fieldSize, laps, playerSlot, track? })` builds the grid; `step(race)` advances it one fixed 1/60 s tick; `setPush` and `shiftLane` are the player's inputs.
 - The UI reads `race.cars`, `race.player`, `position`, `runningOrder`, `spotter`, `currentLap`, and announces what `drainEvents` returns (countdown, green, launch, slingshot, contact, lap, finished). The sim never produces text.
 - Balance numbers live in `src/sim/tuning.ts`, mirrored in TUNING.md. Track geometry is in `track.ts` (3 or 4 lanes).
+- `src/sim/bot.ts` is the bot driver used by the balance test (`tests/balance.test.ts`), which also runs the prototype on the same seeds and checks the port matches within ±5 points.
 - `tests/sim-parity.test.ts` feeds the prototype and the port the same random numbers and inputs and checks every car on every frame. If you change behavior on purpose, that test is expected to break: retire it then, and rely on the balance test.
 
 ## The rest of the game

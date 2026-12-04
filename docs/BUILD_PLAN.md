@@ -84,8 +84,8 @@ tests/      Vitest unit tests + headless balance tests.
 - [x] Port the renderer into `src/render/` (segments, curve accumulation, car boxes, sky and stands, minimap), laid out for landscape
 - [x] Port input and HUD for landscape: lane buttons left, Push right, touch targets at least 44 px
 - [x] Design tokens (colors, type scale, spacing) used by the HUD and every later screen
-- [ ] Port `tools/sim-harness.js` to a Vitest balance test that runs a fixed set of seeded races per difficulty with a bot driver
-- [ ] GitHub Actions: typecheck, lint, tests on every push
+- [x] Port `tools/sim-harness.js` to a Vitest balance test that runs a fixed set of seeded races per difficulty with a bot driver
+- [x] GitHub Actions: typecheck, lint, tests on every push
 - [ ] Deploy preview builds to Vercel so the game can be played on a phone from any branch
 - [ ] Bare Capacitor build installed on both test phones, to catch touch lag, audio unlocking and safe-area problems now
 

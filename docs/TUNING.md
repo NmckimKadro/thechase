@@ -59,7 +59,17 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 ## How to run the balance check
 
 ```bash
-node tools/sim-harness.js prototype/index.html 150
+npm run balance                      # 300 seeded races per difficulty, prints the table
+BALANCE_RACES=1000 npm run balance   # more races for small changes
 ```
 
-Runs of 100–150 races swing by about ±8 points, so use 300+ before you trust a small change. It prints the win count, finishing distribution, average finish and average seconds stuck, for each difficulty.
+`npm test` runs the same check on 200 fixed seeds (1000 to 1199) and fails if Rookie leaves its target, Pro leaves the interim 20–45% band, or the port drifts more than 5 points from the prototype on the same seeds. Seeded runs are repeatable, but a different set of 100–150 seeds can still swing by about ±8 points, so use 300+ before you trust a small change.
+
+Seeded results on seeds 1000–1199 (the port and the prototype match exactly):
+
+| | Wins | Average finish | Stuck behind a slower car |
+|---|---|---|---|
+| Rookie | 82.5% | P1.88 | 11.6 s |
+| Pro | 37.0% | P3.22 | 10.5 s |
+
+The old unseeded harness still works: `node tools/sim-harness.js prototype/index.html 150`. It prints the win count, finishing distribution, average finish and average seconds stuck, for each difficulty.
