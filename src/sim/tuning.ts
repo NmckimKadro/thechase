@@ -168,3 +168,12 @@ export const DAMAGE = {
   dumpHitSpeed: 0.8,
   dumpHitterSpeed: 0.9,
 } as const;
+
+/**
+ * Starting grid (no qualifying): score = teamWeight × team + (1 - teamWeight) ×
+ * stars, both scaled 0-1, plus spread × a random number from -0.5 to 0.5.
+ */
+export const GRID = {
+  teamWeight: 0.45,
+  spread: 0.35,
+} as const;

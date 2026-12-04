@@ -135,7 +135,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway (`src/data/tracks.ts`: Cedar Hollow, Lone Pine, Bayshore; also corner limit, AI corner share, top speed cap and shown mph per track; picked on the menu)
 - [x] Banking and speed feel per track (camera roll, horizon, speed lines): roll and a slight horizon lift in the corners scale with banking; faint speed lines over about 175 mph, moving with your speed; all off with Reduced motion
 - [x] Race length setting (Short, Medium, Long) with lap counts scaled per track (5, 10 or 15 minutes on the menu; laps from each track's measured lap time, `src/data/race-length.ts`)
-- [ ] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
+- [x] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
 - [ ] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length
 - [ ] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow
 - [ ] Results screen: finish, laps led, passes, best lap, earnings
