@@ -1,6 +1,7 @@
 /**
  * The career economy, measured: bot careers on Pro that race every race, buy
- * the cheapest shop upgrade they can afford while keeping a reserve, and take
+ * the cheapest shop upgrade they can afford while keeping a reserve (and a few
+ * races of shop bills), and take
  * the best ride offer. Prints money and shop levels season by season.
  * Skipped unless ECONOMY_CAREERS is set (npm run balance:economy).
  */
@@ -14,7 +15,7 @@ import {
   seriesOf,
   type Career,
 } from '../src/career/career';
-import { FACILITY_KEYS, upgradeCost, upgradeShop } from '../src/career/facilities';
+import { FACILITY_KEYS, shopBills, upgradeCost, upgradeShop } from '../src/career/facilities';
 import { seasonRank } from '../src/career/season';
 import { PLAYER } from '../src/data/roster';
 import { runBotRace } from '../src/sim';
@@ -23,6 +24,8 @@ const CAREERS = Number(process.env.ECONOMY_CAREERS ?? 0);
 const SEASONS = Number(process.env.ECONOMY_SEASONS ?? 10);
 /** The bot keeps this much in the bank before it buys anything. */
 const RESERVE = 25_000;
+/** ...and this many races of shop bills at the level it would buy. */
+const BILL_RACES = 5;
 
 interface SeasonLine {
   year: number;
@@ -43,7 +46,11 @@ function buyUpgrades(career: Career): { career: Career; spent: number } {
     })).filter((o): o is { k: (typeof FACILITY_KEYS)[number]; cost: number } => o.cost !== null);
     options.sort((a, b) => a.cost - b.cost);
     const pick = options[0];
-    if (!pick || career.money - pick.cost < RESERVE) return { career, spent };
+    if (!pick) return { career, spent };
+    // Keep the reserve plus a few races of the bigger shop bills.
+    const after = { ...career.shop.facilities, [pick.k]: career.shop.facilities[pick.k] + 1 };
+    const bills = shopBills(after, seriesOf(career).pay) * BILL_RACES;
+    if (career.money - pick.cost < RESERVE + bills) return { career, spent };
     const bought = upgradeShop(career.shop, career.money, pick.k, career.year);
     if (!bought) return { career, spent };
     spent += pick.cost;
@@ -62,7 +69,7 @@ function runCareer(seed: number): SeasonLine[] {
       if (!setup) break;
       const bot = runBotRace(setup.config, 900);
       const out = finishRace(career, bot.race, setup.goal);
-      income += out.report.prize + out.report.sponsor - out.report.salary;
+      income += out.report.prize + out.report.sponsor - out.report.salary - out.report.bills;
       const b = buyUpgrades(out.career);
       spent += b.spent;
       career = b.career;

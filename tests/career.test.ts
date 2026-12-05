@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closeSeason, finishRace, newCareer, raceSetup, type Career } from '../src/career/career';
+import { shopBills } from '../src/career/facilities';
 import {
   CAREER_KEY,
   clearCareer,
@@ -49,6 +50,22 @@ describe('career', () => {
     expect(closed.career.driver.age).toBe(20);
     expect(raceSetup(closed.career)?.round.round).toBe(1);
   }, 120_000);
+
+  it('takes the shop bills out of each race', () => {
+    const c = newCareer(42, 'pro', 'short');
+    const rich: Career = {
+      ...c,
+      shop: { ...c.shop, facilities: { engine: 10, chassis: 10, body: 10, fanZone: 10 } },
+    };
+    const setup = raceSetup(rich);
+    if (!setup) throw new Error('no race');
+    const bot = runBotRace(setup.config, 600);
+    const out = finishRace(rich, bot.race, setup.goal);
+    expect(out.report.bills).toBe(shopBills(rich.shop.facilities, 1));
+    expect(out.career.money).toBe(
+      rich.money + out.report.prize + out.report.sponsor - out.report.salary - out.report.bills,
+    );
+  }, 60_000);
 
   it('builds the same race from the same career', () => {
     const c = newCareer(7, 'rookie', 'medium');

@@ -62,7 +62,7 @@ import {
 } from '../career/career';
 import { upgradeShop } from '../career/facilities';
 import type { SponsorGoal } from '../career/sponsor';
-import { RATING_LABELS } from '../ui/hub';
+import { costsLine, RATING_LABELS } from '../ui/hub';
 import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
 import { createHomeView } from './home-view';
@@ -873,7 +873,7 @@ export function startGame(): void {
     const tiles: [string, string, string][] = [
       ['Points', `+${r.points}`, `${ord(r.pointsPosition)} in the standings`],
       ['Laps led', String(st.lapsLed), `${st.passes} ${st.passes === 1 ? 'pass' : 'passes'}`],
-      ['Prize', money(r.prize), r.salary > 0 ? `Crew chief ${money(r.salary)}` : 'Prize money'],
+      ['Prize', money(r.prize), costsLine(r)],
       ['Sponsor', money(r.sponsor), r.goalMet ? 'Goal met' : 'Goal missed'],
     ];
     const notes: string[] = [];

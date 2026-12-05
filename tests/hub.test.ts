@@ -3,11 +3,13 @@ import { finishRace, newCareer, raceSetup, type Career } from '../src/career/car
 import { runBotRace } from '../src/sim';
 import {
   chiefMarket,
+  costsLine,
   hubHeader,
   nameOf,
   nextRaceView,
   offSeason,
   ratingRows,
+  shopLine,
   shopRows,
   sponsorMarket,
   standingsRows,
@@ -60,6 +62,20 @@ describe('career hub', () => {
     for (const r of rows) expect(r.canBuy).toBe(r.cost !== null && r.cost <= c.money);
     const broke = shopRows({ ...c, money: 0 });
     expect(broke.every((r) => !r.canBuy)).toBe(true);
+  });
+
+  it('says what the shops cost to run, and what came out of a race', () => {
+    const c = newCareer(1, 'pro', 'short');
+    expect(shopLine(c)).toMatch(/^Shops up to level 5 cost nothing to run\./);
+    const big = {
+      ...c,
+      shop: { ...c.shop, facilities: { engine: 8, chassis: 6, body: 5, fanZone: 5 } },
+    };
+    expect(shopLine(big)).toMatch(/^Running the shops costs \$2,000 a race\./);
+    expect(costsLine({ salary: 0, bills: 0 })).toBe('Prize money');
+    expect(costsLine({ salary: 500, bills: 0 })).toBe('Crew chief $500');
+    expect(costsLine({ salary: 0, bills: 2000 })).toBe('Shop bills $2,000');
+    expect(costsLine({ salary: 500, bills: 2000 })).toBe('Costs $2,500');
   });
 
   it('shows seven ratings and opens the market only before the first race', () => {

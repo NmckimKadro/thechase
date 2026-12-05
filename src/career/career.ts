@@ -46,6 +46,7 @@ import {
   newShop,
   purseScale,
   seasonUpkeep,
+  shopBills,
   type FacilityKey,
   type Shop,
 } from './facilities';
@@ -229,6 +230,8 @@ export interface RaceReport {
   goalMet: boolean;
   /** Paid to the crew chief for this race. */
   salary: number;
+  /** The shops' running costs for this race. */
+  bills: number;
   fans: number;
   rep: number;
   newRivals: string[];
@@ -266,6 +269,7 @@ export function finishRace(
   };
   const sponsor = sponsorPay(career.sponsor, goal, outcome);
   const salary = career.chief ? Math.round(career.chief.salary / series.schedule.length) : 0;
+  const bills = shopBills(career.shop.facilities, series.pay);
   const growth = raceGrowth(race);
   const driver = applyGrowth(career.driver, {
     ...growth,
@@ -278,7 +282,7 @@ export function finishRace(
     ...career,
     season,
     driver,
-    money: career.money + prize + sponsor - salary,
+    money: career.money + prize + sponsor - salary - bills,
     fans: fan.state,
     totals: {
       starts: career.totals.starts + 1,
@@ -301,6 +305,7 @@ export function finishRace(
       sponsor,
       goalMet: goalMet(goal, outcome),
       salary,
+      bills,
       fans: fan.fans,
       rep: fan.rep,
       newRivals: fan.newRivals,
