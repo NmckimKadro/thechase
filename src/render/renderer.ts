@@ -17,7 +17,7 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
-import { carNumber, driverByNumber } from '../data/roster';
+import { activeBody, carNumber, driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 import { drawBackdrop, drawProp, sceneFor } from './scenery';
@@ -432,6 +432,7 @@ export function createRenderer(
       })
       .filter((v) => v.c.isPlayer || v.s > camZ + 26)
       .sort((p, q) => q.s - p.s);
+    const body = activeBody();
     for (const v of visible) {
       // Cars behind the player draw see-through, so they never hide the road ahead.
       const ghost = !v.c.isPlayer && v.s < pS - 1;
@@ -439,7 +440,7 @@ export function createRenderer(
       const dmg = v.c.isPlayer ? race.player.damage : 0;
       const livery = liveryFor(v.c, race);
       const lat = laneOffset(track, v.lane);
-      drawCar(ctx, { s: v.s, lat, livery, num: carNumber(v.c.num), damage: dmg }, P3);
+      drawCar(ctx, { s: v.s, lat, livery, num: carNumber(v.c.num), damage: dmg, body }, P3);
       ctx.globalAlpha = 1;
     }
     // Name tags on the car ahead in your lane and the cars alongside.

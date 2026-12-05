@@ -5,6 +5,7 @@
  * tap, so the game can save it and repaint the car straight away.
  */
 import { MARKS, PAINT_COLORS, PATTERNS, stepNumber, type Paint } from '../data/paint';
+import { activeBody } from '../data/roster';
 import { drawMarkIcon, drawPreview, type Livery } from '../render/cars';
 import { color } from '../ui/tokens';
 
@@ -209,7 +210,7 @@ export function createPaintView(card: HTMLElement, actions: PaintActions) {
       if (!g) continue;
       g.fillStyle = color.surfaceSunk;
       g.fillRect(0, 0, c.width, c.height);
-      drawPreview(g, c.width, c.height, lv, paint.number, S);
+      drawPreview(g, c.width, c.height, lv, paint.number, S, activeBody());
     }
   }
 
