@@ -38,7 +38,10 @@ import { calloutFor, finishLine } from '../ui/callouts';
 import { speedoReading } from '../ui/speedo';
 import {
   createTutorial,
+  currentStep,
+  QUIET_DURING_LESSONS,
   TUTORIAL_RACE,
+  tutorialProgress,
   tutorialTip,
   updateTutorial,
   type Tutorial,
@@ -152,6 +155,7 @@ export function startGame(): void {
   const tipTitle = el('tip-title');
   const tipBody = el('tip-body');
   const tipNote = el('tip-note');
+  const tipStep = el('tip-step');
   let tipShown = '';
   /** The career on this device, if one has started. */
   let career: Career | null = loadCareer(store);
@@ -237,6 +241,8 @@ export function startGame(): void {
     const key = `${t.title}|${tutorial.note}`;
     if (key === tipShown) return;
     tipShown = key;
+    const progress = tutorialProgress(tutorial);
+    tipStep.textContent = progress ? `Lesson ${progress.step} of ${progress.of}` : 'Lessons done';
     tipTitle.textContent = t.title;
     tipBody.textContent = t.body;
     tipNote.textContent = tutorial.note;
@@ -347,6 +353,9 @@ export function startGame(): void {
       // Saved every lap, and on pause, in case the app is closed.
       if (e.type === 'lap' && !tutorial) saveRace(store, race);
       audio.event(e);
+      // During the lessons, the tip has the floor: chatter waits.
+      const lesson = tutorial && currentStep(tutorial) !== 'go';
+      if (lesson && QUIET_DURING_LESSONS.includes(e.type)) continue;
       const c = calloutFor(e, race);
       if (c) showCallout(c.text, c.seconds);
     }
@@ -1036,13 +1045,14 @@ export function startGame(): void {
   });
 
   // Settings: saved on change, applied to the page and the renderer.
-  type Toggle = 'leftHanded' | 'reducedMotion' | 'colorBlind' | 'sound' | 'haptics';
+  type Toggle = 'leftHanded' | 'reducedMotion' | 'colorBlind' | 'largeText' | 'sound' | 'haptics';
   const toggles = document.querySelectorAll<HTMLButtonElement>('[data-setting]');
   function applySettings() {
     const root = el('game');
     root.classList.toggle('lefty', settings.leftHanded);
     root.classList.toggle('calm', settings.reducedMotion);
     root.classList.toggle('cb', settings.colorBlind);
+    root.classList.toggle('large-text', settings.largeText);
     audio.setSound(settings.sound);
     audio.setHaptics(settings.haptics);
     renderer.setOptions({

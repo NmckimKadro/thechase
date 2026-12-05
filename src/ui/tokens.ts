@@ -23,8 +23,8 @@ export const color = {
   /** Flag yellow: the player's position, highlights, focus. */
   flag: '#ffd23f',
   flagDeep: '#3a3115',
-  /** The player's car red; also Gas and the main action. */
-  red: '#e8332a',
+  /** Gas and the main action. Deep enough for ink text on it to pass WCAG AA (4.5:1). */
+  red: '#cf2a22',
   redDeep: '#3a1917',
   clear: '#5fd47a',
   caution: '#f2c230',
@@ -49,6 +49,13 @@ export const text = {
   xl: 26,
   xxl: 36,
   hero: 56,
+} as const;
+
+/** The Larger text setting: the small sizes step up; the display sizes are big enough. */
+export const textLarge = {
+  xs: 13,
+  sm: 15,
+  md: 17,
 } as const;
 
 /** Spacing scale in px (4 px grid). */
@@ -82,6 +89,7 @@ export function cssVariables(): Record<string, string> {
   for (const [k, v] of Object.entries(color)) vars[`--color-${kebab(k)}`] = v;
   for (const [k, v] of Object.entries(font)) vars[`--font-${k}`] = v;
   for (const [k, v] of Object.entries(text)) vars[`--text-${k}`] = `${v}px`;
+  for (const [k, v] of Object.entries(textLarge)) vars[`--text-large-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(space)) vars[`--space-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(radius)) vars[`--radius-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(motion)) vars[`--motion-${k}`] = v;

@@ -23,6 +23,8 @@ export interface Settings {
   reducedMotion: boolean;
   /** Spotter warnings in yellow and blue instead of red and green. */
   colorBlind: boolean;
+  /** Bigger small text: labels, tips, menus. */
+  largeText: boolean;
   /** Engine, tones and spotter calls. */
   sound: boolean;
   /** Vibration on contact, green and the finish (where the phone supports it). */
@@ -50,6 +52,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     leftHanded: false,
     reducedMotion: prefersReducedMotion,
     colorBlind: false,
+    largeText: false,
     sound: true,
     haptics: true,
     tutorialDone: false,
@@ -82,6 +85,7 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
     'leftHanded',
     'reducedMotion',
     'colorBlind',
+    'largeText',
     'sound',
     'haptics',
     'tutorialDone',
