@@ -162,7 +162,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Sponsors with per-race goals and bonuses
 - [x] Fans/rep and rivals
 - [x] Career save (auto-save after each race, with save versioning for migrations), building on the Phase 1 save layer
-- [ ] Career hub screen: next race, standings, garage, sponsor
+- [x] Career hub screen: next race, standings, garage, sponsor (`src/ui/hub.ts` words and numbers, `src/game/hub-view.ts` the card; Career on the race menu; career results with points, prize and sponsor pay; season end and the next season)
 - [ ] Playtest: a full season
 
 **Exit check:** a new tester finishes an 11-race season of Short races on Rookie in 60 to 90 minutes, and at least half of testers start season 2.
