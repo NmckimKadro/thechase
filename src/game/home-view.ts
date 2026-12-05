@@ -93,8 +93,36 @@ function drawOval(c: HTMLCanvasElement, track: Track) {
   g.fill();
 }
 
+/**
+ * A canvas in a frame. The frame is the flex item and takes the space the
+ * tile gives it; the canvas sits on top of it at exactly that size, so the
+ * drawing buffer never feeds back into the layout (which squashed the art on
+ * iOS). `draw` runs again whenever the frame changes size.
+ */
+function artFrame(cls: string, draw: (c: HTMLCanvasElement) => void, observers: ResizeObserver[]) {
+  const frame = h('div', `art-frame ${cls}`);
+  frame.setAttribute('aria-hidden', 'true');
+  const c = document.createElement('canvas');
+  frame.append(c);
+  let last = '';
+  const redraw = () => {
+    const r = frame.getBoundingClientRect();
+    const key = `${Math.round(r.width)}x${Math.round(r.height)}x${window.devicePixelRatio}`;
+    if (key === last) return;
+    last = key;
+    draw(c);
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(redraw);
+    ro.observe(frame);
+    observers.push(ro);
+  }
+  return { frame, draw: redraw };
+}
+
 export function createHomeView(card: HTMLElement, actions: HomeActions) {
   let drawn: (() => void) | null = null;
+  let observers: ResizeObserver[] = [];
 
   function picker<T extends string>(
     label: string,
@@ -126,6 +154,8 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
   ) {
     const v = homeView(career, o.tutorialDone);
     const draws: (() => void)[] = [];
+    observers.forEach((o) => o.disconnect());
+    observers = [];
     const top = h(
       'header',
       'home-top',
@@ -161,19 +191,18 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
         button('go px', ['Start career'], actions.newCareer),
       );
     } else if (hv.kind === 'race') {
-      const oval = h('canvas', 'home-oval') as HTMLCanvasElement;
-      oval.setAttribute('aria-hidden', 'true');
+      const oval = artFrame('home-oval', (c) => drawOval(c, hv.track), observers);
       hero.append(
         h('span', 'eyebrow', 'Next race'),
         h('h1', 'px', hv.name),
-        oval,
+        oval.frame,
         h('p', 'home-detail', hv.detail),
         hv.note
           ? h('p', 'home-goal', h('b', '', 'Deals open '), hv.note)
           : h('p', 'home-goal', h('b', '', 'Goal '), hv.goal),
         button('go px', ['Race'], actions.race),
       );
-      draws.push(() => drawOval(oval, hv.track));
+      draws.push(oval.draw);
     } else {
       hero.append(
         h('span', 'eyebrow', 'Season over'),
@@ -191,20 +220,30 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     for (const t of v.tiles) {
       const kids: Kids = [h('span', 'eyebrow', t.label)];
       if (t.id === 'paint') {
-        const c = h('canvas', 'home-car') as HTMLCanvasElement;
-        c.setAttribute('aria-hidden', 'true');
-        kids.push(c);
-        draws.push(() => {
-          const g = fit(c);
-          if (g)
-            drawPreview(g, c.width, c.height, liveryOf(o.paint), o.paint.number, 40, activeBody());
-        });
+        const car = artFrame(
+          'home-car',
+          (c) => {
+            const g = fit(c);
+            if (g)
+              drawPreview(
+                g,
+                c.width,
+                c.height,
+                liveryOf(o.paint),
+                o.paint.number,
+                40,
+                activeBody(),
+              );
+          },
+          observers,
+        );
+        kids.push(car.frame);
+        draws.push(car.draw);
       } else {
         if (t.id === 'quick' && !career) {
-          const c = h('canvas', 'home-car') as HTMLCanvasElement;
-          c.setAttribute('aria-hidden', 'true');
-          kids.push(c);
-          draws.push(() => drawOval(c, o.quickTrack));
+          const oval = artFrame('home-car', (c) => drawOval(c, o.quickTrack), observers);
+          kids.push(oval.frame);
+          draws.push(oval.draw);
         }
         kids.push(h('b', 'px num', t.value));
       }
