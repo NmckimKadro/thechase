@@ -9,6 +9,7 @@
  * Nothing plays until the first tap (browsers require it), and everything is
  * muted when Sound is off. What plays when is in `cues.ts`.
  */
+import { haptic } from '../platform/device';
 import type { RaceEvent } from '../sim';
 import {
   CROWD_BED,
@@ -180,11 +181,7 @@ export function createAudio(): Audio {
 
   function vibrate(pattern: number | number[] | null) {
     if (!haptics || pattern === null) return;
-    try {
-      navigator.vibrate?.(pattern);
-    } catch {
-      // Not supported here (iPhone Safari): no haptics.
-    }
+    haptic(pattern);
   }
 
   function say(text: string) {

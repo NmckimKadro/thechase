@@ -67,6 +67,7 @@ import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
 import { createPaintView } from './paint-view';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
+import { keepAwake, onBackground } from '../platform/device';
 import {
   deviceStore,
   FIELD_SIZES,
@@ -920,6 +921,7 @@ export function startGame(): void {
     if (document.hidden) pause();
   });
   window.addEventListener('pagehide', pause);
+  onBackground(pause);
   // Browsers only start sound after a tap or key press.
   window.addEventListener('pointerdown', () => audio.unlock());
   window.addEventListener('keydown', (e) => {
@@ -1178,6 +1180,8 @@ export function startGame(): void {
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
     updateHud();
     board.update(race);
+    // The screen stays on while a race is running, and may sleep in the menus.
+    keepAwake(live());
     if (live() && addFrame(budget, elapsed * 1000, performance.now() - t)) {
       renderer.setScale(budgetScale(budget));
     }
