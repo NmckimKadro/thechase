@@ -145,6 +145,8 @@ export interface Car {
   line?: number;
   /** The car pushing this one, or -1. */
   pusher?: number;
+  /** Superspeedways: the front car of the line this car pushes in (its own id when it leads one or runs alone). */
+  head?: number;
   /** Superspeedways: a car in the next lane has its nose at this car's rear quarter, taking its air. */
   sideDrafted?: boolean;
   /** Star rating, 0.5 to 5 (the player's is 3 until career ratings exist). */
@@ -521,6 +523,18 @@ function findLines(race: RaceState): void {
       return d > 0 && d < CAR_LENGTH;
     });
   }
+  // Who each car pushes, then the front of each line.
+  const pushes = new Map<number, Car>();
+  for (const c of race.cars) if (c.pusher !== undefined && c.pusher >= 0) pushes.set(c.pusher, c);
+  for (const c of race.cars) {
+    let h = c;
+    for (let i = 0; i < race.cars.length; i++) {
+      const next = pushes.get(h.id);
+      if (!next || next === c) break;
+      h = next;
+    }
+    c.head = h.id;
+  }
   const max = PUSH.line.length - 1;
   for (const c of race.cars) {
     let n = 0;
@@ -541,7 +555,13 @@ function findLines(race: RaceState): void {
 function aiFlatOut(race: RaceState, c: Car): number {
   const cap = race.track.topSpeed;
   const pace = Math.min(c.pace, cap);
-  return race.track.push > 0 ? cap - (cap - pace) * AI.packSpread : pace;
+  if (race.track.push <= 0) return pace;
+  // Each line ebbs and surges a little over most of a minute (a run off the
+  // air), so lines get their turns. A line surges together, with its front car;
+  // bigger packs surge more.
+  const size = Math.min(1, race.cars.length / PUSH.surgeField);
+  const surge = PUSH.surge * size * Math.sin(race.clock * PUSH.surgeRate + (c.head ?? c.id) * 2.4);
+  return cap - (cap - pace) * AI.packSpread + surge;
 }
 
 /**
@@ -564,6 +584,35 @@ function lineAlongside(race: RaceState, c: Car): number | null {
     // The tail is pushing somebody: it's a line, not a straggler.
     const t = tail;
     if (t && tailGap < DRAFT_RANGE && race.cars.some((o) => o.pusher === t.id)) return lane;
+  }
+  return null;
+}
+
+/**
+ * A lane next to `c` with a line just behind it, at least as long as the one
+ * pushing `c`, that `c` has cleared and can move in front of, or null.
+ */
+function lineToTake(race: RaceState, c: Car): number | null {
+  for (const lane of [c.laneTarget - 1, c.laneTarget + 1]) {
+    if (!validLane(race, lane)) continue;
+    let behind: Car | null = null;
+    let behindGap = 1e9;
+    let room = true;
+    for (const o of race.cars) {
+      if (o === c || !inLane(o, lane)) continue;
+      const d = trackGap(race, c, o);
+      if (d > -(BUMPER_GAP + PUSH.clearBy) && d < CAR_LENGTH + 30) room = false;
+      if (d < 0 && -d < behindGap) {
+        behindGap = -d;
+        behind = o;
+      }
+    }
+    if (!room || !behind) continue;
+    if (
+      behindGap < BUMPER_GAP + PUSH.clearBy + PUSH.range + 8 &&
+      (behind.line ?? 0) >= (c.line ?? 0)
+    )
+      return lane;
   }
   return null;
 }
@@ -1004,6 +1053,22 @@ function stepRace(race: RaceState, dt: number): void {
       }
     }
     const [ahead, gap] = carAhead(race, c);
+    // Superspeedways: a leader that has cleared the line alongside moves down
+    // in front of it, so that line pushes it instead of passing it back.
+    if (
+      race.track.push > 0 &&
+      race.phase === 'race' &&
+      c === leaderCar &&
+      c.cooldown <= 0 &&
+      nextFloat(race.aiRng) < PUSH.takeLineRate * dt
+    ) {
+      const lane = lineToTake(race, c);
+      if (lane !== null) {
+        c.laneTarget = lane;
+        c.cooldown = PUSH.stayTogether;
+        continue;
+      }
+    }
     // Superspeedways: the second car in a line, with cars pushing it, pulls
     // out to pass the line's front car and takes its line with it, so lines
     // swap the lead instead of following the leader.

@@ -214,6 +214,14 @@ export const PUSH = {
   laneShortcut: 0.3,
   /** Chance per second that a car catching a lone leader moves over to join the line passing it. */
   joinRate: 1.5,
+  /** Each line's pace surges and ebbs by up to this much (× BASE), about every 2π / surgeRate seconds. */
+  surge: 0.025,
+  surgeRate: 0.12,
+  /** Full surge with this many cars or more; smaller fields surge in proportion. */
+  surgeField: 40,
+  /** Chance per second that an AI leader moves in front of a line it has cleared by `clearBy` (beyond touching). */
+  takeLineRate: 2,
+  clearBy: 2,
   /** Seconds a line that pulled out stays together before its cars choose again. */
   stayTogether: 10,
 } as const;
