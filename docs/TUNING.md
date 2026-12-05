@@ -85,6 +85,32 @@ Pack racing belongs on superspeedways. Elsewhere the draft is weaker, so faster 
 
 There's no slingshot (Nolan, Dec 4: drafting stays, the slingshot goes). AI pace per star of rating went from ±0.002 to ±0.006 so ratings spread the field too. After a 25-lap run (about 3 minutes) the field covers 6–10 seconds on the intermediate, against about 2 seconds after the 5-lap restart scenario.
 
+## Bump drafting (superspeedways)
+
+Nolan's playtest (Dec 5): once you got to the front of a superspeedway race you couldn't lose it, and nobody could push anybody. `PUSH` in `tuning.ts`, only where the track's `push` is above 0 (superspeedways, `PUSH_BY_KIND`):
+
+- A car within 4 units of the bumper ahead (`range`), on the gas, pushes it. A line pushes its front car harder the longer it is: +2%, +3.4%, +4.4%, +5% for 1, 2, 3 and 4 or more cars behind (`line`). This replaces the old bump boost (`PLAYER.bump`, `AI.bumpedBoost`) on these tracks.
+- Side draft: a car with another car's nose at its rear quarter in the next lane loses 1% (`sideDraft`). It's what lets a line alongside get by.
+- The lanes are nearly equal through the banking: the bottom lane keeps 30% of its usual shortcut (`laneShortcut`).
+- AI cars run flat out at the track's cap (`AI.packSpread` 0), so the draft and the push decide it, not pace.
+- The AI: the second car in a line, with at least 2 cars pushing it (1 if it's behind the leader), pulls out to pass at 0.25 a second (1 a second behind the leader) and takes up to 4 cars behind it along (`followGap` 14 units), and that line stays together for 10 s. A car catching a leader who is out front alone, with a line going after it in the next lane, joins that line (`joinRate` 1.5 a second). Your pusher follows you when you pull out, unless it holds a grudge.
+- The balance bot rides in line on superspeedways and pulls out only with 2 cars pushing it.
+
+`npm run balance:pack` (40 seeds, 25,000 units, Pro; Legend is within a few points). A lead change counts once the new leader holds it for a second:
+
+| | Before | After |
+|---|---|---|
+| Bayshore, 20 cars, from the pole | 100% wins, leads 100%, 0 lead changes | 57%, leads 78%, 2.8 changes |
+| Bayshore, 20 cars, from P13 | 40%, avg P4.1 | 28%, avg P4.5 |
+| Bayshore, 40 cars, from the pole | 100%, 0 changes | 78%, 1.9 changes |
+| Bayshore, 40 cars, from P25 | 18%, avg P9.3 | 3%, avg P7.6 |
+| Thunder Flats, 20 cars, from the pole | 100%, 0 changes | 50%, leads 73%, 2.8 changes |
+| Thunder Flats, 20 cars, from P13 | 48%, avg P4.4 | 33%, avg P3.4 |
+| Thunder Flats, 40 cars, from the pole | 100%, 0 changes | 88%, 0.9 changes |
+| Thunder Flats, 40 cars, from P25 | 3%, avg P12.4 | 8%, avg P8.2 |
+
+The bot never blocks, so a player who blocks the runs will hold the lead more often than this. The lead is still sticky at 40 cars; that's the next thing to tune after a playtest. Other tracks don't push, so the balance test (Lone Pine) is unchanged.
+
 ## Corners and the racing line
 
 The prototype oval is 60% corners, so this is most of the lap.
