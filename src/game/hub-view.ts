@@ -1,0 +1,305 @@
+/**
+ * The career hub card: tabs for the next race, the standings, the garage and
+ * deals. Builds plain DOM from the pure views in `src/ui/hub.ts`; every change
+ * goes back to the game through `HubActions`, which owns the career.
+ */
+import type { Career } from '../career/career';
+import type { CrewChief } from '../career/crew-chief';
+import type { FacilityKey } from '../career/facilities';
+import { champion, seasonOver, standings } from '../career/season';
+import type { SponsorDeal } from '../career/sponsor';
+import { money } from '../data/purse';
+import { RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { PLAYER } from '../data/roster';
+import type { Difficulty } from '../sim';
+import {
+  chiefLine,
+  chiefMarket,
+  dealLine,
+  driverLine,
+  HUB_TABS,
+  hubHeader,
+  nameOf,
+  nextRaceView,
+  nextSetup,
+  offSeason,
+  ratingRows,
+  shopRows,
+  sponsorMarket,
+  standingsRows,
+  type HubTab,
+} from '../ui/hub';
+import { seriesOf } from '../career/career';
+
+export interface HubActions {
+  race(): void;
+  back(): void;
+  newCareer(): void;
+  upgrade(key: FacilityKey): void;
+  sign(deal: SponsorDeal): void;
+  hire(chief: CrewChief): void;
+  nextSeason(): void;
+}
+
+type Kids = (Node | string | null | false)[];
+
+function h(tag: string, cls: string, ...kids: Kids): HTMLElement {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  for (const k of kids) if (k) e.append(k);
+  return e;
+}
+
+function button(cls: string, text: string, onClick: () => void, disabled = false): HTMLElement {
+  const b = h('button', cls, text) as HTMLButtonElement;
+  b.disabled = disabled;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** Half-star pips: ten of them for five stars. */
+function stars(value: number, boosted = value): HTMLElement {
+  const row = h('span', 'pips');
+  row.setAttribute('aria-label', `${value} stars`);
+  for (let i = 1; i <= 10; i++) {
+    const on = i <= value * 2;
+    const boost = !on && i <= boosted * 2;
+    row.append(h('i', on ? 'on' : boost ? 'boost' : ''));
+  }
+  return row;
+}
+
+const DIFFICULTY_WORDS: Record<Difficulty, string> = {
+  rookie: 'Rookie',
+  pro: 'Pro',
+  legend: 'Legend',
+};
+
+export function createHubView(card: HTMLElement, actions: HubActions) {
+  let tab: HubTab = 'race';
+  /** A line about what just happened (the off-season), shown once on the race tab. */
+  let notice = '';
+
+  function startView(difficulty: Difficulty, length: RaceLength): Node[] {
+    return [
+      h('h2', 'px', 'Start a career'),
+      h(
+        'p',
+        '',
+        `You start in the Regional Tour with a small team, ${money(50_000)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; pick those in the race menu first.`,
+      ),
+      h(
+        'div',
+        'row wide-first',
+        button('go px', 'Start career', actions.newCareer),
+        button('ghost px', 'Back', actions.back),
+      ),
+    ];
+  }
+
+  function raceTab(career: Career): Node[] {
+    const series = seriesOf(career);
+    const out: Node[] = [];
+    if (notice) out.push(h('p', 'hub-notice', notice));
+    if (seasonOver(series, career.season)) {
+      const me = standings(career.season).findIndex((s) => s.num === PLAYER.number) + 1;
+      const row = standings(career.season)[me - 1];
+      const champ = champion(series, career.season);
+      out.push(
+        h('h3', 'px', 'Season complete'),
+        h(
+          'p',
+          '',
+          `You finished ${me}${me % 100 >= 11 && me % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][me % 10] ?? 'th')} of ${standings(career.season).length} with ${row?.points ?? 0} points and ${row?.wins ?? 0} ${row?.wins === 1 ? 'win' : 'wins'}. ${champ && champ.num !== PLAYER.number ? `${nameOf(champ.num)} is the champion.` : 'You are the champion.'}`,
+        ),
+      );
+      return out;
+    }
+    const setup = nextSetup(career);
+    if (!setup) return out;
+    const v = nextRaceView(career, setup);
+    const lines: (HTMLElement | null)[] = [
+      h('h3', 'px', v.name),
+      h('p', 'hub-line', h('b', '', v.track), ` ${v.detail}`),
+      h('p', 'hub-line', v.grid),
+      h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
+      v.tip ? h('p', 'hub-line', h('b', '', 'Crew chief: '), v.tip) : null,
+      v.rivals ? h('p', 'hub-line warn', v.rivals) : null,
+    ];
+    for (const n of lines) if (n) out.push(n);
+    return out;
+  }
+
+  function standingsTab(career: Career): Node[] {
+    const list = h('ol', 'hub-table');
+    for (const r of standingsRows(career)) {
+      list.append(
+        h(
+          'li',
+          r.me ? 'me' : '',
+          h('span', 'n px', String(r.pos)),
+          h('span', 'num px', r.num),
+          h('span', 'name', r.name),
+          h('span', 'pts px', `${r.points}`),
+          h('span', 'wins', r.wins > 0 ? `${r.wins} ${r.wins === 1 ? 'win' : 'wins'}` : ''),
+        ),
+      );
+    }
+    if (career.season.results.length === 0)
+      return [h('p', '', 'No races run yet. Everyone starts on zero.'), list];
+    return [list];
+  }
+
+  function garageTab(career: Career): Node[] {
+    const shops = h('ul', 'hub-list');
+    for (const s of shopRows(career)) {
+      shops.append(
+        h(
+          'li',
+          '',
+          h(
+            'div',
+            'what',
+            h('b', '', s.name),
+            h('small', '', `${s.does}. Level ${s.level} of 10.`),
+          ),
+          stars(s.level / 2),
+          s.max
+            ? h('span', 'tag', 'Top level')
+            : button(
+                'ghost buy px',
+                `Upgrade ${money(s.cost ?? 0)}`,
+                () => actions.upgrade(s.key),
+                !s.canBuy,
+              ),
+        ),
+      );
+    }
+    const ratings = h('ul', 'hub-list ratings');
+    for (const r of ratingRows(career)) {
+      const bar = h('span', 'progress', h('i', ''));
+      const fill = bar.firstElementChild as HTMLElement;
+      fill.style.width = `${Math.round(r.progress * 100)}%`;
+      ratings.append(
+        h('li', '', h('div', 'what', h('b', '', r.label)), stars(r.stars, r.boosted), bar),
+      );
+    }
+    return [
+      h('h3', 'px', 'Shops'),
+      h('p', 'hub-line', 'Shops lose a level now and then unless you keep upgrading them.'),
+      shops,
+      h('h3', 'px', 'You'),
+      h('p', 'hub-line', driverLine(career)),
+      ratings,
+    ];
+  }
+
+  function dealsTab(career: Career): Node[] {
+    const open = offSeason(career);
+    const out: Node[] = [
+      h('h3', 'px', 'Sponsor'),
+      h('p', 'hub-line', h('b', '', career.sponsor.sponsor.name), ` ${dealLine(career.sponsor)}.`),
+    ];
+    if (open) {
+      const offers = h('ul', 'hub-list two');
+      for (const d of sponsorMarket(career)) {
+        const current = d.sponsor.name === career.sponsor.sponsor.name;
+        offers.append(
+          h(
+            'li',
+            '',
+            h('div', 'what', h('b', '', d.sponsor.name), h('small', '', dealLine(d))),
+            current
+              ? h('span', 'tag', 'Signed')
+              : button('ghost buy px', 'Sign', () => actions.sign(d)),
+          ),
+        );
+      }
+      out.push(offers);
+    }
+    out.push(
+      h('h3', 'px', 'Crew chief'),
+      h(
+        'p',
+        'hub-line',
+        career.chief
+          ? h('b', '', career.chief.name)
+          : 'None yet. A crew chief speeds up your progress and adds a little pace.',
+        career.chief ? ` ${chiefLine(career.chief)}.` : null,
+      ),
+    );
+    if (open) {
+      const market = h('ul', 'hub-list two');
+      for (const c of chiefMarket(career)) {
+        const current = career.chief?.id === c.id;
+        market.append(
+          h(
+            'li',
+            '',
+            h('div', 'what', h('b', '', c.name), h('small', '', chiefLine(c))),
+            current
+              ? h('span', 'tag', 'Hired')
+              : button('ghost buy px', 'Hire', () => actions.hire(c)),
+          ),
+        );
+      }
+      out.push(market);
+    } else {
+      out.push(
+        h('p', 'hub-line', 'Sponsors and crew chiefs sign before the first race of a season.'),
+      );
+    }
+    return out;
+  }
+
+  function render(career: Career | null, difficulty: Difficulty, length: RaceLength) {
+    card.replaceChildren();
+    if (!career) {
+      card.append(...startView(difficulty, length));
+      return;
+    }
+    const head = hubHeader(career);
+    const tabs = h('div', 'seg four compact hub-tabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const t of HUB_TABS) {
+      const b = button('', '', () => {
+        tab = t.id;
+        render(career, difficulty, length);
+      });
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-pressed', String(t.id === tab));
+      b.append(h('b', 'px', t.label));
+      tabs.append(b);
+    }
+    const body = h('div', 'hub-body');
+    body.append(
+      ...(tab === 'race'
+        ? raceTab(career)
+        : tab === 'standings'
+          ? standingsTab(career)
+          : tab === 'garage'
+            ? garageTab(career)
+            : dealsTab(career)),
+    );
+    const over = seasonOver(seriesOf(career), career.season);
+    const go = over
+      ? button('go px', `Start season ${career.year + 1}`, actions.nextSeason)
+      : button('go px', 'Race', actions.race);
+    card.append(
+      h('div', 'hub-head', h('h2', 'px', head.title), h('p', '', head.sub)),
+      tabs,
+      body,
+      h('div', 'row wide-first', go, button('ghost px', 'Back', actions.back)),
+    );
+  }
+
+  return {
+    render,
+    setTab(t: HubTab) {
+      tab = t;
+    },
+    setNotice(text: string) {
+      notice = text;
+    },
+  };
+}

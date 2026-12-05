@@ -42,6 +42,19 @@ import { spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
 import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
+  closeSeason,
+  finishRace,
+  newCareer,
+  raceSetup,
+  type Career,
+  type RaceReport,
+} from '../career/career';
+import { upgradeShop } from '../career/facilities';
+import type { SponsorGoal } from '../career/sponsor';
+import { RATING_LABELS } from '../ui/hub';
+import { loadCareer, saveCareer } from './career-save';
+import { createHubView } from './hub-view';
+import {
   deviceStore,
   FIELD_SIZES,
   loadSettings,
@@ -74,6 +87,7 @@ export function startGame(): void {
   const menu = el('menu');
   const results = el('results');
   const pausedCard = el('paused');
+  const hubCard = el('hub');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
   const say = el('say');
   const low = el<HTMLButtonElement>('btn-low');
@@ -130,6 +144,10 @@ export function startGame(): void {
   const tipBody = el('tip-body');
   const tipNote = el('tip-note');
   let tipShown = '';
+  /** The career on this device, if one has started. */
+  let career: Career | null = loadCareer(store);
+  /** Set while the race on track is the career's next race: its sponsor goal. */
+  let careerGoal: SponsorGoal | null = null;
 
   /** The tutorial race: Rookie at Lone Pine, a small field, you start at the back. */
   function tutorialRace(): RaceState {
@@ -257,7 +275,7 @@ export function startGame(): void {
     spotWas = ['clear', 'clear'];
     enterFullscreen();
     // Race the grid the menu showed; "Race again" gets a new one.
-    if (!fresh) race = tutorial ? tutorialRace() : newRace();
+    if (!fresh) race = tutorial ? tutorialRace() : (careerRace() ?? newRace());
     fresh = false;
     tipShown = '';
     tip.hidden = !tutorial;
@@ -332,6 +350,14 @@ export function startGame(): void {
     }
     // Kept for bug reports: the seed, the field and every input replay the race.
     saveLastRace(store, race, pos);
+    if (career && careerGoal) {
+      const done = finishRace(career, race, careerGoal);
+      career = done.career;
+      careerGoal = null;
+      saveCareer(store, career);
+      careerResults(pos, out, done.report);
+      return;
+    }
     setPushHeld(false);
     setBrakeHeld(false);
     running = false;
@@ -344,7 +370,7 @@ export function startGame(): void {
           ? `Lost ${pos - startPos} ${pos - startPos === 1 ? 'spot' : 'spots'}`
           : 'Held position';
     const extra =
-      difficulty !== 'rookie'
+      race.config.difficulty !== 'rookie'
         ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%, tires left ${Math.round(race.player.tire)}%.`
         : '';
     const st = race.stats;
@@ -529,6 +555,7 @@ export function startGame(): void {
         : `Lap ${lap} of ${race.config.laps}, running P${position(race, playerCar(race))}.`;
     menu.hidden = true;
     results.hidden = true;
+    el('btn-quit').textContent = careerGoal ? 'Back to career' : 'Quit to menu';
     pausedCard.hidden = false;
     overlay.hidden = false;
     el('btn-resume').focus({ preventScroll: true });
@@ -549,6 +576,15 @@ export function startGame(): void {
     pauseBtn.hidden = true;
     pausedCard.hidden = true;
     results.hidden = true;
+    if (careerGoal) {
+      // Back to the hub; the race waits, same grid, until it's run.
+      careerGoal = null;
+      race = newRace();
+      snapshot();
+      hudKey = '';
+      openHub();
+      return;
+    }
     menu.hidden = false;
     overlay.hidden = false;
     race = newRace();
@@ -564,6 +600,22 @@ export function startGame(): void {
   function resumeSaved() {
     const saved = loadSavedRace(store, (id) => TRACKS.find((t) => t.id === id));
     if (!saved) return;
+    const next = career ? raceSetup(career) : null;
+    if (next && next.config.seed === saved.config.seed) {
+      careerGoal = next.goal;
+      race = saved;
+      fresh = false;
+      snapshot();
+      running = true;
+      paused = false;
+      pauseBtn.hidden = false;
+      menu.hidden = true;
+      hudKey = '';
+      pause();
+      el('paused-sub').textContent =
+        `Picking up where you left off. ${el('paused-sub').textContent}`;
+      return;
+    }
     const size = FIELD_SIZES.find((f) => f === saved.config.fieldSize);
     if (size) setFieldSize(size);
     setDifficulty(saved.config.difficulty);
@@ -578,6 +630,161 @@ export function startGame(): void {
     hudKey = '';
     pause();
     el('paused-sub').textContent = `Picking up where you left off. ${el('paused-sub').textContent}`;
+  }
+
+  // Career.
+  /** The career's next race, ready to run, or null outside a career race. */
+  function careerRace(): RaceState | null {
+    if (!career || !careerGoal) return null;
+    const next = raceSetup(career);
+    if (!next) return null;
+    careerGoal = next.goal;
+    return createRace(next.config);
+  }
+  const hub = createHubView(hubCard, {
+    race() {
+      if (!career) return;
+      const next = raceSetup(career);
+      if (!next) return;
+      careerGoal = next.goal;
+      hub.setNotice('');
+      hubCard.hidden = true;
+      race = createRace(next.config);
+      fresh = true;
+      start();
+    },
+    back() {
+      hubCard.hidden = true;
+      menu.hidden = false;
+    },
+    newCareer() {
+      const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
+      career = newCareer(seed, difficulty, raceLength);
+      saveCareer(store, career);
+      hub.setTab('race');
+      renderHub();
+    },
+    upgrade(key) {
+      if (!career) return;
+      const bought = upgradeShop(career.shop, career.money, key, career.year);
+      if (!bought) return;
+      career = { ...career, shop: bought.shop, money: bought.money };
+      saveCareer(store, career);
+      renderHub();
+    },
+    sign(deal) {
+      if (!career) return;
+      career = { ...career, sponsor: deal };
+      saveCareer(store, career);
+      renderHub();
+    },
+    hire(chief) {
+      if (!career) return;
+      career = { ...career, chief };
+      saveCareer(store, career);
+      renderHub();
+    },
+    nextSeason() {
+      if (!career) return;
+      const closed = closeSeason(career);
+      career = closed.career;
+      saveCareer(store, career);
+      const r = closed.report;
+      const lost = [
+        ...r.dropped.map(
+          (k) =>
+            `${k === 'fanZone' ? 'Fan zone' : `${k[0]?.toUpperCase()}${k.slice(1)} shop`} lost a level`,
+        ),
+        ...r.down.map((k) => `${RATING_LABELS[k]} dropped half a star`),
+      ];
+      hub.setNotice(
+        `Season ${career.year} begins. ${lost.length > 0 ? `${lost.join('. ')}.` : 'Nothing wore down over the winter.'} Sign deals and hire a crew chief before the first race.`,
+      );
+      hub.setTab('race');
+      renderHub();
+    },
+  });
+  function renderHub() {
+    hub.render(career, difficulty, raceLength);
+  }
+  function openHub() {
+    menu.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    pausedCard.hidden = true;
+    renderHub();
+    hubCard.hidden = false;
+    overlay.hidden = false;
+  }
+
+  /** Results of a career race: the finish, points, money, and what changed. */
+  function careerResults(pos: number, out: boolean, r: RaceReport) {
+    setPushHeld(false);
+    setBrakeHeld(false);
+    running = false;
+    pauseBtn.hidden = true;
+    const st = race.stats;
+    const ord = (n: number) =>
+      `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
+    const tiles: [string, string, string][] = [
+      ['Points', `+${r.points}`, `${ord(r.pointsPosition)} in the standings`],
+      ['Laps led', String(st.lapsLed), `${st.passes} ${st.passes === 1 ? 'pass' : 'passes'}`],
+      ['Prize', money(r.prize), r.salary > 0 ? `Crew chief ${money(r.salary)}` : 'Prize money'],
+      ['Sponsor', money(r.sponsor), r.goalMet ? 'Goal met' : 'Goal missed'],
+    ];
+    const notes: string[] = [];
+    if (r.up.length > 0)
+      notes.push(`Up half a star: ${r.up.map((k) => RATING_LABELS[k]).join(', ')}.`);
+    if (r.down.length > 0)
+      notes.push(`Down half a star: ${r.down.map((k) => RATING_LABELS[k]).join(', ')}.`);
+    notes.push(`${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans.`);
+    if (r.newRivals.length > 0)
+      notes.push(
+        `New ${r.newRivals.length === 1 ? 'rival' : 'rivals'}: ${r.newRivals.map((n) => `#${n}`).join(', ')}.`,
+      );
+    results.innerHTML = '';
+    const big = document.createElement('p');
+    big.className = 'big px';
+    big.textContent = `P${pos}`;
+    const h = document.createElement('h2');
+    h.className = 'px';
+    h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
+    const p = document.createElement('p');
+    p.textContent = notes.join(' ');
+    const head = document.createElement('div');
+    head.className = 'result-head';
+    const words = document.createElement('div');
+    words.append(h, p);
+    head.append(big, words);
+    const stats = document.createElement('dl');
+    stats.className = 'stats';
+    for (const [label, value, note] of tiles) {
+      const tile = document.createElement('div');
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.className = 'px';
+      dd.textContent = value;
+      const small = document.createElement('small');
+      small.textContent = note;
+      tile.append(dt, dd, small);
+      stats.append(tile);
+    }
+    const go = document.createElement('button');
+    go.className = 'go px';
+    go.textContent = 'Continue';
+    go.onclick = () => {
+      race = newRace();
+      snapshot();
+      hudKey = '';
+      hub.setTab('race');
+      openHub();
+    };
+    results.append(head, stats, go);
+    menu.hidden = true;
+    results.hidden = false;
+    overlay.hidden = false;
+    go.focus({ preventScroll: true });
   }
 
   // Input.
@@ -812,6 +1019,7 @@ export function startGame(): void {
     settingsCard.hidden = false;
     el('btn-settings-done').focus({ preventScroll: true });
   });
+  el('btn-career').addEventListener('click', openHub);
   el('btn-settings-done').addEventListener('click', () => {
     settingsCard.hidden = true;
     menu.hidden = false;
