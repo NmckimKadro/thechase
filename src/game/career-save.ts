@@ -1,0 +1,91 @@
+/**
+ * The career on the device. Saved after every race and every change in the hub
+ * under one key, with a version so later builds can migrate old saves instead
+ * of throwing them away.
+ */
+import { CAREER_VERSION, type Career } from '../career/career';
+import type { KeyValueStore } from './settings';
+
+export const CAREER_KEY = 'thechase.career.v1';
+
+/**
+ * Upgrades from each older version, keyed by the version they upgrade from.
+ * Version 1 is the first, so there is nothing to migrate yet; a change to the
+ * Career shape bumps CAREER_VERSION and adds a step here.
+ */
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+
+export function saveCareer(store: KeyValueStore | null, career: Career): boolean {
+  if (!store) return false;
+  try {
+    store.setItem(CAREER_KEY, JSON.stringify(career));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearCareer(store: KeyValueStore | null): void {
+  if (!store) return;
+  try {
+    store.setItem(CAREER_KEY, '');
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** Bring a saved career up to the current version, or null if it can't be. */
+export function migrateCareer(raw: unknown): Career | null {
+  if (!raw || typeof raw !== 'object') return null;
+  let data = raw as Record<string, unknown>;
+  let version = typeof data.version === 'number' ? data.version : 0;
+  while (version < CAREER_VERSION) {
+    const step = MIGRATIONS[version];
+    if (!step) return null;
+    data = step(data);
+    version++;
+    data.version = version;
+  }
+  if (version !== CAREER_VERSION) return null;
+  return isCareer(data) ? data : null;
+}
+
+function isCareer(d: Record<string, unknown>): d is Career & Record<string, unknown> {
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
+  const season = d.season;
+  const driver = d.driver;
+  const shop = d.shop;
+  const fans = d.fans;
+  return (
+    num(d.seed) &&
+    num(d.year) &&
+    num(d.money) &&
+    (d.difficulty === 'rookie' || d.difficulty === 'pro' || d.difficulty === 'legend') &&
+    (d.length === 'short' || d.length === 'medium' || d.length === 'long') &&
+    typeof d.seriesId === 'string' &&
+    obj(season) &&
+    Array.isArray(season.results) &&
+    obj(driver) &&
+    obj(driver.ratings) &&
+    obj(driver.progress) &&
+    num(driver.age) &&
+    obj(shop) &&
+    obj(shop.facilities) &&
+    obj(d.sponsor) &&
+    obj(fans) &&
+    Array.isArray(fans.rivals) &&
+    Array.isArray(d.history)
+  );
+}
+
+export function loadCareer(store: KeyValueStore | null): Career | null {
+  if (!store) return null;
+  try {
+    const raw = store.getItem(CAREER_KEY);
+    if (!raw) return null;
+    return migrateCareer(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}

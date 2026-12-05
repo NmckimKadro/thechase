@@ -161,7 +161,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [x] Sponsors with per-race goals and bonuses
 - [x] Fans/rep and rivals
-- [ ] Career save (auto-save after each race, with save versioning for migrations), building on the Phase 1 save layer
+- [x] Career save (auto-save after each race, with save versioning for migrations), building on the Phase 1 save layer
 - [ ] Career hub screen: next race, standings, garage, sponsor
 - [ ] Playtest: a full season
 

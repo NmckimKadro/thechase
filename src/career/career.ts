@@ -1,0 +1,331 @@
+/**
+ * A career: everything that carries from race to race, as plain data so it
+ * saves as JSON. `raceSetup` builds the next race from it; `finishRace` folds a
+ * finished race back in (points, money, ratings, fans); `closeSeason` runs the
+ * off-season (salary, upkeep, aging) and starts the next year.
+ */
+import {
+  combineSetups,
+  playerCar,
+  position,
+  startingGrid,
+  type Difficulty,
+  type GridEntry,
+  type RaceConfig,
+  type RaceState,
+  type Track,
+} from '../sim';
+import { PLAYER } from '../data/roster';
+import { earningsFor } from '../data/purse';
+import { lapsFor, type RaceLength } from '../data/race-length';
+import {
+  PLAYER_TEAM_ID,
+  REGIONAL_TOUR,
+  raceTrack,
+  seriesDrivers,
+  teamOf,
+  teamRating,
+  type SeasonRace,
+  type Series,
+} from '../data/tour';
+import { boostedRatings, chiefGrowth, chiefSetup, type CrewChief } from './crew-chief';
+import {
+  applyGrowth,
+  driverSetup,
+  endSeason as ageDriver,
+  newDriver,
+  raceGrowth,
+  RATING_KEYS,
+  trackRating,
+  type DriverCareer,
+  type RatingKey,
+} from './driver';
+import {
+  carSetup,
+  newShop,
+  purseScale,
+  seasonUpkeep,
+  type FacilityKey,
+  type Shop,
+} from './facilities';
+import { afterRace, newFans, rivalNumbers, type FanState } from './fans';
+import {
+  addResult,
+  champion,
+  newSeason,
+  nextRace,
+  pointsFor,
+  pointsPosition,
+  raceResult,
+  seasonOver,
+  standings,
+  type Season,
+} from './season';
+import {
+  firstDeal,
+  goalMet,
+  raceGoal,
+  sponsorPay,
+  type SponsorDeal,
+  type SponsorGoal,
+} from './sponsor';
+
+export const CAREER_VERSION = 1;
+
+export const CAREER = {
+  /** Money at the start of a career. */
+  startMoney: 50_000,
+} as const;
+
+export interface SeasonSummary {
+  year: number;
+  seriesId: string;
+  /** Where the player finished in the points. */
+  position: number;
+  points: number;
+  wins: number;
+  champion: string;
+}
+
+export interface Career {
+  version: typeof CAREER_VERSION;
+  seed: number;
+  difficulty: Difficulty;
+  length: RaceLength;
+  year: number;
+  seriesId: string;
+  season: Season;
+  driver: DriverCareer;
+  shop: Shop;
+  money: number;
+  chief: CrewChief | null;
+  sponsor: SponsorDeal;
+  fans: FanState;
+  history: SeasonSummary[];
+}
+
+export function newCareer(seed: number, difficulty: Difficulty, length: RaceLength): Career {
+  const series = REGIONAL_TOUR;
+  const team = series.teams.find((t) => t.id === PLAYER_TEAM_ID);
+  return {
+    version: CAREER_VERSION,
+    seed: seed >>> 0,
+    difficulty,
+    length,
+    year: 1,
+    seriesId: series.id,
+    season: newSeason(series, 1),
+    driver: newDriver(),
+    shop: newShop(team?.facilities ?? { engine: 3, chassis: 3, body: 2, fanZone: 2 }),
+    money: CAREER.startMoney,
+    chief: null,
+    sponsor: firstDeal(),
+    fans: newFans(),
+    history: [],
+  };
+}
+
+/** The career's series (only the regional tour until Phase 4). */
+export function seriesOf(_career: Career): Series {
+  return REGIONAL_TOUR;
+}
+
+export interface RaceSetup {
+  round: SeasonRace;
+  track: Track;
+  config: RaceConfig;
+  goal: SponsorGoal;
+  /** The player's grid spot, from 1. */
+  gridSpot: number;
+}
+
+/** A number per race from the career seed, the year and the round. */
+function raceSeed(career: Career, round: number): number {
+  return (Math.imul(career.seed ^ 0x9e3779b9, 31) + career.year * 1009 + round * 7919) >>> 0;
+}
+
+/** The next race on the calendar, ready to run, or null when the season is over. */
+export function raceSetup(career: Career): RaceSetup | null {
+  const series = seriesOf(career);
+  const round = nextRace(series, career.season);
+  if (!round) return null;
+  const track = raceTrack(round);
+  const seed = raceSeed(career, round.round);
+  const ratings = boostedRatings(career.driver.ratings, career.chief);
+  const ai = seriesDrivers(series).slice(0, series.fieldSize - 1);
+  const team = (num: string) => {
+    const t = teamOf(series, num);
+    return t ? teamRating(t) : 3;
+  };
+  const shopRating =
+    (career.shop.facilities.engine +
+      career.shop.facilities.chassis +
+      career.shop.facilities.body +
+      career.shop.facilities.fanZone) /
+    4;
+  const entries: GridEntry[] = [
+    { team: shopRating, stars: trackRating(ratings, track.kind) },
+    ...ai.map((d) => ({ team: team(d.number), stars: d.rating })),
+  ];
+  const order = startingGrid(entries, seed);
+  const aiInOrder = order.filter((i) => i > 0).map((i) => ai[i - 1] ?? PLAYER);
+  const gridSpot = order.indexOf(0) + 1;
+  const car = combineSetups(
+    combineSetups(carSetup(career.shop.facilities), driverSetup(ratings, track.kind)),
+    chiefSetup(career.chief),
+  );
+  const config: RaceConfig = {
+    seed,
+    difficulty: career.difficulty,
+    fieldSize: ai.length + 1,
+    laps: lapsFor(track, career.length),
+    track,
+    playerSlot: gridSpot - 1,
+    aiNumbers: aiInOrder.map((d) => d.number),
+    aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
+    playerNumber: PLAYER.number,
+    car,
+    rivals: rivalNumbers(career.fans),
+  };
+  const goal = raceGoal(
+    career.sponsor,
+    career.seed ^ career.year,
+    round.round,
+    gridSpot,
+    config.fieldSize,
+  );
+  return { round, track, config, goal, gridSpot };
+}
+
+/** What a finished race did, for the results and hub screens. */
+export interface RaceReport {
+  round: number;
+  position: number;
+  points: number;
+  pointsPosition: number;
+  prize: number;
+  sponsor: number;
+  goalMet: boolean;
+  /** Paid to the crew chief for this race. */
+  salary: number;
+  fans: number;
+  rep: number;
+  newRivals: string[];
+  /** Ratings that went up or down half a star. */
+  up: RatingKey[];
+  down: RatingKey[];
+}
+
+/** Fold a finished race into the career. Returns the new career and a report. */
+export function finishRace(
+  career: Career,
+  race: RaceState,
+  goal: SponsorGoal,
+): { career: Career; report: RaceReport } {
+  const series = seriesOf(career);
+  const round = nextRace(series, career.season);
+  if (!round) throw new Error('the season is over');
+  const P = playerCar(race);
+  const pos = race.player.out ? race.cars.length : position(race, P);
+  const result = raceResult(race);
+  const season = addResult(series, career.season, result.order, result.led);
+  const st = race.stats;
+  const prize = earningsFor(
+    pos,
+    race.cars.length,
+    st.lapsLed,
+    purseScale(career.shop.facilities),
+  ).total;
+  const outcome = {
+    position: pos,
+    lapsLed: st.lapsLed,
+    contacts: st.contacts,
+    passes: st.passes,
+    out: race.player.out,
+  };
+  const sponsor = sponsorPay(career.sponsor, goal, outcome);
+  const salary = career.chief ? Math.round(career.chief.salary / series.schedule.length) : 0;
+  const growth = raceGrowth(race);
+  const driver = applyGrowth(career.driver, {
+    ...growth,
+    gains: chiefGrowth(growth.gains, career.chief),
+  });
+  const fan = afterRace(career.fans, race, career.shop.facilities.fanZone);
+  const up = RATING_KEYS.filter((k) => driver.ratings[k] > career.driver.ratings[k]);
+  const down = RATING_KEYS.filter((k) => driver.ratings[k] < career.driver.ratings[k]);
+  const next: Career = {
+    ...career,
+    season,
+    driver,
+    money: career.money + prize + sponsor - salary,
+    fans: fan.state,
+  };
+  return {
+    career: next,
+    report: {
+      round: round.round,
+      position: pos,
+      points: pointsFor(pos, result.led.includes(P.num)),
+      pointsPosition: pointsPosition(season, P.num),
+      prize,
+      sponsor,
+      goalMet: goalMet(goal, outcome),
+      salary,
+      fans: fan.fans,
+      rep: fan.rep,
+      newRivals: fan.newRivals,
+      up,
+      down,
+    },
+  };
+}
+
+export interface SeasonReport {
+  summary: SeasonSummary;
+  /** Shops that lost a level to upkeep. */
+  dropped: FacilityKey[];
+  /** Ratings lost to age or a bad season. */
+  down: RatingKey[];
+}
+
+/**
+ * The off-season once every round is run: record the season, wear the shops,
+ * age the driver, count down the sponsor deal and start the next year.
+ */
+export function closeSeason(career: Career): { career: Career; report: SeasonReport } {
+  const series = seriesOf(career);
+  if (!seasonOver(series, career.season)) throw new Error('the season is not over');
+  const table = standings(career.season);
+  const me = table.find((s) => s.num === PLAYER.number);
+  const champ = champion(series, career.season);
+  const finishes = career.season.results.map((r) => r.order.indexOf(PLAYER.number) + 1);
+  const avg = finishes.reduce((a, b) => a + b, 0) / Math.max(1, finishes.length);
+  const summary: SeasonSummary = {
+    year: career.year,
+    seriesId: career.seriesId,
+    position: pointsPosition(career.season, PLAYER.number),
+    points: me?.points ?? 0,
+    wins: me?.wins ?? 0,
+    champion: champ?.num ?? '',
+  };
+  const upkeep = seasonUpkeep(career.shop, career.year);
+  const driver = ageDriver(career.driver, avg, series.fieldSize);
+  const down = RATING_KEYS.filter((k) => driver.ratings[k] < career.driver.ratings[k]);
+  const year = career.year + 1;
+  const sponsor =
+    career.sponsor.seasons > 1
+      ? { ...career.sponsor, seasons: career.sponsor.seasons - 1 }
+      : { ...career.sponsor, seasons: 1 };
+  return {
+    career: {
+      ...career,
+      year,
+      season: newSeason(series, year),
+      driver,
+      shop: upkeep.shop,
+      sponsor,
+      history: [...career.history, summary],
+    },
+    report: { summary, dropped: upkeep.dropped, down },
+  };
+}
