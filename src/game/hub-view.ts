@@ -31,6 +31,7 @@ import {
   type HubTab,
 } from '../ui/hub';
 import { careerOffers, seriesOf } from '../career/career';
+import { recordTiles, seasonLines, trophies } from '../career/trophies';
 import type { RideOffer } from '../career/rides';
 
 export interface HubActions {
@@ -299,6 +300,37 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     return out;
   }
 
+  function recordTab(career: Career): Node[] {
+    const tiles = h('dl', 'stats six');
+    for (const t of recordTiles(career)) {
+      tiles.append(h('div', '', h('dt', '', t.label), h('dd', 'px', t.value)));
+    }
+    const won = trophies(career);
+    const shelf = h('ul', 'trophies');
+    for (const t of won) {
+      shelf.append(
+        h(
+          'li',
+          t.kind,
+          h('i', ''),
+          h('div', 'what', h('b', '', t.title), h('small', '', t.detail)),
+        ),
+      );
+    }
+    const seasons = seasonLines(career);
+    return [
+      tiles,
+      h('h3', 'px', 'Trophies'),
+      won.length > 0
+        ? shelf
+        : h('p', 'hub-line', 'Nothing on the shelf yet. Win a race, a title, or move up a series.'),
+      h('h3', 'px', 'Seasons'),
+      seasons.length > 0
+        ? h('ul', 'hub-seasons', ...seasons.map((line) => h('li', 'hub-line', line)))
+        : h('p', 'hub-line', 'Your first season is under way.'),
+    ];
+  }
+
   function render(career: Career | null, difficulty: Difficulty, length: RaceLength) {
     card.replaceChildren();
     if (!career) {
@@ -306,7 +338,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       return;
     }
     const head = hubHeader(career);
-    const tabs = h('div', 'seg four compact hub-tabs');
+    const tabs = h('div', 'seg five compact hub-tabs');
     tabs.setAttribute('role', 'tablist');
     for (const t of HUB_TABS) {
       const b = button('', '', () => {
@@ -326,7 +358,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           ? standingsTab(career)
           : tab === 'garage'
             ? garageTab(career)
-            : dealsTab(career)),
+            : tab === 'deals'
+              ? dealsTab(career)
+              : recordTab(career)),
     );
     const over = seasonOver(seriesOf(career), career.season);
     const go = over

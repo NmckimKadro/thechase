@@ -3,17 +3,36 @@
  * under one key, with a version so later builds can migrate old saves instead
  * of throwing them away.
  */
-import { CAREER_VERSION, type Career } from '../career/career';
+import { CAREER_VERSION, newTotals, type Career } from '../career/career';
+import { PLAYER } from '../data/roster';
 import type { KeyValueStore } from './settings';
 
 export const CAREER_KEY = 'thechase.career.v1';
 
 /**
  * Upgrades from each older version, keyed by the version they upgrade from.
- * Version 1 is the first, so there is nothing to migrate yet; a change to the
- * Career shape bumps CAREER_VERSION and adds a step here.
+ * A change to the Career shape bumps CAREER_VERSION and adds a step here.
  */
-const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // 1 → 2: career totals. Rebuilt from the current season's results and the
+  // past seasons' wins; laps led, passes and earnings start counting now.
+  1: (old) => {
+    const results =
+      (old.season as { results?: { order?: unknown[] }[] } | undefined)?.results ?? [];
+    const history = Array.isArray(old.history) ? (old.history as { wins?: unknown }[]) : [];
+    const totals = newTotals();
+    for (const r of results) {
+      const pos = (Array.isArray(r.order) ? r.order.indexOf(PLAYER.number) : -1) + 1;
+      if (pos <= 0) continue;
+      totals.starts++;
+      if (pos === 1) totals.wins++;
+      if (pos <= 5) totals.top5++;
+      if (pos <= 10) totals.top10++;
+    }
+    for (const h of history) totals.wins += typeof h.wins === 'number' ? h.wins : 0;
+    return { ...old, totals };
+  },
+};
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {
   if (!store) return false;
@@ -75,7 +94,10 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     obj(d.sponsor) &&
     obj(fans) &&
     Array.isArray(fans.rivals) &&
-    Array.isArray(d.history)
+    Array.isArray(d.history) &&
+    obj(d.totals) &&
+    num(d.totals.starts) &&
+    num(d.totals.wins)
   );
 }
 

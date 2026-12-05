@@ -73,7 +73,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 1;
+export const CAREER_VERSION = 2;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -88,6 +88,22 @@ export interface SeasonSummary {
   points: number;
   wins: number;
   champion: string;
+}
+
+/** Career totals across every season, for the record and the trophy room. */
+export interface CareerTotals {
+  starts: number;
+  wins: number;
+  top5: number;
+  top10: number;
+  lapsLed: number;
+  passes: number;
+  /** Prize money and sponsor pay, before salaries. */
+  earnings: number;
+}
+
+export function newTotals(): CareerTotals {
+  return { starts: 0, wins: 0, top5: 0, top10: 0, lapsLed: 0, passes: 0, earnings: 0 };
 }
 
 export interface Career {
@@ -105,6 +121,7 @@ export interface Career {
   sponsor: SponsorDeal;
   fans: FanState;
   history: SeasonSummary[];
+  totals: CareerTotals;
 }
 
 export function newCareer(seed: number, difficulty: Difficulty, length: RaceLength): Career {
@@ -125,6 +142,7 @@ export function newCareer(seed: number, difficulty: Difficulty, length: RaceLeng
     sponsor: firstDeal(),
     fans: newFans(),
     history: [],
+    totals: newTotals(),
   };
 }
 
@@ -262,6 +280,15 @@ export function finishRace(
     driver,
     money: career.money + prize + sponsor - salary,
     fans: fan.state,
+    totals: {
+      starts: career.totals.starts + 1,
+      wins: career.totals.wins + (pos === 1 ? 1 : 0),
+      top5: career.totals.top5 + (pos <= 5 ? 1 : 0),
+      top10: career.totals.top10 + (pos <= 10 ? 1 : 0),
+      lapsLed: career.totals.lapsLed + st.lapsLed,
+      passes: career.totals.passes + st.passes,
+      earnings: career.totals.earnings + prize + sponsor,
+    },
   };
   return {
     career: next,

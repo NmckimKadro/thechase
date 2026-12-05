@@ -174,7 +174,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] About 120 fictional drivers across the four series (132: the regional tour's 23 plus 109 drawn from fixed pools, names and sponsors unique across the ladder)
 - [x] Ride offers and contracts at season end, based on results, rep and sponsor appeal (`src/career/rides.ts`; up to 3 teams from the next series, a signing bonus, the team's shop comes with the ride. Multi-season contracts and same-series moves can come with the economy pass)
 - [x] Premier Series playoffs (14 regular-season races, then rounds of 12 and 8 over 3 and 2 races, and a one-race final of 4; a win locks you into the next round; `playoffPicture` and `seasonRank` in `season.ts`)
-- [ ] Career stats and trophy room
+- [x] Career stats and trophy room (Record tab in the hub: career totals, trophies for titles, moving up and milestones, a line per season; `src/career/trophies.ts`, `Career.totals`, save version 2)
 
 **Exit check:** a bot career run reaches the Premier Series in a target number of seasons (set it in TUNING.md), and playtesters can say how each series feels different.
 

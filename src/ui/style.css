@@ -722,9 +722,58 @@ p {
 .hub-head p {
   margin-bottom: var(--space-2);
 }
-.seg.four {
-  grid-template-columns: repeat(4, 1fr);
+.seg.five {
+  grid-template-columns: repeat(5, 1fr);
   margin-bottom: var(--space-2);
+}
+.stats.six {
+  grid-template-columns: repeat(6, 1fr);
+}
+/* Trophy shelf: titles in flag yellow, milestones in outline. */
+.trophies {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.trophies li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-glass);
+}
+.trophies i {
+  flex: none;
+  width: 14px;
+  height: 18px;
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%);
+  background: var(--color-line-strong);
+}
+.trophies li.title {
+  border-color: var(--color-flag);
+}
+.trophies li.title i {
+  background: var(--color-flag);
+}
+.trophies b {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.trophies small {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.hub-seasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .hub-tabs b {
   font-size: var(--text-md);
