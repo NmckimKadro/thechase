@@ -29,7 +29,8 @@ import {
   standingsRows,
   type HubTab,
 } from '../ui/hub';
-import { seriesOf } from '../career/career';
+import { careerOffers, seriesOf } from '../career/career';
+import type { RideOffer } from '../career/rides';
 
 export interface HubActions {
   race(): void;
@@ -38,7 +39,8 @@ export interface HubActions {
   upgrade(key: FacilityKey): void;
   sign(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
-  nextSeason(): void;
+  /** Start next season: in the same seat, or with a ride from `careerOffers`. */
+  nextSeason(ride: RideOffer | null): void;
 }
 
 type Kids = (Node | string | null | false)[];
@@ -113,6 +115,47 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           `You finished ${me}${me % 100 >= 11 && me % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][me % 10] ?? 'th')} of ${standings(career.season).length} with ${row?.points ?? 0} points and ${row?.wins ?? 0} ${row?.wins === 1 ? 'win' : 'wins'}. ${champ && champ.num !== PLAYER.number ? `${nameOf(champ.num, series)} is the champion.` : 'You are the champion.'}`,
         ),
       );
+      const offers = careerOffers(career);
+      if (offers.length > 0) {
+        out.push(
+          h('h3', 'px', 'Ride offers'),
+          h(
+            'p',
+            'hub-line',
+            `Teams in the ${offers[0]?.seriesName ?? 'next series'} want you. Their shop comes with the ride; your money and ratings go with you. Or stay put and start season ${career.year + 1} here.`,
+          ),
+        );
+        const list = h('ul', 'hub-list two');
+        for (const o of offers) {
+          const f = o.facilities;
+          list.append(
+            h(
+              'li',
+              '',
+              h(
+                'div',
+                'what',
+                h('b', '', `${o.teamName}, ${o.seriesName}`),
+                h(
+                  'small',
+                  '',
+                  `Engine ${f.engine}, chassis ${f.chassis}, body ${f.body}, fan zone ${f.fanZone}. ${money(o.bonus)} to sign.`,
+                ),
+              ),
+              button('ghost buy px', 'Sign', () => actions.nextSeason(o)),
+            ),
+          );
+        }
+        out.push(list);
+      } else if (series.tier < 5) {
+        out.push(
+          h(
+            'p',
+            'hub-line',
+            'No ride offers this time. Teams up the ladder look at your points finish, wins, top fives and sponsor appeal.',
+          ),
+        );
+      }
       return out;
     }
     const setup = nextSetup(career);
@@ -283,7 +326,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     );
     const over = seasonOver(seriesOf(career), career.season);
     const go = over
-      ? button('go px', `Start season ${career.year + 1}`, actions.nextSeason)
+      ? button(
+          'go px',
+          `${careerOffers(career).length > 0 ? 'Stay for' : 'Start'} season ${career.year + 1}`,
+          () => actions.nextSeason(null),
+        )
       : button('go px', 'Race', actions.race);
     card.append(
       h('div', 'hub-head', h('h2', 'px', head.title), h('p', '', head.sub)),

@@ -695,9 +695,9 @@ export function startGame(): void {
       saveCareer(store, career);
       renderHub();
     },
-    nextSeason() {
+    nextSeason(ride) {
       if (!career) return;
-      const closed = closeSeason(career);
+      const closed = closeSeason(career, ride);
       career = closed.career;
       saveCareer(store, career);
       const r = closed.report;
@@ -708,9 +708,16 @@ export function startGame(): void {
         ),
         ...r.down.map((k) => `${RATING_LABELS[k]} dropped half a star`),
       ];
-      hub.setNotice(
-        `Season ${career.year} begins. ${lost.length > 0 ? `${lost.join('. ')}.` : 'Nothing wore down over the winter.'} Sign deals and hire a crew chief before the first race.`,
-      );
+      const start = ride
+        ? `Welcome to ${ride.teamName} in the ${ride.seriesName}. ${money(ride.bonus)} signing bonus.`
+        : `Season ${career.year} begins.`;
+      const losses =
+        lost.length > 0
+          ? ` ${lost.join('. ')}.`
+          : ride
+            ? ''
+            : ' Nothing wore down over the winter.';
+      hub.setNotice(`${start}${losses} Sign deals and hire a crew chief before the first race.`);
       hub.setTab('race');
       renderHub();
     },

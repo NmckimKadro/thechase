@@ -172,7 +172,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 - [x] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40 (`src/data/series.ts`, `ladder.ts`, `car-class.ts`; working names until Nolan picks real ones)
 - [x] About 120 fictional drivers across the four series (132: the regional tour's 23 plus 109 drawn from fixed pools, names and sponsors unique across the ladder)
-- [ ] Ride offers and contracts at season end, based on results, rep and sponsor appeal
+- [x] Ride offers and contracts at season end, based on results, rep and sponsor appeal (`src/career/rides.ts`; up to 3 teams from the next series, a signing bonus, the team's shop comes with the ride. Multi-season contracts and same-series moves can come with the economy pass)
 - [ ] Premier Series playoffs
 - [ ] Career stats and trophy room
 

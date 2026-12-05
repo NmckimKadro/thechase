@@ -388,3 +388,21 @@ At 40 races a cell, ±7 points is noise. The clear effects:
 - Premier tire wear makes short tracks hard (Pro 20% → 3%).
 
 These are meant as feel differences between series, not targets. In a career, each series' AI ratings and the player's shop set the real difficulty. The per-series targets come with the Phase 4 bot career run.
+
+## Ride offers
+
+`RIDES` in `src/career/rides.ts`. A finished season gets a score:
+- 0.7 × the points finish (1 for the title, 0 for last)
+- plus 0.08 a win
+- plus 0.02 a top 5
+- plus 0.3 × sponsor appeal
+
+At 0.75 or more, teams in the next series call. A score of 0.75 gets the weakest teams, and 1.3 or more gets the best. There are up to 3 offers, and each pays a signing bonus of $15,000 × the new series' tier. The team's shop levels come with the ride, and the player's rivals clear, because car numbers repeat across series.
+
+**Target (Phase 4 exit check):** a bot career on Pro reaches the Premier Series in 6 to 10 seasons. The bot drives Short races, takes the best offer and never upgrades or hires, so a real player who builds the shop should climb faster.
+
+Measured, 2 careers:
+- At 0.55 the bot climbed every season it finished in the top half, reaching the Premier Series in 4 seasons. Too easy.
+- At 0.75, seed 1 took 10 seasons: 7 in the regional tour, then truck P9, then national P1. Seed 2 took 7 seasons: 4 regional, then truck P9, then national P5.
+
+Money is far too loose. The bot banks $2–4M by the Premier Series, because the purse is still the placeholder. That's for the economy pass.
