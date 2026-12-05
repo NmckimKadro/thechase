@@ -198,6 +198,14 @@ Nolan's call (Dec 4): cautions work like a normal race on every difficulty that 
 
 Too fast into a corner in the top lane, there's no lane to slide into, so the car hits the wall (`DAMAGE.wallSpeed` ×0.75 speed, a 0.6 s wobble, 8% tire, 12 damage, counts as a contact). The balance bot brakes for its lane's limit and never hits it, so the balance numbers don't move: Rookie 84.0%, Pro 25.0%, Legend 8.0% before and after.
 
+## Fans, rep and rivals
+
+`FANS` in `src/career/fans.ts`. A career starts with 500 fans and 60 rep (0 to 100). Fans per race: 600 for a win, 250 for a top 5, 120 for a top 10, 40 otherwise; +25% for a race with no contact, +6% per fan zone level above 1, and −150 for each car wrecked. Rep: +3 for a clean race, −8 per car wrecked, −1 per contact past the second.
+
+A car you wreck (hit it into a spin) or hit three times in a race becomes a rival for 4 races; another incident restarts the count. In the race (`rivals` in the config, `AI.rivalPace`) a rival never moves over, blocks on Pro and up at the grudge rate, and has +0.006 pace. Pro, 5-lap scenario (200 seeds), rivals picked from the cars ahead: none 25.0% (P3.04), one 21.5% (P2.98), three 20.5% (P3.16). Without the pace bonus, three rivals made no difference (27.0%), because blocking also slows the blocker.
+
+Sponsor appeal (0 to 1): 0.5 × fans (full at 100,000) + 0.2 × rep + 0.3 × stars (0.5 to 5).
+
 ## Season points
 
 `src/career/season.ts`. 40 for a win, 35 for second, then one less each spot down to 17 for 20th; 21st and back get 1. Leading at least one lap is worth 1 more. Ties in the standings go to wins, then top fives, then best finish. A driver knocked out on Legend is scored last.

@@ -132,6 +132,8 @@ export const AI = {
   /** Multiplies the time a car takes to move over when you're on its bumper. */
   moveOverScale: { clean: 0.6, aggressive: 1.5, blocker: 1.3, rookie: 0.5 },
   aggressivePace: 0.002,
+  /** A career rival races you harder: this much more pace. */
+  rivalPace: 0.006,
   /** Rookie difficulty: AI cars carry this share of the corner limit (the player always gets all of it). */
   rookieCorner: 0.985,
   /** How far ahead an AI car looks for a slower car to pass (aggressive looks further). */
