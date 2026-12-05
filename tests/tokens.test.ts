@@ -10,7 +10,9 @@ describe('design tokens', () => {
     const defined = new Set(Object.keys(cssVariables()));
     const local = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
     const used = [...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1] ?? '');
-    const missing = used.filter((v) => !defined.has(v) && !local.has(v));
+    // Capacitor's Android shell injects these (SystemBars insetsHandling: 'css').
+    const native = (v: string) => v.startsWith('--safe-area-inset-');
+    const missing = used.filter((v) => !defined.has(v) && !local.has(v) && !native(v));
     expect(missing).toEqual([]);
   });
 

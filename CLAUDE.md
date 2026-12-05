@@ -31,6 +31,8 @@ npm run format     # Prettier (format:check in CI)
 npm run cap:sync   # build and copy into the Capacitor android/ and ios/ projects
 npm run cap:android / cap:ios   # also open Android Studio / Xcode (see docs/PHONE_BUILDS.md)
 node tools/sim-harness.js prototype/index.html 300   # the original prototype harness (unseeded)
+node tools/make-icons.cjs          # web app icons into public/icons
+node tools/make-native-assets.cjs  # Android and iOS icons and splash screens (same art, tools/icon-art.cjs)
 ```
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, tests and build on every push. ESLint enforces hard rule 2 in `src/sim/`: no `Math.random`, `Date.now` or DOM globals. Keep this list up to date as scripts change.
 

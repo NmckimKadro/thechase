@@ -2,10 +2,12 @@
    which main.ts applies as custom properties before the first frame. */
 :root {
   color-scheme: dark;
-  --safe-l: env(safe-area-inset-left, 0px);
-  --safe-r: env(safe-area-inset-right, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
-  --safe-b: env(safe-area-inset-bottom, 0px);
+  /* Notches and the home indicator. Browsers give env(); the Android app's
+     Capacitor shell also injects --safe-area-inset-* for older WebViews. */
+  --safe-l: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --safe-r: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --edge: var(--space-3);
 }
 * {
