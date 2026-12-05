@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { closeSeason, finishRace, newCareer, raceSetup, type Career } from '../src/career/career';
+import {
+  CAREER_KEY,
+  clearCareer,
+  loadCareer,
+  migrateCareer,
+  saveCareer,
+} from '../src/game/career-save';
+import { runBotRace } from '../src/sim';
+import { PLAYER } from '../src/data/roster';
+
+function memoryStore() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+  };
+}
+
+describe('career', () => {
+  it('runs a whole season of Short races and starts the next', () => {
+    let career: Career = newCareer(42, 'pro', 'short');
+    const store = memoryStore();
+    const money0 = career.money;
+    for (let r = 1; r <= 11; r++) {
+      const setup = raceSetup(career);
+      expect(setup?.round.round).toBe(r);
+      if (!setup) break;
+      expect(setup.config.fieldSize).toBe(24);
+      expect(setup.config.car).toBeDefined();
+      const bot = runBotRace(setup.config, 600);
+      expect(bot.race.phase).toBe('finished');
+      const out = finishRace(career, bot.race, setup.goal);
+      career = out.career;
+      expect(out.report.position).toBe(bot.position);
+      expect(out.report.prize).toBeGreaterThan(0);
+      // Saved after every race, and it loads back the same.
+      saveCareer(store, career);
+      expect(loadCareer(store)).toEqual(career);
+    }
+    expect(raceSetup(career)).toBeNull();
+    expect(career.money).toBeGreaterThan(money0);
+    const closed = closeSeason(career);
+    expect(closed.report.summary.year).toBe(1);
+    expect(closed.report.summary.position).toBeGreaterThan(0);
+    expect(closed.career.year).toBe(2);
+    expect(closed.career.history).toHaveLength(1);
+    expect(closed.career.driver.age).toBe(20);
+    expect(raceSetup(closed.career)?.round.round).toBe(1);
+  }, 120_000);
+
+  it('builds the same race from the same career', () => {
+    const c = newCareer(7, 'rookie', 'medium');
+    expect(raceSetup(c)).toEqual(raceSetup(c));
+    expect(raceSetup(c)?.config.aiNumbers).not.toContain(PLAYER.number);
+  });
+
+  it('refuses a save it does not understand', () => {
+    const store = memoryStore();
+    expect(loadCareer(store)).toBeNull();
+    store.setItem(CAREER_KEY, '{not json');
+    expect(loadCareer(store)).toBeNull();
+    expect(migrateCareer({ ...newCareer(1, 'pro', 'short'), version: 99 })).toBeNull();
+    expect(migrateCareer({ ...newCareer(1, 'pro', 'short'), money: 'lots' })).toBeNull();
+    saveCareer(store, newCareer(1, 'pro', 'short'));
+    expect(loadCareer(store)?.seed).toBe(1);
+    clearCareer(store);
+    expect(loadCareer(store)).toBeNull();
+  });
+});
