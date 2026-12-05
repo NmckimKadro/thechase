@@ -21,8 +21,6 @@ export function radioFor(e: RaceEvent): string | null {
       return 'Green, green, green';
     case 'caution':
       return 'Caution, caution. Slow it down';
-    case 'one-to-go':
-      return 'One to go. Line it up';
     case 'lap':
       return e.lapsToGo === 1 ? 'White flag' : e.lapsToGo <= 3 ? `${e.lapsToGo} to go` : null;
     case 'loose':

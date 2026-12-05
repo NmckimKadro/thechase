@@ -8,10 +8,6 @@ export function calloutFor(
   switch (e.type) {
     case 'countdown':
       return { text: String(e.n), seconds: 0.9 };
-    case 'choose':
-      return e.locked
-        ? { text: 'Too late. Lined up', seconds: 0.9 }
-        : { text: e.lane === 0 ? 'Inside line' : 'Outside line', seconds: 0.9 };
     case 'green':
       if (e.restart) return race.push ? null : { text: 'Green! Go!', seconds: 1 };
       return race.push ? null : { text: 'Green!', seconds: 1 };
@@ -19,11 +15,9 @@ export function calloutFor(
       const car = race.cars[e.carId];
       return {
         text: car && !car.isPlayer ? `Caution. #${car.num} is around` : 'Caution',
-        seconds: 1.6,
+        seconds: 1.8,
       };
     }
-    case 'one-to-go':
-      return { text: 'One to go. Pick inside or outside', seconds: 1.8 };
     case 'launch':
       return e.result === 'perfect'
         ? { text: 'Perfect restart!', seconds: 1.2 }

@@ -464,7 +464,7 @@ export function startGame(): void {
       race.phase,
       P.lane,
       P.laneTarget,
-      race.caution?.oneToGo ?? 'green',
+      race.caution ? 'yellow' : 'green',
     ].join('|');
     if (key === hudKey) return;
     hudKey = key;
@@ -493,34 +493,24 @@ export function startGame(): void {
     const yellow = race.caution;
     hud.draftPill.classList.toggle('on', drafting && !yellow);
     hud.draftPill.classList.toggle('yellow', !!yellow);
-    hud.draftPill.textContent = yellow
-      ? yellow.oneToGo
-        ? 'One to go'
-        : 'Caution'
-      : drafting
-        ? 'In the draft'
-        : 'Draft';
+    hud.draftPill.textContent = yellow ? 'Caution' : drafting ? 'In the draft' : 'Draft';
     for (const [b, s, st, word] of [
       [low, hud.spotLow, ls, 'low'],
       [high, hud.spotHigh, hs, 'high'],
     ] as const) {
       b.classList.toggle('car', st === 'car');
       b.classList.toggle('wall', st === 'wall');
-      // Before green the lane buttons pick the inside or outside line.
-      // So do they under yellow, for the restart.
-      const choosing = race.phase === 'countdown' || !!race.caution;
-      b.classList.toggle('pick', choosing && (word === 'low') === (P.laneTarget === 0));
-      s.textContent = choosing
-        ? word === 'low'
-          ? 'Inside'
-          : 'Outside'
-        : st === 'car'
-          ? `Car ${word}`
-          : st === 'wall'
-            ? word === 'low'
-              ? 'Apron'
-              : 'Wall'
-            : 'Clear';
+      // Lined up for the start or a restart, the lanes are set until green.
+      s.textContent =
+        !live || race.caution
+          ? 'In line'
+          : st === 'car'
+            ? `Car ${word}`
+            : st === 'wall'
+              ? word === 'low'
+                ? 'Apron'
+                : 'Wall'
+              : 'Clear';
     }
   }
 

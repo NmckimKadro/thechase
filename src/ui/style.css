@@ -232,7 +232,7 @@ p {
   grid-row: 2;
 }
 /* Color-blind spotter: blue for clear, yellow for a car alongside. */
-.game.cb .lane:not(.car):not(.wall):not(.pick) small {
+.game.cb .lane:not(.car):not(.wall) small {
   color: var(--color-draft);
 }
 .game.cb .lane.car {
@@ -362,12 +362,6 @@ p {
 }
 .lane.wall small {
   color: var(--color-ink-muted);
-}
-.lane.pick {
-  border-color: var(--color-flag);
-}
-.lane.pick small {
-  color: var(--color-flag);
 }
 .pedals {
   display: flex;
