@@ -183,8 +183,8 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 - [x] Paint scheme editor: number, three colors, a few patterns, invented sponsor marks (Paint on the race menu and in the hub's Garage tab; `src/data/paint.ts`, `src/game/paint-view.ts`, saved in settings)
 - [x] Scenery per track: stands, lights, infield, day/dusk/night (`src/render/scenery.ts`: time-of-day colors, stands by track kind, a skyline and infield props per track)
-- [ ] Menus and HUD art pass in the design token system
-- [ ] Final audio: engine layers, spotter voice lines, crowd, UI sounds
+- [x] Menus and HUD art pass in the design token system (the HUD steps back behind every card, the game's name on the menu, paint shop and scenery in the same style)
+- [x] Final audio: engine layers, spotter voice lines, crowd, UI sounds (all synthesized: your engine, the pack, wind, a crowd that swells, menu taps, more spotter lines; `src/audio/cues.ts`)
 - [ ] Tutorial polish and accessibility pass (text size, contrast, color-blind checks)
 - [ ] Performance pass: 60 fps on the Android test phone over a full Long race with 40 cars
 
