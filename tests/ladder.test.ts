@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { driverIn, LADDER, nextSeries, seriesById, seriesTrack } from '../src/data/ladder';
+import { raceTrack, seriesDrivers, teamOf } from '../src/data/tour';
+import { PLAYER } from '../src/data/roster';
+import { trackById } from '../src/data/tracks';
+
+describe('the career ladder', () => {
+  it('climbs from the regional tour to the Premier Series', () => {
+    expect(LADDER.map((s) => s.id)).toEqual(['regional', 'truck', 'national', 'premier']);
+    expect(LADDER.map((s) => s.fieldSize)).toEqual([24, 34, 38, 40]);
+    expect(LADDER.map((s) => s.schedule.length)).toEqual([11, 14, 17, 20]);
+    expect(LADDER.map((s) => s.tier)).toEqual([2, 3, 4, 5]);
+    expect(nextSeries(LADDER[0] ?? LADDER[1] ?? LADDER[2] ?? (null as never))?.id).toBe('truck');
+    expect(nextSeries(seriesById('premier') ?? (null as never))).toBeNull();
+  });
+
+  it('fills every field with its own drivers, one team each, numbers unique', () => {
+    for (const s of LADDER) {
+      const drivers = seriesDrivers(s);
+      expect(drivers.length).toBeGreaterThanOrEqual(s.fieldSize - 1);
+      const nums = drivers.map((d) => d.number);
+      expect(new Set(nums).size).toBe(nums.length);
+      expect(nums).not.toContain(PLAYER.number);
+      for (const d of drivers) {
+        expect(teamOf(s, d.number)).toBeDefined();
+        expect(driverIn(s, d.number)).toBe(d);
+        expect(d.rating).toBeGreaterThanOrEqual(0.5);
+        expect(d.rating).toBeLessThanOrEqual(5);
+      }
+      for (const r of s.schedule) expect(() => raceTrack(r)).not.toThrow();
+    }
+  });
+
+  it('never repeats a driver or sponsor name across the ladder', () => {
+    const all = LADDER.flatMap((s) => s.drivers);
+    expect(all.length).toBeGreaterThanOrEqual(120);
+    const names = all.map((d) => `${d.first} ${d.last}`);
+    expect(new Set(names).size).toBe(names.length);
+    const teams = LADDER.flatMap((s) => s.teams.map((t) => t.name));
+    expect(new Set(teams).size).toBe(teams.length);
+    expect(
+      LADDER.flatMap((s) => s.drivers).filter((d) => d.style === 'rookie' && d.rating > 3),
+    ).toEqual([]);
+    const sponsors = all.map((d) => d.sponsor.name);
+    expect(new Set(sponsors).size).toBe(sponsors.length);
+  });
+
+  it('gets better drivers higher up', () => {
+    const avg = (i: number) => {
+      const d = LADDER[i]?.drivers ?? [];
+      return d.reduce((a, b) => a + b.rating, 0) / d.length;
+    };
+    expect(avg(1)).toBeLessThan(avg(2));
+    expect(avg(2)).toBeLessThan(avg(3));
+  });
+
+  it('races trucks with a bigger draft and premier cars faster', () => {
+    const truck = seriesById('truck');
+    const premier = seriesById('premier');
+    if (!truck || !premier) throw new Error('missing series');
+    const round = { round: 1, name: '', trackId: 'bayshore' };
+    const base = trackById('bayshore');
+    expect(seriesTrack(truck, round).draft).toBeGreaterThan(base.draft);
+    expect(seriesTrack(premier, round).mph).toBeGreaterThan(base.mph);
+    expect(seriesTrack(truck, round).length).toBe(base.length);
+  });
+});

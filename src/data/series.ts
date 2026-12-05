@@ -1,0 +1,522 @@
+/**
+ * The ladder above the regional tour: the Truck, National and Premier series
+ * (working names). Each has its own car class, field size, schedule, teams and
+ * drivers. Every name is made up (hard rule 1).
+ *
+ * The drivers are drawn once from fixed name and sponsor pools with a fixed
+ * seed per series, so they're the same on every device and every build until
+ * the pools change. The regional tour keeps its hand-made roster in `tour.ts`.
+ */
+import { createRng, nextFloat, type DriverStyle, type Rng } from '../sim';
+import { CAR_CLASSES } from './car-class';
+import { DRIVERS, PLAYER, type Driver, type Sponsor, type SponsorMark } from './roster';
+import type { Facilities, SeasonRace, Series, Team } from './tour';
+
+// ---------------------------------------------------------------------------
+// Name and sponsor pools. Surnames are picked to be uncommon in racing.
+
+const FIRST = [
+  'Abel',
+  'Ada',
+  'Amos',
+  'Arlo',
+  'Beau',
+  'Bryce',
+  'Callie',
+  'Cash',
+  'Clint',
+  'Corey',
+  'Darby',
+  'Delia',
+  'Drew',
+  'Eli',
+  'Emmett',
+  'Flynn',
+  'Gage',
+  'Grady',
+  'Hank',
+  'Harper',
+  'Hollis',
+  'Ike',
+  'Ivy',
+  'Jace',
+  'Jolene',
+  'Junie',
+  'Kase',
+  'Keely',
+  'Lane',
+  'Lark',
+  'Lonnie',
+  'Mabel',
+  'Macon',
+  'Marlo',
+  'Nash',
+  'Nell',
+  'Otis',
+  'Paxton',
+  'Quinn',
+  'Raylan',
+  'Reba',
+  'Rory',
+  'Sadie',
+  'Shane',
+  'Sully',
+  'Tate',
+  'Tess',
+  'Toby',
+  'Trace',
+  'Tucker',
+  'Vance',
+  'Vera',
+  'Wes',
+  'Willa',
+  'Wyatt',
+  'Zane',
+  'Zeke',
+  'Birdie',
+  'Rowan',
+];
+
+const LAST = [
+  'Abernath',
+  'Aldine',
+  'Bascomb',
+  'Beckwith',
+  'Birdsong',
+  'Blevins',
+  'Brightwater',
+  'Calloway',
+  'Carraway',
+  'Cheatham',
+  'Coldiron',
+  'Crowder',
+  'Dabney',
+  'Dillahunt',
+  'Dorsey',
+  'Eckles',
+  'Embry',
+  'Fairley',
+  'Fenwick',
+  'Fontaine',
+  'Gaddis',
+  'Garroway',
+  'Gentry',
+  'Goforth',
+  'Greenlee',
+  'Halloway',
+  'Hargrove',
+  'Hatfield',
+  'Holcomb',
+  'Hux',
+  'Isbell',
+  'Jernigan',
+  'Keener',
+  'Kimbrough',
+  'Kincaid',
+  'Lacewell',
+  'Langford',
+  'Ledbetter',
+  'Linwood',
+  'Mabry',
+  'Mayhew',
+  'McAlister',
+  'Merriweather',
+  'Mosley',
+  'Nance',
+  'Oakes',
+  'Ogletree',
+  'Overstreet',
+  'Pankey',
+  'Partlow',
+  'Peebles',
+  'Pettigrew',
+  'Poole',
+  'Raburn',
+  'Ransom',
+  'Redwine',
+  'Rountree',
+  'Sayle',
+  'Scarbrough',
+  'Shackel',
+  'Sizemore',
+  'Spurlock',
+  'Stallworth',
+  'Starling',
+  'Stoneking',
+  'Swofford',
+  'Tankersley',
+  'Thibodeau',
+  'Truelove',
+  'Umphrey',
+  'Vandiver',
+  'Varnado',
+  'Wakefield',
+  'Waldrop',
+  'Whitlock',
+  'Wilburn',
+  'Winfrey',
+  'Woodall',
+  'Yancey',
+  'Zellner',
+];
+
+const BRAND = [
+  'Anvil',
+  'Backroad',
+  'Bayline',
+  'Bellweather',
+  'Big Sky',
+  'Blackwater',
+  'Bluebonnet',
+  'Boxcar',
+  'Buckshot',
+  'Canyon',
+  'Catfish',
+  'Cinder',
+  'Cloverleaf',
+  'Copperhead',
+  'Cottonwood',
+  'Crossroads',
+  'Dogwood',
+  'Dust Devil',
+  'Firefly',
+  'Flatbed',
+  'Foxhole',
+  'Frontier',
+  'Gravel Road',
+  'Hightop',
+  'Honeycomb',
+  'Ironclad',
+  'Jackrabbit',
+  'Juniper',
+  'Lakeside',
+  'Lantern',
+  'Lone Star',
+  'Magnolia',
+  'Mesa',
+  'Mile Marker',
+  'Moonshine Hollow',
+  'Nightjar',
+  'Old Mill',
+  'Overland',
+  'Paddlewheel',
+  'Pinecone',
+  'Porchlight',
+  'Quarry',
+  'Rattler',
+  'Redbud',
+  'Ridgeline',
+  'Riverbend',
+  'Sagebrush',
+  'Sawmill',
+  'Silverline',
+  'Sky Harbor',
+  'Smokehouse',
+  'Starlight',
+  'Steelhead',
+  'Sundown',
+  'Switchyard',
+  'Thistle',
+  'Timberline',
+  'Topsoil',
+  'Trailhead',
+  'Tumbleweed',
+  'Twin Pines',
+  'Two Rivers',
+  'Valley',
+  'Wagon Wheel',
+  'Whippoorwill',
+  'Wildcat',
+  'Windmill',
+  'Yellowjacket',
+];
+
+const TRADE = [
+  'Auto Parts',
+  'Bank',
+  'Barbecue',
+  'Batteries',
+  'Boots',
+  'Brakes',
+  'Builders',
+  'Coffee',
+  'Cola',
+  'Credit Union',
+  'Diesel',
+  'Equipment',
+  'Farm Supply',
+  'Freight',
+  'Furniture',
+  'Grills',
+  'Hardware',
+  'Insurance',
+  'Jerky',
+  'Lubricants',
+  'Lumber',
+  'Motor Oil',
+  'Paint',
+  'Pet Food',
+  'Pizza',
+  'Plumbing',
+  'Propane',
+  'Roofing',
+  'RV Sales',
+  'Salsa',
+  'Seed Co.',
+  'Snacks',
+  'Spark Plugs',
+  'Sports Drink',
+  'Tires',
+  'Tools',
+  'Towing',
+  'Trailers',
+  'Trucking',
+  'Water',
+  'Welding',
+  'Wireless',
+];
+
+/** Body and bumper colors that read well at a glance. Data, not UI tokens. */
+const PAINT: readonly [string, string][] = [
+  ['#1f6feb', '#f1f0ea'],
+  ['#f2c230', '#1d2024'],
+  ['#2bb673', '#f1f0ea'],
+  ['#7b4dd6', '#ffd23f'],
+  ['#e8762a', '#1d2024'],
+  ['#14a3a3', '#f1f0ea'],
+  ['#c0392b', '#f1f0ea'],
+  ['#f1f0ea', '#1f6feb'],
+  ['#2a2d31', '#ffd23f'],
+  ['#d94f8a', '#f1f0ea'],
+  ['#7fd3ff', '#1d2024'],
+  ['#5a7d2a', '#f2c230'],
+  ['#8b5a2b', '#f1f0ea'],
+  ['#f1f0ea', '#c0392b'],
+  ['#1b3a6b', '#e8762a'],
+  ['#ffd23f', '#7b4dd6'],
+  ['#3d3f45', '#5fd47a'],
+  ['#a8324a', '#f2c230'],
+  ['#0f7b6c', '#ffd23f'],
+  ['#f1f0ea', '#2bb673'],
+];
+
+const MARKS: readonly SponsorMark[] = [
+  'stripe',
+  'chevron',
+  'dot',
+  'diamond',
+  'split',
+  'ring',
+  'bars',
+];
+
+const STYLES: readonly DriverStyle[] = [
+  'clean',
+  'clean',
+  'clean',
+  'aggressive',
+  'aggressive',
+  'blocker',
+];
+
+function pick<T>(rng: Rng, list: readonly T[]): T {
+  const v = list[Math.floor(nextFloat(rng) * list.length)];
+  if (v === undefined) throw new Error('empty pool');
+  return v;
+}
+
+/** Everyone in the ladder so names and sponsors aren't repeated across series. */
+const takenNames = new Set<string>(DRIVERS.map((d) => `${d.first} ${d.last}`));
+const takenSponsors = new Set<string>(DRIVERS.map((d) => d.sponsor.name));
+
+function drawDrivers(seed: number, count: number, minStars: number, maxStars: number): Driver[] {
+  const rng = createRng(seed);
+  const numbers = new Set<string>([PLAYER.number]);
+  const out: Driver[] = [];
+  for (let i = 0; i < count; i++) {
+    let first = pick(rng, FIRST);
+    let last = pick(rng, LAST);
+    while (takenNames.has(`${first} ${last}`) || out.some((d) => d.last === last)) {
+      first = pick(rng, FIRST);
+      last = pick(rng, LAST);
+    }
+    takenNames.add(`${first} ${last}`);
+    let name = `${pick(rng, BRAND)} ${pick(rng, TRADE)}`;
+    while (takenSponsors.has(name)) name = `${pick(rng, BRAND)} ${pick(rng, TRADE)}`;
+    takenSponsors.add(name);
+    const draw = () => String(1 + Math.floor(nextFloat(rng) * 99));
+    let number = draw();
+    while (numbers.has(number)) number = draw();
+    numbers.add(number);
+    const [primary, secondary] = pick(rng, PAINT);
+    const sponsor: Sponsor = { name, primary, secondary, mark: pick(rng, MARKS) };
+    // Ratings spread from the series' best down to its weakest, in half stars.
+    const t = count > 1 ? i / (count - 1) : 0;
+    const jitter = (nextFloat(rng) - 0.5) * 0.8;
+    const raw = maxStars - (maxStars - minStars) * t + jitter;
+    const rating = Math.min(5, Math.max(0.5, Math.round(raw * 2) / 2));
+    const style = rating <= minStars + 0.5 && nextFloat(rng) < 0.5 ? 'rookie' : pick(rng, STYLES);
+    out.push({ first, last, number, rating, style, sponsor });
+  }
+  return out.sort((a, b) => b.rating - a.rating);
+}
+
+const TEAM_NAMES = [
+  'Anchor Point Racing',
+  'Bluff City Motorsports',
+  'Bonfire Racing',
+  'Broken Spoke Racing',
+  'Canebrake Motorsports',
+  'Cardinal Lane Racing',
+  'Copper Ridge Racing',
+  'Crescent Motorsports',
+  'Driftwood Racing',
+  'Elm Street Speed',
+  'Four Corners Racing',
+  'Granite State Motorsports',
+  'High Desert Racing',
+  'Ironhorse Motorsports',
+  'Kingfisher Speed',
+  'Long Haul Racing',
+  'Midnight Oil Racing',
+  'Millstone Motorsports',
+  'Mountain Laurel Racing',
+  'Night Train Racing',
+  'Northwind Motorsports',
+  'Ozark Speed',
+  'Palmetto Racing',
+  'Piedmont Motorsports',
+  'Red Clay Racing',
+  'Rolling Thunder Speed',
+  'Saltmarsh Racing',
+  'Silver Creek Motorsports',
+  'Six Mile Racing',
+  'Stillwater Motorsports',
+  'Blue Ridge Racing',
+  'Cypress Bend Racing',
+  'Ember Motorsports',
+  'Hickory Hill Racing',
+  'Gold Coast Speed',
+  'Sweetwater Racing',
+  'Tall Pines Motorsports',
+  'Tin Roof Racing',
+];
+
+/**
+ * Teams of up to three cars, best drivers on the best teams. Facility levels
+ * run from `top` for the first team down to `top - 4`.
+ */
+function drawTeams(drivers: readonly Driver[], names: readonly string[], top: number): Team[] {
+  const teams: Team[] = [];
+  const perTeam = 3;
+  const count = Math.ceil(drivers.length / perTeam);
+  for (let i = 0; i < count; i++) {
+    const level = Math.max(1, Math.round(top - (4 * i) / Math.max(1, count - 1)));
+    const fac: Facilities = {
+      engine: level,
+      chassis: Math.max(1, level - (i % 2)),
+      body: Math.max(1, level - 1),
+      fanZone: Math.max(1, level - ((i + 1) % 2)),
+    };
+    teams.push({
+      id: `${names[i] ?? `team-${i}`}`.toLowerCase().replace(/[^a-z]+/g, '-'),
+      name: names[i] ?? `Team ${i + 1}`,
+      facilities: fac,
+      drivers: drivers.slice(i * perTeam, (i + 1) * perTeam).map((d) => d.number),
+    });
+  }
+  return teams;
+}
+
+const r = (round: number, name: string, trackId: string): SeasonRace => ({ round, name, trackId });
+
+const TRUCK_DRIVERS = drawDrivers(0x7a11, 33, 1.5, 4.5);
+const NATIONAL_DRIVERS = drawDrivers(0x9e57, 37, 2, 5);
+const PREMIER_DRIVERS = drawDrivers(0xc0de, 39, 2.5, 5);
+
+export const TRUCK_SERIES: Series = {
+  id: 'truck',
+  name: 'Truck Series',
+  tier: 3,
+  carClass: CAR_CLASSES.truck,
+  fieldSize: 34,
+  drivers: TRUCK_DRIVERS,
+  teams: drawTeams(TRUCK_DRIVERS, TEAM_NAMES.slice(0, 11), 7),
+  schedule: [
+    r(1, 'Thunder Flats 200', 'thunder-flats'),
+    r(2, 'Millbrook 150', 'millbrook'),
+    r(3, 'Red Mesa 200', 'red-mesa'),
+    r(4, 'Cedar Hollow 150', 'cedar-hollow'),
+    r(5, 'Bayshore 250', 'bayshore'),
+    r(6, 'Lone Pine 200', 'lone-pine'),
+    r(7, 'Granite Falls 150', 'granite-falls'),
+    r(8, 'Harbor Lights 200', 'harbor-lights'),
+    r(9, 'Thunder Flats Summer 250', 'thunder-flats'),
+    r(10, 'Millbrook Night 150', 'millbrook'),
+    r(11, 'Red Mesa Fall 200', 'red-mesa'),
+    r(12, 'Bayshore Fall 250', 'bayshore'),
+    r(13, 'Cedar Hollow Fall 150', 'cedar-hollow'),
+    r(14, 'Lone Pine Truck Finale', 'lone-pine'),
+  ],
+};
+
+export const NATIONAL_SERIES: Series = {
+  id: 'national',
+  name: 'National Series',
+  tier: 4,
+  carClass: CAR_CLASSES.national,
+  fieldSize: 38,
+  drivers: NATIONAL_DRIVERS,
+  teams: drawTeams(NATIONAL_DRIVERS, TEAM_NAMES.slice(11, 24), 8),
+  schedule: [
+    r(1, 'Bayshore 300', 'bayshore'),
+    r(2, 'Red Mesa 250', 'red-mesa'),
+    r(3, 'Lone Pine 300', 'lone-pine'),
+    r(4, 'Cedar Hollow 250', 'cedar-hollow'),
+    r(5, 'Harbor Lights 300', 'harbor-lights'),
+    r(6, 'Thunder Flats 300', 'thunder-flats'),
+    r(7, 'Granite Falls 250', 'granite-falls'),
+    r(8, 'Millbrook 200', 'millbrook'),
+    r(9, 'Red Mesa Summer 250', 'red-mesa'),
+    r(10, 'Bayshore Summer 300', 'bayshore'),
+    r(11, 'Lone Pine Night 300', 'lone-pine'),
+    r(12, 'Harbor Lights Fall 300', 'harbor-lights'),
+    r(13, 'Cedar Hollow Night 250', 'cedar-hollow'),
+    r(14, 'Thunder Flats Fall 300', 'thunder-flats'),
+    r(15, 'Granite Falls Fall 250', 'granite-falls'),
+    r(16, 'Red Mesa Fall 250', 'red-mesa'),
+    r(17, 'Lone Pine National Finale', 'lone-pine'),
+  ],
+};
+
+export const PREMIER_SERIES: Series = {
+  id: 'premier',
+  name: 'Premier Series',
+  tier: 5,
+  carClass: CAR_CLASSES.premier,
+  fieldSize: 40,
+  drivers: PREMIER_DRIVERS,
+  teams: drawTeams(PREMIER_DRIVERS, TEAM_NAMES.slice(24, 37), 10),
+  schedule: [
+    r(1, 'Bayshore 500', 'bayshore'),
+    r(2, 'Red Mesa 400', 'red-mesa'),
+    r(3, 'Lone Pine 400', 'lone-pine'),
+    r(4, 'Cedar Hollow 500', 'cedar-hollow'),
+    r(5, 'Harbor Lights 400', 'harbor-lights'),
+    r(6, 'Thunder Flats 500', 'thunder-flats'),
+    r(7, 'Granite Falls 400', 'granite-falls'),
+    r(8, 'Millbrook 300', 'millbrook'),
+    r(9, 'Lone Pine 600', 'lone-pine'),
+    r(10, 'Red Mesa Summer 400', 'red-mesa'),
+    r(11, 'Bayshore Summer 400', 'bayshore'),
+    r(12, 'Cedar Hollow Night 500', 'cedar-hollow'),
+    r(13, 'Harbor Lights Summer 400', 'harbor-lights'),
+    r(14, 'Granite Falls Night 400', 'granite-falls'),
+    r(15, 'Thunder Flats Fall 500', 'thunder-flats'),
+    r(16, 'Millbrook Fall 300', 'millbrook'),
+    r(17, 'Red Mesa Fall 400', 'red-mesa'),
+    r(18, 'Cedar Hollow Fall 500', 'cedar-hollow'),
+    r(19, 'Bayshore Fall 500', 'bayshore'),
+    r(20, 'Lone Pine Premier Finale', 'lone-pine'),
+  ],
+};

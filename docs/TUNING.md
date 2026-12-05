@@ -362,3 +362,29 @@ Driver styles made Pro harder. On 1,000 seeds (1000–1999), Pro went from 20.9%
 Contact and damage brought Pro into its 20–30% target, but the average finish (P4.27) is now a little past P3–P4: a dump costs the bot a lot of spots. The Phase 1 rebalance looks at that along with the full-race targets.
 
 The old unseeded harness still works: `node tools/sim-harness.js prototype/index.html 150`. It prints the win count, finishing distribution, average finish and average seconds stuck, for each difficulty.
+
+## Car classes
+
+`CAR_CLASSES` in `src/data/car-class.ts`. Each series races its own class. `classTrack` scales the track for the class. The sim's speeds stay the same, so lap times and race lengths match across classes, and only the mph shown changes.
+
+| Class | Series | mph shown | Draft | Tire wear |
+|---|---|---|---|---|
+| Stock car | Regional tour | ×1 | ×1 | ×1 |
+| Pickup | Truck Series | ×0.94 | ×1.35 | ×0.9 |
+| Stock car | National Series | ×1.03 | ×1.05 | ×1 |
+| Premier stock car | Premier Series | ×1.08 | ×0.95 | ×1.15 |
+
+`npm run balance:classes`: 40 races per cell, 20 cars from P13, about 25 intermediate laps, neutral car and the regional roster's AI. Win % and average finish:
+
+| Class | Pro Cedar Hollow | Pro Lone Pine | Pro Bayshore | Legend Cedar Hollow | Legend Lone Pine | Legend Bayshore |
+|---|---|---|---|---|---|---|
+| Stock | 20%, P7.5 | 35%, P3.1 | 28%, P5.1 | 5%, P14.1 | 20%, P5.5 | 33%, P4.8 |
+| Truck | 13%, P6.3 | 45%, P2.7 | 23%, P7.4 | 3%, P11.3 | 35%, P3.8 | 18%, P7.8 |
+| National | 5%, P9.3 | 23%, P3.7 | 23%, P5.2 | 8%, P14.3 | 20%, P5.6 | 20%, P5.3 |
+| Premier | 3%, P12.2 | 18%, P4.6 | 35%, P4.5 | 3%, P16.9 | 18%, P10.1 | 18%, P5.0 |
+
+At 40 races a cell, ±7 points is noise. The clear effects:
+- The truck draft helps a car coming from the back at the intermediate (Pro 35% → 45%) and makes the superspeedway pack harder to escape.
+- Premier tire wear makes short tracks hard (Pro 20% → 3%).
+
+These are meant as feel differences between series, not targets. In a career, each series' AI ratings and the player's shop set the real difficulty. The per-series targets come with the Phase 4 bot career run.

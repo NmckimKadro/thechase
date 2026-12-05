@@ -16,12 +16,12 @@ import {
   type Track,
 } from '../sim';
 import { PLAYER } from '../data/roster';
+import { seriesById, seriesTrack } from '../data/ladder';
 import { earningsFor } from '../data/purse';
 import { lapsFor, type RaceLength } from '../data/race-length';
 import {
   PLAYER_TEAM_ID,
   REGIONAL_TOUR,
-  raceTrack,
   seriesDrivers,
   teamOf,
   teamRating,
@@ -125,9 +125,9 @@ export function newCareer(seed: number, difficulty: Difficulty, length: RaceLeng
   };
 }
 
-/** The career's series (only the regional tour until Phase 4). */
-export function seriesOf(_career: Career): Series {
-  return REGIONAL_TOUR;
+/** The series the career is racing in this season. */
+export function seriesOf(career: Career): Series {
+  return seriesById(career.seriesId) ?? REGIONAL_TOUR;
 }
 
 export interface RaceSetup {
@@ -149,7 +149,7 @@ export function raceSetup(career: Career): RaceSetup | null {
   const series = seriesOf(career);
   const round = nextRace(series, career.season);
   if (!round) return null;
-  const track = raceTrack(round);
+  const track = seriesTrack(series, round);
   const seed = raceSeed(career, round.round);
   const ratings = boostedRatings(career.driver.ratings, career.chief);
   const ai = seriesDrivers(series).slice(0, series.fieldSize - 1);

@@ -391,8 +391,19 @@ export function fieldFor(size: number): Driver[] {
   return DRIVERS.slice(0, Math.max(0, size - 1));
 }
 
-/** Look up a driver by car number. */
+/**
+ * The drivers on track now. Car numbers are unique within a series but not
+ * across the ladder, so the game sets this when a race in another series
+ * starts; the renderer, the board and the hub read names and colors from it.
+ */
+let active: readonly Driver[] = DRIVERS;
+
+export function setActiveRoster(drivers: readonly Driver[]): void {
+  active = drivers;
+}
+
+/** Look up a driver in the active roster by car number. */
 export function driverByNumber(num: string): Driver | undefined {
   if (num === PLAYER.number) return PLAYER;
-  return DRIVERS.find((d) => d.number === num);
+  return active.find((d) => d.number === num);
 }
