@@ -109,7 +109,31 @@ Nolan's playtest (Dec 5): once you got to the front of a superspeedway race you 
 | Thunder Flats, 40 cars, from the pole | 100%, 0 changes | 88%, 0.9 changes |
 | Thunder Flats, 40 cars, from P25 | 3%, avg P12.4 | 8%, avg P8.2 |
 
-The bot never blocks, so a player who blocks the runs will hold the lead more often than this. The lead is still sticky at 40 cars; that's the next thing to tune after a playtest. Other tracks don't push, so the balance test (Lone Pine) is unchanged.
+The bot never blocks, so a player who blocks the runs will hold the lead more often than this. Other tracks don't push, so the balance test (Lone Pine) is unchanged.
+
+### Surges and taking the line (Dec 5, second pass)
+
+At 40 cars the lead was still sticky: two lanes of nose-to-tail cars left no room to pull out, every line maxed out at 4 pushers, and lines that drew alongside the leader stalled there. Two changes:
+
+- Each line's pace surges and ebbs by up to 2.5% (`surge`) over about 52 s (`surgeRate` 0.12), with its front car (`car.head`), so the cars in a line stay together. Fields under 40 cars surge in proportion (`surgeField`). That's what gives a line a run at the leader.
+- An AI leader that has cleared the line alongside by 2 units (`clearBy`) moves down in front of it (`takeLineRate` 2 a second) when that line is at least as long as its own, so the line it passed pushes it instead of passing it back.
+
+Tried and dropped: draft from a car ahead in the next lane (packs froze two-wide), less push for the leader or for cars in clean air (the lead flickered nose to nose), and engines running hot after a long push (no change).
+
+`npm run balance:pack`, 40 seeds, Pro (Legend within a few points):
+
+| | After PR 66 | Now |
+|---|---|---|
+| Bayshore, 20 cars, from the pole | 57%, leads 78%, 2.8 changes | 50%, leads 75%, 6.5 changes |
+| Bayshore, 20 cars, from P13 | 28%, avg P4.5 | 30%, avg P5.2 |
+| Bayshore, 40 cars, from the pole | 78%, leads 89%, 1.9 changes | 35%, leads 52%, 7.7 changes |
+| Bayshore, 40 cars, from P25 | 3%, avg P7.6 | 3%, avg P10.8 |
+| Thunder Flats, 20 cars, from the pole | 50%, leads 73%, 2.8 changes | 40%, leads 72%, 7.2 changes |
+| Thunder Flats, 20 cars, from P13 | 33%, avg P3.4 | 25%, avg P4.1 |
+| Thunder Flats, 40 cars, from the pole | 88%, leads 94%, 0.9 changes | 40%, leads 56%, 7.5 changes |
+| Thunder Flats, 40 cars, from P25 | 8%, avg P8.2 | 0%, avg P11.2 |
+
+From deep in a 40-car field the bot gets to the top 10 but rarely wins: it only pulls out with two cars pushing it and never times a run, so a player who does will do better.
 
 ## Corners and the racing line
 

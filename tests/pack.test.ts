@@ -12,6 +12,10 @@ import { runningOrder, type Difficulty } from '../src/sim/race';
  */
 const RACES = Number(process.env.PACK_RACES ?? 0);
 const SUPERSPEEDWAYS = TRACKS.filter((t) => t.kind === 'superspeedway');
+/** Optional filters, e.g. PACK_FIELDS=40 PACK_DIFFS=pro PACK_SLOTS=pole. */
+const FIELDS = (process.env.PACK_FIELDS ?? '20,40').split(',').map(Number);
+const DIFFS = (process.env.PACK_DIFFS ?? 'pro,legend').split(',') as Difficulty[];
+const SLOTS = (process.env.PACK_SLOTS ?? 'pole,mid').split(',');
 
 describe.skipIf(!RACES)('pack racing', () => {
   for (const track of SUPERSPEEDWAYS) {
@@ -19,9 +23,9 @@ describe.skipIf(!RACES)('pack racing', () => {
       track.name,
       () => {
         const laps = Math.round(25000 / track.length);
-        for (const fieldSize of [20, 40]) {
-          for (const difficulty of ['pro', 'legend'] as Difficulty[]) {
-            for (const slot of [0, Math.round(fieldSize * 0.6)]) {
+        for (const fieldSize of FIELDS) {
+          for (const difficulty of DIFFS) {
+            for (const slot of SLOTS.map((k) => (k === 'pole' ? 0 : Math.round(fieldSize * 0.6)))) {
               let wins = 0;
               let sum = 0;
               let leadTicks = 0;
