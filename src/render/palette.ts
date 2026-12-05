@@ -52,7 +52,8 @@ export const SCENE = {
   mapOutline: '#141619',
 } as const;
 
-export const PLAYER_COLOR = color.red;
+/** The player's car when no paint is set: the default paint's red. */
+export const PLAYER_COLOR = '#e8332a';
 
 /** The prototype's nine AI colors, then evenly spread hues for bigger fields. */
 const AI_COLORS = [

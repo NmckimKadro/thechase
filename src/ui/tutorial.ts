@@ -115,6 +115,15 @@ export function updateTutorial(t: Tutorial, race: RaceState): void {
   if (leftCorner) t.loose = false;
 }
 
+/** Which lesson this is, out of how many ("2 of 5"), or null once they're done. */
+export function tutorialProgress(t: Tutorial): { step: number; of: number } | null {
+  const of = TUTORIAL_STEPS.length - 1;
+  return currentStep(t) === 'go' ? null : { step: Math.min(t.index, of - 1) + 1, of };
+}
+
+/** Callouts that would talk over a lesson; they wait until the lessons are done. */
+export const QUIET_DURING_LESSONS: readonly string[] = ['moved-over', 'block', 'grudge', 'lap'];
+
 /** The tip for the current step: a short title and one line of how. */
 export function tutorialTip(t: Tutorial): { title: string; body: string } {
   switch (currentStep(t)) {
