@@ -57,6 +57,8 @@ export interface Series {
   schedule: readonly SeasonRace[];
   /** The Premier Series' playoffs; other series crown the points leader. */
   playoffs?: PlayoffFormat;
+  /** Money in this series against the regional tour: the purse and sponsor deals scale by it. */
+  pay: number;
 }
 
 const f = (engine: number, chassis: number, body: number, fanZone: number): Facilities => ({
@@ -144,6 +146,7 @@ export const REGIONAL_TOUR: Series = {
   fieldSize: 24,
   teams: TEAMS,
   schedule: SCHEDULE,
+  pay: 1,
 };
 
 /** The AI drivers in a series, in team order. */

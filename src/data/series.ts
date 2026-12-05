@@ -438,6 +438,7 @@ export const TRUCK_SERIES: Series = {
   id: 'truck',
   name: 'Truck Series',
   tier: 3,
+  pay: 1.6,
   carClass: CAR_CLASSES.truck,
   fieldSize: 34,
   drivers: TRUCK_DRIVERS,
@@ -464,6 +465,7 @@ export const NATIONAL_SERIES: Series = {
   id: 'national',
   name: 'National Series',
   tier: 4,
+  pay: 2.4,
   carClass: CAR_CLASSES.national,
   fieldSize: 38,
   drivers: NATIONAL_DRIVERS,
@@ -493,6 +495,7 @@ export const PREMIER_SERIES: Series = {
   id: 'premier',
   name: 'Premier Series',
   tier: 5,
+  pay: 4,
   carClass: CAR_CLASSES.premier,
   // 14 regular-season races, then rounds of 12 (3 races), 8 (2) and a final 4.
   playoffs: {
