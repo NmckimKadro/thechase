@@ -1109,3 +1109,18 @@ p {
 .game.large-text #settings {
   max-width: 640px;
 }
+
+/* The ?fps readout for performance checks on a phone. */
+.fps {
+  position: fixed;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+  background: var(--color-glass);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  z-index: 10;
+}
