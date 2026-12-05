@@ -110,6 +110,8 @@ export const AI = {
   /** Legend: a car you hit holds a grudge this long: it won't move over and it blocks you. */
   grudgeSeconds: 25,
   grudgeBlockRate: 2,
+  /** Superspeedways: pace differences under the top speed cap shrink to this share (everyone runs nearly flat out). */
+  packSpread: 0,
   /** Pace per star of driver rating away from 3 stars (so 5 stars is +0.004). */
   pacePerStar: 0.006,
   /** How the field's styles are mixed when a race isn't given a roster. */
@@ -185,6 +187,37 @@ export const LINE = {
  * drops by up to `aero` at 100. Rookie damage is cosmetic; Legend damage can
  * end your race. Everything is repaired after the race.
  */
+/**
+ * Bump drafting on superspeedways (Nolan, Dec 5): cars nose to tail push the
+ * car ahead, and a line pushes its front car harder the longer it is, so a
+ * line beats a lone car and the lead is hard to hold without help.
+ */
+export const PUSH = {
+  /** A car pushes the one ahead when its nose is this close to that car's bumper. */
+  range: 4,
+  /** Speed added to a line's cars (× BASE) by how many cars push from behind: 0, 1, 2, 3, 4 or more. */
+  line: [0, 0.02, 0.034, 0.044, 0.05],
+  /** The AI pulls out only with at least this many cars pushing it (one is enough to go after the leader). */
+  pullOutLine: 2,
+  leaderPullOutLine: 1,
+  /** Chance per second that the second car in a line, with cars pushing it, pulls out to pass and takes the line with it. */
+  pullOutRate: 0.25,
+  /** The same for the car right behind the leader: it doesn't push the leader for long. */
+  leaderPullOutRate: 1,
+  /** Cars this far behind the bumper (beyond touching) count as part of the line and follow it out. */
+  followGap: 14,
+  /** How many cars behind follow it out. */
+  followers: 4,
+  /** Side draft: a car whose rear quarter has a car alongside in the next lane loses this much speed. */
+  sideDraft: 0.01,
+  /** Superspeedways: share of LINE.shortcut the bottom lane keeps (banking makes the lanes nearly equal). */
+  laneShortcut: 0.3,
+  /** Chance per second that a car catching a lone leader moves over to join the line passing it. */
+  joinRate: 1.5,
+  /** Seconds a line that pulled out stays together before its cars choose again. */
+  stayTogether: 10,
+} as const;
+
 export const DAMAGE = {
   rookie: { scale: 1, aero: 0, canEndRace: false },
   pro: { scale: 0.7, aero: 0.06, canEndRace: false },

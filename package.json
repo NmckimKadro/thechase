@@ -22,6 +22,7 @@
     "balance:tracks": "TRACK_RACES=${TRACK_RACES:-60} vitest run tests/track-balance.test.ts --silent=false",
     "balance:classes": "CLASS_RACES=${CLASS_RACES:-40} vitest run tests/class-balance.test.ts --silent=false",
     "balance:tires": "TIRE_RACES=${TIRE_RACES:-30} vitest run tests/tire-saving.test.ts --silent=false",
+    "balance:pack": "PACK_RACES=${PACK_RACES:-40} vitest run tests/pack.test.ts --silent=false",
     "balance:economy": "ECONOMY_CAREERS=${ECONOMY_CAREERS:-3} ECONOMY_SEASONS=${ECONOMY_SEASONS:-10} vitest run tests/economy.test.ts --silent=false",
     "cap:sync": "npm run build && cap sync",
     "cap:android": "npm run cap:sync && cap open android",
