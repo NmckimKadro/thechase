@@ -18,7 +18,7 @@ import {
   type RaceConfig,
   type RaceState,
 } from './race';
-import { SIM_DT } from './tuning';
+import { COUNTDOWN_SECONDS, SIM_DT } from './tuning';
 import { distanceToCorner, inCorner } from './track';
 
 export interface BotResult {
@@ -63,9 +63,9 @@ export function runBotRace(
   while (race.phase !== 'finished' && t < maxSeconds) {
     if (race.phase === 'countdown' && race.clock >= LAUNCH_AT) setPush(race, true);
     if (race.caution) {
-      // Under yellow the car drives itself: lift, then go at the green.
+      // Lined up for the restart: Gas just before green, as at the start.
       setBrake(race, false);
-      setPush(race, false);
+      setPush(race, race.caution.greenAt - race.clock <= COUNTDOWN_SECONDS - LAUNCH_AT);
     } else if (race.phase === 'race') {
       // Brake for the corner: hit the limit for this lane right at the entry.
       const toCorner = distanceToCorner(race.track, P.s);

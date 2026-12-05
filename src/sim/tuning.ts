@@ -29,10 +29,6 @@ export const COUNTDOWN_SPEED = 40;
 /** Grid layout: distance from the front row to the line, and between rows. */
 export const GRID_FRONT_GAP = 130;
 export const GRID_ROW_GAP = 18;
-/** The inside/outside choice locks this many seconds before green. */
-export const CHOOSE_LOCK = 1;
-/** The restart zone starts this far before the line; the leader is inside it when green drops. */
-export const RESTART_ZONE = 30;
 
 /**
  * Cautions (Pro and up): a spin, or a random incident somewhere in the field,
@@ -49,27 +45,16 @@ export const CAUTION = {
   /** No new caution in the first this-many seconds of green, or after one ends. */
   greenSeconds: 60,
   /** No new caution once the leader has this many laps or fewer to go. */
-  minLapsLeft: 3,
-  /** The leader's pace under yellow. */
-  pace: 0.55,
-  /** Cars behind close up at this much speed (units/s) per unit of gap to their spot. */
-  catchUp: 0.6,
-  /** Fastest a car runs while closing up. */
-  catchMax: 0.95,
-  /** Slowest a car runs when it's ahead of its spot. */
-  catchMin: 0.3,
-  /** Distance between rows of the double-file line. */
-  rowGap: 18,
-  /** The second car in a row sits this far back, so it stays a spot behind. */
-  stagger: 3,
-  /** Laps the leader runs under yellow before the restart. */
-  laps: 1,
-  /** If the field hasn't closed up, it runs more laps under yellow, up to this many. */
-  maxLaps: 3,
-  /** The field counts as lined up when every car is this close to its spot. */
-  formedWithin: 25,
-  /** The inside/outside choice locks when the leader is this close to the restart. */
-  lockDistance: 60,
+  minLapsLeft: 4,
+  /**
+   * The caution laps are skipped, not driven (Nolan, Dec 5): the restart is
+   * this many line crossings on from where the leader was.
+   */
+  laps: 2,
+  /** From the yellow to the green: time to read the callout, then the 3-2-1. */
+  restartSeconds: 5,
+  /** The outside car in each row sits this far back, so it stays a spot behind. */
+  stagger: 0.5,
 } as const;
 
 export const PLAYER = {

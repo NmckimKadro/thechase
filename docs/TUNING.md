@@ -23,8 +23,8 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 | | 20 cars: target wins | 20 cars: now (100 seeds) | 40 cars: target wins | 40 cars: now (100 seeds) |
 |---|---|---|---|---|
 | Rookie | 85–98% | 96%, top 5 98%, avg P1.26 | 50–75% | 69%, top 5 86%, avg P3.60 |
-| Pro | 30–45% (25–40% before cautions) | 41%, top 5 82%, avg P3.21 | 5–15% | 11%, top 5 33%, avg P8.40 |
-| Legend | 12–28% (7–16% with rare Legend cautions) | 23%, top 5 71%, avg P4.35 | 2–10% (was 1–6%) | 7%, top 5 19%, avg P11.11 |
+| Pro | 30–45% (25–40% before cautions) | 37%, top 5 84%, avg P3.11 | 5–15% | 8%, top 5 34%, avg P8.97 |
+| Legend | 12–28% (7–16% with rare Legend cautions) | 20%, top 5 66%, avg P4.80 | 2–10% (was 1–6%) | 4%, top 5 17%, avg P11.59 |
 
 Before tire wear was spread over the race length (`tireWearLaps`), tires ran out about 90 seconds in and full races were unwinnable on Pro and Legend: 20 cars Rookie 89.3%, Pro 0.7%, Legend 0%; 40 cars Rookie 54.7%, Pro 0%, Legend 0% (150 seeds).
 
@@ -50,7 +50,7 @@ Before tire wear was spread over the race length (`tireWearLaps`), tires ran out
 | Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas and the draft |
 | Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
-| Start: inside or outside | Pick until 1 s before green (`CHOOSE_LOCK`); you swap with the car alongside. The yellow restart zone line is 30 units before the start line (`RESTART_ZONE`); the leader is 10 units short of the line at green |
+| Start lineup | Double file, odd spots inside and even spots outside; no choice. The leader is 10 units short of the line at green |
 | Grip (Pro) | 0.92 + 0.08 × tire% |
 | Tire wear (Pro) | 1.1%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose. These rates are for a 5-lap run (`tireWearLaps`); a longer race scales them by 5 ÷ laps so one set lasts the race (no pit stops) |
 | Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
@@ -180,7 +180,11 @@ Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone
 
 ## Cautions
 
-`CAUTION` in tuning.ts. Pro and up only. A spin (from a dump) brings out the yellow, and so does a random incident: 1 in 600 per second on Pro and Legend at 20 cars, scaled by field size. None in the first 60 seconds of green after the start or a restart, and none once the leader has 3 laps or fewer to go. Under yellow the leader runs 0.55 × base; everyone else closes up to a double-file spot (18 units a row, the outside car 3 back so positions hold) at 0.6 units/s per unit of gap, between 0.3 and 0.95 × base. The restart comes at the restart zone after 1 lap, or up to 3 if the field hasn't closed to within 25 units; "one to go" is called half a lap before, and the inside/outside choice locks 60 units out.
+`CAUTION` in tuning.ts. Pro and up only. A spin (from a dump) brings out the yellow, and so does a random incident: 1 in 600 per second on Pro and Legend at 20 cars, scaled by field size. None in the first 60 seconds of green after the start or a restart, and none once the leader has 4 laps or fewer to go. The caution laps aren't driven (Nolan, Dec 5): the race skips 2 laps (`laps`), and the field is lined up in running order like the start, double file, odd spots inside and even spots outside (18 units a row, the outside car 0.5 back), with no lane choice. Lapped cars stay a lap down at the back of their row spot. 5 seconds after the yellow (`restartSeconds`) the green drops after a 3-2-1, 10 units short of the line, and Gas timing gives the launch as at the start.
+
+Skipping the caution laps takes 2 laps of racing away, so there's a little less time to come back after a restart: full races (table below) went Pro 41% → 37% at 20 cars and 11% → 8% at 40, Legend 23% → 20% and 7% → 4%, all still inside their targets. The 5-lap test can't have a caution and is unchanged (Rookie 84.0%, Pro 25.0%, Legend 8.0%).
+
+Before that (Dec 4) the caution was driven: the field closed up behind a pacing leader for 1–3 laps and you picked inside or outside for the restart.
 
 A caution erases the leader's gap, which helps a fast car from the back a lot. On 100 full races (seeds 5000–5099, 20 cars from P12) the first version, with 1 in 420 per second on both, took Pro from 31% to 43% and Legend from 13% to 30%. Making the AI faster to compensate didn't work (Pro +0.003 and Legend +0.007 AI pace put the 5-lap test at Pro 15%, Legend 2%), and an AI restart boost or no restart jump for the bot changed little. So cautions stay a comeback chance on Pro (its 20-car target moved from 25–40% to 30–45%) and are rare on Legend.
 
@@ -188,7 +192,8 @@ A caution erases the leader's gap, which helps a fast car from the back a lot. O
 |---|---|---|---|---|
 | Before cautions | 31%, P3.56 | 13%, P4.96 | 9%, P8.68 | 0%, P12.80 |
 | Cautions (Pro 1/600, Legend 1/2000) | 41%, P3.21 | 16%, P4.81 | 11%, P8.40 | 2%, P11.75 |
-| Cautions (both 1/600, now) | 41%, P3.21 | 23%, P4.35 | 11%, P8.40 | 7%, P11.11 |
+| Cautions (both 1/600, driven) | 41%, P3.21 | 23%, P4.35 | 11%, P8.40 | 7%, P11.11 |
+| Caution laps skipped, lined up like the start (now) | 37%, P3.11 | 20%, P4.80 | 8%, P8.97 | 4%, P11.59 |
 
 About 0.4 cautions per 5-minute Pro race at 20 cars and 0.6 at 40. The 5-lap test can't have one (it's under 60 seconds), and it's unchanged: Rookie 84.0%, Pro 23.7%, Legend 7.0% on 300 seeds. By track at 20 cars (60 seeds), Pro: Cedar Hollow 18% → 22%, Lone Pine 42% → 47%, Bayshore 30% → 32%; Legend: 12% → 12%, 20% → 20%, 42% → 38%.
 

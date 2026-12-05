@@ -27,7 +27,7 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 | **Starting grid** | No qualifying. The game sets the grid from ratings (see below) | You see your starting spot and why before the race |
 | **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
 | **Green-flag runs** | Work through traffic and manage your tires | Prototype mechanics, longer runs |
-| **Cautions and restarts** | Incidents bring out the yellow; the field bunches up and you pick inside or outside for the restart | Pro and up |
+| **Cautions and restarts** | Incidents bring out the yellow; the caution laps are skipped and the field restarts double file like the start, odd spots inside and even spots outside | Pro and up |
 | **Final laps** | Draft, bump and nail your corners to the win | The prototype's whole scenario |
 
 **Starting grid.** There's no qualifying session. Each driver gets a grid score from:

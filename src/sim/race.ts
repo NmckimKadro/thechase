@@ -20,8 +20,6 @@ import {
   DRAFT_RANGE,
   GRID_FRONT_GAP,
   GRID_ROW_GAP,
-  CHOOSE_LOCK,
-  RESTART_ZONE,
   LANE_CHANGE_RATE,
   MPH_AT_BASE,
   PLAYER,
@@ -168,9 +166,7 @@ export type RaceEvent =
   /** Yellow flag. `carId` is the car that spun. */
   | { type: 'caution'; carId: number }
   /** The field is lined up: the restart comes at the zone next time by. */
-  | { type: 'one-to-go' }
   /** Inside (0) or outside (1) picked for the start; `locked` when it's too late to change. */
-  | { type: 'choose'; lane: 0 | 1; locked: boolean }
   | { type: 'launch'; result: 'perfect' | 'early' | 'good' }
   | { type: 'blocked'; dir: -1 | 1; reason: 'wall' | 'car' }
   /** side: you changed lanes into a car. dump: you hit the car ahead hard. dumped: a car hit you. */
@@ -283,18 +279,18 @@ export interface RaceStats {
 /** Restart gains are counted this many seconds after the green. */
 const RESTART_WINDOW = 10;
 
-/** A caution in progress. */
+/**
+ * A caution: the laps under yellow are skipped, and the field is lined up for
+ * a restart like the start of the race: odd spots inside, even spots outside,
+ * a countdown, then green.
+ */
 export interface Caution {
-  /** Car ids in line, leader first: the order when the yellow came out. */
+  /** Car ids in line, leader first: the running order when the yellow came out. */
   order: number[];
-  /** The lane each spot in `order` lines up in: 0 inside, 1 outside. */
-  lanes: (0 | 1)[];
-  /** The leader's s where the green flag drops (the restart zone). */
-  restartAt: number;
-  /** Laps run under this yellow. */
-  laps: number;
-  /** "One to go" has been called for `restartAt`. */
-  oneToGo: boolean;
+  /** Race clock when the green flag drops. */
+  greenAt: number;
+  /** The last countdown number called. */
+  lastCountdown: number;
 }
 
 const PROTOTYPE_AI_NUMBERS = ['3', '24', '9', '11', '48', '2', '5', '17', '21'];
@@ -567,8 +563,7 @@ export function applyInput(race: RaceState, [, kind, value]: InputRecord): void 
   if (kind === 0) setPush(race, value === 1);
   else if (kind === 1) setBrake(race, value === 1);
   else if (kind === 2) shiftLane(race, value < 0 ? -1 : 1);
-  else if (kind === 3) chooseLine(race, value === 0 ? 0 : 1);
-  else chooseRestartLine(race, value === 0 ? 0 : 1);
+  // 3 and 4 were the inside/outside line choices, since removed.
 }
 
 /**
@@ -596,15 +591,8 @@ export function replayRace(
 export function shiftLane(race: RaceState, dir: -1 | 1): void {
   record(race, 2, dir);
   const p = playerCar(race);
-  if (race.phase === 'countdown') {
-    pickStartLine(race, dir < 0 ? 0 : 1);
-    return;
-  }
-  if (race.caution) {
-    pickRestartLine(race, dir < 0 ? 0 : 1);
-    return;
-  }
-  if (race.phase !== 'race' || p.spin > 0) return;
+  // Lined up for the start or a restart, the car holds its spot in line.
+  if (race.phase !== 'race' || race.caution || p.spin > 0) return;
   const lane = p.laneTarget + dir;
   if (!validLane(race, lane)) {
     race.events.push({ type: 'blocked', dir, reason: 'wall' });
@@ -628,61 +616,6 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     return;
   }
   p.laneTarget = lane;
-}
-
-/**
- * Before the start, pick the inside (0) or outside (1) line: you swap places
- * with the car alongside you in your row. The choice locks `CHOOSE_LOCK`
- * seconds before green.
- */
-export function chooseLine(race: RaceState, lane: 0 | 1): void {
-  record(race, 3, lane);
-  pickStartLine(race, lane);
-}
-
-function pickStartLine(race: RaceState, lane: 0 | 1): void {
-  const p = playerCar(race);
-  if (race.phase !== 'countdown' || p.lane === lane) return;
-  if (race.clock > COUNTDOWN_SECONDS - CHOOSE_LOCK) {
-    race.events.push({ type: 'choose', lane: p.lane === 0 ? 0 : 1, locked: true });
-    return;
-  }
-  const partner = race.cars.find((c) => c !== p && Math.abs(c.s - p.s) < 1 && c.lane === lane);
-  if (partner) {
-    partner.lane = partner.laneTarget = p.lane;
-    partner.preferredLane = p.lane;
-  }
-  p.lane = p.laneTarget = lane;
-  race.events.push({ type: 'choose', lane, locked: false });
-}
-
-/**
- * Under yellow, pick the inside (0) or outside (1) line for the restart: you
- * swap spots with the car beside you in the double-file line. Locks when the
- * leader is `CAUTION.lockDistance` from the restart.
- */
-export function chooseRestartLine(race: RaceState, lane: 0 | 1): void {
-  record(race, 4, lane);
-  pickRestartLine(race, lane);
-}
-
-function pickRestartLine(race: RaceState, lane: 0 | 1): void {
-  const c = race.caution;
-  if (!c) return;
-  const i = c.order.indexOf(playerCar(race).id);
-  const mine = c.lanes[i] ?? 0;
-  if (mine === lane) return;
-  const leader = race.cars[c.order[0] ?? 0];
-  if (leader && c.restartAt - leader.s < CAUTION.lockDistance && c.oneToGo) {
-    race.events.push({ type: 'choose', lane: mine, locked: true });
-    return;
-  }
-  // Swap lanes with the car alongside; positions stay as they are.
-  const j = i ^ 1;
-  if (j >= c.order.length) return; // last car, nobody alongside
-  c.lanes[i] = lane;
-  c.lanes[j] = mine;
-  race.events.push({ type: 'choose', lane, locked: false });
 }
 
 /**
@@ -1087,104 +1020,73 @@ function startCaution(race: RaceState, carId: number): void {
   const order = lineOrder(race);
   const leader = race.cars[order[0] ?? 0];
   if (!leader) return;
-  race.caution = {
-    order,
-    lanes: order.map((_, i) => (i % 2 === 0 ? 0 : 1)),
-    restartAt: restartPoint(race, leader.s + CAUTION.laps * L),
-    laps: 0,
-    oneToGo: false,
-  };
-  race.stats.cautions++;
+  const P = playerCar(race);
+  const st = race.stats;
+  const playerLed = order[0] === P.id;
+  race.events.push({ type: 'caution', carId });
+  st.cautions++;
+  // The laps under yellow are skipped: the leader restarts `CAUTION.laps` line
+  // crossings on, from the same spot as the start, and the field lines up
+  // behind in running order, odd spots inside and even spots outside. Cars
+  // keep the laps they were down.
+  const next = Math.floor((leader.s - race.track.startLine) / L) + 1;
+  const restartLine = race.track.startLine + (next + CAUTION.laps - 1) * L;
+  const front =
+    restartLine - GRID_FRONT_GAP - COUNTDOWN_SPEED * (CAUTION.restartSeconds - COUNTDOWN_SECONDS);
+  order.forEach((id, i) => {
+    const car = race.cars[id];
+    if (!car) return;
+    const down = Math.max(0, Math.floor((leader.s - car.s) / L));
+    const lane = i % 2;
+    // The outside car sits a hair back so it stays a spot behind.
+    car.s = front - (i >> 1) * GRID_ROW_GAP - lane * CAUTION.stagger - down * L;
+    car.lane = car.laneTarget = lane;
+    car.v = COUNTDOWN_SPEED;
+    car.spin = 0;
+    car.drafting = false;
+    car.bumped = 0;
+    car.pressure = 0;
+    if (!car.isPlayer) {
+      car.preferredLane = lane;
+      car.cooldown = Math.max(car.cooldown, 1);
+    }
+  });
+  race.caution = { order, greenAt: race.clock + CAUTION.restartSeconds, lastCountdown: 0 };
   race.loose = 0;
   race.player.boost = 0;
-  race.events.push({ type: 'caution', carId });
+  race.push = false;
+  race.brake = false;
+  // Line crossings skipped under yellow: the leader is credited with them; no lap time.
+  if (P.s >= race.track.startLine) {
+    const crossed = Math.floor((P.s - race.track.startLine) / L) + 1;
+    if (playerLed && st.crossings > 0) st.lapsLed += Math.max(0, crossed - st.crossings);
+    st.crossings = Math.max(st.crossings, crossed);
+  }
+  st.lineAt = -1;
+  st.lastPosition = position(race, P);
 }
 
-/**
- * The line behind the leader as cars sit on the track right now. A lapped car
- * that is ahead of the leader on the track goes to the back (it gets waved
- * around and gets that lap back).
- */
+/** The line behind the leader: the running order, lapped cars at the back. */
 function lineOrder(race: RaceState): number[] {
-  const L = race.track.length;
-  const leader = runningOrder(race)[0];
-  if (!leader) return [];
-  const behind = (c: Car) => (((leader.s - c.s) % L) + L) % L;
-  return [...race.cars].sort((a, b) => behind(a) - behind(b) || a.id - b.id).map((c) => c.id);
+  return runningOrder(race).map((c) => c.id);
 }
 
-/** The first restart zone (just before the line) at or after `s`. */
-function restartPoint(race: RaceState, s: number): number {
-  const { startLine, length } = race.track;
-  const zone = startLine - RESTART_ZONE;
-  return zone + Math.ceil((s - zone) / length) * length;
-}
-
-/**
- * Under yellow: the leader paces, everyone else closes up to their spot in a
- * double-file line, inside then outside. No passing, no wear, no damage; the
- * game drives the car, and the player only picks a line for the restart.
- */
+/** Lined up after a caution: roll toward the line, count down, then green. */
 function stepCaution(race: RaceState, dt: number): void {
   const c = race.caution;
   if (!c) return;
   race.clock += dt;
-  const L = race.track.length;
-  const leader = race.cars[c.order[0] ?? 0];
-  if (!leader) return;
-  let formed = true;
-  c.order.forEach((id, i) => {
-    const car = race.cars[id];
-    if (!car) return;
-    // The second car in each row sits a nose back, so positions hold.
-    const slot = Math.floor(i / 2) * CAUTION.rowGap + (i % 2) * CAUTION.stagger;
-    const behind = i === 0 ? 0 : (((leader.s - car.s) % L) + L) % L;
-    const err = behind - slot;
-    if (Math.abs(err) > CAUTION.formedWithin) formed = false;
-    let target = clamp(
-      BASE_SPEED * CAUTION.pace + err * CAUTION.catchUp,
-      BASE_SPEED * CAUTION.catchMin,
-      BASE_SPEED * CAUTION.catchMax,
-    );
-    if (inCorner(race.track, car.s)) target = Math.min(target, cornerLimit(race, car));
-    if (car.spin > 0) {
-      target *= SPIN_SPEED;
-      car.spin -= dt;
-    }
-    car.v += clamp(target - car.v, -BRAKE * dt, ACCEL * dt);
-    car.s += car.v * dt;
-    car.laneTarget = c.lanes[i] ?? 0;
-    car.drafting = false;
-    const ld = car.laneTarget - car.lane;
-    car.lane += Math.sign(ld) * Math.min(Math.abs(ld), LANE_CHANGE_RATE * dt);
-  });
-  // Nobody runs into anybody under yellow.
-  for (const car of runningOrder(race)) {
-    const [ahead, gap] = carAhead(race, car);
-    if (ahead && gap < BUMPER_GAP) {
-      car.s -= Math.min(BUMPER_GAP - gap, Math.max(TUCK_IN_INSTANT, TUCK_IN_RATE * dt));
-      car.v = Math.min(car.v, ahead.v);
-    }
+  for (const car of race.cars) car.s += COUNTDOWN_SPEED * dt;
+  const n = Math.ceil(c.greenAt - race.clock);
+  if (n > 0 && n <= COUNTDOWN_SECONDS && n !== c.lastCountdown) {
+    c.lastCountdown = n;
+    race.events.push({ type: 'countdown', n });
   }
   race.stats.lastPosition = position(race, playerCar(race));
-  if (lapAndFinish(race)) return;
-  if (!c.oneToGo && formed && c.restartAt - leader.s < L / 2) {
-    c.oneToGo = true;
-    race.events.push({ type: 'one-to-go' });
-  }
-  if (leader.s < c.restartAt) return;
-  c.laps++;
-  if (!c.oneToGo && c.laps < CAUTION.maxLaps) {
-    // Not lined up yet: another lap under yellow.
-    c.restartAt += L;
-    return;
-  }
+  if (race.clock < c.greenAt) return;
   race.caution = null;
   race.lastGreen = race.clock;
-  for (const car of race.cars) {
-    if (!car.isPlayer) car.cooldown = Math.max(car.cooldown, 1);
-    car.pressure = 0;
-  }
+  for (const car of race.cars) car.pressure = 0;
   race.events.push({ type: 'green', restart: true });
   race.stats.restartFrom = position(race, playerCar(race));
   launchAtGreen(race);

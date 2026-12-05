@@ -66,50 +66,41 @@ describe('cautions', () => {
     }
   }, 30_000);
 
-  it('the field holds its order, closes up double file, then restarts at the zone', () => {
+  it('skips the caution laps and lines the field up double file, odds inside', () => {
     const race = racing();
+    const P = playerCar(race);
+    const L = race.track.length;
+    const lapBefore = Math.floor((runningOrder(race)[0]?.s ?? 0) / L);
     if (!race.caution) dumpCarAhead(race);
     const c = race.caution;
     if (!c) throw new Error('no caution');
+    // Lined up in running order, two by two: odd spots inside, even outside.
     const order = runningOrder(race).map((car) => car.id);
-    const events = runUntil(race, (e) => e.some((x) => x.type === 'green'));
-    // Nobody gained or lost a spot under yellow.
-    expect(runningOrder(race).map((car) => car.id)).toEqual(order);
-    const iOneToGo = events.findIndex((e) => e.type === 'one-to-go');
-    const iGreen = events.findIndex((e) => e.type === 'green' && e.restart);
-    expect(iOneToGo).toBeGreaterThanOrEqual(0);
-    expect(iGreen).toBeGreaterThan(iOneToGo);
-    expect(race.caution).toBeNull();
-    // Lined up two by two, inside then outside, close behind the leader.
-    const leader = race.cars[c.order[0] ?? 0];
-    if (!leader) throw new Error('no leader');
+    expect(order).toEqual(c.order);
     c.order.forEach((id, i) => {
       const car = race.cars[id];
       if (!car) throw new Error('missing car');
+      expect(car.lane).toBe(i % 2);
       expect(car.laneTarget).toBe(i % 2);
-      const behind = leader.s - car.s;
-      const slot = Math.floor(i / 2) * CAUTION.rowGap + (i % 2) * CAUTION.stagger;
-      expect(Math.abs(behind - slot)).toBeLessThan(CAUTION.formedWithin);
     });
-    // The leader is in the restart zone, just short of the line.
-    const into = (leader.s - race.track.startLine) % race.track.length;
-    expect(race.track.length - into).toBeLessThan(40);
-  });
-
-  it('under yellow the lane buttons pick inside or outside for the restart', () => {
-    const race = racing();
-    if (!race.caution) dumpCarAhead(race);
-    const c = race.caution;
-    if (!c) throw new Error('no caution');
-    const P = playerCar(race);
-    const i = c.order.indexOf(P.id);
-    const want: 0 | 1 = i % 2 === 0 ? 1 : 0;
-    shiftLane(race, want === 0 ? -1 : 1);
-    expect(drainEvents(race)).toContainEqual({ type: 'choose', lane: want, locked: false });
-    expect(c.lanes[i]).toBe(want);
-    expect(c.order.indexOf(P.id)).toBe(i); // same position
-    runUntil(race, (e) => e.some((x) => x.type === 'green'));
-    expect(P.laneTarget).toBe(want);
+    // The leader jumped ahead by the caution laps.
+    const leader = race.cars[c.order[0] ?? 0];
+    if (!leader) throw new Error('no leader');
+    expect(Math.floor(leader.s / L) - lapBefore).toBeGreaterThanOrEqual(CAUTION.laps - 1);
+    // The lane buttons can't change your spot.
+    const lane = P.laneTarget;
+    shiftLane(race, lane === 0 ? 1 : -1);
+    expect(P.laneTarget).toBe(lane);
+    // Then a countdown and the green, with nobody passing before it.
+    const events = runUntil(race, (e) => e.some((x) => x.type === 'green'), 10);
+    const counts = events.filter((e) => e.type === 'countdown').map((e) => (e as { n: number }).n);
+    expect(counts).toEqual([3, 2, 1]);
+    expect(events).toContainEqual({ type: 'green', restart: true });
+    expect(race.caution).toBeNull();
+    expect(runningOrder(race).map((car) => car.id)).toEqual(c.order);
+    // Green drops just short of the line, like the start.
+    const into = (leader.s - race.track.startLine) % L;
+    expect(L - into).toBeLessThan(20);
   });
 
   it('Gas pressed late before the restart is a perfect launch', () => {
@@ -118,8 +109,7 @@ describe('cautions', () => {
     setPush(race, false);
     const events = runUntil(race, (e) => {
       const c = race.caution;
-      const leader = c && race.cars[c.order[0] ?? 0];
-      if (c && leader && c.oneToGo && c.restartAt - leader.s < 5) setPush(race, true);
+      if (c && c.greenAt - race.clock < 0.25) setPush(race, true);
       return e.some((x) => x.type === 'green');
     });
     expect(events).toContainEqual({ type: 'launch', result: 'perfect' });

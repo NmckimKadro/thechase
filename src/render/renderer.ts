@@ -65,7 +65,6 @@ interface TrackLayout {
   segLength: number;
   segCurve: Float32Array;
   lineSeg: number;
-  zoneSeg: number;
   /** Half the racing surface's width, at the apron and wall lines. */
   edge: number;
   laneLines: number[];
@@ -88,7 +87,6 @@ function layoutFor(track: Track): TrackLayout {
     segLength,
     segCurve,
     lineSeg: Math.floor(track.startLine / segLength),
-    zoneSeg: Math.floor((track.startLine - tuning.RESTART_ZONE) / segLength),
     edge,
     laneLines,
   };
@@ -371,11 +369,6 @@ export function createRenderer(
             b.Y,
             SCENE.laneLine,
           );
-      // The restart zone line: the leader picks up speed past it.
-      if (((k % SEGMENTS) + SEGMENTS) % SEGMENTS === L.zoneSeg) {
-        const mid = pj(z1 + (z2 - z1) * 0.35, xsAt(n) + (xsAt(n + 1) - xsAt(n)) * 0.35);
-        quad(lx(a, -E), a.Y, lx(a, E), a.Y, lx(mid, E), mid.Y, lx(mid, -E), mid.Y, SCENE.zoneLine);
-      }
       if (((k % SEGMENTS) + SEGMENTS) % SEGMENTS === L.lineSeg) {
         const mid = pj(z1 + (z2 - z1) / 2, xsAt(n) + (xsAt(n + 1) - xsAt(n)) / 2);
         const checks = Math.round(E);
