@@ -500,14 +500,17 @@ export function startGame(): void {
     ] as const) {
       b.classList.toggle('car', st === 'car');
       b.classList.toggle('wall', st === 'wall');
+      // Lined up for the start or a restart, the lanes are set until green.
       s.textContent =
-        st === 'car'
-          ? `Car ${word}`
-          : st === 'wall'
-            ? word === 'low'
-              ? 'Apron'
-              : 'Wall'
-            : 'Clear';
+        !live || race.caution
+          ? 'In line'
+          : st === 'car'
+            ? `Car ${word}`
+            : st === 'wall'
+              ? word === 'low'
+                ? 'Apron'
+                : 'Wall'
+              : 'Clear';
     }
   }
 
