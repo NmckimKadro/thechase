@@ -66,6 +66,7 @@ import { RATING_LABELS } from '../ui/hub';
 import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
 import { createPaintView } from './paint-view';
+import { addFrame, budgetScale, createBudget } from './frame-budget';
 import {
   deviceStore,
   FIELD_SIZES,
@@ -1128,12 +1129,29 @@ export function startGame(): void {
   });
   /** Distances to the other cars, reused every frame for the pack's engine sound. */
   const gaps: number[] = [];
+  // Frame budget: drops the render resolution on phones that can't hold 60 fps.
+  const budget = createBudget();
+  // ?fps shows a small readout: frames per second, frame time and render scale.
+  const fpsBox = new URLSearchParams(location.search).has('fps')
+    ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fps' }))
+    : null;
+  let fpsFrames = 0;
+  let fpsSince = performance.now();
 
   // Frame loop: whole 60 Hz sim ticks, then draw between the last two.
   let last = performance.now();
   function frame(t: number) {
     const elapsed = Math.max(0, (t - last) / 1000);
     last = t;
+    if (fpsBox) {
+      fpsFrames++;
+      if (t - fpsSince >= 500) {
+        const fps = (fpsFrames * 1000) / (t - fpsSince);
+        fpsBox.textContent = `${fps.toFixed(0)} fps · ${budget.avg.toFixed(1)} ms · ${budgetScale(budget)}x · ${race.cars.length} cars`;
+        fpsFrames = 0;
+        fpsSince = t;
+      }
+    }
     let alpha = 1;
     if (live()) {
       const a = advance(loop, elapsed, tuning.SIM_DT);
@@ -1160,6 +1178,9 @@ export function startGame(): void {
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
     updateHud();
     board.update(race);
+    if (live() && addFrame(budget, elapsed * 1000, performance.now() - t)) {
+      renderer.setScale(budgetScale(budget));
+    }
     requestAnimationFrame(frame);
   }
   snapshot();

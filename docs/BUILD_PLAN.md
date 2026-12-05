@@ -187,6 +187,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Final audio: engine layers, spotter voice lines, crowd, UI sounds (all synthesized: your engine, the pack, wind, a crowd that swells, menu taps, more spotter lines; `src/audio/cues.ts`)
 - [x] Tutorial polish and accessibility pass (text size, contrast, color-blind checks): a Larger text setting, Gas red deepened so every text and surface pair passes WCAG AA (`tests/a11y.test.ts`), lesson counter and quieter callouts in the tutorial
 - [ ] Performance pass: 60 fps on the Android test phone over a full Long race with 40 cars
+  - Done in code: the frame budget (`src/game/frame-budget.ts`) lowers the render resolution when frames run late, and `?fps` shows a readout. Measured in headless Chromium at 844×390 with 40 cars: 60 fps unthrottled, and on 4× CPU throttle 12 → 26 fps once it steps down. The JS heap holds flat over a long race. The phone run waits on Nolan: open the game with `?fps` and race a Long race at 40 cars.
 
 **Exit check:** a screenshot from any screen could go in the App Store listing, and the performance pass holds.
 

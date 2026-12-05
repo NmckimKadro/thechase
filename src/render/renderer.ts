@@ -107,6 +107,8 @@ export interface Renderer {
   setCamera(name: CameraName): void;
   /** Player settings that change the drawing: no roll or shake; yellow spotter arrows. */
   setOptions(options: RenderOptions): void;
+  /** The most canvas pixels per CSS pixel (the frame budget lowers it on slow phones). */
+  setScale(scale: number): void;
   destroy(): void;
 }
 
@@ -122,8 +124,9 @@ export function createRenderer(
   let W = 0;
   let H = 0;
   let dpr = 1;
+  let maxScale = 2;
   const resize = () => {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(maxScale, window.devicePixelRatio || 1);
     W = canvas.clientWidth;
     H = canvas.clientHeight;
     canvas.width = Math.round(W * dpr);
@@ -561,6 +564,11 @@ export function createRenderer(
     },
     setOptions(next: RenderOptions) {
       options = { ...next };
+    },
+    setScale(scale: number) {
+      if (scale === maxScale) return;
+      maxScale = scale;
+      resize();
     },
     destroy() {
       ro.disconnect();
