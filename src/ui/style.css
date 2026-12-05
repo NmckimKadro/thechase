@@ -970,11 +970,20 @@ p {
   margin: 0;
 }
 .paint-car {
-  width: 100%;
-  height: 100%;
+  /* The grid sizes the frame and the canvas fills it, so the canvas's own
+     pixel size never feeds back into the layout (that made the car grow on
+     every tap). */
+  position: relative;
   min-height: 72px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-line);
+  overflow: hidden;
+}
+.paint-car canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .paint-controls {
   min-height: 0;
