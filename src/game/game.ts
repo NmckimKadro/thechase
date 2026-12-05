@@ -909,6 +909,11 @@ export function startGame(): void {
     }
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  // iOS shows its text magnifier on a long press unless the touch itself is
+  // cancelled; pointer events still fire, so holds keep working.
+  for (const b of [low, high, push, brake]) {
+    b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
   window.addEventListener('blur', () => {
     setPushHeld(false);
     setBrakeHeld(false);
