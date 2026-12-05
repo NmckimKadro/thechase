@@ -73,10 +73,10 @@ export function createPaintView(card: HTMLElement, actions: PaintActions) {
 
   const rear = document.createElement('canvas');
   const side = document.createElement('canvas');
-  rear.className = 'paint-car';
-  side.className = 'paint-car';
-  rear.setAttribute('aria-hidden', 'true');
-  side.setAttribute('aria-hidden', 'true');
+  const rearFrame = h('div', 'paint-car', rear);
+  const sideFrame = h('div', 'paint-car', side);
+  rearFrame.setAttribute('aria-hidden', 'true');
+  sideFrame.setAttribute('aria-hidden', 'true');
 
   const numText = h('b', 'paint-num px');
   const stepper = (dir: 1 | -1, label: string) => {
@@ -141,7 +141,7 @@ export function createPaintView(card: HTMLElement, actions: PaintActions) {
   done.addEventListener('click', actions.done);
 
   card.append(
-    h('div', 'paint-show', h('h2', 'px', 'Paint shop'), rear, side, done),
+    h('div', 'paint-show', h('h2', 'px', 'Paint shop'), rearFrame, sideFrame, done),
     h(
       'div',
       'paint-controls',
@@ -165,10 +165,10 @@ export function createPaintView(card: HTMLElement, actions: PaintActions) {
   }
 
   function sizeCanvas(c: HTMLCanvasElement): CanvasRenderingContext2D | null {
-    const r = c.getBoundingClientRect();
+    // The frame sets the size; the canvas only matches it.
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(r.width * dpr));
-    const hh = Math.max(1, Math.round(r.height * dpr));
+    const w = Math.max(1, Math.round(c.clientWidth * dpr));
+    const hh = Math.max(1, Math.round(c.clientHeight * dpr));
     if (c.width !== w || c.height !== hh) {
       c.width = w;
       c.height = hh;
