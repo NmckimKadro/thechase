@@ -484,4 +484,21 @@ Measured with `npm run balance:economy` (3 bot careers on Pro, Short races, 10 s
 | Premier Series season income | $1.8–2.3M | $1.1–1.9M |
 | Bank after 10 seasons | $8.7–11.0M | $4.8–5.7M |
 
-The bot still maxes the shop in its first or second Premier season and banks money after that, with nothing left to buy. Upkeep costs it $540k every other season. Once the shop is maxed, a Pro bot wins most Premier titles: the all-10s car wins about half its races on Pro (see Facilities). A later pass could add a money sink at the top or make Premier fields faster.
+The bot still maxes the shop in its first or second Premier season and banks money after that, with nothing left to buy. Upkeep costs it $540k every other season. Once the shop is maxed, a Pro bot wins most Premier titles: the all-10s car wins about half its races on Pro (see Facilities).
+
+### Shop bills (Dec 5)
+
+Shops above level 5 now cost money to run, every race: `RUNNING_COST` in `facilities.ts` is $400, 900, 1,600, 2,500 and 3,600 a race per shop at levels 6 to 10, times the series' `pay` (`shopBills`). A maxed shop costs $14,400 a race in the regional tour and $57,600 in the Premier Series ($1.15M a season). The garage shows the bill and the results screen takes it out with the crew chief's salary. The economy bot keeps 5 races of the bigger bill in the bank before it buys a level.
+
+`npm run balance:economy` (3 careers, 10 seasons; the "before" run predates the superspeedway surge change, which only touches superspeedway races):
+
+| | Before | After |
+|---|---|---|
+| Regional and Truck seasons | same | same (bills start above level 5) |
+| National Series season income, net | $580k–800k | $550k–590k |
+| Premier Series season income, net | $1.5–1.9M | $320k–760k |
+| Bank after 10 seasons | $5.6–8.9M | $0.3–1.3M |
+| Shop level in the Premier Series | 10 | 9.5–10 |
+| Premier titles won by the Pro bot | 15 of 15 seasons | 9 of 11 seasons |
+
+Money now runs tight at the top: keeping a maxed shop eats most of a Premier season's prize and sponsor money. The titles barely changed. Making higher series' cars better (the same shop worth less in the Premier Series) didn't change them either, so it's the driver side: a Pro bot with grown star ratings is too strong for Premier fields. Next lever, after a career playtest: stronger AI drivers in the upper series.

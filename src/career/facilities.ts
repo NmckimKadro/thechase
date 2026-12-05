@@ -68,6 +68,20 @@ export function purseScale(f: Facilities): number {
   return 1 + FACILITY.purse * (f.fanZone - 1);
 }
 
+/**
+ * Running costs: what each shop costs per race at each level (index = level),
+ * before the series' pay scale. Shops up to the neutral level run free; the
+ * top levels cost the most, so a maxed shop needs top finishes to pay for it.
+ */
+export const RUNNING_COST = [0, 0, 0, 0, 0, 0, 400, 900, 1_600, 2_500, 3_600];
+
+/** The team's shop bills for one race, scaled by the series' pay. */
+export function shopBills(f: Facilities, pay = 1): number {
+  let total = 0;
+  for (const key of FACILITY_KEYS) total += RUNNING_COST[Math.floor(f[key])] ?? 0;
+  return Math.round(total * pay);
+}
+
 /** Upkeep: how each shop wears between seasons. */
 export const UPKEEP = {
   /** Wear added to every shop at the end of a season; a full point drops a level. */

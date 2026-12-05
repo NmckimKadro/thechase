@@ -3,10 +3,22 @@
  * career alone. Pure, so it's tested without a page; `src/game/hub-view.ts`
  * turns it into buttons and rows.
  */
-import { raceSetup, seriesOf, type Career, type RaceSetup } from '../career/career';
+import {
+  raceSetup,
+  seriesOf,
+  type Career,
+  type RaceReport,
+  type RaceSetup,
+} from '../career/career';
 import { boostedRatings, chiefTip, crewChiefMarket, type CrewChief } from '../career/crew-chief';
 import { overall, RATING_KEYS, type RatingKey } from '../career/driver';
-import { FACILITY_KEYS, MAX_LEVEL, upgradeCost, type FacilityKey } from '../career/facilities';
+import {
+  FACILITY_KEYS,
+  MAX_LEVEL,
+  shopBills,
+  upgradeCost,
+  type FacilityKey,
+} from '../career/facilities';
 import { appeal } from '../career/fans';
 import { playoffPicture, pointsPosition, seasonOver, standings } from '../career/season';
 import { goalText, sponsorOffers, type SponsorDeal } from '../career/sponsor';
@@ -181,6 +193,22 @@ export function shopRows(career: Career): ShopRow[] {
       canBuy: cost !== null && cost <= career.money,
     };
   });
+}
+
+/** The garage's line about the shops: what they cost to run, and that they wear. */
+export function shopLine(career: Career): string {
+  const bills = shopBills(career.shop.facilities, seriesOf(career).pay);
+  const wear = 'Shops lose a level now and then unless you keep upgrading them.';
+  if (bills === 0) return `Shops up to level 5 cost nothing to run. ${wear}`;
+  return `Running the shops costs ${money(bills)} a race. Levels above 5 cost more. ${wear}`;
+}
+
+/** Under the prize on a career race's results: what came out of it. */
+export function costsLine(r: Pick<RaceReport, 'salary' | 'bills'>): string {
+  if (r.salary > 0 && r.bills > 0) return `Costs ${money(r.salary + r.bills)}`;
+  if (r.bills > 0) return `Shop bills ${money(r.bills)}`;
+  if (r.salary > 0) return `Crew chief ${money(r.salary)}`;
+  return 'Prize money';
 }
 
 export interface RatingRow {

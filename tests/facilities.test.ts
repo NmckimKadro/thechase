@@ -5,6 +5,7 @@ import {
   newShop,
   purseScale,
   seasonUpkeep,
+  shopBills,
   upgrade,
   upgradeCost,
   upgradeShop,
@@ -75,6 +76,23 @@ describe('facilities and money', () => {
     );
     const again = replayRace(r.race.setup, r.race.inputs);
     expect(playerCar(again).s).toBe(playerCar(r.race).s);
+  });
+});
+
+describe('shop bills', () => {
+  it('runs free up to level 5 and costs more for each level above it', () => {
+    expect(shopBills(even(5))).toBe(0);
+    expect(shopBills(even(2))).toBe(0);
+    let last = 0;
+    for (let l = 6; l <= MAX_LEVEL; l++) {
+      const bills = shopBills(even(l));
+      expect(bills).toBeGreaterThan(last);
+      last = bills;
+    }
+  });
+
+  it('scales with the series pay', () => {
+    expect(shopBills(even(10), 4)).toBe(shopBills(even(10)) * 4);
   });
 });
 
