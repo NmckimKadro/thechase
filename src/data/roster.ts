@@ -1,4 +1,5 @@
 import type { DriverStyle } from '../sim';
+import type { CarClass } from './car-class';
 import type { Paint, PaintPattern } from './paint';
 
 /**
@@ -402,9 +403,20 @@ export function fieldFor(size: number): Driver[] {
  * starts; the renderer, the board and the hub read names and colors from it.
  */
 let active: readonly Driver[] = DRIVERS;
+/** The body the cars on track run: the series' car class (quick races use the stock car). */
+let body: CarClass['id'] = 'stock';
 
-export function setActiveRoster(drivers: readonly Driver[]): void {
+export function setActiveRoster(
+  drivers: readonly Driver[],
+  carBody: CarClass['id'] = 'stock',
+): void {
   active = drivers;
+  body = carBody;
+}
+
+/** The body the active series races: stock car, pickup, National or Premier car. */
+export function activeBody(): CarClass['id'] {
+  return body;
 }
 
 /** Look up a driver in the active roster by car number. */

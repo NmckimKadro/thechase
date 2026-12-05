@@ -10,6 +10,7 @@ import { RACE_MINUTES, type RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
 import { pos, type Track } from '../sim/track';
 import type { Paint } from '../data/paint';
+import { activeBody } from '../data/roster';
 import { drawPreview } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
 import { liveryOf } from './paint-view';
@@ -195,7 +196,8 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
         kids.push(c);
         draws.push(() => {
           const g = fit(c);
-          if (g) drawPreview(g, c.width, c.height, liveryOf(o.paint), o.paint.number, 40);
+          if (g)
+            drawPreview(g, c.width, c.height, liveryOf(o.paint), o.paint.number, 40, activeBody());
         });
       } else {
         if (t.id === 'quick' && !career) {
