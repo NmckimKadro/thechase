@@ -31,6 +31,7 @@ import {
 import { boostedRatings, chiefGrowth, chiefSetup, type CrewChief } from './crew-chief';
 import {
   applyGrowth,
+  overall,
   driverSetup,
   endSeason as ageDriver,
   newDriver,
@@ -49,6 +50,7 @@ import {
   type Shop,
 } from './facilities';
 import { afterRace, newFans, rivalNumbers, type FanState } from './fans';
+import { rideOffers, type RideOffer } from './rides';
 import {
   addResult,
   champion,
@@ -280,6 +282,19 @@ export function finishRace(
   };
 }
 
+/** Ride offers for the season just finished (empty until every round is run). */
+export function careerOffers(career: Career): RideOffer[] {
+  const series = seriesOf(career);
+  if (!seasonOver(series, career.season)) return [];
+  return rideOffers(
+    series,
+    career.season,
+    career.fans,
+    overall(career.driver.ratings),
+    career.seed,
+  );
+}
+
 export interface SeasonReport {
   summary: SeasonSummary;
   /** Shops that lost a level to upkeep. */
@@ -290,9 +305,14 @@ export interface SeasonReport {
 
 /**
  * The off-season once every round is run: record the season, wear the shops,
- * age the driver, count down the sponsor deal and start the next year.
+ * age the driver, count down the sponsor deal and start the next year. With a
+ * ride (one of `careerOffers`), the next year is in that series with that
+ * team's shop, and the signing bonus is paid.
  */
-export function closeSeason(career: Career): { career: Career; report: SeasonReport } {
+export function closeSeason(
+  career: Career,
+  ride: RideOffer | null = null,
+): { career: Career; report: SeasonReport } {
   const series = seriesOf(career);
   if (!seasonOver(series, career.season)) throw new Error('the season is not over');
   const table = standings(career.season);
@@ -316,14 +336,22 @@ export function closeSeason(career: Career): { career: Career; report: SeasonRep
     career.sponsor.seasons > 1
       ? { ...career.sponsor, seasons: career.sponsor.seasons - 1 }
       : { ...career.sponsor, seasons: 1 };
+  const moved = ride ? seriesById(ride.seriesId) : undefined;
+  if (ride && !careerOffers(career).some((o) => o.teamId === ride.teamId)) {
+    throw new Error('that ride was not offered');
+  }
   return {
     career: {
       ...career,
       year,
-      season: newSeason(series, year),
+      seriesId: moved?.id ?? career.seriesId,
+      season: newSeason(moved ?? series, year),
       driver,
-      shop: upkeep.shop,
+      shop: ride ? newShop(ride.facilities) : upkeep.shop,
+      money: career.money + (ride?.bonus ?? 0),
       sponsor,
+      // Rivals are car numbers in this series; a new series starts clean.
+      fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
     },
     report: { summary, dropped: upkeep.dropped, down },
