@@ -272,7 +272,7 @@ With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 
 
 ## Sponsors
 
-`SPONSOR` in `src/career/sponsor.ts`. A career starts with $2,000 a race and a $5,000 goal bonus. Offers run from $1,500 to $12,000 a race and $4,000 to $30,000 a bonus, by appeal (0 to 1) with a ±15% spread, for 1 to 3 seasons; three offers each off-season.
+`SPONSOR` in `src/career/sponsor.ts`. A career starts with $1,000 a race and a $2,500 goal bonus. Offers run from $1,000 to $5,000 a race and $2,000 to $10,000 a bonus in the regional tour (times the series' `pay`), by appeal (0 to 1) with a ±15% spread, for 1 to 3 seasons; three offers each off-season.
 
 Each race has one goal: a finish (50%), lead a lap (15%), no contact (15%) or passes (20%: 5, 8 or 12). The finish goal asks for the first of 1, 3, 5, 10, 15, 20 at or past 70% of the expected spot, and pays ×2 for a win, ×1.5 for a top 3, ×1.2 for a top 5. Twelve passes pays ×1.3. Knocked out of the race, no goal counts.
 
@@ -405,7 +405,7 @@ Measured, 2 careers:
 - At 0.55 the bot climbed every season it finished in the top half, reaching the Premier Series in 4 seasons. Too easy.
 - At 0.75, seed 1 took 10 seasons: 7 in the regional tour, then truck P9, then national P1. Seed 2 took 7 seasons: 4 regional, then truck P9, then national P5.
 
-Money is far too loose. The bot banks $2–4M by the Premier Series, because the purse is still the placeholder. That's for the economy pass.
+Money was far too loose here (the placeholder purse). See Economy.
 
 ## Premier Series playoffs
 
@@ -415,3 +415,23 @@ Money is far too loose. The bot banks $2–4M by the Premier Series, because the
 - **Final:** 1 race. The best finisher of the four is the champion.
 
 The season's final order puts the playoff drivers first, by how far they got, then everyone else by points.
+
+## Economy
+
+Prize money is `WINNER_PURSE` and `LAP_LED_SHARE` in `src/data/purse.ts`: the regional tour's winner takes $15,000 whatever the field size, last place 12% of that, on a curve that pays the top spots most, plus 1% of the winner's purse per lap led. Each series has a `pay` that scales its purse and its sponsor offers: regional 1, Truck 1.6, National 2.4, Premier 4. The fan zone multiplies the purse on top (`purseScale`). Quick races pay the regional tour's purse.
+
+Targets: a mid-pack regional season pays about $90k–130k, two or three low shop levels; a top-3 regional season about $180k. The shop should still have levels to buy going into the Premier Series.
+
+Measured with `npm run balance:economy` (3 bot careers on Pro, Short races, 10 seasons; the bot buys the cheapest level it can while keeping $25k, and takes the best ride):
+
+| | Before | After |
+|---|---|---|
+| Mid-pack regional season income | $270k–340k | $96k–130k |
+| Top-3 regional season | $440k–500k | $179k |
+| Average shop level after the first regional season | 4.0–4.3 | 3.3 |
+| Average shop level entering the Premier Series | 9.3 (one season of National) | 7.0–8.5 |
+| Truck Series season income | $880k–1.07M | $270k–440k |
+| Premier Series season income | $1.8–2.3M | $1.1–1.9M |
+| Bank after 10 seasons | $8.7–11.0M | $4.8–5.7M |
+
+The bot still maxes the shop in its first or second Premier season and banks money after that, with nothing left to buy. Upkeep costs it $540k every other season. Once the shop is maxed, a Pro bot wins most Premier titles: the all-10s car wins about half its races on Pro (see Facilities). A later pass could add a money sink at the top or make Premier fields faster.

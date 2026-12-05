@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runBotRace } from '../src/sim';
-import { earningsFor, money, WINNER_PURSE, LAP_LED_BONUS } from '../src/data/purse';
+import { earningsFor, LAP_LED_SHARE, money, WINNER_PURSE } from '../src/data/purse';
 
 describe('race stats for the results screen', () => {
   it('counts laps led, passes and a best lap', () => {
@@ -43,10 +43,11 @@ describe('prize money', () => {
     expect(last).toBeGreaterThan(0);
   });
 
-  it('bigger fields pay more, and laps led add a bonus', () => {
-    expect(earningsFor(1, 40, 0).finish).toBe(WINNER_PURSE * 2);
+  it('the series scales the purse, and laps led add a bonus', () => {
+    expect(earningsFor(1, 40, 0, 8).finish).toBe(WINNER_PURSE * 8);
+    expect(earningsFor(1, 40, 0).finish).toBe(WINNER_PURSE);
     const e = earningsFor(3, 20, 4);
-    expect(e.lapsLed).toBe(4 * LAP_LED_BONUS);
+    expect(e.lapsLed).toBe(4 * WINNER_PURSE * LAP_LED_SHARE);
     expect(e.total).toBe(e.finish + e.lapsLed);
   });
 

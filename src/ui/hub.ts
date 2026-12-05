@@ -222,7 +222,12 @@ export function chiefMarket(career: Career): CrewChief[] {
 export function sponsorMarket(career: Career): SponsorDeal[] {
   const stars = overall(career.driver.ratings);
   const fanZoneBoost = (career.shop.facilities.fanZone - 1) * 0.02;
-  return sponsorOffers(career.seed, career.year, appeal(career.fans, stars) + fanZoneBoost);
+  return sponsorOffers(
+    career.seed,
+    career.year,
+    appeal(career.fans, stars) + fanZoneBoost,
+    seriesOf(career).pay,
+  );
 }
 
 export function dealLine(deal: SponsorDeal): string {

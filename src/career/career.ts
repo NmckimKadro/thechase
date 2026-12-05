@@ -255,7 +255,7 @@ export function finishRace(
     pos,
     race.cars.length,
     st.lapsLed,
-    purseScale(career.shop.facilities),
+    series.pay * purseScale(career.shop.facilities),
   ).total;
   const outcome = {
     position: pos,

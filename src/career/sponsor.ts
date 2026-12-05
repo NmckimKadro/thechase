@@ -37,13 +37,13 @@ export interface GoalResult {
 
 export const SPONSOR = {
   /** The first deal of a career. */
-  startPerRace: 2_000,
-  startBonus: 5_000,
-  /** Offers at appeal 0 and 1 (between, scaled). */
-  perRaceMin: 1_500,
-  perRaceMax: 12_000,
-  bonusMin: 4_000,
-  bonusMax: 30_000,
+  startPerRace: 1_000,
+  startBonus: 2_500,
+  /** Offers at appeal 0 and 1 (between, scaled) in the regional tour; series scale them by `pay`. */
+  perRaceMin: 1_000,
+  perRaceMax: 5_000,
+  bonusMin: 2_000,
+  bonusMax: 10_000,
   offers: 3,
   /** Goal odds, in order: finish, led, clean, passes. */
   odds: [0.5, 0.15, 0.15, 0.2],
@@ -87,9 +87,10 @@ const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 
 /**
  * Offers between seasons. `appeal` is 0 to 1: how attractive the driver is
- * (fans, fan zone, results). Seeded per career and year.
+ * (fans, fan zone, results). `pay` is the series' money scale. Seeded per
+ * career and year.
  */
-export function sponsorOffers(seed: number, year: number, appeal: number): SponsorDeal[] {
+export function sponsorOffers(seed: number, year: number, appeal: number, pay = 1): SponsorDeal[] {
   const rng = createRng((seed ^ Math.imul(year + 7, 0x85ebca6b)) >>> 0);
   const a = Math.min(1, Math.max(0, appeal));
   const pool = [...SPONSOR_POOL];
@@ -101,8 +102,11 @@ export function sponsorOffers(seed: number, year: number, appeal: number): Spons
     const t = Math.min(1, Math.max(0, a + (nextFloat(rng) - 0.5) * 0.3));
     out.push({
       sponsor,
-      perRace: roundTo(SPONSOR.perRaceMin + (SPONSOR.perRaceMax - SPONSOR.perRaceMin) * t, 500),
-      bonus: roundTo(SPONSOR.bonusMin + (SPONSOR.bonusMax - SPONSOR.bonusMin) * t, 500),
+      perRace: roundTo(
+        pay * (SPONSOR.perRaceMin + (SPONSOR.perRaceMax - SPONSOR.perRaceMin) * t),
+        500,
+      ),
+      bonus: roundTo(pay * (SPONSOR.bonusMin + (SPONSOR.bonusMax - SPONSOR.bonusMin) * t), 500),
       seasons: 1 + Math.floor(nextFloat(rng) * 3),
     });
   }
