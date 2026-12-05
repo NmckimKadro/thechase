@@ -1,4 +1,3 @@
-import type { Scenery } from '../sim';
 import { color } from '../ui/tokens';
 
 /**
@@ -111,10 +110,3 @@ function shadeUncached(hex: string, f: number): string {
     Math.round(Math.max(0, Math.min(255, f < 1 ? v * f : v + (255 - v) * (f - 1))));
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
-
-/** Sky by track scenery: dusk (the prototype's), a night race under the lights, and a day race. */
-export const SKY: Record<Scenery, { top: string; mid: string; horizon: string; haze: string }> = {
-  dusk: { top: SCENE.skyTop, mid: SCENE.skyMid, horizon: SCENE.skyHorizon, haze: SCENE.haze },
-  night: { top: '#05070f', mid: '#0f1430', horizon: '#2a3157', haze: '90,110,170' },
-  day: { top: '#3f7fc4', mid: '#79acdc', horizon: '#cfe3f0', haze: '210,225,240' },
-};
