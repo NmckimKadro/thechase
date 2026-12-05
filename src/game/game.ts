@@ -65,6 +65,7 @@ import type { SponsorGoal } from '../career/sponsor';
 import { RATING_LABELS } from '../ui/hub';
 import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
+import { createHomeView } from './home-view';
 import { createPaintView } from './paint-view';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
@@ -102,6 +103,8 @@ export function startGame(): void {
   const results = el('results');
   const pausedCard = el('paused');
   const hubCard = el('hub');
+  const homeCard = el('home');
+  const settingsCard = el('settings');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
   const say = el('say');
   const low = el<HTMLButtonElement>('btn-low');
@@ -306,6 +309,7 @@ export function startGame(): void {
     hudKey = '';
     overlay.hidden = true;
     pausedCard.hidden = true;
+    homeCard.hidden = true;
     setPushHeld(false);
     setBrakeHeld(false);
   }
@@ -449,7 +453,12 @@ export function startGame(): void {
       setDifficulty(other);
       start();
     };
-    row.append(again, swap);
+    const homeBtn = document.createElement('button');
+    homeBtn.className = 'ghost px';
+    homeBtn.textContent = 'Home';
+    homeBtn.onclick = quit;
+    row.className = 'row go-three';
+    row.append(again, swap, homeBtn);
     const stats = document.createElement('dl');
     stats.className = 'stats';
     for (const [label, value, note] of tiles) {
@@ -576,8 +585,9 @@ export function startGame(): void {
         ? 'Lined up and waiting for green.'
         : `Lap ${lap} of ${race.config.laps}, running P${position(race, playerCar(race))}.`;
     menu.hidden = true;
+    homeCard.hidden = true;
     results.hidden = true;
-    el('btn-quit').textContent = careerGoal ? 'Back to career' : 'Quit to menu';
+    el('btn-quit').textContent = careerGoal ? 'Back to career' : 'Quit to home';
     pausedCard.hidden = false;
     overlay.hidden = false;
     el('btn-resume').focus({ preventScroll: true });
@@ -607,12 +617,11 @@ export function startGame(): void {
       openHub();
       return;
     }
-    menu.hidden = false;
-    overlay.hidden = false;
     race = newRace();
     snapshot();
     menuText();
     hudKey = '';
+    showHome();
   }
 
   /**
@@ -670,22 +679,25 @@ export function startGame(): void {
     setActiveRoster(seriesOf(career).drivers);
     return createRace(next.config);
   }
+  /** Run the career's next race, from the hub or home. */
+  function raceCareer() {
+    if (!career) return;
+    const next = raceSetup(career);
+    if (!next) return;
+    careerGoal = next.goal;
+    hub.setNotice('');
+    hubCard.hidden = true;
+    homeCard.hidden = true;
+    setActiveRoster(seriesOf(career).drivers);
+    race = createRace(next.config);
+    fresh = true;
+    start();
+  }
   const hub = createHubView(hubCard, {
-    race() {
-      if (!career) return;
-      const next = raceSetup(career);
-      if (!next) return;
-      careerGoal = next.goal;
-      hub.setNotice('');
-      hubCard.hidden = true;
-      setActiveRoster(seriesOf(career).drivers);
-      race = createRace(next.config);
-      fresh = true;
-      start();
-    },
+    race: raceCareer,
     back() {
       hubCard.hidden = true;
-      menu.hidden = false;
+      showHome();
     },
     paint() {
       hubCard.hidden = true;
@@ -693,9 +705,7 @@ export function startGame(): void {
       paintShop.open(settings.paint);
     },
     newCareer() {
-      const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
-      career = newCareer(seed, difficulty, raceLength);
-      saveCareer(store, career);
+      startCareer();
       hub.setTab('race');
       renderHub();
     },
@@ -746,9 +756,81 @@ export function startGame(): void {
       renderHub();
     },
   });
-  // Paint shop: from the race menu or the hub's Garage tab.
+  function startCareer() {
+    const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
+    career = newCareer(seed, difficulty, raceLength);
+    saveCareer(store, career);
+  }
+
+  // Home: the screen the game opens on, and where every Back and Quit lands.
+  const home = createHomeView(homeCard, {
+    race: raceCareer,
+    learn() {
+      homeCard.hidden = true;
+      tutorial = createTutorial();
+      fresh = false;
+      start();
+    },
+    newCareer() {
+      startCareer();
+      showHome();
+    },
+    open(tile) {
+      homeCard.hidden = true;
+      if (tile === 'quick') {
+        menuText();
+        menu.hidden = false;
+        el('btn-go').focus({ preventScroll: true });
+      } else if (tile === 'paint') {
+        paintFrom = 'home';
+        if (career) setActiveRoster(seriesOf(career).drivers);
+        else setActiveRoster(fieldFor(fieldSize));
+        paintShop.open(settings.paint);
+      } else {
+        hub.setTab(tile);
+        openHub();
+      }
+    },
+    settings() {
+      homeCard.hidden = true;
+      settingsCard.hidden = false;
+      el('btn-settings-done').focus({ preventScroll: true });
+    },
+    difficulty(d) {
+      setDifficulty(d);
+      renderHome();
+    },
+    length(l) {
+      setRaceLength(l);
+      renderHome();
+    },
+  });
+  function renderHome() {
+    if (career) setActiveRoster(seriesOf(career).drivers);
+    home.render(career, {
+      tutorialDone: settings.tutorialDone,
+      difficulty,
+      length: raceLength,
+      paint: settings.paint,
+      quickTrack: track,
+    });
+    if (!homeCard.hidden) requestAnimationFrame(home.shown);
+  }
+  function showHome() {
+    menu.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    pausedCard.hidden = true;
+    hubCard.hidden = true;
+    paintCard.hidden = true;
+    homeCard.hidden = false;
+    overlay.hidden = false;
+    renderHome();
+  }
+
+  // Paint shop: from home or the hub's Garage tab.
   const paintCard = el('paint');
-  let paintFrom: 'menu' | 'hub' = 'menu';
+  let paintFrom: 'home' | 'hub' = 'home';
   const paintShop = createPaintView(paintCard, {
     change(p) {
       settings.paint = p;
@@ -758,7 +840,7 @@ export function startGame(): void {
     done() {
       paintCard.hidden = true;
       if (paintFrom === 'hub') openHub();
-      else menu.hidden = false;
+      else showHome();
     },
     taken: takenNumbers,
   });
@@ -768,6 +850,7 @@ export function startGame(): void {
   }
   function openHub() {
     menu.hidden = true;
+    homeCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
     pausedCard.hidden = true;
@@ -839,7 +922,7 @@ export function startGame(): void {
       snapshot();
       hudKey = '';
       hub.setTab('race');
-      openHub();
+      showHome();
     };
     results.append(head, stats, go);
     menu.hidden = true;
@@ -1081,29 +1164,15 @@ export function startGame(): void {
       applySettings();
     });
   });
-  const settingsCard = el('settings');
-  el('btn-settings').addEventListener('click', () => {
-    menu.hidden = true;
-    settingsCard.hidden = false;
-    el('btn-settings-done').focus({ preventScroll: true });
-  });
-  el('btn-career').addEventListener('click', openHub);
-  el('btn-paint').addEventListener('click', () => {
-    menu.hidden = true;
-    paintFrom = 'menu';
-    setActiveRoster(fieldFor(fieldSize));
-    paintShop.open(settings.paint);
-  });
-  el('btn-settings-done').addEventListener('click', () => {
-    settingsCard.hidden = true;
-    menu.hidden = false;
-  });
+  el('btn-menu-back').addEventListener('click', showHome);
+  el('btn-settings-done').addEventListener('click', showHome);
   applySettings();
   setDifficulty(difficulty);
   setFieldSize(fieldSize);
   setTrack(track);
   setRaceLength(raceLength);
   resumeSaved();
+  if (!running) showHome();
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'c' && e.key !== 'C') return;
