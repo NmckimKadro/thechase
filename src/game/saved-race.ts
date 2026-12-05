@@ -104,6 +104,8 @@ export function loadSavedRace(
       stats: {
         ...r.stats,
         leaders: r.stats.leaders ?? [],
+        hits: r.stats.hits ?? [],
+        wrecked: r.stats.wrecked ?? [],
         draftSeconds: r.stats.draftSeconds ?? 0,
         restartGains: r.stats.restartGains ?? 0,
         restartFrom: r.stats.restartFrom ?? -1,

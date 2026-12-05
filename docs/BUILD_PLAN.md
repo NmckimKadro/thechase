@@ -160,7 +160,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Crew chiefs: hire and fire between seasons like Retro Bowl's coordinators; star rating, a car speed bonus from setups, a boost and faster growth for the driver rating in their specialty, salary, race tips
 - [x] Facility upkeep: each facility slips slightly at season end, and more if it hasn't been upgraded in a long time
 - [x] Sponsors with per-race goals and bonuses
-- [ ] Fans/rep and rivals
+- [x] Fans/rep and rivals
 - [ ] Career save (auto-save after each race, with save versioning for migrations), building on the Phase 1 save layer
 - [ ] Career hub screen: next race, standings, garage, sponsor
 - [ ] Playtest: a full season

@@ -68,6 +68,8 @@ export interface RaceConfig {
   /** Traits for the AI cars, in grid order. Missing ones are drawn from the seed. */
   aiTraits?: readonly DriverTraits[];
   playerNumber?: string;
+  /** Car numbers of the player's rivals (career): they never move over and they block on Pro and up. */
+  rivals?: readonly string[];
   /** The player's car: what the team's facilities give it. Missing is a neutral car. */
   car?: CarSetup;
 }
@@ -141,6 +143,8 @@ export interface Car {
   rating: number;
   /** Legend: seconds left of a grudge against the player after contact. */
   grudge: number;
+  /** A career rival: holds a grudge all race. */
+  rival?: boolean;
   style: DriverStyle;
 }
 
@@ -187,8 +191,9 @@ export type RaceEvent =
   | { type: 'finished'; position: number; out: boolean };
 
 export interface RaceState {
-  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits' | 'car'>>> & {
+  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits' | 'car' | 'rivals'>>> & {
     readonly car?: CarSetup;
+    readonly rivals?: readonly string[];
   };
   track: Track;
   rng: Rng;
@@ -263,6 +268,10 @@ export interface RaceStats {
   crossings: number;
   /** The player's position last tick, for counting passes. */
   lastPosition: number;
+  /** Ids of cars the player made contact with, once per contact. */
+  hits: number[];
+  /** Ids of cars the player hit hard enough to spin. */
+  wrecked: number[];
   /** Seconds the player spent in the draft under green. */
   draftSeconds: number;
   /** Spots gained in the first seconds after each restart (net, never below 0). */
@@ -363,6 +372,12 @@ export function createRace(config: RaceConfig): RaceState {
     }
     cars.push(car);
   }
+  for (const car of cars) {
+    if (!car.isPlayer && config.rivals?.includes(car.num)) {
+      car.rival = true;
+      car.pace += AI.rivalPace;
+    }
+  }
   return {
     config: {
       seed: config.seed,
@@ -373,6 +388,7 @@ export function createRace(config: RaceConfig): RaceState {
       track,
       playerNumber,
       ...(config.car ? { car: config.car } : {}),
+      ...(config.rivals ? { rivals: config.rivals } : {}),
     },
     track,
     rng,
@@ -400,6 +416,8 @@ export function createRace(config: RaceConfig): RaceState {
       lineAt: -1,
       crossings: 0,
       lastPosition: config.playerSlot + 1,
+      hits: [],
+      wrecked: [],
       draftSeconds: 0,
       restartGains: 0,
       restartFrom: -1,
@@ -603,6 +621,7 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
     p.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
+    race.stats.hits.push(other.id);
     race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
     holdGrudge(race, other);
     addDamage(race, DAMAGE.side);
@@ -880,7 +899,8 @@ function stepRace(race: RaceState, dt: number): void {
     const styleScale = rookie ? 1 : AI.moveOverScale[c.style];
     const moveOverAfter = lapper ? AI.lappedMoveOver : moveOverBase * styleScale;
     // A car holding a grudge won't move over for you.
-    const yields = lapper || c.grudge <= 0;
+    const grudge = c.grudge > 0 || !!c.rival;
+    const yields = lapper || !grudge;
     if (yields && c.pressure > moveOverAfter) {
       for (const lane of [c.laneTarget + 1, c.laneTarget - 1]) {
         if (!validLane(race, lane) || !laneClearFor(race, lane, c)) continue;
@@ -895,9 +915,8 @@ function stepRace(race: RaceState, dt: number): void {
     // Blockers (Pro and up) slide into your lane when you close in alongside.
     // On Legend aggressive drivers block too, and so does anyone with a grudge.
     const blocks =
-      !rookie && (c.style === 'blocker' || c.grudge > 0 || (legend && c.style === 'aggressive'));
-    const blockRate =
-      c.grudge > 0 ? AI.grudgeBlockRate : legend ? AI.legendBlockRate : AI.blockRate;
+      !rookie && (c.style === 'blocker' || grudge || (legend && c.style === 'aggressive'));
+    const blockRate = grudge ? AI.grudgeBlockRate : legend ? AI.legendBlockRate : AI.blockRate;
     if (blocks && race.phase === 'race' && !isLapping(race, P, c)) {
       const lane = Math.round(P.laneTarget);
       const adjacent = Math.abs(lane - c.laneTarget) === 1 && Math.abs(P.lane - lane) < 0.1;
@@ -1199,10 +1218,12 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
   if (!rookie && hit.spin <= 0) {
     hit.spin = DAMAGE.dumpSpinSeconds;
     race.events.push({ type: 'spin', carId: hit.id });
+    if (hitter.isPlayer) race.stats.wrecked.push(hit.id);
   }
   const other = hitter.isPlayer ? hit : hitter;
   if (hitter.isPlayer) holdGrudge(race, hit);
   race.stats.contacts++;
+  if (hitter.isPlayer) race.stats.hits.push(hit.id);
   race.events.push({
     type: 'contact',
     otherId: other.id,
@@ -1271,6 +1292,7 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
     race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
     P.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
+    race.stats.hits.push(other.id);
     race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
     holdGrudge(race, other);
     addDamage(race, DAMAGE.side);
