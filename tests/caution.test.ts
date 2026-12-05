@@ -142,7 +142,7 @@ describe('cautions', () => {
 });
 
 describe('cautions by difficulty', () => {
-  it('Legend has far fewer random incidents than Pro', () => {
-    expect(CAUTION.incidentRate.legend).toBeLessThan(CAUTION.incidentRate.pro / 2);
+  it('Legend has cautions as often as Pro, like a normal race', () => {
+    expect(CAUTION.incidentRate.legend).toBe(CAUTION.incidentRate.pro);
   });
 });

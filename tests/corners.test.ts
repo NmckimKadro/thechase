@@ -27,6 +27,10 @@ function approach(before: number, lane = 0, difficulty: 'rookie' | 'pro' = 'pro'
   return race;
 }
 
+function race0Lanes(): number {
+  return approach(50).track.lanes;
+}
+
 function runThroughTurn(race: RaceState, brakeAt: number | null): RaceEvent[] {
   const P = playerCar(race);
   const events: RaceEvent[] = [];
@@ -56,6 +60,23 @@ describe('corners: gas, brake and the line', () => {
     expect(events.some((e) => e.type === 'loose')).toBe(true);
     expect(events.some((e) => e.type === 'slid-up')).toBe(true);
     expect(playerCar(race).laneTarget).toBe(1);
+  });
+
+  it('flat out in the top lane: nowhere to slide, so the car hits the wall', () => {
+    const race = approach(5, race0Lanes() - 1);
+    const P = playerCar(race);
+    const events = runThroughTurn(race, null);
+    expect(events.some((e) => e.type === 'wall')).toBe(true);
+    expect(events.some((e) => e.type === 'slid-up')).toBe(false);
+    expect(P.laneTarget).toBe(race.track.lanes - 1);
+    expect(race.player.damage).toBeGreaterThan(0);
+    expect(race.stats.contacts).toBeGreaterThan(0);
+    // And it costs time against braking for the turn.
+    const braked = approach(5 + 35, race0Lanes() - 1);
+    runThroughTurn(braked, 30);
+    const hot = approach(5 + 35, race0Lanes() - 1);
+    runThroughTurn(hot, null);
+    expect(playerCar(braked).s).toBeGreaterThan(playerCar(hot).s);
   });
 
   it('brake before the turn and the car holds the bottom, and comes out ahead', () => {
