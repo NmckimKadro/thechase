@@ -406,3 +406,12 @@ Measured, 2 careers:
 - At 0.75, seed 1 took 10 seasons: 7 in the regional tour, then truck P9, then national P1. Seed 2 took 7 seasons: 4 regional, then truck P9, then national P5.
 
 Money is far too loose. The bot banks $2–4M by the Premier Series, because the purse is still the placeholder. That's for the economy pass.
+
+## Premier Series playoffs
+
+`playoffs` on `PREMIER_SERIES`. The top 12 in points after 14 races make the playoffs.
+- **Round of 12:** 3 races. Every driver starts the round with 5 points per regular-season win, then adds race points. A race win locks the driver into the next round, and the rest go on by points. The top 8 go on.
+- **Round of 8:** 2 races, the same way. The top 4 go on.
+- **Final:** 1 race. The best finisher of the four is the champion.
+
+The season's final order puts the playoff drivers first, by how far they got, then everyone else by points.
