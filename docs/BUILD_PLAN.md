@@ -195,7 +195,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 *Goal: the finished game installed on your own phones. Store release is optional and decided at this point.*
 
 - [x] Capacitor iOS and Android projects: icons, splash screen, safe areas, landscape lock (`tools/make-native-assets.cjs` draws the icons and splash screens; SystemBars hides the bars and passes safe areas to CSS; still to see on a device)
-- [ ] Haptics plugin, keeping the screen awake during races, pausing when backgrounded
+- [x] Haptics plugin, keeping the screen awake during races, pausing when backgrounded (`src/platform/device.ts`: native taps, `@capacitor-community/keep-awake` with the Wake Lock API on the web, `@capacitor/app` pause; still to feel on a device)
 - [ ] Install builds on your own phones (TestFlight for iPhone, a direct install for Android)
 - [ ] Decide: keep it personal, or release it free in the stores
 
