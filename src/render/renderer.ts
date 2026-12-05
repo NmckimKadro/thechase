@@ -17,7 +17,7 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
-import { driverByNumber } from '../data/roster';
+import { carNumber, driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade, SKY } from './palette';
 import { drawCar, type Livery } from './cars';
@@ -440,7 +440,7 @@ export function createRenderer(
       const dmg = v.c.isPlayer ? race.player.damage : 0;
       const livery = liveryFor(v.c, race);
       const lat = laneOffset(track, v.lane);
-      drawCar(ctx, { s: v.s, lat, livery, num: v.c.num, damage: dmg }, P3);
+      drawCar(ctx, { s: v.s, lat, livery, num: carNumber(v.c.num), damage: dmg }, P3);
       ctx.globalAlpha = 1;
     }
     // Name tags on the car ahead in your lane and the cars alongside.

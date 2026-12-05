@@ -9,6 +9,7 @@
  * Pure drawing: reads the car's place and livery, never writes sim state.
  */
 import { tuning } from '../sim';
+import type { PaintPattern } from '../data/paint';
 import type { SponsorMark } from '../data/roster';
 import { font } from '../ui/tokens';
 import { SCENE, shade } from './palette';
@@ -17,6 +18,10 @@ export interface Livery {
   primary: string;
   secondary: string;
   mark: SponsorMark;
+  /** Number and mark color; the body color when unset. */
+  accent?: string;
+  /** How the second color sits on the body; a center stripe when unset. */
+  pattern?: PaintPattern;
 }
 
 export interface Projected {
@@ -88,7 +93,7 @@ interface Sprite {
 const sprites = new Map<string, Sprite>();
 
 function spriteFor(lv: Livery, num: string, S: number): Sprite {
-  const key = `${lv.primary}|${lv.secondary}|${lv.mark}|${num}|${S}`;
+  const key = `${lv.primary}|${lv.secondary}|${lv.accent ?? ''}|${lv.pattern ?? ''}|${lv.mark}|${num}|${S}`;
   const hit = sprites.get(key);
   if (hit) return hit;
   const ff = PERSP / (PERSP + tuning.CAR_LENGTH);
@@ -141,6 +146,8 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number) 
     return [x * f + (S * z) / L, GROUND - (h * ELEV_H + z * ELEV_Z) * f];
   };
   const col = lv.primary;
+  const ink = lv.accent ?? col;
+  const pattern = lv.pattern ?? 'stripe';
   const c = {
     top: shade(col, 1.14),
     side: shade(col, 0.74),
@@ -187,15 +194,17 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number) 
       [P(sx, 0, sh.sill), P(sx, L, sh.sill), P(sd, L, sh.deck * 0.82), P(sd, 0, sh.deck)],
       c.side,
     );
-    // Stripe along the side.
-    const sb = sh.sill + (sh.deck - sh.sill) * 0.18;
-    const st = sh.sill + (sh.deck - sh.sill) * 0.36;
-    face(
-      [P(sx, 0, sb), P(sx, L, sb * 0.9), P(sx, L, st * 0.92), P(sx, 0, st)],
-      shade(lv.secondary, 0.8),
-      false,
-      0,
-    );
+    // Stripe along the side (a wider band under a trim-color roof).
+    if (pattern !== 'plain') {
+      const sb = sh.sill + (sh.deck - sh.sill) * 0.18;
+      const st = sh.sill + (sh.deck - sh.sill) * (pattern === 'roof' ? 0.5 : 0.36);
+      face(
+        [P(sx, 0, sb), P(sx, L, sb * 0.9), P(sx, L, st * 0.92), P(sx, 0, st)],
+        shade(lv.secondary, 0.8),
+        false,
+        0,
+      );
+    }
     // Door number, once there's enough side to read it.
     if (Math.abs(S) >= 2 * YAW_STEP) {
       const zc = (z1 + z4) / 2;
@@ -210,7 +219,7 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number) 
       g.beginPath();
       g.ellipse(0, 0, 2.1, 0.62, 0, 0, Math.PI * 2);
       g.fill();
-      g.fillStyle = col;
+      g.fillStyle = ink;
       g.font = `1.1px ${font.display}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -245,7 +254,10 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number) 
     // Cabin side and its window.
     const cb = sg * sh.cabinB;
     const ct = sg * sh.cabinT;
-    face([P(cb, z1, sh.deck), P(cb, z4, sh.deck), P(ct, z3, sh.roof), P(ct, z2, sh.roof)], c.side);
+    face(
+      [P(cb, z1, sh.deck), P(cb, z4, sh.deck), P(ct, z3, sh.roof), P(ct, z2, sh.roof)],
+      pattern === 'roof' ? shade(lv.secondary, 0.74) : c.side,
+    );
     face(
       [
         P(cb, z1 + 0.7, sh.deck + 0.2),
@@ -259,10 +271,35 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number) 
     );
   }
 
-  // Rear deck with the sponsor stripe up the middle.
+  // Rear deck with the pattern's stripes up the middle.
   const sw = 0.26;
+  /** Stripes from the pattern: [center, half width] as fractions of the half width. */
+  const stripes: [number, number][] =
+    pattern === 'stripe'
+      ? [[0, sw]]
+      : pattern === 'twin'
+        ? [
+            [-0.3, 0.1],
+            [0.3, 0.1],
+          ]
+        : [];
+  const stripe = (z0: number, w0: number, h0: number, z5: number, w1: number, h1: number) => {
+    for (const [m, k] of stripes) {
+      face(
+        [
+          P((m - k) * w0, z0, h0),
+          P((m + k) * w0, z0, h0),
+          P((m + k) * w1, z5, h1),
+          P((m - k) * w1, z5, h1),
+        ],
+        lv.secondary,
+        false,
+        0,
+      );
+    }
+  };
   face(deckQuad(0, sh.deckW, sh.deck, z1, sh.deckW, sh.deck), c.top);
-  face(deckQuad(0, sh.deckW * sw, sh.deck, z1, sh.cabinB * sw, sh.deck), lv.secondary, false, 0);
+  stripe(0, sh.deckW, sh.deck, z1, sh.cabinB, sh.deck);
 
   // Rear window with a streak of glare, then the roof.
   face(deckQuad(z1, sh.cabinB, sh.deck, z2, sh.cabinT, sh.roof), GLASS);
@@ -277,8 +314,11 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number) 
     false,
     0,
   );
-  face(deckQuad(z2, sh.cabinT, sh.roof, z3, sh.cabinT, sh.roof), c.top);
-  face(deckQuad(z2, sh.cabinT * sw, sh.roof, z3, sh.cabinT * sw, sh.roof), lv.secondary, false, 0);
+  face(
+    deckQuad(z2, sh.cabinT, sh.roof, z3, sh.cabinT, sh.roof),
+    pattern === 'roof' ? shade(lv.secondary, 1.06) : c.top,
+  );
+  stripe(z2, sh.cabinT, sh.roof, z3, sh.cabinT, sh.roof);
 
   // Rear tires either side of the diffuser.
   for (const k of [-1, 1]) {
@@ -351,8 +391,9 @@ function tailPanel(
   g.fillStyle = INK;
   g.fillRect(x - w * 0.02, y + h * 0.84, w * 1.04, h * 0.16);
   const pad = bh * 0.2;
-  drawMark(g, lv.mark, bx + pad, by + pad, bw * 0.6 - pad * 2, bh - pad * 2, lv.primary);
-  g.fillStyle = lv.primary;
+  const ink = lv.accent ?? lv.primary;
+  drawMark(g, lv.mark, bx + pad, by + pad, bw * 0.6 - pad * 2, bh - pad * 2, ink);
+  g.fillStyle = ink;
   g.font = `${bh * 1.05}px ${font.display}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -480,4 +521,34 @@ function drawMark(
       ctx.fill();
       break;
   }
+}
+
+/**
+ * Draws a car into a canvas for the paint editor: the sprite seen from
+ * `S` (0 is straight behind, 48 is the most side), centered and scaled to fit.
+ */
+export function drawPreview(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  livery: Livery,
+  num: string,
+  S: number,
+): void {
+  const sp = spriteFor(livery, num, S);
+  const sw = sp.canvas.width / RES;
+  const sh = sp.canvas.height / RES;
+  const u = Math.min(w / sw, h / sh);
+  ctx.drawImage(sp.canvas, (w - sw * u) / 2, (h - sh * u) / 2, sw * u, sh * u);
+}
+
+/** A sponsor mark on its own, for the paint editor's buttons. */
+export function drawMarkIcon(
+  ctx: CanvasRenderingContext2D,
+  mark: SponsorMark,
+  w: number,
+  h: number,
+  col: string,
+): void {
+  drawMark(ctx, mark, w * 0.15, h * 0.28, w * 0.7, h * 0.44, col);
 }

@@ -1,4 +1,5 @@
 import type { DriverStyle } from '../sim';
+import type { Paint, PaintPattern } from './paint';
 
 /**
  * The field: fictional drivers and sponsors. Every name here is made up
@@ -16,6 +17,10 @@ export interface Sponsor {
   /** Bumper band and mark color. */
   secondary: string;
   mark: SponsorMark;
+  /** Number and mark color (the body color when unset). */
+  accent?: string;
+  /** How the second color is laid over the body (a center stripe when unset). */
+  pattern?: PaintPattern;
 }
 
 export interface Driver {
@@ -36,7 +41,7 @@ const s = (name: string, primary: string, secondary: string, mark: SponsorMark):
   mark,
 });
 
-/** The player's car until the paint editor exists. */
+/** The player's car. Its sponsor paint comes from the paint editor (`setPlayerPaint`). */
 export const PLAYER: Driver = {
   first: 'You',
   last: 'You',
@@ -406,4 +411,40 @@ export function setActiveRoster(drivers: readonly Driver[]): void {
 export function driverByNumber(num: string): Driver | undefined {
   if (num === PLAYER.number) return PLAYER;
   return active.find((d) => d.number === num);
+}
+
+/** The number painted on the player's car. */
+let painted = PLAYER.number;
+
+/** Paints the player's car: colors, pattern and mark, and the number on screen. */
+export function setPlayerPaint(paint: Paint): void {
+  PLAYER.sponsor = {
+    name: PLAYER.sponsor.name,
+    primary: paint.body,
+    secondary: paint.trim,
+    accent: paint.numberColor,
+    pattern: paint.pattern,
+    mark: paint.mark,
+  };
+  painted = paint.number;
+}
+
+/** The number the player painted, whether or not it shows in this series. */
+export function paintedNumber(): string {
+  return painted;
+}
+
+/** Car numbers other drivers run in the active roster: the paint editor skips them. */
+export function takenNumbers(): Set<string> {
+  return new Set(active.map((d) => d.number));
+}
+
+/**
+ * The number to show for a car. The player's car keeps `PLAYER.number` as its
+ * id in the sim and the career, and shows its painted number, unless a driver
+ * in this series already runs that number.
+ */
+export function carNumber(num: string): string {
+  if (num !== PLAYER.number) return num;
+  return active.some((d) => d.number === painted) ? PLAYER.number : painted;
 }

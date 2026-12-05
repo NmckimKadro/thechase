@@ -10,7 +10,15 @@ import { champion, seasonOver, seasonRank, standings } from '../career/season';
 import type { SponsorDeal } from '../career/sponsor';
 import { money } from '../data/purse';
 import { RACE_MINUTES, type RaceLength } from '../data/race-length';
-import { PLAYER } from '../data/roster';
+import { carNumber, paintedNumber, PLAYER } from '../data/roster';
+
+/** The garage's line about the car, saying when the painted number is taken. */
+function carLine(): string {
+  const shown = carNumber(PLAYER.number);
+  const taken =
+    shown === paintedNumber() ? '' : ` Another driver runs ${paintedNumber()} in this series.`;
+  return `Number ${shown}.${taken} Pick its number, colors and sponsor mark.`;
+}
 import type { Difficulty } from '../sim';
 import {
   chiefLine,
@@ -39,6 +47,8 @@ export interface HubActions {
   back(): void;
   newCareer(): void;
   upgrade(key: FacilityKey): void;
+  /** Open the paint shop. */
+  paint(): void;
   sign(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
   /** Start next season: in the same seat, or with a ride from `careerOffers`. */
@@ -184,7 +194,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           'li',
           [r.me ? 'me' : '', r.cut ? 'cut' : ''].join(' ').trim(),
           h('span', 'n px', String(r.pos)),
-          h('span', 'num px', r.num),
+          h('span', 'num px', carNumber(r.num)),
           h('span', 'name', r.name),
           h('span', 'pts px', `${r.points}`),
           h('span', 'wins', r.wins > 0 ? `${r.wins} ${r.wins === 1 ? 'win' : 'wins'}` : ''),
@@ -233,6 +243,13 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       );
     }
     return [
+      h('h3', 'px', 'Car'),
+      h(
+        'div',
+        'hub-car',
+        h('p', 'hub-line', carLine()),
+        button('ghost buy px', 'Paint shop', actions.paint),
+      ),
       h('h3', 'px', 'Shops'),
       h('p', 'hub-line', 'Shops lose a level now and then unless you keep upgrading them.'),
       shops,
