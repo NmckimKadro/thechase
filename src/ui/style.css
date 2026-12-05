@@ -429,6 +429,10 @@ p {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
 }
+/* Cards that set their own display (hub, paint shop) still hide. */
+.overlay .card[hidden] {
+  display: none;
+}
 .card h1,
 .card h2 {
   margin: 0 0 var(--space-1);
@@ -1050,4 +1054,41 @@ p {
 .mark[aria-pressed='true'] {
   border-color: var(--color-flag);
   background: var(--color-flag-deep);
+}
+
+/* With a card up (menu, settings, hub, paint shop, pause, results), the race
+   HUD steps back so the card is the only thing on screen. */
+.game:has(.overlay:not([hidden])) :is(.standing, .speedo, .cluster, .pausebtn, .say, .tip) {
+  visibility: hidden;
+}
+
+/* The game's name on the race menu, beside the track name. */
+.title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.title-row h1 {
+  min-width: 0;
+}
+.brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 !important;
+  font-size: var(--text-lg);
+  line-height: 1;
+  color: var(--color-flag) !important;
+  white-space: nowrap;
+}
+/* A small checkered flag: four squares drawn with a conic pattern. */
+.checker {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  background: repeating-conic-gradient(var(--color-ink) 0 25%, var(--color-track) 0 50%) 0 0 / 8px
+    8px;
+  outline: 1px solid var(--color-line-strong);
 }
