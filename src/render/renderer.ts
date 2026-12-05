@@ -19,7 +19,8 @@ import {
 } from '../sim';
 import { carNumber, driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
-import { aiColor, PLAYER_COLOR, SCENE, shade, SKY } from './palette';
+import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
+import { drawBackdrop, drawProp, sceneFor } from './scenery';
 import { drawCar, type Livery } from './cars';
 
 const SEGMENTS = 200;
@@ -40,6 +41,10 @@ export const DEFAULT_CAMERA: CameraName = 'far';
 const CURVE = 0.25;
 const WALL_HEIGHT = 3.4;
 const NEAR = 0.8;
+/** An infield prop every this many road segments. */
+const PROP_EVERY = 9;
+/** Props draw only once they're this small (screen px per track unit), so they never loom over the HUD. */
+const PROP_MAX_SCALE = 2.2;
 
 export interface Frame {
   race: RaceState;
@@ -267,37 +272,16 @@ export function createRenderer(
     ctx.translate(-W / 2, -H * 0.8);
 
     // Sky and stands.
-    const sky = SKY[track.scenery];
+    const scene = sceneFor(track);
+    const sky = scene.sky;
     const g = ctx.createLinearGradient(0, -H * 0.3, 0, HY);
     g.addColorStop(0, sky.top);
     g.addColorStop(0.6, sky.mid);
     g.addColorStop(1, sky.horizon);
     ctx.fillStyle = g;
     ctx.fillRect(-W, -H, W * 3, HY + H);
-    const sx = ((skyX % 200) + 200) % 200;
-    ctx.fillStyle = SCENE.standsBase;
-    ctx.fillRect(-W, HY - 26, W * 3, 26);
-    for (let k = -W - 200; k < W * 2 + 200; k += 200) {
-      const bx = k + sx;
-      ctx.fillStyle = SCENE.stands;
-      ctx.fillRect(bx, HY - 40, 150, 40);
-      ctx.fillStyle = SCENE.standsLights;
-      for (let r = 0; r < 4; r++)
-        for (let c = 0; c < 18; c++)
-          if ((c * 7 + r * 3 + k) % 5) ctx.fillRect(bx + 4 + c * 8, HY - 36 + r * 8, 3, 3);
-      ctx.fillStyle = SCENE.pole;
-      ctx.fillRect(bx + 170, HY - 78, 4, 78);
-      ctx.fillStyle = SCENE.lamp;
-      ctx.fillRect(bx + 160, HY - 84, 24, 8);
-      ctx.fillStyle = SCENE.lampGlow;
-      ctx.beginPath();
-      ctx.moveTo(bx + 160, HY - 76);
-      ctx.lineTo(bx + 184, HY - 76);
-      ctx.lineTo(bx + 230, HY);
-      ctx.lineTo(bx + 114, HY);
-      ctx.fill();
-    }
-    ctx.fillStyle = SCENE.grass;
+    drawBackdrop(ctx, scene, W, HY, skyX, dpr);
+    ctx.fillStyle = scene.grass;
     ctx.fillRect(-W, HY, W * 3, H * 2);
 
     // Road, far to near.
@@ -311,7 +295,7 @@ export function createRenderer(
       const b = pj(z2, xsAt(n + 1));
       const k = base + n;
       const alt = (k >> 1) & 1;
-      quad(-W, a.Y, W * 2, a.Y, W * 2, b.Y, -W, b.Y, alt ? SCENE.grassAlt : SCENE.grass);
+      quad(-W, a.Y, W * 2, a.Y, W * 2, b.Y, -W, b.Y, alt ? scene.grassAlt : scene.grass);
       quad(
         lx(a, -E - 7),
         a.Y,
@@ -332,7 +316,7 @@ export function createRenderer(
         b.Y,
         lx(b, -E),
         b.Y,
-        alt ? SCENE.asphaltAlt : SCENE.asphalt,
+        alt ? scene.asphaltAlt : scene.asphalt,
       );
       quad(
         lx(a, -E - 0.3),
@@ -406,6 +390,18 @@ export function createRenderer(
           Math.max(1, a.s * F * 0.3),
           6 * a.s * FY,
         );
+      }
+      // Infield props on the inside grass, every few segments.
+      if (k % PROP_EVERY === 0 && a.s * F <= PROP_MAX_SCALE) {
+        const idx = Math.floor(k / PROP_EVERY);
+        const prop =
+          scene.infield[
+            ((idx % scene.infield.length) + scene.infield.length) % scene.infield.length
+          ];
+        if (prop) {
+          const o = -E - 26 - (Math.abs(idx * 7) % 4) * 3;
+          drawProp(ctx, scene, prop, lx(a, o), a.Y, a.s * F, a.s * FY, Math.abs(idx));
+        }
       }
     }
 

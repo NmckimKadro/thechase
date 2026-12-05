@@ -182,7 +182,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 *Goal: crisp, designed, not prototype-y.*
 
 - [x] Paint scheme editor: number, three colors, a few patterns, invented sponsor marks (Paint on the race menu and in the hub's Garage tab; `src/data/paint.ts`, `src/game/paint-view.ts`, saved in settings)
-- [ ] Scenery per track: stands, lights, infield, day/dusk/night
+- [x] Scenery per track: stands, lights, infield, day/dusk/night (`src/render/scenery.ts`: time-of-day colors, stands by track kind, a skyline and infield props per track)
 - [ ] Menus and HUD art pass in the design token system
 - [ ] Final audio: engine layers, spotter voice lines, crowd, UI sounds
 - [ ] Tutorial polish and accessibility pass (text size, contrast, color-blind checks)
