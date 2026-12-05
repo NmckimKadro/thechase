@@ -49,6 +49,8 @@ npm run cap:ios       # builds the web app, syncs it, opens Xcode
 
 In Xcode, pick the **App** target, set **Signing & Capabilities → Team** to your Apple ID (a free account works for your own phone), plug in the phone and press **Run**. On the phone, trust the developer under **Settings → General → VPN & Device Management**.
 
+The native apps use the game's own icon (the #88 from behind) and a dark splash screen with the name. Both are drawn by `node tools/make-native-assets.cjs`, from the same art as the web icons. They run full screen: `SystemBars` in `capacitor.config.ts` hides the status and navigation bars, and lays the page out edge to edge with the notch and home indicator passed to the CSS safe areas.
+
 After changing game code, run `npm run cap:sync` (or the `cap:android` / `cap:ios` scripts again) to copy the new build into the native projects.
 
 ## What to check on the phones (Phase 0 exit check)

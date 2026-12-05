@@ -12,6 +12,16 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: '#141619',
   },
+  plugins: {
+    // Full screen for racing: no status or navigation bar, and the page lays
+    // out edge to edge with the safe areas as CSS variables (see style.css).
+    SystemBars: {
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+      hidden: true,
+      style: 'DARK',
+    },
+  },
 };
 
 export default config;
