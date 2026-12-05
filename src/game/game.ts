@@ -637,7 +637,7 @@ export function startGame(): void {
     if (!saved) return;
     if (career && next && next.config.seed === saved.config.seed) {
       careerGoal = next.goal;
-      setActiveRoster(seriesOf(career).drivers);
+      setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
       race = saved;
       fresh = false;
       snapshot();
@@ -676,7 +676,7 @@ export function startGame(): void {
     const next = raceSetup(career);
     if (!next) return null;
     careerGoal = next.goal;
-    setActiveRoster(seriesOf(career).drivers);
+    setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
     return createRace(next.config);
   }
   /** Run the career's next race, from the hub or home. */
@@ -688,7 +688,7 @@ export function startGame(): void {
     hub.setNotice('');
     hubCard.hidden = true;
     homeCard.hidden = true;
-    setActiveRoster(seriesOf(career).drivers);
+    setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
     race = createRace(next.config);
     fresh = true;
     start();
@@ -783,7 +783,7 @@ export function startGame(): void {
         el('btn-go').focus({ preventScroll: true });
       } else if (tile === 'paint') {
         paintFrom = 'home';
-        if (career) setActiveRoster(seriesOf(career).drivers);
+        if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
         else setActiveRoster(fieldFor(fieldSize));
         paintShop.open(settings.paint);
       } else {
@@ -806,7 +806,7 @@ export function startGame(): void {
     },
   });
   function renderHome() {
-    if (career) setActiveRoster(seriesOf(career).drivers);
+    if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
     home.render(career, {
       tutorialDone: settings.tutorialDone,
       difficulty,
@@ -855,7 +855,7 @@ export function startGame(): void {
     settingsCard.hidden = true;
     pausedCard.hidden = true;
     // The hub shows numbers and names from the career's series.
-    if (career) setActiveRoster(seriesOf(career).drivers);
+    if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
     renderHub();
     hubCard.hidden = false;
     overlay.hidden = false;
