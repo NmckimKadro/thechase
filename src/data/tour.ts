@@ -2,6 +2,7 @@
  * The Regional Stock Car Tour (working name): the first career series. An
  * 11-race season on 8 tracks, 24 cars, eight teams. All fictional.
  */
+import { CAR_CLASSES, type CarClass } from './car-class';
 import { DRIVERS, PLAYER, type Driver } from './roster';
 import { trackById } from './tracks';
 import type { Track } from '../sim';
@@ -36,6 +37,11 @@ export interface SeasonRace {
 export interface Series {
   id: string;
   name: string;
+  /** 2 for the regional tour up to 5 for the Premier Series (GAME_DESIGN.md, Career ladder). */
+  tier: number;
+  carClass: CarClass;
+  /** The series' AI drivers; car numbers are unique within a series. */
+  drivers: readonly Driver[];
   fieldSize: number;
   teams: readonly Team[];
   schedule: readonly SeasonRace[];
@@ -120,6 +126,9 @@ const SCHEDULE: readonly SeasonRace[] = [
 export const REGIONAL_TOUR: Series = {
   id: 'regional',
   name: 'Regional Stock Car Tour',
+  tier: 2,
+  carClass: CAR_CLASSES.stock,
+  drivers: DRIVERS,
   fieldSize: 24,
   teams: TEAMS,
   schedule: SCHEDULE,
@@ -131,7 +140,7 @@ export function seriesDrivers(series: Series): Driver[] {
   for (const team of series.teams) {
     for (const num of team.drivers) {
       if (num === PLAYER.number) continue;
-      const d = DRIVERS.find((x) => x.number === num);
+      const d = series.drivers.find((x) => x.number === num);
       if (d) out.push(d);
     }
   }

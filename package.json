@@ -20,6 +20,7 @@
     "balance": "BALANCE_RACES=${BALANCE_RACES:-300} vitest run tests/balance.test.ts --silent=false",
     "balance:full": "FULL_RACES=${FULL_RACES:-100} vitest run tests/full-race.test.ts --silent=false",
     "balance:tracks": "TRACK_RACES=${TRACK_RACES:-60} vitest run tests/track-balance.test.ts --silent=false",
+    "balance:classes": "CLASS_RACES=${CLASS_RACES:-40} vitest run tests/class-balance.test.ts --silent=false",
     "balance:tires": "TIRE_RACES=${TIRE_RACES:-30} vitest run tests/tire-saving.test.ts --silent=false",
     "cap:sync": "npm run build && cap sync",
     "cap:android": "npm run cap:sync && cap open android",

@@ -22,7 +22,7 @@ import {
   type GridEntry,
   type Track,
 } from '../sim';
-import { fieldFor, PLAYER } from '../data/roster';
+import { DRIVERS, fieldFor, PLAYER, setActiveRoster } from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
 import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
@@ -46,6 +46,7 @@ import {
   finishRace,
   newCareer,
   raceSetup,
+  seriesOf,
   type Career,
   type RaceReport,
 } from '../career/career';
@@ -152,6 +153,7 @@ export function startGame(): void {
   /** The tutorial race: Rookie at Lone Pine, a small field, you start at the back. */
   function tutorialRace(): RaceState {
     const ai = fieldFor(TUTORIAL_RACE.fieldSize);
+    setActiveRoster(DRIVERS);
     return createRace({
       seed: 2026,
       difficulty: TUTORIAL_RACE.difficulty,
@@ -246,6 +248,7 @@ export function startGame(): void {
     const order = startingGrid(entries, seed);
     const aiInOrder = order.filter((i) => i > 0).map((i) => ai[i - 1] ?? PLAYER);
     fresh = true;
+    setActiveRoster(DRIVERS);
     return createRace({
       seed,
       difficulty,
@@ -598,11 +601,15 @@ export function startGame(): void {
    * picks Resume (or Restart, or Quit).
    */
   function resumeSaved() {
-    const saved = loadSavedRace(store, (id) => TRACKS.find((t) => t.id === id));
-    if (!saved) return;
+    // A career race keeps its series' version of the track (draft, tire wear).
     const next = career ? raceSetup(career) : null;
-    if (next && next.config.seed === saved.config.seed) {
+    const saved = loadSavedRace(store, (id) =>
+      next && next.track.id === id ? next.track : TRACKS.find((t) => t.id === id),
+    );
+    if (!saved) return;
+    if (career && next && next.config.seed === saved.config.seed) {
       careerGoal = next.goal;
+      setActiveRoster(seriesOf(career).drivers);
       race = saved;
       fresh = false;
       snapshot();
@@ -616,6 +623,8 @@ export function startGame(): void {
         `Picking up where you left off. ${el('paused-sub').textContent}`;
       return;
     }
+    // Not the career's race after all: back to the plain track.
+    if (next && saved.track === next.track) saved.track = trackById(saved.track.id);
     const size = FIELD_SIZES.find((f) => f === saved.config.fieldSize);
     if (size) setFieldSize(size);
     setDifficulty(saved.config.difficulty);
@@ -639,6 +648,7 @@ export function startGame(): void {
     const next = raceSetup(career);
     if (!next) return null;
     careerGoal = next.goal;
+    setActiveRoster(seriesOf(career).drivers);
     return createRace(next.config);
   }
   const hub = createHubView(hubCard, {
@@ -649,6 +659,7 @@ export function startGame(): void {
       careerGoal = next.goal;
       hub.setNotice('');
       hubCard.hidden = true;
+      setActiveRoster(seriesOf(career).drivers);
       race = createRace(next.config);
       fresh = true;
       start();

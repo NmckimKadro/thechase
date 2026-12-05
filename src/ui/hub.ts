@@ -11,6 +11,8 @@ import { appeal } from '../career/fans';
 import { pointsPosition, seasonOver, standings } from '../career/season';
 import { goalText, sponsorOffers, type SponsorDeal } from '../career/sponsor';
 import { driverByNumber, PLAYER } from '../data/roster';
+import { driverIn } from '../data/ladder';
+import type { Series } from '../data/tour';
 import { lapsFor, RACE_MINUTES } from '../data/race-length';
 import { money } from '../data/purse';
 
@@ -51,9 +53,9 @@ const ordinal = (n: number) => {
 };
 
 /** A driver's display name by car number: "You" for the player. */
-export function nameOf(num: string): string {
+export function nameOf(num: string, series?: Series): string {
   if (num === PLAYER.number) return 'You';
-  const d = driverByNumber(num);
+  const d = series ? driverIn(series, num) : driverByNumber(num);
   return d ? `${d.first[0] ?? ''}. ${d.last}` : `#${num}`;
 }
 
@@ -88,7 +90,7 @@ export interface NextRaceView {
 export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
   const t = setup.track;
   const laps = lapsFor(t, career.length);
-  const rivals = career.fans.rivals.map((r) => `#${r.num} ${nameOf(r.num)}`);
+  const rivals = career.fans.rivals.map((r) => `#${r.num} ${nameOf(r.num, seriesOf(career))}`);
   return {
     name: setup.round.name,
     track: t.name,
@@ -113,10 +115,11 @@ export interface StandingRow {
 /** The points table: the top `top` rows, plus the player if they're further back. */
 export function standingsRows(career: Career, top = 8): StandingRow[] {
   const table = standings(career.season);
+  const series = seriesOf(career);
   const rows = table.map((s, i) => ({
     pos: i + 1,
     num: s.num,
-    name: nameOf(s.num),
+    name: nameOf(s.num, series),
     points: s.points,
     wins: s.wins,
     me: s.num === PLAYER.number,
