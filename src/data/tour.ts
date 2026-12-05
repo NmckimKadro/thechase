@@ -34,6 +34,16 @@ export interface SeasonRace {
   trackId: string;
 }
 
+/** A playoff: a regular season, then rounds that cut the field down to a final. */
+export interface PlayoffFormat {
+  /** Races before the playoffs start. */
+  regular: number;
+  /** Playoff points carried in for each regular-season win. */
+  bonusPerWin: number;
+  /** Each round: how many drivers start it and how many races it runs. The last is the final. */
+  rounds: readonly { size: number; races: number }[];
+}
+
 export interface Series {
   id: string;
   name: string;
@@ -45,6 +55,8 @@ export interface Series {
   fieldSize: number;
   teams: readonly Team[];
   schedule: readonly SeasonRace[];
+  /** The Premier Series' playoffs; other series crown the points leader. */
+  playoffs?: PlayoffFormat;
 }
 
 const f = (engine: number, chassis: number, body: number, fanZone: number): Facilities => ({

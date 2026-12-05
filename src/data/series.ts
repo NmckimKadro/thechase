@@ -494,6 +494,16 @@ export const PREMIER_SERIES: Series = {
   name: 'Premier Series',
   tier: 5,
   carClass: CAR_CLASSES.premier,
+  // 14 regular-season races, then rounds of 12 (3 races), 8 (2) and a final 4.
+  playoffs: {
+    regular: 14,
+    bonusPerWin: 5,
+    rounds: [
+      { size: 12, races: 3 },
+      { size: 8, races: 2 },
+      { size: 4, races: 1 },
+    ],
+  },
   fieldSize: 40,
   drivers: PREMIER_DRIVERS,
   teams: drawTeams(PREMIER_DRIVERS, TEAM_NAMES.slice(24, 37), 10),

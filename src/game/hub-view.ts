@@ -6,7 +6,7 @@
 import type { Career } from '../career/career';
 import type { CrewChief } from '../career/crew-chief';
 import type { FacilityKey } from '../career/facilities';
-import { champion, seasonOver, standings } from '../career/season';
+import { champion, seasonOver, seasonRank, standings } from '../career/season';
 import type { SponsorDeal } from '../career/sponsor';
 import { money } from '../data/purse';
 import { RACE_MINUTES, type RaceLength } from '../data/race-length';
@@ -23,6 +23,7 @@ import {
   nextRaceView,
   nextSetup,
   offSeason,
+  playoffLine,
   ratingRows,
   shopRows,
   sponsorMarket,
@@ -104,8 +105,8 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const out: Node[] = [];
     if (notice) out.push(h('p', 'hub-notice', notice));
     if (seasonOver(series, career.season)) {
-      const me = standings(career.season).findIndex((s) => s.num === PLAYER.number) + 1;
-      const row = standings(career.season)[me - 1];
+      const me = seasonRank(series, career.season, PLAYER.number);
+      const row = standings(career.season).find((s) => s.num === PLAYER.number);
       const champ = champion(series, career.season);
       out.push(
         h('h3', 'px', 'Season complete'),
@@ -165,6 +166,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h('h3', 'px', v.name),
       h('p', 'hub-line', h('b', '', v.track), ` ${v.detail}`),
       h('p', 'hub-line', v.grid),
+      playoffLine(career) ? h('p', 'hub-line', playoffLine(career) ?? '') : null,
       h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
       v.tip ? h('p', 'hub-line', h('b', '', 'Crew chief: '), v.tip) : null,
       v.rivals ? h('p', 'hub-line warn', v.rivals) : null,
@@ -179,7 +181,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       list.append(
         h(
           'li',
-          r.me ? 'me' : '',
+          [r.me ? 'me' : '', r.cut ? 'cut' : ''].join(' ').trim(),
           h('span', 'n px', String(r.pos)),
           h('span', 'num px', r.num),
           h('span', 'name', r.name),
@@ -188,9 +190,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ),
       );
     }
+    const line = playoffLine(career);
+    const head = line ? [h('p', 'hub-line', line)] : [];
     if (career.season.results.length === 0)
-      return [h('p', '', 'No races run yet. Everyone starts on zero.'), list];
-    return [list];
+      return [...head, h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'), list];
+    return [...head, list];
   }
 
   function garageTab(career: Career): Node[] {

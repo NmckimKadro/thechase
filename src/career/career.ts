@@ -60,6 +60,7 @@ import {
   pointsPosition,
   raceResult,
   seasonOver,
+  seasonRank,
   standings,
   type Season,
 } from './season';
@@ -323,7 +324,7 @@ export function closeSeason(
   const summary: SeasonSummary = {
     year: career.year,
     seriesId: career.seriesId,
-    position: pointsPosition(career.season, PLAYER.number),
+    position: seasonRank(series, career.season, PLAYER.number),
     points: me?.points ?? 0,
     wins: me?.wins ?? 0,
     champion: champ?.num ?? '',
