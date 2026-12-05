@@ -18,6 +18,7 @@ import {
   COUNTDOWN_SECONDS,
   COUNTDOWN_SPEED,
   DRAFT_RANGE,
+  PUSH,
   GRID_FRONT_GAP,
   GRID_ROW_GAP,
   LANE_CHANGE_RATE,
@@ -137,6 +138,15 @@ export interface Car {
   pressure: number;
   /** Seconds left of the bump-draft boost from being pushed. */
   bumped: number;
+  /**
+   * Superspeedways: how many cars are pushing this one nose to tail (0 alone,
+   * 1 with one car on its bumper, and so on down the line).
+   */
+  line?: number;
+  /** The car pushing this one, or -1. */
+  pusher?: number;
+  /** Superspeedways: a car in the next lane has its nose at this car's rear quarter, taking its air. */
+  sideDrafted?: boolean;
   /** Star rating, 0.5 to 5 (the player's is 3 until career ratings exist). */
   rating: number;
   /** Legend: seconds left of a grudge against the player after contact. */
@@ -344,6 +354,8 @@ export function createRace(config: RaceConfig): RaceState {
       cooldown,
       pressure: 0,
       bumped: 0,
+      line: 0,
+      pusher: -1,
       rating: 3,
       style: 'clean',
       grudge: 0,
@@ -477,6 +489,124 @@ export function drainEvents(race: RaceState): RaceEvent[] {
 // Queries
 
 /** The nearest car ahead in the same lane, and the gap to it. */
+/**
+ * Bump drafting: which car is pushing which, and how long each line is behind
+ * each car. A car pushes when it's on the gas within PUSH.range of the bumper
+ * ahead (the player only while holding Gas and off the brake).
+ */
+function findLines(race: RaceState): void {
+  const byId = new Map<number, Car>();
+  for (const c of race.cars) {
+    c.pusher = -1;
+    c.line = 0;
+    byId.set(c.id, c);
+  }
+  for (const c of race.cars) {
+    if (c.spin > 0) continue;
+    if (c.isPlayer && (!race.push || race.brake)) continue;
+    const [ahead, gap] = carAhead(race, c);
+    if (ahead && gap < BUMPER_GAP + PUSH.range) {
+      // Two cars can't both push the same car: the closer one does.
+      const current =
+        ahead.pusher !== undefined && ahead.pusher >= 0 ? byId.get(ahead.pusher) : undefined;
+      if (!current || trackGap(race, current, ahead) > gap) ahead.pusher = c.id;
+    }
+  }
+  // Side draft: a car alongside your rear quarter in the next lane slows you.
+  for (const c of race.cars) {
+    c.sideDrafted = race.cars.some((o) => {
+      const lanes = Math.abs(o.lane - c.lane);
+      if (o === c || lanes < 0.6 || lanes > 1.4) return false;
+      const d = trackGap(race, o, c);
+      return d > 0 && d < CAR_LENGTH;
+    });
+  }
+  const max = PUSH.line.length - 1;
+  for (const c of race.cars) {
+    let n = 0;
+    let p = c.pusher ?? -1;
+    while (p >= 0 && n < max) {
+      n++;
+      p = byId.get(p)?.pusher ?? -1;
+    }
+    c.line = n;
+  }
+}
+
+/**
+ * An AI car's speed on the gas, × BASE. Under a superspeedway's top speed cap
+ * everyone is close to flat out, so pace only spreads the field by
+ * AI.packSpread of its usual amount; the draft and the push decide it.
+ */
+function aiFlatOut(race: RaceState, c: Car): number {
+  const cap = race.track.topSpeed;
+  const pace = Math.min(c.pace, cap);
+  return race.track.push > 0 ? cap - (cap - pace) * AI.packSpread : pace;
+}
+
+/**
+ * A neighboring lane with a line in it just ahead of `c` that `c` can tuck in
+ * behind, or null.
+ */
+function lineAlongside(race: RaceState, c: Car): number | null {
+  for (const lane of [c.laneTarget - 1, c.laneTarget + 1]) {
+    if (!validLane(race, lane) || !laneClearFor(race, lane, c)) continue;
+    let tail: Car | null = null;
+    let tailGap = 1e9;
+    for (const o of race.cars) {
+      if (o === c || Math.abs(o.lane - lane) >= 0.6) continue;
+      const d = trackGap(race, c, o);
+      if (d > 0 && d < tailGap) {
+        tailGap = d;
+        tail = o;
+      }
+    }
+    // The tail is pushing somebody: it's a line, not a straggler.
+    const t = tail;
+    if (t && tailGap < DRAFT_RANGE && race.cars.some((o) => o.pusher === t.id)) return lane;
+  }
+  return null;
+}
+
+/** Superspeedways: high banking makes the lanes nearly equal, so lines can pass on the outside. */
+function laneShortcut(race: RaceState): number {
+  return race.track.push > 0 ? PUSH.laneShortcut : 1;
+}
+
+/** The bump-draft multiplier for a car, from how many cars push it (less when side-drafted). */
+function pushFor(race: RaceState, c: Car): number {
+  const n = Math.min(c.line ?? 0, PUSH.line.length - 1);
+  const side = c.sideDrafted ? 1 - PUSH.sideDraft * race.track.push : 1;
+  return (1 + (PUSH.line[n] ?? 0) * race.track.push) * side;
+}
+
+/** Pushing a car or being pushed (superspeedways): lines stay together. */
+function inALine(race: RaceState, c: Car): boolean {
+  return (c.line ?? 0) > 0 || race.cars.some((o) => o.pusher === c.id);
+}
+
+/** The cars pushing `c` follow it into `lane`, so the line stays together. */
+function pullPushers(race: RaceState, c: Car, lane: number): void {
+  let lead = c;
+  for (let i = 0; i < PUSH.followers; i++) {
+    // The next car back in the old lane, pushing or close enough to draft up.
+    let p: Car | undefined;
+    let best = BUMPER_GAP + PUSH.followGap;
+    for (const o of race.cars) {
+      if (o === lead || Math.abs(o.lane - lead.lane) >= 0.6) continue;
+      const d = trackGap(race, o, lead);
+      if (d > 0 && d < best) {
+        best = d;
+        p = o;
+      }
+    }
+    if (!p || p.isPlayer || p.grudge > 0 || p.rival || !laneClearFor(race, lane, p, lead)) return;
+    p.laneTarget = lane;
+    p.cooldown = PUSH.stayTogether;
+    lead = p;
+  }
+}
+
 export function carAhead(race: RaceState, c: Car): [Car | null, number] {
   let ahead: Car | null = null;
   let gap = 1e9;
@@ -614,6 +744,8 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     return;
   }
   p.laneTarget = lane;
+  // Superspeedways: the cars pushing you go with you.
+  if (race.track.push > 0) pullPushers(race, p, lane);
 }
 
 /**
@@ -715,6 +847,8 @@ function stepRace(race: RaceState, dt: number): void {
   }
   const eventsBefore = race.events.length;
 
+  if (race.track.push > 0) findLines(race);
+
   // Speed and position.
   for (const c of cars) {
     const [ahead, gap] = carAhead(race, c);
@@ -731,7 +865,8 @@ function stepRace(race: RaceState, dt: number): void {
         (race.push ? Math.min(grip * PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
       if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft;
-      if (player.bumping) target *= PLAYER.bump;
+      if (race.track.push > 0) target *= pushFor(race, c);
+      else if (player.bumping) target *= PLAYER.bump;
       // Braking beats Gas and every boost.
       if (race.brake) {
         target = BASE_SPEED * PLAYER.brake;
@@ -744,9 +879,9 @@ function stepRace(race: RaceState, dt: number): void {
     } else {
       target =
         BASE_SPEED *
-        Math.min(c.pace, race.track.topSpeed) *
+        aiFlatOut(race, c) *
         (c.drafting ? 1 + (AI.draft - 1) * race.track.draft : 1) *
-        (c.bumped > 0 ? AI.bumpedBoost : 1);
+        (race.track.push > 0 ? pushFor(race, c) : c.bumped > 0 ? AI.bumpedBoost : 1);
       // Rookie drivers can't hold a steady pace.
       if (c.style === 'rookie')
         target *= 1 + AI.rookieWobble * Math.sin(race.clock * 0.9 + c.id * 1.7);
@@ -774,7 +909,8 @@ function stepRace(race: RaceState, dt: number): void {
     } else if (c.isPlayer) race.loose = 0;
     c.v += clamp(target - c.v, -decel * dt, accel * dt);
     const shortcut = corner
-      ? 1 - (LINE.shortcut * laneOffset(race.track, c.lane)) / race.track.radius
+      ? 1 -
+        (LINE.shortcut * laneShortcut(race) * laneOffset(race.track, c.lane)) / race.track.radius
       : 1;
     c.s += c.v * shortcut * dt;
     const ld = c.laneTarget - c.lane;
@@ -807,6 +943,7 @@ function stepRace(race: RaceState, dt: number): void {
   }
 
   // AI lane choices.
+  const leaderCar = race.track.push > 0 ? runningOrder(race)[0] : undefined;
   const legend = race.config.difficulty === 'legend';
   const moveOverBase = rookie
     ? AI.moveOverAfterRookie
@@ -867,6 +1004,46 @@ function stepRace(race: RaceState, dt: number): void {
       }
     }
     const [ahead, gap] = carAhead(race, c);
+    // Superspeedways: the second car in a line, with cars pushing it, pulls
+    // out to pass the line's front car and takes its line with it, so lines
+    // swap the lead instead of following the leader.
+    if (
+      race.track.push > 0 &&
+      race.phase === 'race' &&
+      ahead &&
+      gap < BUMPER_GAP + PUSH.range + 8 &&
+      !ahead.drafting &&
+      (ahead.isPlayer || ahead.cooldown <= 0) &&
+      (c.line ?? 0) >= (ahead === leaderCar ? PUSH.leaderPullOutLine : PUSH.pullOutLine) &&
+      nextFloat(race.aiRng) < (ahead === leaderCar ? PUSH.leaderPullOutRate : PUSH.pullOutRate) * dt
+    ) {
+      const side = nextFloat(race.aiRng) < 0.5 ? 1 : -1;
+      for (const lane of [c.laneTarget + side, c.laneTarget - side]) {
+        if (!validLane(race, lane) || !laneClearFor(race, lane, c)) continue;
+        c.laneTarget = lane;
+        c.cooldown = PUSH.stayTogether;
+        pullPushers(race, c, lane);
+        break;
+      }
+      if (c.cooldown > 0) continue;
+    }
+    // Catching a leader who is out front alone, with a line going after it
+    // in the next lane: join the line instead of pushing the leader.
+    if (
+      race.track.push > 0 &&
+      race.phase === 'race' &&
+      ahead === leaderCar &&
+      (ahead.line ?? 0) === 0 &&
+      gap < DRAFT_RANGE &&
+      nextFloat(race.aiRng) < PUSH.joinRate * dt
+    ) {
+      const lane = lineAlongside(race, c);
+      if (lane !== null) {
+        c.laneTarget = lane;
+        c.cooldown = PUSH.stayTogether;
+        continue;
+      }
+    }
     const aggressive = c.style === 'aggressive';
     const look = aggressive ? AI.aggressivePassLook : AI.passLook;
     const slower = aggressive ? 0.998 : 0.995;
@@ -879,7 +1056,11 @@ function stepRace(race: RaceState, dt: number): void {
         }
       }
       c.cooldown = 1.5 + nextFloat(race.rng) * 2;
-    } else if (c.laneTarget !== c.preferredLane && nextFloat(race.rng) < 0.15 * dt) {
+    } else if (
+      c.laneTarget !== c.preferredLane &&
+      nextFloat(race.rng) < 0.15 * dt &&
+      !(race.track.push > 0 && inALine(race, c))
+    ) {
       const lane = c.laneTarget + Math.sign(c.preferredLane - c.laneTarget);
       if (laneClearFor(race, lane, c)) {
         c.laneTarget = lane;
@@ -1043,6 +1224,8 @@ function startCaution(race: RaceState, carId: number): void {
     car.spin = 0;
     car.drafting = false;
     car.bumped = 0;
+    car.line = 0;
+    car.pusher = -1;
     car.pressure = 0;
     if (!car.isPlayer) {
       car.preferredLane = lane;

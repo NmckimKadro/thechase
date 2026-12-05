@@ -17,6 +17,16 @@ export const DRAFT_BY_KIND: Record<TrackKind, number> = {
   superspeedway: 1.25,
 };
 
+/**
+ * Bump drafting: how much a line of cars pushes the car at its front, as a
+ * share of PUSH.line. Only superspeedways: elsewhere cars just ride bumpers.
+ */
+export const PUSH_BY_KIND: Record<TrackKind, number> = {
+  short: 0,
+  intermediate: 0,
+  superspeedway: 1,
+};
+
 /** Scenery sets the sky and lighting; the renderer owns the colors. */
 export type Scenery = 'dusk' | 'night' | 'day';
 
@@ -28,6 +38,8 @@ export interface Track {
   kind: TrackKind;
   /** Draft strength, from DRAFT_BY_KIND unless the spec sets it. */
   draft: number;
+  /** Bump-draft strength, from PUSH_BY_KIND unless the spec sets it. */
+  push: number;
   /** Straightaway length. */
   straight: number;
   /** Corner radius at the centerline. */
@@ -68,6 +80,7 @@ export interface OvalSpec {
   name?: string;
   kind?: TrackKind;
   draft?: number;
+  push?: number;
   banking?: number;
   corner?: number;
   tireWear?: number;
@@ -91,6 +104,7 @@ export function createOval(spec: OvalSpec): Track {
     name: spec.name ?? 'Test Oval',
     kind,
     draft: spec.draft ?? DRAFT_BY_KIND[kind],
+    push: spec.push ?? PUSH_BY_KIND[kind],
     straight: spec.straight,
     radius: spec.radius,
     laneWidth: spec.laneWidth,

@@ -2,7 +2,8 @@
  * A bot driver for balance tests and, later, simulated careers. It drives the
  * way tools/sim-harness.js did: perfect launch, holds Gas but brakes just enough
  * before each corner to hit its lane's limit, and when it's within 22 units of the car
- * ahead it moves to whichever free neighboring lane has the most room.
+ * ahead it moves to whichever free neighboring lane has the most room. On
+ * superspeedways it rides in line and pulls out only with two cars pushing it.
  */
 import {
   carAhead,
@@ -38,6 +39,8 @@ const LAUNCH_AT = 2.7;
 /** Braking distance per unit/s over the limit (speed × time to shed it at the brake's 30 units/s²). */
 const BRAKE_LOOKAHEAD = 3;
 const CLOSE_GAP = 22;
+/** Superspeedways: the bot pulls out of line once this many cars push it. */
+const PACK_PULL_OUT = 2;
 
 /** How the bot drives. The default holds nothing back. */
 export interface BotOptions {
@@ -87,7 +90,10 @@ export function runBotRace(
         shiftLane(race, 1);
       }
       const [ahead, gap] = carAhead(race, P);
-      if (ahead && gap < CLOSE_GAP && Math.abs(P.lane - P.laneTarget) < 0.05) {
+      // Superspeedways: ride in line (pushing the car ahead) and pull out only
+      // with a line of your own behind you, which comes along.
+      const packWait = race.track.push > 0 && (P.line ?? 0) < PACK_PULL_OUT;
+      if (ahead && gap < CLOSE_GAP && Math.abs(P.lane - P.laneTarget) < 0.05 && !packWait) {
         blocked += SIM_DT;
         const options = [P.laneTarget - 1, P.laneTarget + 1].filter(
           (L) => L >= 0 && L <= race.track.lanes - 1 && !sideCar(race, L),
