@@ -5,6 +5,7 @@
  */
 import type { Difficulty } from '../sim';
 import type { RaceLength } from '../data/race-length';
+import { defaultPaint, readPaint, type Paint } from '../data/paint';
 
 export const FIELD_SIZES = [10, 20, 40] as const;
 export type FieldSize = (typeof FIELD_SIZES)[number];
@@ -28,6 +29,8 @@ export interface Settings {
   haptics: boolean;
   /** The first-run tutorial has been played (or skipped). */
   tutorialDone: boolean;
+  /** The player's paint scheme, from the paint shop. */
+  paint: Paint;
 }
 
 export const SETTINGS_KEY = 'thechase.settings.v1';
@@ -50,6 +53,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     sound: true,
     haptics: true,
     tutorialDone: false,
+    paint: defaultPaint(),
   };
 }
 
@@ -72,6 +76,7 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
   if (r.raceLength === 'short' || r.raceLength === 'medium' || r.raceLength === 'long') {
     out.raceLength = r.raceLength;
   }
+  out.paint = readPaint(r.paint);
   if (typeof r.trackId === 'string' && /^[a-z0-9-]{1,40}$/.test(r.trackId)) out.trackId = r.trackId;
   for (const key of [
     'leftHanded',

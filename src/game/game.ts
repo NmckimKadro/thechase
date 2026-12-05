@@ -22,7 +22,14 @@ import {
   type GridEntry,
   type Track,
 } from '../sim';
-import { DRIVERS, fieldFor, PLAYER, setActiveRoster } from '../data/roster';
+import {
+  DRIVERS,
+  fieldFor,
+  PLAYER,
+  setActiveRoster,
+  setPlayerPaint,
+  takenNumbers,
+} from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
 import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
@@ -55,6 +62,7 @@ import type { SponsorGoal } from '../career/sponsor';
 import { RATING_LABELS } from '../ui/hub';
 import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
+import { createPaintView } from './paint-view';
 import {
   deviceStore,
   FIELD_SIZES,
@@ -668,6 +676,11 @@ export function startGame(): void {
       hubCard.hidden = true;
       menu.hidden = false;
     },
+    paint() {
+      hubCard.hidden = true;
+      paintFrom = 'hub';
+      paintShop.open(settings.paint);
+    },
     newCareer() {
       const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
       career = newCareer(seed, difficulty, raceLength);
@@ -722,6 +735,23 @@ export function startGame(): void {
       renderHub();
     },
   });
+  // Paint shop: from the race menu or the hub's Garage tab.
+  const paintCard = el('paint');
+  let paintFrom: 'menu' | 'hub' = 'menu';
+  const paintShop = createPaintView(paintCard, {
+    change(p) {
+      settings.paint = p;
+      setPlayerPaint(p);
+      saveSettings(store, settings);
+    },
+    done() {
+      paintCard.hidden = true;
+      if (paintFrom === 'hub') openHub();
+      else menu.hidden = false;
+    },
+    taken: takenNumbers,
+  });
+  setPlayerPaint(settings.paint);
   function renderHub() {
     hub.render(career, difficulty, raceLength);
   }
@@ -730,6 +760,8 @@ export function startGame(): void {
     results.hidden = true;
     settingsCard.hidden = true;
     pausedCard.hidden = true;
+    // The hub shows numbers and names from the career's series.
+    if (career) setActiveRoster(seriesOf(career).drivers);
     renderHub();
     hubCard.hidden = false;
     overlay.hidden = false;
@@ -1038,6 +1070,12 @@ export function startGame(): void {
     el('btn-settings-done').focus({ preventScroll: true });
   });
   el('btn-career').addEventListener('click', openHub);
+  el('btn-paint').addEventListener('click', () => {
+    menu.hidden = true;
+    paintFrom = 'menu';
+    setActiveRoster(fieldFor(fieldSize));
+    paintShop.open(settings.paint);
+  });
   el('btn-settings-done').addEventListener('click', () => {
     settingsCard.hidden = true;
     menu.hidden = false;

@@ -4,7 +4,7 @@
  * behind, with gaps in seconds; near the front it shows the top five. Rows
  * slide when cars swap places.
  */
-import { driverByNumber } from '../data/roster';
+import { carNumber, driverByNumber } from '../data/roster';
 import { playerCar, runningOrder, type Car, type RaceState } from '../sim';
 
 const ROW_HEIGHT = 20;
@@ -94,7 +94,7 @@ export function createBoard(list: HTMLElement): Board {
     chip.style.backgroundColor = d?.sponsor.primary ?? 'currentColor';
     const num = document.createElement('span');
     num.className = 'b-num px';
-    num.textContent = car.num;
+    num.textContent = carNumber(car.num);
     const name = document.createElement('span');
     name.className = 'b-name';
     name.textContent = car.isPlayer ? 'You' : (d?.last ?? `Car ${car.num}`);

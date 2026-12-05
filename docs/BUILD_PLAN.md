@@ -181,7 +181,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 ## Phase 5: Look and sound
 *Goal: crisp, designed, not prototype-y.*
 
-- [ ] Paint scheme editor: number, three colors, a few patterns, invented sponsor marks
+- [x] Paint scheme editor: number, three colors, a few patterns, invented sponsor marks (Paint on the race menu and in the hub's Garage tab; `src/data/paint.ts`, `src/game/paint-view.ts`, saved in settings)
 - [ ] Scenery per track: stands, lights, infield, day/dusk/night
 - [ ] Menus and HUD art pass in the design token system
 - [ ] Final audio: engine layers, spotter voice lines, crowd, UI sounds
