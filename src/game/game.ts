@@ -45,7 +45,7 @@ import {
 } from '../ui/tutorial';
 import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
-import { spotterCall, type SpotState } from '../audio/cues';
+import { packLevel, spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
 import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
@@ -1108,6 +1108,17 @@ export function startGame(): void {
   });
   goLabel();
 
+  // Menu taps: a short tick on every enabled button outside the race controls.
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element | null)?.closest('button');
+    if (!b || b.disabled || b.closest('.cluster')) return;
+    audio.ui(
+      b.classList.contains('ghost') && /back|quit/i.test(b.textContent ?? '') ? 'back' : 'tap',
+    );
+  });
+  /** Distances to the other cars, reused every frame for the pack's engine sound. */
+  const gaps: number[] = [];
+
   // Frame loop: whole 60 Hz sim ticks, then draw between the last two.
   let last = performance.now();
   function frame(t: number) {
@@ -1124,8 +1135,17 @@ export function startGame(): void {
       alpha = running ? a.alpha : 1;
       updateTip();
     }
-    if (live()) audio.engine(playerCar(race).v / tuning.BASE_SPEED, race.push);
-    else audio.idle();
+    if (live()) {
+      const me = playerCar(race);
+      const lap = race.track.length;
+      gaps.length = 0;
+      for (const c of race.cars) {
+        if (c === me) continue;
+        const d = c.s - me.s;
+        gaps.push(d - lap * Math.round(d / lap));
+      }
+      audio.engine(me.v / tuning.BASE_SPEED, race.push, packLevel(gaps));
+    } else audio.idle();
     if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
     updateHud();

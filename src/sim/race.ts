@@ -165,8 +165,6 @@ export type RaceEvent =
   | { type: 'green'; restart?: boolean }
   /** Yellow flag. `carId` is the car that spun. */
   | { type: 'caution'; carId: number }
-  /** The field is lined up: the restart comes at the zone next time by. */
-  /** Inside (0) or outside (1) picked for the start; `locked` when it's too late to change. */
   | { type: 'launch'; result: 'perfect' | 'early' | 'good' }
   | { type: 'blocked'; dir: -1 | 1; reason: 'wall' | 'car' }
   /** side: you changed lanes into a car. dump: you hit the car ahead hard. dumped: a car hit you. */
