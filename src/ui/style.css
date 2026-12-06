@@ -731,22 +731,106 @@ p {
   grid-template-columns: 2fr 1fr 1fr;
 }
 
-/* Career hub: header, tabs, a scrolling body, then Race and Back. */
+/* Career screens (standings, garage, deals, record, next race): full screen like
+   home, a Home button top left, then a scrolling body of panels. */
 .card.hub {
   max-width: 720px;
+}
+.overlay:has(> #hub.full:not([hidden])) {
+  background: var(--color-bg);
+}
+.card.hub.full {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1080px);
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-content: center;
+  gap: var(--space-3);
+  padding: calc(var(--space-3) + var(--safe-t)) calc(var(--space-4) + var(--safe-r))
+    calc(var(--space-3) + var(--safe-b)) calc(var(--space-4) + var(--safe-l));
+  background: var(--color-bg);
+  border: 0;
+  border-radius: 0;
+}
+.hub-top {
   display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 2 * var(--space-3));
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
 }
-.hub-head p {
-  margin-bottom: var(--space-2);
+.hub-top h2 {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-xxl);
+  line-height: 1;
 }
-.seg.five {
-  grid-template-columns: repeat(5, 1fr);
-  margin-bottom: var(--space-2);
+.card .hub-where {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub-where b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.hub-top .hub-home {
+  flex: none;
+  width: auto;
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  font-size: var(--text-xl);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+/* A drawn chevron, not a text arrow. */
+.chev {
+  width: 10px;
+  height: 10px;
+  margin-left: var(--space-1);
+  border-left: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(45deg);
+}
+.hub-top .hub-go {
+  flex: none;
+  width: auto;
+  min-width: 160px;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-5);
+  font-size: var(--text-xl);
+  border-radius: var(--radius-md);
+  border: 3px solid var(--color-ink);
 }
 .stats.six {
   grid-template-columns: repeat(6, 1fr);
+}
+/* The record's numbers as small home-style tiles. */
+.hub-body .stats {
+  margin: 0;
+}
+.hub-body .stats div {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.hub-body .stats dt {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hub-body .stats dd {
+  font-size: var(--text-xxl);
+  line-height: 1;
 }
 /* Trophy shelf: titles in flag yellow, milestones in outline. */
 .trophies {
@@ -794,23 +878,46 @@ p {
   margin: 0;
   padding: 0;
 }
-.hub-tabs b {
-  font-size: var(--text-md);
-}
 .hub-body {
-  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  margin-bottom: var(--space-3);
-  padding-right: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-.hub-body h3 {
+.hub-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+.hub-panel {
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.hub-panel h3.eyebrow {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+.hub-panel h3 {
   margin: var(--space-2) 0 var(--space-1);
   font-size: var(--text-lg);
   font-weight: 400;
 }
-.hub-body h3:first-child {
+.hub-panel h3:first-child {
   margin-top: 0;
+}
+.card .hub-big {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--color-ink);
 }
 .card .hub-line {
   margin: 0 0 var(--space-1);
@@ -875,18 +982,39 @@ p {
 }
 .hub-list li {
   display: grid;
-  grid-template-columns: 1fr auto 11em;
+  grid-template-columns: minmax(0, 1fr) auto minmax(6.5em, auto);
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--color-line);
 }
 .hub-list.two li {
-  grid-template-columns: 1fr 11em;
+  grid-template-columns: minmax(0, 1fr) 6em;
+}
+/* Offers (sponsors, crew chiefs, rides) as cards; the signed one in flag yellow. */
+.hub-list.two {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hub-list.two li {
+  min-height: 56px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background: var(--color-surface-sunk);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+.hub-list.two li.on {
+  background: var(--color-flag-deep);
+  border-color: var(--color-flag);
+}
+.hub-list li.on .tag {
+  font-size: var(--text-lg);
+  color: var(--color-flag);
 }
 .hub-list.ratings li {
   min-height: 32px;
-  grid-template-columns: 1fr auto 6em;
+  grid-template-columns: minmax(0, 1fr) auto 4em;
 }
 .hub-list .what b {
   display: block;
@@ -895,6 +1023,7 @@ p {
 }
 .hub-list .what small {
   display: block;
+  overflow-wrap: anywhere;
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
 }
@@ -951,7 +1080,7 @@ p {
 /* Garage tab: the car and the way into the paint shop. */
 .hub-car {
   display: grid;
-  grid-template-columns: 1fr 11em;
+  grid-template-columns: minmax(0, 1fr) 8em;
   align-items: center;
   gap: var(--space-3);
 }

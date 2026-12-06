@@ -1,7 +1,9 @@
 /**
- * The career hub card: tabs for the next race, the standings, the garage and
- * deals. Builds plain DOM from the pure views in `src/ui/hub.ts`; every change
- * goes back to the game through `HubActions`, which owns the career.
+ * The career screens home's tiles open: the next race (or the season wrap-up),
+ * standings, garage, deals and record. Each is a full screen with a Home button
+ * top left and no tab strip: home is where you pick a screen. Builds plain DOM
+ * from the pure views in `src/ui/hub.ts`; every change goes back to the game
+ * through `HubActions`, which owns the career.
  */
 import type { Career } from '../career/career';
 import type { CrewChief } from '../career/crew-chief';
@@ -72,6 +74,11 @@ function button(cls: string, text: string, onClick: () => void, disabled = false
   return b;
 }
 
+/** A titled panel on a career screen. */
+function panel(title: string, ...kids: Kids): HTMLElement {
+  return h('section', 'hub-panel', h('h3', 'eyebrow', title), ...kids);
+}
+
 /** Half-star pips: ten of them for five stars. */
 function stars(value: number, boosted = value): HTMLElement {
   const row = h('span', 'pips');
@@ -121,7 +128,6 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       const row = standings(career.season).find((s) => s.num === PLAYER.number);
       const champ = champion(series, career.season);
       out.push(
-        h('h3', 'px', 'Season complete'),
         h(
           'p',
           '',
@@ -205,8 +211,8 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const line = playoffLine(career);
     const head = line ? [h('p', 'hub-line', line)] : [];
     if (career.season.results.length === 0)
-      return [...head, h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'), list];
-    return [...head, list];
+      head.push(h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'));
+    return [h('section', 'hub-panel', ...head, list)];
   }
 
   function garageTab(career: Career): Node[] {
@@ -244,78 +250,89 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       );
     }
     return [
-      h('h3', 'px', 'Car'),
       h(
         'div',
-        'hub-car',
-        h('p', 'hub-line', carLine()),
-        button('ghost buy px', 'Paint shop', actions.paint),
+        'hub-cols',
+        panel(
+          'Shops',
+          h('p', 'hub-line', shopLine(career)),
+          shops,
+          h(
+            'div',
+            'hub-car',
+            h('p', 'hub-line', carLine()),
+            button('ghost buy px', 'Paint shop', actions.paint),
+          ),
+        ),
+        panel('You', h('p', 'hub-line', driverLine(career)), ratings),
       ),
-      h('h3', 'px', 'Shops'),
-      h('p', 'hub-line', shopLine(career)),
-      shops,
-      h('h3', 'px', 'You'),
-      h('p', 'hub-line', driverLine(career)),
-      ratings,
     ];
   }
 
   function dealsTab(career: Career): Node[] {
     const open = offSeason(career);
-    const out: Node[] = [
-      h('h3', 'px', 'Sponsor'),
-      h('p', 'hub-line', h('b', '', career.sponsor.sponsor.name), ` ${dealLine(career.sponsor)}.`),
-    ];
+    let sponsor: Node[];
+    let chief: Node[];
     if (open) {
+      // The signed deal is in the list, marked, so it isn't shown twice.
       const offers = h('ul', 'hub-list two');
       for (const d of sponsorMarket(career)) {
         const current = d.sponsor.name === career.sponsor.sponsor.name;
         offers.append(
           h(
             'li',
-            '',
+            current ? 'on' : '',
             h('div', 'what', h('b', '', d.sponsor.name), h('small', '', dealLine(d))),
             current
-              ? h('span', 'tag', 'Signed')
+              ? h('span', 'tag px', 'Signed')
               : button('ghost buy px', 'Sign', () => actions.sign(d)),
           ),
         );
       }
-      out.push(offers);
-    }
-    out.push(
-      h('h3', 'px', 'Crew chief'),
-      h(
-        'p',
-        'hub-line',
-        career.chief
-          ? h('b', '', career.chief.name)
-          : 'None yet. A crew chief speeds up your progress and adds a little pace.',
-        career.chief ? ` ${chiefLine(career.chief)}.` : null,
-      ),
-    );
-    if (open) {
+      sponsor = [offers];
       const market = h('ul', 'hub-list two');
       for (const c of chiefMarket(career)) {
         const current = career.chief?.id === c.id;
         market.append(
           h(
             'li',
-            '',
+            current ? 'on' : '',
             h('div', 'what', h('b', '', c.name), h('small', '', chiefLine(c))),
             current
-              ? h('span', 'tag', 'Hired')
+              ? h('span', 'tag px', 'Hired')
               : button('ghost buy px', 'Hire', () => actions.hire(c)),
           ),
         );
       }
-      out.push(market);
+      chief = [
+        career.chief
+          ? null
+          : h('p', 'hub-line', 'A crew chief speeds up your progress and adds a little pace.'),
+        market,
+      ].filter((n): n is HTMLElement => n !== null);
     } else {
-      out.push(
-        h('p', 'hub-line', 'Sponsors and crew chiefs sign before the first race of a season.'),
-      );
+      sponsor = [
+        h('p', 'hub-big px', career.sponsor.sponsor.name),
+        h('p', 'hub-line', `${dealLine(career.sponsor)}.`),
+      ];
+      chief = career.chief
+        ? [
+            h('p', 'hub-big px', career.chief.name),
+            h('p', 'hub-line', `${chiefLine(career.chief)}.`),
+          ]
+        : [h('p', 'hub-line', 'None this season.')];
     }
-    return out;
+    return [
+      h(
+        'div',
+        'hub-cols',
+        panel('Sponsor', ...sponsor),
+        panel(career.chief || !open ? 'Crew chief' : 'Crew chief: none yet', ...chief),
+      ),
+      open
+        ? null
+        : h('p', 'hub-line', 'Sponsors and crew chiefs sign before the first race of a season.'),
+    ].filter((n): n is HTMLElement => n !== null);
   }
 
   function recordTab(career: Career): Node[] {
@@ -338,40 +355,42 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const seasons = seasonLines(career);
     return [
       tiles,
-      h('h3', 'px', 'Trophies'),
-      won.length > 0
-        ? shelf
-        : h('p', 'hub-line', 'Nothing on the shelf yet. Win a race, a title, or move up a series.'),
-      h('h3', 'px', 'Seasons'),
-      seasons.length > 0
-        ? h('ul', 'hub-seasons', ...seasons.map((line) => h('li', 'hub-line', line)))
-        : h('p', 'hub-line', 'Your first season is under way.'),
+      h(
+        'div',
+        'hub-cols',
+        panel(
+          'Trophies',
+          won.length > 0
+            ? shelf
+            : h(
+                'p',
+                'hub-line',
+                'Nothing on the shelf yet. Win a race, a title, or move up a series.',
+              ),
+        ),
+        panel(
+          'Seasons',
+          seasons.length > 0
+            ? h('ul', 'hub-seasons', ...seasons.map((line) => h('li', 'hub-line', line)))
+            : h('p', 'hub-line', 'Your first season is under way.'),
+        ),
+      ),
     ];
   }
 
   function render(career: Career | null, difficulty: Difficulty, length: RaceLength) {
     card.replaceChildren();
+    card.classList.toggle('full', career !== null);
     if (!career) {
       card.append(...startView(difficulty, length));
       return;
     }
     const head = hubHeader(career);
-    const tabs = h('div', 'seg five compact hub-tabs');
-    tabs.setAttribute('role', 'tablist');
-    for (const t of HUB_TABS) {
-      const b = button('', '', () => {
-        tab = t.id;
-        render(career, difficulty, length);
-      });
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-pressed', String(t.id === tab));
-      b.append(h('b', 'px', t.label));
-      tabs.append(b);
-    }
+    const over = seasonOver(seriesOf(career), career.season);
     const body = h('div', 'hub-body');
     body.append(
       ...(tab === 'race'
-        ? raceTab(career)
+        ? [h('section', 'hub-panel', ...raceTab(career))]
         : tab === 'standings'
           ? standingsTab(career)
           : tab === 'garage'
@@ -380,20 +399,37 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               ? dealsTab(career)
               : recordTab(career)),
     );
-    const over = seasonOver(seriesOf(career), career.season);
-    const go = over
-      ? button(
-          'go px',
-          `${careerOffers(career).length > 0 ? 'Stay for' : 'Start'} season ${career.year + 1}`,
-          () => actions.nextSeason(null),
-        )
-      : button('go px', 'Race', actions.race);
+    const title =
+      tab === 'race'
+        ? over
+          ? 'Season complete'
+          : 'Next race'
+        : (HUB_TABS.find((t) => t.id === tab)?.label ?? '');
+    // The next-race screen keeps its big action; the others are just Home.
+    const go =
+      tab !== 'race'
+        ? null
+        : over
+          ? button(
+              'go px hub-go',
+              `${careerOffers(career).length > 0 ? 'Stay for' : 'Start'} season ${career.year + 1}`,
+              () => actions.nextSeason(null),
+            )
+          : button('go px hub-go', 'Race', actions.race);
+    const homeBtn = button('ghost px hub-home', '', actions.back);
+    homeBtn.append(h('i', 'chev'), 'Home');
     card.append(
-      h('div', 'hub-head', h('h2', 'px', head.title), h('p', '', head.sub)),
-      tabs,
+      h(
+        'div',
+        'hub-top',
+        homeBtn,
+        h('h2', 'px', title),
+        h('p', 'hub-where', h('b', '', head.title), ` ${head.sub}`),
+        go,
+      ),
       body,
-      h('div', 'row wide-first', go, button('ghost px', 'Back', actions.back)),
     );
+    body.scrollTop = 0;
   }
 
   return {
