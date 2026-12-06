@@ -609,12 +609,12 @@ export function startGame(): void {
     pausedCard.hidden = true;
     results.hidden = true;
     if (careerGoal) {
-      // Back to the hub; the race waits, same grid, until it's run.
+      // Back home; the race waits, same grid, until it's run.
       careerGoal = null;
       race = newRace();
       snapshot();
       hudKey = '';
-      openHub();
+      showHome();
       return;
     }
     race = newRace();
@@ -751,8 +751,8 @@ export function startGame(): void {
           : ride
             ? ''
             : ' Nothing wore down over the winter.';
-      hub.setNotice(`${start}${losses} Sign deals and hire a crew chief before the first race.`);
-      hub.setTab('race');
+      hub.setNotice(`${start}${losses} Sign a sponsor and hire a crew chief before round 1.`);
+      hub.setTab('deals');
       renderHub();
     },
   });
@@ -828,7 +828,7 @@ export function startGame(): void {
     renderHome();
   }
 
-  // Paint shop: from home or the hub's Garage tab.
+  // Paint shop: from home or the Garage page.
   const paintCard = el('paint');
   let paintFrom: 'home' | 'hub' = 'home';
   const paintShop = createPaintView(paintCard, {

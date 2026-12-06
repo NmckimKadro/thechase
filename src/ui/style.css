@@ -731,7 +731,7 @@ p {
   grid-template-columns: 2fr 1fr 1fr;
 }
 
-/* Career hub: header, tabs, a scrolling body, then Race and Back. */
+/* Career pages: header, a scrolling body, then Race and Back (or Back alone). */
 .card.hub {
   max-width: 720px;
   display: flex;
@@ -794,8 +794,12 @@ p {
   margin: 0;
   padding: 0;
 }
-.hub-tabs b {
-  font-size: var(--text-md);
+.row.hub-foot {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+}
+.row.hub-foot button {
+  min-width: 200px;
 }
 .hub-body {
   flex: 1 1 auto;

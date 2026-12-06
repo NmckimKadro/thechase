@@ -1,6 +1,7 @@
 /**
- * The career hub card: tabs for the next race, the standings, the garage and
- * deals. Builds plain DOM from the pure views in `src/ui/hub.ts`; every change
+ * The career pages: the next race (or the season wrap-up), standings, garage,
+ * deals and record, one at a time. Home's tiles pick the page and Back goes
+ * home; there's no tab bar. Builds plain DOM from the pure views in `src/ui/hub.ts`; every change
  * goes back to the game through `HubActions`, which owns the career.
  */
 import type { Career } from '../career/career';
@@ -92,7 +93,7 @@ const DIFFICULTY_WORDS: Record<Difficulty, string> = {
 
 export function createHubView(card: HTMLElement, actions: HubActions) {
   let tab: HubTab = 'race';
-  /** A line about what just happened (the off-season), shown once on the race tab. */
+  /** A line about what just happened (the off-season), shown at the top of the page. */
   let notice = '';
 
   function startView(difficulty: Difficulty, length: RaceLength): Node[] {
@@ -115,7 +116,6 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   function raceTab(career: Career): Node[] {
     const series = seriesOf(career);
     const out: Node[] = [];
-    if (notice) out.push(h('p', 'hub-notice', notice));
     if (seasonOver(series, career.season)) {
       const me = seasonRank(series, career.season, PLAYER.number);
       const row = standings(career.season).find((s) => s.num === PLAYER.number);
@@ -262,11 +262,21 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
 
   function dealsTab(career: Career): Node[] {
     const open = offSeason(career);
-    const out: Node[] = [
-      h('h3', 'px', 'Sponsor'),
-      h('p', 'hub-line', h('b', '', career.sponsor.sponsor.name), ` ${dealLine(career.sponsor)}.`),
-    ];
+    const out: Node[] = [h('h3', 'px', 'Sponsor')];
+    // While the market is open the signed deal is in the list, marked Signed.
+    if (!open)
+      out.push(
+        h(
+          'p',
+          'hub-line',
+          h('b', '', career.sponsor.sponsor.name),
+          ` ${dealLine(career.sponsor)}.`,
+        ),
+      );
     if (open) {
+      out.push(
+        h('p', 'hub-line', 'Pick one sponsor for the season. You can switch until round 1.'),
+      );
       const offers = h('ul', 'hub-list two');
       for (const d of sponsorMarket(career)) {
         const current = d.sponsor.name === career.sponsor.sponsor.name;
@@ -283,17 +293,18 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       }
       out.push(offers);
     }
-    out.push(
-      h('h3', 'px', 'Crew chief'),
-      h(
-        'p',
-        'hub-line',
-        career.chief
-          ? h('b', '', career.chief.name)
-          : 'None yet. A crew chief speeds up your progress and adds a little pace.',
-        career.chief ? ` ${chiefLine(career.chief)}.` : null,
-      ),
-    );
+    out.push(h('h3', 'px', 'Crew chief'));
+    if (!open || !career.chief)
+      out.push(
+        h(
+          'p',
+          'hub-line',
+          career.chief
+            ? h('b', '', career.chief.name)
+            : 'None yet. A crew chief speeds up your progress and adds a little pace.',
+          career.chief ? ` ${chiefLine(career.chief)}.` : null,
+        ),
+      );
     if (open) {
       const market = h('ul', 'hub-list two');
       for (const c of chiefMarket(career)) {
@@ -356,19 +367,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       return;
     }
     const head = hubHeader(career);
-    const tabs = h('div', 'seg five compact hub-tabs');
-    tabs.setAttribute('role', 'tablist');
-    for (const t of HUB_TABS) {
-      const b = button('', '', () => {
-        tab = t.id;
-        render(career, difficulty, length);
-      });
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-pressed', String(t.id === tab));
-      b.append(h('b', 'px', t.label));
-      tabs.append(b);
-    }
+    const page = HUB_TABS.find((t) => t.id === tab)?.label ?? '';
     const body = h('div', 'hub-body');
+    if (notice) body.append(h('p', 'hub-notice', notice));
     body.append(
       ...(tab === 'race'
         ? raceTab(career)
@@ -380,19 +381,34 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               ? dealsTab(career)
               : recordTab(career)),
     );
-    const over = seasonOver(seriesOf(career), career.season);
-    const go = over
-      ? button(
-          'go px',
-          `${careerOffers(career).length > 0 ? 'Stay for' : 'Start'} season ${career.year + 1}`,
-          () => actions.nextSeason(null),
-        )
-      : button('go px', 'Race', actions.race);
+    const back = button('ghost px', 'Back', () => {
+      notice = '';
+      actions.back();
+    });
+    // Only the race page has a way forward; every other page just goes home.
+    let foot: HTMLElement;
+    if (tab === 'race') {
+      const over = seasonOver(seriesOf(career), career.season);
+      const go = over
+        ? button(
+            'go px',
+            `${careerOffers(career).length > 0 ? 'Stay for' : 'Start'} season ${career.year + 1}`,
+            () => actions.nextSeason(null),
+          )
+        : button('go px', 'Race', actions.race);
+      foot = h('div', 'row wide-first', go, back);
+    } else {
+      foot = h('div', 'row hub-foot', back);
+    }
     card.append(
-      h('div', 'hub-head', h('h2', 'px', head.title), h('p', '', head.sub)),
-      tabs,
+      h(
+        'div',
+        'hub-head',
+        h('h2', 'px', tab === 'race' ? head.title : page),
+        h('p', '', tab === 'race' ? head.sub : `${head.title}. ${head.sub}`),
+      ),
       body,
-      h('div', 'row wide-first', go, button('ghost px', 'Back', actions.back)),
+      foot,
     );
   }
 
