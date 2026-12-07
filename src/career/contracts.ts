@@ -42,7 +42,9 @@ export const CONTRACTS = {
   ] as readonly (readonly [number, number])[],
   seasonPar: 1,
   /** How much last season counts with a team 0, 1, 2 or 3 series up from it. */
-  seasonReach: [1, 0.6, 0.2, 0],
+  seasonReach: [1, 0.5, 0.15, 0],
+  /** Teams in a higher series only call after a points finish in this top share of the field. */
+  moveUpFinish: 0.5,
   /** What a driver brings: stars plus last season. */
   finish: 1,
   perWin: 0.2,
@@ -145,11 +147,17 @@ export function teamBar(series: Series, stars: number): number {
 }
 
 /** The season's part of what a driver brings: points finish, wins and appeal. */
-export function seasonWorth(rec: DriverRecord): number {
+/** Last season's points finish: 1 for the title, 0 for last. */
+export function finishShare(rec: DriverRecord): number {
   const pos = pointsPosition(rec.season, PLAYER.number);
+  if (pos <= 0) return 0;
+  return 1 - (pos - 1) / Math.max(1, rec.series.fieldSize - 1);
+}
+
+export function seasonWorth(rec: DriverRecord): number {
   const me = standings(rec.season).find((s) => s.num === PLAYER.number);
-  if (pos <= 0 || !me) return 0;
-  const finish = 1 - (pos - 1) / Math.max(1, rec.series.fieldSize - 1);
+  if (pointsPosition(rec.season, PLAYER.number) <= 0 || !me) return 0;
+  const finish = finishShare(rec);
   return (
     CONTRACTS.finish * finish +
     Math.min(CONTRACTS.winsMax, CONTRACTS.perWin * me.wins) +
@@ -283,7 +291,10 @@ export function teamBoard(
       }
       const short = teamBar(series, stars) - driverWorth(rec, series);
       const buyout = contractUp || series !== here || stars >= myStars + CONTRACTS.buyoutStars;
+      const higher = seriesIndex(series) > seriesIndex(here);
       if (short > 0) row.reason = lockReason(rec, short);
+      else if (higher && finishShare(rec) < CONTRACTS.moveUpFinish)
+        row.reason = 'Needs a top-half season';
       else if (!buyout) row.reason = 'You are under contract';
       else if (!seatOpen(seed, year, `${series.id}/${t.id}`)) row.reason = 'No open seat';
       else {

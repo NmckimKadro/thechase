@@ -102,6 +102,14 @@ describe('team board', () => {
     expect(rows.some((r) => r.seriesId === 'national')).toBe(true);
   });
 
+  it('teams a series up only call after a top-half season', () => {
+    const rows = teamBoard(rec(REGIONAL_TOUR, 18, 4), rookieDeal, starter.facilities, 1, 2);
+    const truck = rows.filter((r) => r.seriesId === 'truck');
+    expect(truck.length).toBeGreaterThan(0);
+    expect(truck.some((r) => r.state === 'wants')).toBe(false);
+    expect(truck.some((r) => r.reason === 'Needs a top-half season')).toBe(true);
+  });
+
   it('mid-contract only a stronger team or a series up can buy you out', () => {
     const deal = { ...rookieDeal, seasons: 2 };
     const rows = teamBoard(rec(REGIONAL_TOUR, 1, 3), deal, starter.facilities, 1, 2);

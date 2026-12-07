@@ -457,7 +457,7 @@ These are meant as feel differences between series, not targets. In a career, ea
 
 - **Team stars:** a team's average shop level against its series, 1.5 stars for the weakest up to 5 for the best, in half stars (the starter teams sit under the field at 1). Tiers: Powerhouse 4½ and up, Contender 3½, Midfield 2½, Backmarker below.
 - **What a team wants:** driver stars on Nolan's scale for its series, from the back of the field to the front: regional 1 to 2.5, Truck 2.5 to 3.5, National 3 to 4, Premier 3.5 to 4.5. A team's bar runs across that range by its stars (1½ at the bottom, 5 at the top), plus 1 for an ordinary season.
-- **What you bring:** your overall stars plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal. Last season counts in full in your series, 0.6 for the series above, 0.2 two up and nothing three up, so skipping a series takes the stars for it.
+- **What you bring:** your overall stars plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal. Last season counts in full in your series, 0.5 for the series above, 0.15 two up and nothing three up, so skipping a series takes the stars for it. Teams in a higher series only call after a top-half points finish.
 - A team you clear has an open seat 80% of the time (seeded by career, year and team); your own team always does.
 - **Contracts:** Powerhouse and Contender 2 to 3 seasons, Midfield and Backmarker 1 to 2. Mid-contract only a team 1 star better than yours, or one a series up, can buy you out.
 - **Signing bonus:** 4 CC × the team's stars × the series' pay; half that to re-sign.
@@ -470,7 +470,9 @@ Measured with `npm run balance:economy` (3 careers):
 - Ride offers (before contracts): Premier in season 7, 8 and 7.
 - Contracts, first pass (season worth plus a series bonus, the same on both sides): season 5, 5 and 5, with one Truck to Premier jump. Too easy: a P14 regional season got a Truck seat.
 - Contracts, star scale per series, a season counting 0.75 one series up: season 6, 6 and 5.
-- Now (as above, 0.6 one series up, par 1): season 6, 7 and 6. The bot now spends its second or third season at a better regional team before it climbs. Nolan's per-series AI star scale (another thread) should slow the climb further; re-measure when it lands.
+- As above, 0.6 one series up, par 1: season 6, 7 and 6.
+- On main after "Stars mean the same in every series" (#77), same constants: season 6, 6 and 5. The bot now places 7th to 11th in its first regional season, so it climbs sooner.
+- Now (0.5 one series up, 0.15 two up, top-half rule): season 6, 6 and 5. The top-half rule didn't bind for the bot: each move came after a top-half season. The climb is set by how fast the driver's stars grow; at the low edge of the target, so the next economy pass should look at driver growth rather than contracts.
 
 ## Premier Series playoffs
 
