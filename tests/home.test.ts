@@ -26,7 +26,13 @@ describe('home screen', () => {
     expect(v.series).toBe('Regional Stock Car Tour');
     expect(v.sub).toBe('Season 1 · Round 1 of 11');
     expect(v.hero.kind).toBe('race');
-    expect(v.tiles.map((t) => t.id)).toEqual(['standings', 'garage', 'deals', 'record', 'quick']);
+    expect(v.tiles.map((t) => t.id)).toEqual([
+      'standings',
+      'garage',
+      'deals',
+      'record',
+      'schedule',
+    ]);
     // Before the first race the market is open, and the tile says so.
     const deals = v.tiles.find((t) => t.id === 'deals');
     expect(deals?.hot).toBe(true);

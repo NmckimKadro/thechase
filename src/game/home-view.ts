@@ -159,6 +159,9 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       'home-top',
       h('p', 'brand px', h('i', 'checker'), 'The Chase'),
       h('p', 'home-where', v.series ? h('b', 'px', v.series) : null, v.sub),
+      v.quickButton
+        ? button('ghost px home-settings', ['Quick race'], () => actions.open('quick'))
+        : null,
       button('ghost px home-settings', ['Settings'], actions.settings),
     );
 

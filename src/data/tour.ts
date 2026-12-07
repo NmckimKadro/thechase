@@ -30,6 +30,11 @@ export interface Team {
 export interface SeasonRace {
   /** Round number, from 1. */
   round: number;
+  /**
+   * The weekend on the shared calendar, 1 to `WEEKENDS` (calendar.ts). Every
+   * series races on the top series' weekends; the lower ones skip some.
+   */
+  weekend: number;
   name: string;
   trackId: string;
 }
@@ -163,17 +168,17 @@ const TEAMS: readonly Team[] = [
 ];
 
 const SCHEDULE: readonly SeasonRace[] = [
-  { round: 1, name: 'Bayshore 150', trackId: 'bayshore' },
-  { round: 2, name: 'Millbrook Spring Classic', trackId: 'millbrook' },
-  { round: 3, name: 'Lone Pine 200', trackId: 'lone-pine' },
-  { round: 4, name: 'Granite Falls 100', trackId: 'granite-falls' },
-  { round: 5, name: 'Red Mesa 150', trackId: 'red-mesa' },
-  { round: 6, name: 'Cedar Hollow Night Race', trackId: 'cedar-hollow' },
-  { round: 7, name: 'Harbor Lights 200', trackId: 'harbor-lights' },
-  { round: 8, name: 'Thunder Flats 250', trackId: 'thunder-flats' },
-  { round: 9, name: 'Millbrook Harvest 100', trackId: 'millbrook' },
-  { round: 10, name: 'Red Mesa Fall 150', trackId: 'red-mesa' },
-  { round: 11, name: 'Lone Pine Championship 200', trackId: 'lone-pine' },
+  { round: 1, weekend: 1, name: 'Bayshore 150', trackId: 'bayshore' },
+  { round: 2, weekend: 3, name: 'Millbrook Spring Classic', trackId: 'millbrook' },
+  { round: 3, weekend: 4, name: 'Lone Pine 200', trackId: 'lone-pine' },
+  { round: 4, weekend: 6, name: 'Granite Falls 100', trackId: 'granite-falls' },
+  { round: 5, weekend: 8, name: 'Red Mesa 150', trackId: 'red-mesa' },
+  { round: 6, weekend: 10, name: 'Cedar Hollow Night Race', trackId: 'cedar-hollow' },
+  { round: 7, weekend: 11, name: 'Harbor Lights 200', trackId: 'harbor-lights' },
+  { round: 8, weekend: 13, name: 'Thunder Flats 250', trackId: 'thunder-flats' },
+  { round: 9, weekend: 15, name: 'Millbrook Harvest 100', trackId: 'millbrook' },
+  { round: 10, weekend: 17, name: 'Red Mesa Fall 150', trackId: 'red-mesa' },
+  { round: 11, weekend: 20, name: 'Lone Pine Championship 200', trackId: 'lone-pine' },
 ];
 
 export const REGIONAL_TOUR: Series = {
