@@ -125,7 +125,8 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       id: 'deals',
       label: 'Sponsor',
       value: '',
-      sub: open ? `${career.sponsor.sponsor.name} · deals open` : career.sponsor.sponsor.name,
+      // The tile shows the sponsor's name and logo itself; this line is the deal.
+      sub: open ? 'Deals open' : `${money(career.sponsor.perRace)} a race`,
       hot: open,
       car: true,
     },
