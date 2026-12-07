@@ -67,6 +67,9 @@ import { costsLine, RATING_LABELS } from '../ui/hub';
 import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
 import { createHomeView } from './home-view';
+import { createNewCareerView } from './new-career-view';
+import { createTourView } from './tour-view';
+import type { Identity } from '../career/identity';
 import { stepNumber } from '../data/car-number';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
@@ -105,6 +108,7 @@ export function startGame(): void {
   const pausedCard = el('paused');
   const hubCard = el('hub');
   const homeCard = el('home');
+  const newCareerCard = el('newcareer');
   const settingsCard = el('settings');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
   const say = el('say');
@@ -311,6 +315,7 @@ export function startGame(): void {
     overlay.hidden = true;
     pausedCard.hidden = true;
     homeCard.hidden = true;
+    newCareerCard.hidden = true;
     setPushHeld(false);
     setBrakeHeld(false);
   }
@@ -707,9 +712,8 @@ export function startGame(): void {
       renderHub();
     },
     newCareer() {
-      startCareer();
-      hub.setTab('race');
-      renderHub();
+      hubCard.hidden = true;
+      openNewCareer();
     },
     upgrade(key) {
       if (!career) return;
@@ -759,11 +763,43 @@ export function startGame(): void {
       renderHub();
     },
   });
-  function startCareer() {
+  function startCareer(who: Identity) {
     const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
-    career = newCareer(seed, difficulty, raceLength);
+    career = newCareer(seed, difficulty, raceLength, who);
     saveCareer(store, career);
   }
+
+  // New career: welcome, name, face and team, the signing news, then the tour.
+  const newCareerView = createNewCareerView(newCareerCard, {
+    back: showHome,
+    done(who) {
+      startCareer(who);
+      hub.setTab('race');
+      showHome();
+      tour.start();
+    },
+  });
+  function openNewCareer() {
+    menu.hidden = true;
+    homeCard.hidden = true;
+    hubCard.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    pausedCard.hidden = true;
+    overlay.hidden = false;
+    newCareerCard.hidden = false;
+    applyCar();
+    newCareerView.open();
+  }
+  const tour = createTourView(el('game'), {
+    screen() {
+      if (overlay.hidden || running) return null;
+      if (!homeCard.hidden) return 'home';
+      if (!hubCard.hidden && career) return hub.tab;
+      return null;
+    },
+    ended() {},
+  });
 
   // Home: the screen the game opens on, and where every Back and Quit lands.
   const home = createHomeView(homeCard, {
@@ -774,10 +810,7 @@ export function startGame(): void {
       fresh = false;
       start();
     },
-    newCareer() {
-      startCareer();
-      showHome();
-    },
+    newCareer: openNewCareer,
     open(tile) {
       homeCard.hidden = true;
       if (tile === 'quick') {
@@ -820,6 +853,7 @@ export function startGame(): void {
     settingsCard.hidden = true;
     pausedCard.hidden = true;
     hubCard.hidden = true;
+    newCareerCard.hidden = true;
     homeCard.hidden = false;
     overlay.hidden = false;
     renderHome();
@@ -837,6 +871,7 @@ export function startGame(): void {
   function openHub() {
     menu.hidden = true;
     homeCard.hidden = true;
+    newCareerCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
     pausedCard.hidden = true;
@@ -998,8 +1033,11 @@ export function startGame(): void {
   onBackground(pause);
   // Browsers only start sound after a tap or key press.
   window.addEventListener('pointerdown', () => audio.unlock());
+  /** Keys typed into a text field (the driver's name) aren't race controls. */
+  const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement;
   window.addEventListener('keydown', (e) => {
     audio.unlock();
+    if (typing(e)) return;
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
       if (paused) resume();
       else pause();
@@ -1161,7 +1199,7 @@ export function startGame(): void {
   if (!running) showHome();
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'c' && e.key !== 'C') return;
+    if (typing(e) || (e.key !== 'c' && e.key !== 'C')) return;
     const names = Object.keys(CAMERAS) as CameraName[];
     camera = names[(names.indexOf(camera) + 1) % names.length] ?? DEFAULT_CAMERA;
     renderer.setCamera(camera);

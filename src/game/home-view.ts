@@ -249,7 +249,9 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       const cls = ['tile', t.id === 'quick' ? 'quick' : '', t.hot ? 'hot' : '', art ? 'car' : '']
         .filter(Boolean)
         .join(' ');
-      grid.append(button(cls, kids, () => actions.open(t.id)));
+      const tile = button(cls, kids, () => actions.open(t.id));
+      tile.dataset.tile = t.id;
+      grid.append(tile);
     }
     card.classList.toggle('fresh', !career);
     card.replaceChildren(top, h('div', 'home-board', hero, grid));

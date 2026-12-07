@@ -32,6 +32,14 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     for (const h of history) totals.wins += typeof h.wins === 'number' ? h.wins : 0;
     return { ...old, totals };
   },
+  // 2 → 3: the driver's name, face and team from the New career screen. Older
+  // careers have no name (screens say "You") and drove for Kettle Creek.
+  2: (old) => ({
+    ...old,
+    name: { first: '', last: '' },
+    face: 0,
+    team: 'Kettle Creek Racing',
+  }),
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {
@@ -97,7 +105,12 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     Array.isArray(d.history) &&
     obj(d.totals) &&
     num(d.totals.starts) &&
-    num(d.totals.wins)
+    num(d.totals.wins) &&
+    obj(d.name) &&
+    typeof d.name.first === 'string' &&
+    typeof d.name.last === 'string' &&
+    num(d.face) &&
+    typeof d.team === 'string'
   );
 }
 

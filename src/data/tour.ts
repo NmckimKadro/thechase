@@ -71,6 +71,40 @@ const f = (engine: number, chassis: number, body: number, fanZone: number): Faci
 /** The player's team at the start of a career: a small outfit. */
 export const PLAYER_TEAM_ID = 'kettle-creek';
 
+/** A team the player can sign with to start a career: small outfits, each strong at one thing. */
+export interface StarterTeam {
+  id: string;
+  name: string;
+  facilities: Facilities;
+  /** One line on the New career screen. */
+  pitch: string;
+}
+
+/**
+ * The New career screen's team choice. Every one has 10 shop levels in all, so
+ * none is better, just different. Kettle Creek is the default (older saves).
+ */
+export const STARTER_TEAMS: readonly StarterTeam[] = [
+  {
+    id: PLAYER_TEAM_ID,
+    name: 'Kettle Creek Racing',
+    facilities: f(3, 3, 2, 2),
+    pitch: 'A bit of everything',
+  },
+  {
+    id: 'low-gap',
+    name: 'Low Gap Speed',
+    facilities: f(4, 2, 2, 2),
+    pitch: 'Strong engine, the rest needs work',
+  },
+  {
+    id: 'cardinal-hill',
+    name: 'Cardinal Hill Racing',
+    facilities: f(2, 2, 3, 3),
+    pitch: 'Tough cars and a loyal crowd',
+  },
+];
+
 const TEAMS: readonly Team[] = [
   {
     id: 'kettle-creek',
