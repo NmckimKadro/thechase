@@ -1780,13 +1780,14 @@ p {
   display: none;
 }
 
-/* The Chase Cash coin, in place of "CC" after a number. */
+/* The Chase Cash coin, in place of "CC" after a number: a touch smaller than
+   the text, centered on the digits' height. */
 .coin {
   display: inline-block;
-  width: 1em;
-  height: 1em;
-  margin-left: 0.12em;
-  vertical-align: -0.14em;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 0.2em;
+  vertical-align: -0.1em;
 }
 .coin svg {
   display: block;
@@ -1805,9 +1806,11 @@ p {
   font-size: 10px;
   letter-spacing: -0.3px;
 }
+/* Big tile numbers: the pixel face's digits sit high in their box, so the coin
+   is sized to the digits and lined up with them. */
 .tile .num .coin {
-  width: 0.8em;
-  height: 0.8em;
+  width: 0.5em;
+  height: 0.5em;
   margin-left: 0;
-  vertical-align: 0;
+  vertical-align: 0.03em;
 }

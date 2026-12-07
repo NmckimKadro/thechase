@@ -46,8 +46,10 @@ function swap(text: Text) {
   while (node) {
     const m = CC.exec(node.data);
     if (!m) return;
-    const after = node.splitText(m.index);
-    const rest = after.splitText(2);
+    // The coin sits right after the number: drop the space before it (CSS adds a hair of room).
+    const at = m.index > 0 && node.data[m.index - 1] === ' ' ? m.index - 1 : m.index;
+    const after = node.splitText(at);
+    const rest = after.splitText(m.index - at + 2);
     after.replaceWith(coin());
     node = rest;
   }
