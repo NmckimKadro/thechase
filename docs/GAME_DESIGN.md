@@ -15,7 +15,7 @@
 ```
 Race weekend → starting grid → race → finish → earn money, fans, points
      ↑                                              ↓
-Next race  ←  facilities / ratings / sponsor goals / ride offers  ←
+Next race  ←  facilities / ratings / sponsor goals / team contracts  ←
 ```
 
 ## Race weekend structure
@@ -88,7 +88,7 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 
 **At launch:** tiers 2 to 5. The career starts in the regional tour; Saturday nights comes in an update.
 
-**Moving up:** after each season, teams in the next tier make **ride offers** based on wins, top-fives, rep and sponsor appeal. You can also stay put and build your rep.
+**Team contracts:** before each season you pick your team, like picking a team to coach in Retro Bowl. The team board lists every team in your series and the one above (and any higher series where a team wants you), best first. Each team has 1 to 5 stars and a tier: Powerhouse, Contender, Midfield or Backmarker. Better teams want a better driver (stars, points finish, wins and sponsor appeal), so a rookie hears from the back of the field and the powerhouses open up as you improve; a locked team says what it takes ("Needs a 3½★ driver"). Contracts run 1 to 3 seasons. While one runs, only a stronger team or one a series up can buy you out. Team names are winks at real teams (a Penske nod is Captain's Racing, 23XI is 27/14 Racing), never the real names.
 
 **Long-term goal (post-launch):** start your own team. This is the Retro Bowl "coach" layer: hire a crew chief, sign a teammate, manage money.
 
@@ -109,7 +109,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Racecraft | Less speed lost in contact, quicker tuck-in after a pass | Clean passes |
   | Restarts | Wider window for a perfect launch | Positions gained on restarts |
 
-- **Team facilities:** levels 1 to 10, bought with money. They belong to the team, so a new ride means new facilities.
+- **Team facilities:** levels 1 to 10, bought with money. They belong to the team: a better team comes with a better shop, and the levels you paid for stay with the team you leave (they're still there if you go back).
 
   | Facility | Retro Bowl equivalent | What it does |
   |---|---|---|
@@ -118,7 +118,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Body shop | Rehab facilities | Contact does less damage, so you lose less speed |
   | Fan zone | Stadium | More fans, prize money and sponsor offers |
 
-- **Team rating:** the average facility level, shown on ride offers.
+- **Team rating:** the average facility level; it sets the team's stars on the team board.
 - **Ratings go both ways.** Driver ratings move with wins and finishing positions, so a bad season can cost stars, and they decline with age late in a career.
 - **Facilities need upkeep.** Each facility slips slightly at the end of every season, and more if it hasn't been upgraded in a long time, so money has to keep going into the shop.
 - **Sponsors:** each sponsor has a goal, such as a top 10, leading a lap, or no contact. Hitting it pays a bonus.

@@ -12,6 +12,7 @@ import { addResult, newSeason } from '../src/career/season';
 import { careerOffers, closeSeason, newCareer, raceSetup, type Career } from '../src/career/career';
 import { newFans } from '../src/career/fans';
 import { LADDER, seriesById } from '../src/data/ladder';
+import { migrateCareer } from '../src/game/career-save';
 import { PLAYER } from '../src/data/roster';
 import { REGIONAL_TOUR, STARTER_TEAMS, seriesDrivers, type Series } from '../src/data/tour';
 
@@ -190,5 +191,27 @@ describe('signing at season end', () => {
     const held = closeSeason({ ...career, contract: { ...career.contract, seasons: 3 } }).career;
     expect(held.contract.seasons).toBe(2);
     expect(held.money).toBe(career.money);
+  });
+});
+
+describe('old saves', () => {
+  it('a version 4 save in the Truck Series gets its renamed team and a contract', () => {
+    const c = newCareer(5, 'pro', 'short');
+    const old = { ...c, version: 4, seriesId: 'truck', team: 'Bonfire Racing' } as Record<
+      string,
+      unknown
+    >;
+    delete old.contract;
+    delete old.teamShops;
+    const up = migrateCareer(JSON.parse(JSON.stringify(old)));
+    const truck = series('truck');
+    expect(up?.team).toBe(truck.teams[2]?.name);
+    expect(up?.contract).toEqual({
+      seriesId: 'truck',
+      teamId: truck.teams[2]?.id,
+      teamName: truck.teams[2]?.name,
+      seasons: 1,
+    });
+    expect(up?.teamShops).toEqual({});
   });
 });

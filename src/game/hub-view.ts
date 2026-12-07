@@ -544,7 +544,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           'button',
           `team-row${r === pick ? ' on' : ''}${tag.kind === 'locked' ? ' off' : ''}`,
           h('b', '', r.teamName),
-          stars(r.stars),
+          starRow(r.stars),
           h('small', tag.kind, tag.text),
         ) as HTMLButtonElement;
         b.setAttribute('aria-pressed', String(r === pick));
@@ -561,7 +561,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       'hub-panel team-detail',
       h('h3', 'eyebrow', tierLine(pick)),
       h('p', 'px team-name', pick.teamName),
-      stars(pick.stars),
+      starRow(pick.stars),
       facilityBars(pick),
       h('p', 'hub-line', teamDealLine(pick)),
       label

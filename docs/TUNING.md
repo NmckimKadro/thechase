@@ -451,15 +451,18 @@ At 40 races a cell, ±7 points is noise. The clear effects:
 
 These are meant as feel differences between series, not targets. In a career, each series' AI ratings and the player's shop set the real difficulty. The per-series targets come with the Phase 4 bot career run.
 
-## Ride offers
+## Team contracts
 
-`RIDES` in `src/career/rides.ts`. A finished season gets a score:
-- 0.7 × the points finish (1 for the title, 0 for last)
-- plus 0.08 a win
-- plus 0.02 a top 5
-- plus 0.3 × sponsor appeal
+`CONTRACTS` in `src/career/contracts.ts` (it replaced ride offers). Before each season the team board shows your series and the one above.
 
-At 0.75 or more, teams in the next series call. A score of 0.75 gets the weakest teams, and 1.3 or more gets the best. There are up to 3 offers, and each pays a signing bonus of $15,000 × the new series' tier. The team's shop levels come with the ride, and the player's rivals clear, because car numbers repeat across series.
+- **Team stars:** a team's average shop level against its series, 1.5 stars for the weakest up to 5 for the best, in half stars (the starter teams sit under the field at 1). Tiers: Powerhouse 4½ and up, Contender 3½, Midfield 2½, Backmarker below.
+- **What a team wants:** 1.5, plus 1.5 per series up the ladder, plus 0.6 per team star above 1½.
+- **What you bring:** your overall stars, plus 1.5 per series up the ladder, plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal.
+- A team you clear has an open seat 80% of the time (seeded by career, year and team); your own team always does.
+- **Contracts:** Powerhouse and Contender 2 to 3 seasons, Midfield and Backmarker 1 to 2. Mid-contract only a team 1 star better than yours, or one a series up, can buy you out.
+- **Signing bonus:** 4 CC × the team's stars × the series' pay; half that to re-sign.
+
+The team's shop comes with the seat; the shop you leave stays with that team. Rivals clear when you change series.
 
 **Target (Phase 4 exit check):** a bot career on Pro reaches the Premier Series in 6 to 10 seasons. The bot drives Short races, takes the best offer and never upgrades or hires, so a real player who builds the shop should climb faster.
 
