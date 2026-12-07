@@ -15,7 +15,7 @@ import {
   type RaceState,
   type Track,
 } from '../sim';
-import { PLAYER } from '../data/roster';
+import { PLAYER, STAR_PACE, STAR_PAR } from '../data/roster';
 import { seriesById, seriesTrack } from '../data/ladder';
 import { earningsFor } from '../data/purse';
 import { lapsFor, type RaceLength } from '../data/race-length';
@@ -219,6 +219,8 @@ export function raceSetup(career: Career): RaceSetup | null {
     playerSlot: gridSpot - 1,
     aiNumbers: aiInOrder.map((d) => d.number),
     aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
+    starPar: STAR_PAR,
+    starPace: STAR_PACE,
     playerNumber: PLAYER.number,
     car,
     rivals: rivalNumbers(career.fans),

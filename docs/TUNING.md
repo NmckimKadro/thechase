@@ -368,6 +368,18 @@ Every AI driver has a star rating (0.5 to 5, half steps) and a style. The roster
 
 On Rookie difficulty every car moves over after 0.6 s whatever its style, and nobody blocks.
 
+**Stars mean the same in every series** (Nolan, Dec 7): a 3-star driver is one of the best in the regional tour and near the back in the Premier Series. Rosters: regional tour 1.5–3 (mostly 2–2.5), Truck 2–4, National 2.5–4.5, Premier 3–5 (`drawDrivers` bands in `series.ts`, with ±0.4 jitter). Every race with a roster passes `starPar` 2.4 and `starPace` 0.012 (`STAR_PAR`, `STAR_PACE` in `roster.ts`): pace +0.012 per star above 2.4, so the Premier field (average 4) runs about 2% faster than the tour's. The tour's ratings were halved toward 1.5 and the pace per star doubled, so its field spreads out as before. Races without a roster (the balance test) keep 3 stars and 0.006 a star, so they're unchanged.
+
+Quick race, Lone Pine, 20 cars, 5 laps from P11, 200 seeds:
+
+| | Before | After |
+|---|---|---|
+| Rookie | 27.5% wins, avg P3.91 | 33.0%, P3.79 |
+| Pro | 0.5%, P7.25 | 0.5%, P6.89 |
+| Legend | 0%, P8.23 | 1.0%, P8.20 |
+
+Career (`npm run balance:economy`, 3 bot careers on Pro): the bot used to win 9 of its 11 Premier seasons. Now it wins 6 of 16, finishes 7th–14th in its first season of each new series, and takes 2 to 5 seasons in the Premier Series to win a title. Tried first: the same 0.006 a star (the tour got easier, and the bot still won 13 of 17 Premier titles).
+
 **Lapped cars** move over after 0.3 s for any car lapping them, whatever their style. Gaps between cars are measured around the track, so a car a lap down is "ahead" of you on the track (drafting, blocking a lane, drawn on screen) while the running order still counts it a lap down. The board shows "+1 lap" instead of seconds.
 
 ## Spacing rules
@@ -501,4 +513,4 @@ Shops above level 5 now cost money to run, every race: `RUNNING_COST` in `facili
 | Shop level in the Premier Series | 10 | 9.5–10 |
 | Premier titles won by the Pro bot | 15 of 15 seasons | 9 of 11 seasons |
 
-Money now runs tight at the top: keeping a maxed shop eats most of a Premier season's prize and sponsor money. The titles barely changed. Making higher series' cars better (the same shop worth less in the Premier Series) didn't change them either, so it's the driver side: a Pro bot with grown star ratings is too strong for Premier fields. Next lever, after a career playtest: stronger AI drivers in the upper series.
+Money now runs tight at the top: keeping a maxed shop eats most of a Premier season's prize and sponsor money. The titles barely changed. Making higher series' cars better (the same shop worth less in the Premier Series) didn't change them either, so it's the driver side: a Pro bot with grown star ratings is too strong for Premier fields. Stronger AI drivers in the upper series came next (Dec 7, see Driver styles and ratings under AI).
