@@ -1779,3 +1779,35 @@ p {
 .tour-actions .go[hidden] {
   display: none;
 }
+
+/* The Chase Cash coin, in place of "CC" after a number. */
+.coin {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-left: 0.12em;
+  vertical-align: -0.14em;
+}
+.coin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.coin .rim {
+  fill: var(--color-cash-deep);
+}
+.coin .face {
+  fill: var(--color-cash);
+}
+.coin text {
+  fill: var(--color-cash-ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: -0.3px;
+}
+.tile .num .coin {
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0;
+  vertical-align: 0;
+}

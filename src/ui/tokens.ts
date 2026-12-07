@@ -30,6 +30,10 @@ export const color = {
   caution: '#f2c230',
   danger: '#ff5a4f',
   draft: '#7fd3ff',
+  /** Chase Cash: the green coin, its darker rim and the CC stamped on it. */
+  cash: '#3fbf5f',
+  cashDeep: '#1f7a3a',
+  cashInk: '#0f3d1d',
   track: '#0c0e10',
 } as const;
 
