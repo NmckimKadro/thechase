@@ -64,13 +64,13 @@ export interface HomeView {
   tiles: HomeTile[];
 }
 
-/** Money in a few characters for a tile: $82K, $1.2M. */
+/** Chase Cash in a few characters for a tile: 82 CC, 1.2K CC. */
 export function shortMoney(n: number): string {
   const a = Math.abs(n);
   const sign = n < 0 ? '-' : '';
-  if (a >= 1_000_000) return `${sign}$${trim(a / 1_000_000)}M`;
-  if (a >= 1_000) return `${sign}$${Math.round(a / 1_000)}K`;
-  return `${sign}$${Math.round(a)}`;
+  if (a >= 1_000_000) return `${sign}${trim(a / 1_000_000)}M CC`;
+  if (a >= 1_000) return `${sign}${trim(a / 1_000)}K CC`;
+  return `${sign}${Math.round(a)} CC`;
 }
 const trim = (x: number) => (x >= 10 ? String(Math.round(x)) : x.toFixed(1).replace(/\.0$/, ''));
 

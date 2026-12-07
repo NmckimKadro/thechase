@@ -15,9 +15,7 @@ export const MAX_LEVEL = 10;
 export const NEUTRAL_LEVEL = 5;
 
 /** Cost to buy each level, by the level bought (index 2 buys level 2). */
-export const UPGRADE_COST = [
-  0, 0, 20_000, 30_000, 45_000, 65_000, 90_000, 120_000, 160_000, 210_000, 270_000,
-];
+export const UPGRADE_COST = [0, 0, 20, 30, 45, 65, 90, 120, 160, 210, 270];
 
 /** Per level away from the neutral level. */
 export const FACILITY = {
@@ -73,7 +71,7 @@ export function purseScale(f: Facilities): number {
  * before the series' pay scale. Shops up to the neutral level run free; the
  * top levels cost the most, so a maxed shop needs top finishes to pay for it.
  */
-export const RUNNING_COST = [0, 0, 0, 0, 0, 0, 400, 900, 1_600, 2_500, 3_600];
+export const RUNNING_COST = [0, 0, 0, 0, 0, 0, 0.4, 0.9, 1.6, 2.5, 3.6];
 
 /** The team's shop bills for one race, scaled by the series' pay. */
 export function shopBills(f: Facilities, pay = 1): number {

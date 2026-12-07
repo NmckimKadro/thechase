@@ -76,7 +76,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
         h(
           'p',
           '',
-          'You are about to start your first season as a stock car driver, in the Regional Tour with a small team and a tight budget.',
+          'You are about to start your first season as a stock car driver, in the Regional Tour with a small team and a tight budget: 50 Chase Cash (CC).',
         ),
         h(
           'p',

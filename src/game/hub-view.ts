@@ -5,7 +5,7 @@
  * from the pure views in `src/ui/hub.ts`; every change goes back to the game
  * through `HubActions`, which owns the career.
  */
-import type { Career } from '../career/career';
+import { CAREER, type Career } from '../career/career';
 import type { CrewChief } from '../career/crew-chief';
 import type { FacilityKey } from '../career/facilities';
 import { champion, seasonOver, seasonRank, standings } from '../career/season';
@@ -151,7 +151,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'p',
         '',
-        `You start in the Regional Tour with a small team, ${money(50_000)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; pick those in the race menu first.`,
+        `You start in the Regional Tour with a small team, ${money(CAREER.startMoney)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; pick those in the race menu first.`,
       ),
       h(
         'div',

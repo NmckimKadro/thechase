@@ -96,7 +96,7 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 
 The feel to aim for is Retro Bowl's: player star ratings that grow as you play, plus team facilities you spend money on.
 
-- **Money:** race winnings plus sponsor bonuses. It buys facility levels.
+- **Money:** Chase Cash (CC), like Retro Bowl's coaching credits: small whole numbers (a career starts with 50 CC, a regional win pays 15). Race winnings plus sponsor bonuses. It buys facility levels.
 - **Driver ratings:** half a star to 5 stars, moving in half-star steps, earned with race experience. They go with you when you change teams.
 
   | Rating | What it does in a race | How it grows |

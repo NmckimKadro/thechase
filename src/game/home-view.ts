@@ -176,7 +176,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       hero.append(
         h('span', 'eyebrow', 'Career'),
         h('h1', 'px', 'Start a career'),
-        h('p', '', 'The Regional Tour, a small team and $50,000.'),
+        h('p', '', 'The Regional Tour, a small team and 50 Chase Cash.'),
         h('div', 'grow'),
         picker('Difficulty', DIFFICULTIES, o.difficulty, actions.difficulty),
         picker(
