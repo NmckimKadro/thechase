@@ -82,7 +82,7 @@ describe('team board', () => {
   });
 
   it('a title season opens the top of the series and teams a series up', () => {
-    const rows = teamBoard(rec(REGIONAL_TOUR, 1, 2), rookieDeal, starter.facilities, 1, 2);
+    const rows = teamBoard(rec(REGIONAL_TOUR, 1, 2.5), rookieDeal, starter.facilities, 1, 2);
     const reach = rows.filter((r) => r.state === 'wants' || r.reason === 'No open seat');
     expect(reach.some((r) => r.seriesId === 'regional' && r.stars === 5)).toBe(true);
     expect(reach.some((r) => r.seriesId === 'truck')).toBe(true);

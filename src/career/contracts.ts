@@ -28,11 +28,22 @@ export const TIER_NAMES: Record<TeamTier, string> = {
 export const CONTRACTS = {
   /** Team stars run from `minStars` for the series' weakest shop to 5 for its best. */
   minStars: 1,
-  /** What a team wants: the bar at the weakest team, per series up the ladder, per team star. */
-  baseBar: 1.5,
-  perSeries: 1.5,
-  perTeamStar: 0.6,
-  /** What a driver brings: stars, plus per series up the ladder (as above) and last season. */
+  /**
+   * Driver stars each series' teams look for, back of the field to front, on
+   * Nolan's scale: the regional tour 1 to 2.5, Trucks 2.5 to 3.5, National
+   * 3 to 4, Premier 3.5 to 4.5. A team's bar runs across its series' range
+   * by team stars, plus `seasonPar` for an ordinary season.
+   */
+  starRange: [
+    [1, 2.5],
+    [2.5, 3.5],
+    [3, 4],
+    [3.5, 4.5],
+  ] as readonly (readonly [number, number])[],
+  seasonPar: 1,
+  /** How much last season counts with a team 0, 1, 2 or 3 series up from it. */
+  seasonReach: [1, 0.6, 0.2, 0],
+  /** What a driver brings: stars plus last season. */
   finish: 1,
   perWin: 0.2,
   winsMax: 1,
@@ -124,13 +135,13 @@ export function tierFor(stars: number): TeamTier {
   return 'backmarker';
 }
 
-/** What a team wants from its driver. */
+/** What a team wants from its driver, on the same scale as `driverWorth`. */
 export function teamBar(series: Series, stars: number): number {
-  return (
-    CONTRACTS.baseBar +
-    CONTRACTS.perSeries * seriesIndex(series) +
-    CONTRACTS.perTeamStar * Math.max(0, stars - (CONTRACTS.minStars + 0.5))
-  );
+  const ranges = CONTRACTS.starRange;
+  const [lo, hi] = ranges[Math.min(seriesIndex(series), ranges.length - 1)] ?? [1, 5];
+  const lowest = CONTRACTS.minStars + 0.5;
+  const t = Math.max(0, Math.min(1, (stars - lowest) / (5 - lowest)));
+  return lo + (hi - lo) * t + CONTRACTS.seasonPar;
 }
 
 /** The season's part of what a driver brings: points finish, wins and appeal. */
@@ -146,9 +157,15 @@ export function seasonWorth(rec: DriverRecord): number {
   );
 }
 
-/** What the driver brings, on the same scale as `teamBar`. */
-export function driverWorth(rec: DriverRecord): number {
-  return rec.stars + CONTRACTS.perSeries * seriesIndex(rec.series) + seasonWorth(rec);
+/**
+ * What the driver brings to a team in `to` (default: the driver's own
+ * series), on the same scale as `teamBar`. A season counts for less the
+ * further up the ladder the team is.
+ */
+export function driverWorth(rec: DriverRecord, to: Series = rec.series): number {
+  const steps = Math.max(0, seriesIndex(to) - seriesIndex(rec.series));
+  const reach = CONTRACTS.seasonReach[Math.min(steps, CONTRACTS.seasonReach.length - 1)] ?? 0;
+  return rec.stars + reach * seasonWorth(rec);
 }
 
 /** Why a team is out of reach, in a few words. */
@@ -211,7 +228,6 @@ export function teamBoard(
 ): TeamRow[] {
   const here = rec.series;
   const up = nextSeries(here);
-  const worth = driverWorth(rec);
   const contractUp = contract.seasons <= 1;
   const mineFac = currentTeamFacilities(contract, here) ?? yourShop;
   const myStars = teamStars(here, mineFac);
@@ -265,7 +281,7 @@ export function teamBoard(
         }
         return row;
       }
-      const short = teamBar(series, stars) - worth;
+      const short = teamBar(series, stars) - driverWorth(rec, series);
       const buyout = contractUp || series !== here || stars >= myStars + CONTRACTS.buyoutStars;
       if (short > 0) row.reason = lockReason(rec, short);
       else if (!buyout) row.reason = 'You are under contract';
