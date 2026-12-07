@@ -138,6 +138,18 @@ export interface Career {
   teamShops: Record<string, Shop>;
 }
 
+/** The career with new race options (Settings): they count from the next race. */
+export function setRaceOptions(
+  career: Career,
+  opts: { difficulty?: Difficulty; length?: RaceLength },
+): Career {
+  return {
+    ...career,
+    difficulty: opts.difficulty ?? career.difficulty,
+    length: opts.length ?? career.length,
+  };
+}
+
 export function newCareer(
   seed: number,
   difficulty: Difficulty,

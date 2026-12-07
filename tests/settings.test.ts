@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { newCareer, raceSetup, setRaceOptions } from '../src/career/career';
+import { difficultyAbout, lengthLine, restartWarning, TOGGLE_GROUPS } from '../src/ui/settings';
 import {
   defaultSettings,
   loadSettings,
@@ -64,5 +66,42 @@ describe('settings save layer', () => {
     };
     expect(loadSettings(bad)).toEqual(defaultSettings());
     expect(() => saveSettings(bad, defaultSettings())).not.toThrow();
+  });
+});
+
+describe('settings screen', () => {
+  it('shows every device toggle once', () => {
+    const keys = TOGGLE_GROUPS.flatMap((g) => g.rows.map((r) => r.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect([...keys].sort()).toEqual(
+      ['colorBlind', 'haptics', 'largeText', 'leftHanded', 'reducedMotion', 'sound'].sort(),
+    );
+  });
+
+  it('changes the career race options from the next race on', () => {
+    const c = newCareer(3, 'rookie', 'short', {
+      name: { first: 'Sam', last: 'Rivers' },
+      face: 0,
+      teamId: '',
+    });
+    const before = raceSetup(c);
+    const after = raceSetup(setRaceOptions(c, { difficulty: 'legend', length: 'long' }));
+    expect(after?.config.difficulty).toBe('legend');
+    expect(after?.config.laps).toBeGreaterThan(before?.config.laps ?? Infinity);
+    expect(setRaceOptions(c, { length: 'medium' }).difficulty).toBe('rookie');
+    expect(lengthLine(c, 'long')).toMatch(/^Next race: \d+ laps at .+, about 15 minutes\.$/);
+    expect(lengthLine(null, 'medium')).toContain('10 minutes');
+    expect(difficultyAbout('legend')).toContain('ends your race');
+  });
+
+  it('says what a restart deletes', () => {
+    const c = newCareer(3, 'pro', 'short', {
+      name: { first: 'Sam', last: 'Rivers' },
+      face: 0,
+      teamId: '',
+    });
+    const w = restartWarning(c);
+    expect(w.body).toContain("Sam Rivers's career is deleted: 1 season, 0 wins and 50 CC");
+    expect(w.body).toContain("can't be undone");
   });
 });

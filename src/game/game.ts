@@ -59,6 +59,7 @@ import {
   finishRace,
   newCareer,
   raceSetup,
+  setRaceOptions,
   seriesOf,
   type Career,
   type RaceReport,
@@ -66,7 +67,8 @@ import {
 import { upgradeShop } from '../career/facilities';
 import { sponsorLook, type SponsorGoal } from '../career/sponsor';
 import { costsLine, RATING_LABELS } from '../ui/hub';
-import { loadCareer, saveCareer } from './career-save';
+import { clearCareer, loadCareer, saveCareer } from './career-save';
+import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
 import { createHomeView } from './home-view';
 import { createNewCareerView } from './new-career-view';
@@ -838,11 +840,7 @@ export function startGame(): void {
         openHub();
       }
     },
-    settings() {
-      homeCard.hidden = true;
-      settingsCard.hidden = false;
-      el('btn-settings-done').focus({ preventScroll: true });
-    },
+    settings: openSettings,
     difficulty(d) {
       setDifficulty(d);
       renderHome();
@@ -1176,8 +1174,6 @@ export function startGame(): void {
   });
 
   // Settings: saved on change, applied to the page and the renderer.
-  type Toggle = 'leftHanded' | 'reducedMotion' | 'colorBlind' | 'largeText' | 'sound' | 'haptics';
-  const toggles = document.querySelectorAll<HTMLButtonElement>('[data-setting]');
   function applySettings() {
     const root = el('game');
     root.classList.toggle('lefty', settings.leftHanded);
@@ -1190,22 +1186,78 @@ export function startGame(): void {
       reducedMotion: settings.reducedMotion,
       colorBlind: settings.colorBlind,
     });
-    toggles.forEach((b) => {
-      const key = b.dataset.setting as Toggle;
-      b.setAttribute('aria-pressed', String(settings[key]));
-    });
     hudKey = '';
   }
-  toggles.forEach((b) => {
-    b.addEventListener('click', () => {
-      const key = b.dataset.setting as Toggle;
+  function settingsState(): SettingsState {
+    return {
+      career,
+      difficulty: career ? career.difficulty : difficulty,
+      length: career ? career.length : raceLength,
+      toggles: {
+        sound: settings.sound,
+        haptics: settings.haptics,
+        leftHanded: settings.leftHanded,
+        reducedMotion: settings.reducedMotion,
+        colorBlind: settings.colorBlind,
+        largeText: settings.largeText,
+      },
+    };
+  }
+  /** Change the career's race options, or the ones a new career starts on. */
+  function careerOptions(opts: { difficulty?: Difficulty; length?: RaceLength }) {
+    if (career) {
+      career = setRaceOptions(career, opts);
+      saveCareer(store, career);
+    } else {
+      if (opts.difficulty) setDifficulty(opts.difficulty);
+      if (opts.length) setRaceLength(opts.length);
+    }
+    settingsView.render(settingsState());
+  }
+  const settingsView = createSettingsView(settingsCard, {
+    back: showHome,
+    difficulty: (d) => careerOptions({ difficulty: d }),
+    length: (l) => careerOptions({ length: l }),
+    toggle(key) {
       settings[key] = !settings[key];
       saveSettings(store, settings);
       applySettings();
-    });
+      settingsView.render(settingsState());
+    },
+    restart() {
+      // A career race saved mid-race goes with the career.
+      if (career && careerGoal && !running) clearSavedRace(store);
+      careerGoal = null;
+      career = null;
+      clearCareer(store);
+      hub.setNotice('');
+      hub.setTab('race');
+      openNewCareer();
+    },
+    newCareer: openNewCareer,
+    tour() {
+      showHome();
+      tour.start();
+    },
+    tutorial() {
+      settingsCard.hidden = true;
+      tutorial = createTutorial();
+      fresh = false;
+      start();
+    },
   });
+  function openSettings() {
+    menu.hidden = true;
+    homeCard.hidden = true;
+    hubCard.hidden = true;
+    results.hidden = true;
+    pausedCard.hidden = true;
+    newCareerCard.hidden = true;
+    overlay.hidden = false;
+    settingsCard.hidden = false;
+    settingsView.open(settingsState());
+  }
   el('btn-menu-back').addEventListener('click', showHome);
-  el('btn-settings-done').addEventListener('click', showHome);
   applySettings();
   setDifficulty(difficulty);
   setFieldSize(fieldSize);
@@ -1224,12 +1276,6 @@ export function startGame(): void {
   el('btn-go').addEventListener('click', () => {
     // The first time, the main button runs the tutorial.
     if (!settings.tutorialDone) tutorial = createTutorial();
-    fresh = false;
-    start();
-  });
-  el('btn-learn').addEventListener('click', () => {
-    settingsCard.hidden = true;
-    tutorial = createTutorial();
     fresh = false;
     start();
   });
