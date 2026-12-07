@@ -213,7 +213,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'p',
         '',
-        `You start in the Regional Tour with a small team, ${money(CAREER.startMoney)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; pick those in the race menu first.`,
+        `You start in the Regional Tour with a small team, ${money(CAREER.startMoney)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; change them in Settings.`,
       ),
       h(
         'div',

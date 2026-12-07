@@ -775,7 +775,8 @@ p {
 .card.hub {
   max-width: 720px;
 }
-.overlay:has(> #hub.full:not([hidden])) {
+.overlay:has(> #hub.full:not([hidden])),
+.overlay:has(> #settings:not([hidden])) {
   background: var(--color-bg);
 }
 .card.hub.full {
@@ -1169,7 +1170,8 @@ p {
   height: 100%;
   background: var(--color-clear);
 }
-#hub[hidden] {
+#hub[hidden],
+#settings[hidden] {
   display: none;
 }
 
@@ -1339,8 +1341,7 @@ p {
   --text-md: var(--text-large-md);
 }
 /* A little wider with larger text, so the menu still fits a phone without scrolling. */
-.game.large-text #menu,
-.game.large-text #settings {
+.game.large-text #menu {
   max-width: 640px;
 }
 
@@ -2115,4 +2116,127 @@ p {
   font-weight: 400;
   font-size: var(--text-md);
   color: var(--color-ink);
+}
+
+/* Settings: the career's race options on the left, device toggles on the right. */
+.set-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.card .set-label {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-md);
+  color: var(--color-ink);
+}
+.set-career .seg {
+  margin-bottom: var(--space-1);
+}
+.set-actions {
+  margin-top: var(--space-2);
+}
+.overlay .ghost.danger {
+  color: var(--color-danger);
+}
+.set-toggles {
+  display: flex;
+  flex-direction: column;
+}
+.set-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) 0;
+  text-align: left;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--ink-thin) solid var(--color-rule);
+  cursor: pointer;
+}
+.set-toggle:last-child {
+  border-bottom: 0;
+}
+.set-toggle .what {
+  flex: 1;
+  min-width: 0;
+}
+.set-toggle b {
+  display: block;
+  font-weight: 600;
+}
+.set-toggle small {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+/* A chunky switch: the knob slides right and the pill goes flag yellow. */
+.switch {
+  flex: none;
+  position: relative;
+  width: 72px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-paper-ink);
+}
+.switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: var(--color-surface);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  transition: left 120ms ease-out;
+}
+.set-toggle[aria-checked='true'] .switch {
+  justify-content: flex-start;
+  color: var(--color-ink);
+  background: var(--color-flag-deep);
+}
+.set-toggle[aria-checked='true'] .switch i {
+  left: calc(100% - 25px);
+}
+.set-toggle:active .switch {
+  transform: translate(var(--ink-thin), var(--ink-thin));
+  box-shadow: none;
+}
+.game.calm .switch i {
+  transition: none;
+}
+/* Restart career asks first, on a card over the screen. */
+.set-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--color-scrim);
+}
+.set-confirm-card {
+  width: min(440px, 100%);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-paper-ink);
+}
+.set-confirm-card h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 400;
 }
