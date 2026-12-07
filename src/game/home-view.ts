@@ -207,9 +207,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
         h('h1', 'px', hv.title),
         h('p', '', hv.line),
         h('div', 'grow'),
-        button('go px', [hv.offers > 0 ? 'See ride offers' : `Start season ${hv.nextYear}`], () =>
-          actions.open('race'),
-        ),
+        button('go px', ['Pick your team'], () => actions.open('teams')),
       );
     }
 

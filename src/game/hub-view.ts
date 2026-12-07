@@ -67,9 +67,19 @@ import {
   standingsSummary,
   type HubTab,
 } from '../ui/hub';
-import { careerOffers, seriesOf } from '../career/career';
 import { recordTiles, seasonLines, trophies } from '../career/trophies';
-import type { RideOffer } from '../career/rides';
+import type { TeamRow } from '../career/contracts';
+import { careerBoard, seriesOf } from '../career/career';
+import {
+  boardGroups,
+  dealLine as teamDealLine,
+  firstPick,
+  offersLine,
+  rowKey,
+  rowTag,
+  signLabel,
+  tierLine,
+} from '../ui/teams';
 
 export interface HubActions {
   race(): void;
@@ -80,8 +90,10 @@ export interface HubActions {
   number(dir: 1 | -1): void;
   sign(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
-  /** Start next season: in the same seat, or with a ride from `careerOffers`. */
-  nextSeason(ride: RideOffer | null): void;
+  /** Start next season: stay put (null), re-sign, or sign with a team from `careerOffers`. */
+  nextSeason(pick: TeamRow | null): void;
+  /** Open another career screen. */
+  open(tab: HubTab): void;
 }
 
 type Kids = (Node | string | null | false)[];
@@ -227,46 +239,8 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           `You finished ${me}${me % 100 >= 11 && me % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][me % 10] ?? 'th')} of ${standings(career.season).length} with ${row?.points ?? 0} points and ${row?.wins ?? 0} ${row?.wins === 1 ? 'win' : 'wins'}. ${champ && champ.num !== PLAYER.number ? `${nameOf(champ.num, series)} is the champion.` : 'You are the champion.'}`,
         ),
       );
-      const offers = careerOffers(career);
-      if (offers.length > 0) {
-        out.push(
-          h('h3', 'px', 'Ride offers'),
-          h(
-            'p',
-            'hub-line',
-            `Teams in the ${offers[0]?.seriesName ?? 'next series'} want you. Their shop comes with the ride; your money and ratings go with you. Or stay put and start season ${career.year + 1} here.`,
-          ),
-        );
-        const list = h('ul', 'hub-list two');
-        for (const o of offers) {
-          const f = o.facilities;
-          list.append(
-            h(
-              'li',
-              '',
-              h(
-                'div',
-                'what',
-                h('b', '', `${o.teamName}, ${o.seriesName}`),
-                h(
-                  'small',
-                  '',
-                  `Engine ${f.engine}, chassis ${f.chassis}, body ${f.body}, fan zone ${f.fanZone}. ${money(o.bonus)} to sign.`,
-                ),
-              ),
-              button('ghost buy px', 'Sign', () => actions.nextSeason(o)),
-            ),
-          );
-        }
-        out.push(list);
-      } else if (series.tier < 5) {
-        out.push(
-          h(
-            'p',
-            'hub-line',
-            'No ride offers this time. Teams up the ladder look at your points finish, wins, top fives and sponsor appeal.',
-          ),
-        );
+      if (series.tier < 5 || careerBoard(career).length > 0) {
+        out.push(h('h3', 'px', 'Next season'), h('p', 'hub-line', offersLine(careerBoard(career))));
       }
       return out;
     }
@@ -538,7 +512,73 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     ];
   }
 
+  /** The team board picked row, by `rowKey`. */
+  let picked = '';
+
+  function facilityBars(row: TeamRow): HTMLElement {
+    const list = h('ul', 'team-shop');
+    const f = row.facilities;
+    for (const [label, v] of [
+      ['Engine', f.engine],
+      ['Chassis', f.chassis],
+      ['Body', f.body],
+      ['Fan zone', f.fanZone],
+    ] as const) {
+      const bar = h('span', 'progress', h('i', ''));
+      (bar.firstElementChild as HTMLElement).style.width = `${v * 10}%`;
+      list.append(h('li', '', h('span', '', label), bar, h('b', 'px', String(v))));
+    }
+    return list;
+  }
+
+  function teamsTab(career: Career): HTMLElement[] {
+    const rows = careerBoard(career);
+    const pick = rows.find((r) => rowKey(r) === picked) ?? firstPick(rows);
+    if (!pick) return [panel('Teams', h('p', 'hub-line', 'The season is still on.'))];
+    const list = h('div', 'team-board');
+    for (const g of boardGroups(rows)) {
+      list.append(h('h3', 'eyebrow', g.seriesName));
+      for (const r of g.rows) {
+        const tag = rowTag(r);
+        const b = h(
+          'button',
+          `team-row${r === pick ? ' on' : ''}${tag.kind === 'locked' ? ' off' : ''}`,
+          h('b', '', r.teamName),
+          starRow(r.stars),
+          h('small', tag.kind, tag.text),
+        ) as HTMLButtonElement;
+        b.setAttribute('aria-pressed', String(r === pick));
+        b.addEventListener('click', () => {
+          picked = rowKey(r);
+          actions.open('teams');
+        });
+        list.append(b);
+      }
+    }
+    const label = signLabel(pick);
+    const detail = h(
+      'section',
+      'hub-panel team-detail',
+      h('h3', 'eyebrow', tierLine(pick)),
+      h('p', 'px team-name', pick.teamName),
+      starRow(pick.stars),
+      facilityBars(pick),
+      h('p', 'hub-line', teamDealLine(pick)),
+      label
+        ? button('go px', label, () => actions.nextSeason(pick.state === 'yours' ? null : pick))
+        : null,
+    );
+    return [h('div', 'hub-cols team-cols', h('section', 'hub-panel', list), detail)];
+  }
+
+  /** The screen last drawn, so a redraw of the same screen keeps its scroll. */
+  let drawn: HubTab | null = null;
+
   function render(career: Career | null, difficulty: Difficulty, length: RaceLength) {
+    const same = drawn === tab;
+    const keep = same ? (card.querySelector('.hub-body')?.scrollTop ?? 0) : 0;
+    const keepBoard = same ? (card.querySelector('.team-board')?.parentElement?.scrollTop ?? 0) : 0;
+    drawn = career ? tab : null;
     card.replaceChildren();
     card.classList.toggle('full', career !== null);
     if (!career) {
@@ -557,7 +597,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
             ? garageTab(career)
             : tab === 'deals'
               ? dealsTab(career)
-              : recordTab(career)),
+              : tab === 'teams'
+                ? teamsTab(career)
+                : recordTab(career)),
     );
     const title =
       tab === 'race'
@@ -570,11 +612,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       tab !== 'race'
         ? null
         : over
-          ? button(
-              'go px hub-go',
-              `${careerOffers(career).length > 0 ? 'Stay for' : 'Start'} season ${career.year + 1}`,
-              () => actions.nextSeason(null),
-            )
+          ? button('go px hub-go', 'Pick your team', () => actions.open('teams'))
           : button('go px hub-go', 'Race', actions.race);
     const homeBtn = button('ghost px hub-home', '', actions.back);
     homeBtn.append(h('i', 'chev'), 'Home');
@@ -589,12 +627,15 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       ),
       body,
     );
-    body.scrollTop = 0;
+    body.scrollTop = keep;
+    const board = card.querySelector('.team-board')?.parentElement;
+    if (board) board.scrollTop = keepBoard;
   }
 
   return {
     render,
     setTab(t: HubTab) {
+      if (t !== tab) picked = '';
       tab = t;
     },
     /** The screen the hub shows (or would show when opened). */

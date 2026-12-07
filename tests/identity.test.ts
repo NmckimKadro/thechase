@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { newCareer } from '../src/career/career';
+import { CAREER_VERSION, newCareer } from '../src/career/career';
 import {
   cleanName,
   FACE_COUNT,
@@ -102,9 +102,10 @@ describe('new career identity', () => {
     delete old.face;
     delete old.team;
     const up = migrateCareer({ ...old, version: 2 });
-    expect(up?.version).toBe(4);
+    expect(up?.version).toBe(CAREER_VERSION);
     expect(up?.name).toEqual({ first: '', last: '' });
-    expect(up?.team).toBe('Kettle Creek Racing');
+    expect(up?.team).toBe('Cousin-in-Law Motorsports');
+    expect(up?.contract.teamId).toBe('kettle-creek');
   });
 
   it('points every tour tip at something the screens draw', () => {

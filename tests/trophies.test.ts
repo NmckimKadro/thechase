@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newCareer, type Career } from '../src/career/career';
+import { CAREER_VERSION, newCareer, type Career } from '../src/career/career';
 import { recordTiles, seasonLines, trophies } from '../src/career/trophies';
 import { migrateCareer } from '../src/game/career-save';
 import { addResult, newSeason } from '../src/career/season';
@@ -64,7 +64,7 @@ describe('trophy room and record', () => {
       history: [{ year: 0, seriesId: 'regional', position: 3, points: 1, wins: 2, champion: '3' }],
     };
     const c = migrateCareer(JSON.parse(JSON.stringify(v1)));
-    expect(c?.version).toBe(4);
+    expect(c?.version).toBe(CAREER_VERSION);
     expect(c?.totals).toEqual({
       starts: 2,
       wins: 3,

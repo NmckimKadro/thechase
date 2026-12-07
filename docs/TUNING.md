@@ -451,23 +451,28 @@ At 40 races a cell, ±7 points is noise. The clear effects:
 
 These are meant as feel differences between series, not targets. In a career, each series' AI ratings and the player's shop set the real difficulty. The per-series targets come with the Phase 4 bot career run.
 
-## Ride offers
+## Team contracts
 
-`RIDES` in `src/career/rides.ts`. A finished season gets a score:
-- 0.7 × the points finish (1 for the title, 0 for last)
-- plus 0.08 a win
-- plus 0.02 a top 5
-- plus 0.3 × sponsor appeal
+`CONTRACTS` in `src/career/contracts.ts` (it replaced ride offers). Before each season the team board shows your series and the one above.
 
-At 0.75 or more, teams in the next series call. A score of 0.75 gets the weakest teams, and 1.3 or more gets the best. There are up to 3 offers, and each pays a signing bonus of $15,000 × the new series' tier. The team's shop levels come with the ride, and the player's rivals clear, because car numbers repeat across series.
+- **Team stars:** a team's average shop level against its series, 1.5 stars for the weakest up to 5 for the best, in half stars (the starter teams sit under the field at 1). Tiers: Powerhouse 4½ and up, Contender 3½, Midfield 2½, Backmarker below.
+- **What a team wants:** driver stars on Nolan's scale for its series, from the back of the field to the front: regional 1 to 2.5, Truck 2.5 to 3.5, National 3 to 4, Premier 3.5 to 4.5. A team's bar runs across that range by its stars (1½ at the bottom, 5 at the top), plus 1 for an ordinary season.
+- **What you bring:** your overall stars plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal. Last season counts in full in your series, 0.5 for the series above, 0.15 two up and nothing three up, so skipping a series takes the stars for it. Teams in a higher series only call after a top-half points finish.
+- A team you clear has an open seat 80% of the time (seeded by career, year and team); your own team always does.
+- **Contracts:** Powerhouse and Contender 2 to 3 seasons, Midfield and Backmarker 1 to 2. Mid-contract only a team 1 star better than yours, or one a series up, can buy you out.
+- **Signing bonus:** 4 CC × the team's stars × the series' pay; half that to re-sign.
 
-**Target (Phase 4 exit check):** a bot career on Pro reaches the Premier Series in 6 to 10 seasons. The bot drives Short races, takes the best offer and never upgrades or hires, so a real player who builds the shop should climb faster.
+The team's shop comes with the seat; the shop you leave stays with that team. Rivals clear when you change series.
 
-Measured, 2 careers:
-- At 0.55 the bot climbed every season it finished in the top half, reaching the Premier Series in 4 seasons. Too easy.
-- At 0.75, seed 1 took 10 seasons: 7 in the regional tour, then truck P9, then national P1. Seed 2 took 7 seasons: 4 regional, then truck P9, then national P5.
+**Target (Phase 4 exit check):** a bot career on Pro reaches the Premier Series in 6 to 10 seasons. The bot drives Short races, signs with the strongest team that wants it (highest series first) and buys the cheapest level it can.
 
-Money was far too loose here (the placeholder purse). See Economy.
+Measured with `npm run balance:economy` (3 careers):
+- Ride offers (before contracts): Premier in season 7, 8 and 7.
+- Contracts, first pass (season worth plus a series bonus, the same on both sides): season 5, 5 and 5, with one Truck to Premier jump. Too easy: a P14 regional season got a Truck seat.
+- Contracts, star scale per series, a season counting 0.75 one series up: season 6, 6 and 5.
+- As above, 0.6 one series up, par 1: season 6, 7 and 6.
+- On main after "Stars mean the same in every series" (#77), same constants: season 6, 6 and 5. The bot now places 7th to 11th in its first regional season, so it climbs sooner.
+- Now (0.5 one series up, 0.15 two up, top-half rule): season 6, 6 and 5. The top-half rule didn't bind for the bot: each move came after a top-half season. The climb is set by how fast the driver's stars grow; at the low edge of the target, so the next economy pass should look at driver growth rather than contracts.
 
 ## Premier Series playoffs
 

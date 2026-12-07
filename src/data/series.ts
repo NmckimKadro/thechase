@@ -361,45 +361,54 @@ function drawDrivers(seed: number, count: number, minStars: number, maxStars: nu
   return out.sort((a, b) => b.rating - a.rating);
 }
 
-const TEAM_NAMES = [
-  'Anchor Point Racing',
-  'Bluff City Motorsports',
-  'Bonfire Racing',
-  'Broken Spoke Racing',
-  'Canebrake Motorsports',
-  'Cardinal Lane Racing',
-  'Copper Ridge Racing',
-  'Crescent Motorsports',
-  'Driftwood Racing',
-  'Elm Street Speed',
-  'Four Corners Racing',
-  'Granite State Motorsports',
-  'High Desert Racing',
-  'Ironhorse Motorsports',
-  'Kingfisher Speed',
-  'Long Haul Racing',
-  'Midnight Oil Racing',
-  'Millstone Motorsports',
-  'Mountain Laurel Racing',
-  'Night Train Racing',
-  'Northwind Motorsports',
-  'Ozark Speed',
-  'Palmetto Racing',
-  'Piedmont Motorsports',
-  'Red Clay Racing',
-  'Rolling Thunder Speed',
-  'Saltmarsh Racing',
-  'Silver Creek Motorsports',
-  'Six Mile Racing',
-  'Stillwater Motorsports',
-  'Blue Ridge Racing',
-  'Cypress Bend Racing',
-  'Ember Motorsports',
-  'Hickory Hill Racing',
-  'Gold Coast Speed',
-  'Sweetwater Racing',
-  'Tall Pines Motorsports',
-  'Tin Roof Racing',
+/**
+ * Team names, best team first. Each is a wink at a real team in the series
+ * it's modeled on (Trucks, O'Reilly, Cup), never the real name.
+ */
+const TRUCK_TEAMS = [
+  'LokiSport Racing',
+  'Trident Garage',
+  'Bush League Motorsports',
+  'Nephew Motorsports',
+  'Mac Hill Racing',
+  'Holstein Friesian Racing',
+  'Hat Trick Racing',
+  'Rackety Racing',
+  'Resume Brothers Racing',
+  'CR8 Motorsports',
+  'Fraction 23 Racing',
+];
+
+const NATIONAL_TEAMS = [
+  'Senior Motorsports',
+  'Cowlick Racing',
+  'Scavenger Hunt Racing',
+  'Big Engine Racing',
+  'Hoss Factory Racing',
+  'Their Motorsports',
+  'Beta Prime Racing',
+  'SS Yellowlight Racing',
+  'Norseman Motorsports',
+  'DMV Racing',
+  'RSVP Racing',
+  "Old's Motorsports",
+  'Gas Can Racing',
+];
+
+const PREMIER_TEAMS = [
+  "Captain's Racing",
+  'Hen House Motorsports',
+  'Coach Gibb Racing',
+  '27/14 Racing',
+  'Pithouse Racing',
+  'Childers Racing',
+  'RFD Racing',
+  'Heirloom Motor Club',
+  'Timber Brothers Racing',
+  'Back Row Motorsports',
+  'Steeple Motorsports',
+  'Drive Fast Motorsports',
+  'Tire Wear Racing',
 ];
 
 /**
@@ -419,7 +428,10 @@ function drawTeams(drivers: readonly Driver[], names: readonly string[], top: nu
       fanZone: Math.max(1, level - ((i + 1) % 2)),
     };
     teams.push({
-      id: `${names[i] ?? `team-${i}`}`.toLowerCase().replace(/[^a-z]+/g, '-'),
+      id: `${names[i] ?? `team-${i}`}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, ''),
       name: names[i] ?? `Team ${i + 1}`,
       facilities: fac,
       drivers: drivers.slice(i * perTeam, (i + 1) * perTeam).map((d) => d.number),
@@ -442,7 +454,7 @@ export const TRUCK_SERIES: Series = {
   carClass: CAR_CLASSES.truck,
   fieldSize: 34,
   drivers: TRUCK_DRIVERS,
-  teams: drawTeams(TRUCK_DRIVERS, TEAM_NAMES.slice(0, 11), 7),
+  teams: drawTeams(TRUCK_DRIVERS, TRUCK_TEAMS, 7),
   schedule: [
     r(1, 'Thunder Flats 200', 'thunder-flats'),
     r(2, 'Millbrook 150', 'millbrook'),
@@ -469,7 +481,7 @@ export const NATIONAL_SERIES: Series = {
   carClass: CAR_CLASSES.national,
   fieldSize: 38,
   drivers: NATIONAL_DRIVERS,
-  teams: drawTeams(NATIONAL_DRIVERS, TEAM_NAMES.slice(11, 24), 8),
+  teams: drawTeams(NATIONAL_DRIVERS, NATIONAL_TEAMS, 8),
   schedule: [
     r(1, 'Bayshore 300', 'bayshore'),
     r(2, 'Red Mesa 250', 'red-mesa'),
@@ -509,7 +521,7 @@ export const PREMIER_SERIES: Series = {
   },
   fieldSize: 40,
   drivers: PREMIER_DRIVERS,
-  teams: drawTeams(PREMIER_DRIVERS, TEAM_NAMES.slice(24, 37), 10),
+  teams: drawTeams(PREMIER_DRIVERS, PREMIER_TEAMS, 10),
   schedule: [
     r(1, 'Bayshore 500', 'bayshore'),
     r(2, 'Red Mesa 400', 'red-mesa'),

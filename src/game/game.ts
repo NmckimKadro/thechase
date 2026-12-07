@@ -744,9 +744,13 @@ export function startGame(): void {
       saveCareer(store, career);
       renderHub();
     },
-    nextSeason(ride) {
+    open(tab) {
+      hub.setTab(tab);
+      renderHub();
+    },
+    nextSeason(pick) {
       if (!career) return;
-      const closed = closeSeason(career, ride);
+      const closed = closeSeason(career, pick);
       career = closed.career;
       saveCareer(store, career);
       const r = closed.report;
@@ -757,13 +761,17 @@ export function startGame(): void {
         ),
         ...r.down.map((k) => `${RATING_LABELS[k]} dropped half a star`),
       ];
-      const start = ride
-        ? `Welcome to ${ride.teamName} in the ${ride.seriesName}. ${money(ride.bonus)} signing bonus.`
-        : `Season ${career.year} begins.`;
+      const moved = pick?.state === 'wants';
+      const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
+      const start = moved
+        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}, ${money(pick.bonus)} signing bonus.`
+        : pick?.state === 'resign'
+          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}. ${money(pick.bonus)} bonus. Season ${career.year} begins.`
+          : `Season ${career.year} begins.`;
       const losses =
         lost.length > 0
           ? ` ${lost.join('. ')}.`
-          : ride
+          : moved
             ? ''
             : ' Nothing wore down over the winter.';
       hub.setNotice(`${start}${losses} Sign deals and hire a crew chief before the first race.`);

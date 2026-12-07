@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CONTRACTS,
+  teamBoard,
+  teamOffers,
+  teamStars,
+  tierFor,
+  type Contract,
+  type DriverRecord,
+} from '../src/career/contracts';
+import { addResult, newSeason } from '../src/career/season';
+import { careerOffers, closeSeason, newCareer, raceSetup, type Career } from '../src/career/career';
+import { newFans } from '../src/career/fans';
+import { LADDER, seriesById } from '../src/data/ladder';
+import { migrateCareer } from '../src/game/career-save';
+import { PLAYER } from '../src/data/roster';
+import { REGIONAL_TOUR, STARTER_TEAMS, seriesDrivers, type Series } from '../src/data/tour';
+
+function seasonAt(series: Series, pos: number) {
+  const others = seriesDrivers(series).map((d) => d.number);
+  let season = newSeason(series, 1);
+  for (let r = 0; r < series.schedule.length; r++) {
+    const order = [...others];
+    order.splice(pos - 1, 0, PLAYER.number);
+    season = addResult(series, season, order, [order[0] ?? '']);
+  }
+  return season;
+}
+
+const rec = (series: Series, pos: number, stars: number): DriverRecord => ({
+  series,
+  season: seasonAt(series, pos),
+  fans: newFans(),
+  stars,
+});
+
+const starter =
+  STARTER_TEAMS[0] ??
+  (() => {
+    throw new Error('no starter');
+  })();
+const rookieDeal: Contract = {
+  seriesId: 'regional',
+  teamId: starter.id,
+  teamName: starter.name,
+  seasons: 1,
+};
+
+const series = (id: string) => {
+  const s = seriesById(id);
+  if (!s) throw new Error(id);
+  return s;
+};
+
+describe('team stars and tiers', () => {
+  it('every series has a 5-star powerhouse and a backmarker', () => {
+    for (const s of LADDER) {
+      const stars = s.teams
+        .filter((t) => t.drivers.some((d) => d !== PLAYER.number))
+        .map((t) => teamStars(s, t.facilities));
+      expect(Math.max(...stars)).toBe(5);
+      expect(tierFor(Math.min(...stars))).toBe('backmarker');
+    }
+  });
+
+  it('starter teams are backmarkers', () => {
+    for (const t of STARTER_TEAMS)
+      expect(tierFor(teamStars(REGIONAL_TOUR, t.facilities))).toBe('backmarker');
+  });
+});
+
+describe('team board', () => {
+  it('a poor first season only hears from its own team and the back of the field', () => {
+    const rows = teamBoard(rec(REGIONAL_TOUR, 20, 1.5), rookieDeal, starter.facilities, 1, 2);
+    const offers = teamOffers(rows);
+    expect(offers[0]?.state).toBe('resign');
+    expect(offers.every((r) => r.seriesId === 'regional')).toBe(true);
+    expect(offers.every((r) => r.stars <= 2.5)).toBe(true);
+    expect(rows.some((r) => r.seriesId === 'truck')).toBe(true);
+    const locked = rows.find((r) => r.state === 'locked');
+    expect(locked?.reason).toMatch(/Needs a/);
+  });
+
+  it('a title season opens the top of the series and teams a series up', () => {
+    const rows = teamBoard(rec(REGIONAL_TOUR, 1, 2.5), rookieDeal, starter.facilities, 1, 2);
+    const reach = rows.filter((r) => r.state === 'wants' || r.reason === 'No open seat');
+    expect(reach.some((r) => r.seriesId === 'regional' && r.stars === 5)).toBe(true);
+    expect(reach.some((r) => r.seriesId === 'truck')).toBe(true);
+    // Nobody in the Premier Series calls a regional driver.
+    expect(rows.some((r) => r.seriesId === 'premier')).toBe(false);
+  });
+
+  it('no Premier powerhouse wants a driver straight out of the Truck Series', () => {
+    const truck = series('truck');
+    const mid = truck.teams[5];
+    if (!mid) throw new Error('no team');
+    const deal: Contract = { seriesId: 'truck', teamId: mid.id, teamName: mid.name, seasons: 1 };
+    const rows = teamBoard(rec(truck, 1, 3.5), deal, mid.facilities, 1, 5);
+    expect(
+      rows.some((r) => r.seriesId === 'premier' && r.stars >= 4.5 && r.state === 'wants'),
+    ).toBe(false);
+    expect(rows.some((r) => r.seriesId === 'national')).toBe(true);
+  });
+
+  it('teams a series up only call after a top-half season', () => {
+    const rows = teamBoard(rec(REGIONAL_TOUR, 18, 4), rookieDeal, starter.facilities, 1, 2);
+    const truck = rows.filter((r) => r.seriesId === 'truck');
+    expect(truck.length).toBeGreaterThan(0);
+    expect(truck.some((r) => r.state === 'wants')).toBe(false);
+    expect(truck.some((r) => r.reason === 'Needs a top-half season')).toBe(true);
+  });
+
+  it('mid-contract only a stronger team or a series up can buy you out', () => {
+    const deal = { ...rookieDeal, seasons: 2 };
+    const rows = teamBoard(rec(REGIONAL_TOUR, 1, 3), deal, starter.facilities, 1, 2);
+    const mine = rows.find((r) => r.teamId === starter.id);
+    expect(mine?.state).toBe('yours');
+    expect(mine?.reason).toBe('1 season left');
+    const myStars = mine?.stars ?? 0;
+    for (const r of rows.filter((x) => x.state === 'wants')) {
+      expect(r.seriesId !== 'regional' || r.stars >= myStars + CONTRACTS.buyoutStars).toBe(true);
+    }
+  });
+
+  it('is the same for the same seed and year', () => {
+    const a = teamBoard(rec(REGIONAL_TOUR, 3, 2), rookieDeal, starter.facilities, 9, 2);
+    const b = teamBoard(rec(REGIONAL_TOUR, 3, 2), rookieDeal, starter.facilities, 9, 2);
+    expect(a).toEqual(b);
+  });
+
+  it('offers carry a contract length and a signing bonus', () => {
+    const rows = teamBoard(rec(REGIONAL_TOUR, 1, 2.5), rookieDeal, starter.facilities, 1, 2);
+    for (const r of teamOffers(rows)) {
+      expect(r.seasons).toBeGreaterThanOrEqual(1);
+      expect(r.seasons).toBeLessThanOrEqual(3);
+      expect(r.bonus).toBeGreaterThan(0);
+    }
+  });
+});
+
+function careerAt(pos: number, stars = 2): Career {
+  const c = newCareer(3, 'pro', 'short');
+  const ratings = Object.fromEntries(
+    Object.keys(c.driver.ratings).map((k) => [k, stars]),
+  ) as Career['driver']['ratings'];
+  return { ...c, driver: { ...c.driver, ratings }, season: seasonAt(REGIONAL_TOUR, pos) };
+}
+
+describe('signing at season end', () => {
+  it('no offers before the season ends', () => {
+    expect(careerOffers(newCareer(3, 'pro', 'short'))).toEqual([]);
+  });
+
+  it('moving up takes the new team’s shop and the bonus, and leaves your levels behind', () => {
+    const career = careerAt(1, 2.5);
+    career.fans = { ...career.fans, rivals: [{ num: '3', races: 2 }] };
+    career.shop = { ...career.shop, facilities: { engine: 6, chassis: 3, body: 2, fanZone: 2 } };
+    const offer = careerOffers(career).find((o) => o.state === 'wants' && o.seriesId === 'truck');
+    if (!offer) throw new Error('no truck offer');
+    const { career: next } = closeSeason(career, offer);
+    expect(next.seriesId).toBe('truck');
+    expect(next.season.seriesId).toBe('truck');
+    expect(next.shop.facilities).toEqual(offer.facilities);
+    expect(next.money).toBe(career.money + offer.bonus);
+    expect(next.fans.rivals).toEqual([]);
+    expect(next.team).toBe(offer.teamName);
+    expect(next.contract).toEqual({
+      seriesId: 'truck',
+      teamId: offer.teamId,
+      teamName: offer.teamName,
+      seasons: offer.seasons,
+    });
+    expect(next.teamShops[`regional/${starter.id}`]?.facilities.engine).toBe(6);
+    const setup = raceSetup(next);
+    expect(setup?.config.fieldSize).toBe(34);
+    expect(() => closeSeason(career, { ...offer, teamId: 'made-up' })).toThrow();
+  });
+
+  it('a better team in the same series keeps the series and the rivals', () => {
+    const career = careerAt(1, 2.5);
+    career.fans = { ...career.fans, rivals: [{ num: '3', races: 2 }] };
+    const offer = careerOffers(career).find(
+      (o) => o.state === 'wants' && o.seriesId === 'regional',
+    );
+    if (!offer) throw new Error('no regional offer');
+    const next = closeSeason(career, offer).career;
+    expect(next.seriesId).toBe('regional');
+    expect(next.fans.rivals).toHaveLength(1);
+    expect(next.shop.facilities).toEqual(offer.facilities);
+  });
+
+  it('staying re-signs when the contract is up, and counts down when it is not', () => {
+    const career = careerAt(8);
+    const stay = closeSeason(career).career;
+    expect(stay.seriesId).toBe('regional');
+    expect(stay.contract.teamId).toBe(starter.id);
+    expect(stay.contract.seasons).toBeGreaterThanOrEqual(1);
+    expect(stay.money).toBeGreaterThan(career.money);
+    const held = closeSeason({ ...career, contract: { ...career.contract, seasons: 3 } }).career;
+    expect(held.contract.seasons).toBe(2);
+    expect(held.money).toBe(career.money);
+  });
+});
+
+describe('old saves', () => {
+  it('a version 4 save in the Truck Series gets its renamed team and a contract', () => {
+    const c = newCareer(5, 'pro', 'short');
+    const old = { ...c, version: 4, seriesId: 'truck', team: 'Bonfire Racing' } as Record<
+      string,
+      unknown
+    >;
+    delete old.contract;
+    delete old.teamShops;
+    const up = migrateCareer(JSON.parse(JSON.stringify(old)));
+    const truck = series('truck');
+    expect(up?.team).toBe(truck.teams[2]?.name);
+    expect(up?.contract).toEqual({
+      seriesId: 'truck',
+      teamId: truck.teams[2]?.id,
+      teamName: truck.teams[2]?.name,
+      seasons: 1,
+    });
+    expect(up?.teamShops).toEqual({});
+  });
+});
