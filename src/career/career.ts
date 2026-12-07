@@ -51,7 +51,7 @@ import {
   type Shop,
 } from './facilities';
 import { afterRace, newFans, rivalNumbers, type FanState } from './fans';
-import { rideOffers, type RideOffer } from './rides';
+import { teamBoard, teamOffers, type Contract, type TeamRow } from './contracts';
 import {
   addResult,
   champion,
@@ -74,7 +74,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 4;
+export const CAREER_VERSION = 5;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -127,8 +127,15 @@ export interface Career {
   name: DriverName;
   /** Face number (`faceLook` in identity.ts). */
   face: number;
-  /** The team the player drives for: the starter team, then each ride taken. */
+  /** The team the player drives for: the starter team, then each team signed with. */
   team: string;
+  /** The deal with that team (save version 5). */
+  contract: Contract;
+  /**
+   * Shops of teams the player has left, keyed `series/team`: the levels paid
+   * for stay with the team, and are there again on a return.
+   */
+  teamShops: Record<string, Shop>;
 }
 
 export function newCareer(
@@ -158,6 +165,8 @@ export function newCareer(
     name: { first: who.name.first.trim(), last: who.name.last.trim() },
     face: who.face,
     team: team.name,
+    contract: { seriesId: series.id, teamId: team.id, teamName: team.name, seasons: 1 },
+    teamShops: {},
   };
 }
 
@@ -331,17 +340,27 @@ export function finishRace(
   };
 }
 
-/** Ride offers for the season just finished (empty until every round is run). */
-export function careerOffers(career: Career): RideOffer[] {
+/** The team board for next season (empty until every round is run). */
+export function careerBoard(career: Career): TeamRow[] {
   const series = seriesOf(career);
   if (!seasonOver(series, career.season)) return [];
-  return rideOffers(
-    series,
-    career.season,
-    career.fans,
-    overall(career.driver.ratings),
+  return teamBoard(
+    {
+      series,
+      season: career.season,
+      fans: career.fans,
+      stars: overall(career.driver.ratings),
+    },
+    career.contract,
+    career.shop.facilities,
     career.seed,
+    career.year + 1,
   );
+}
+
+/** The teams you can sign with for next season, your own team's re-sign first. */
+export function careerOffers(career: Career): TeamRow[] {
+  return teamOffers(careerBoard(career));
 }
 
 export interface SeasonReport {
@@ -354,13 +373,14 @@ export interface SeasonReport {
 
 /**
  * The off-season once every round is run: record the season, wear the shops,
- * age the driver, count down the sponsor deal and start the next year. With a
- * ride (one of `careerOffers`), the next year is in that series with that
- * team's shop, and the signing bonus is paid.
+ * age the driver, count down the sponsor deal and start the next year. `pick`
+ * is a row from `careerOffers`: re-sign, or sign with another team (its shop
+ * comes with the seat and the signing bonus is paid). Null stays put, which
+ * re-signs when the contract is up.
  */
 export function closeSeason(
   career: Career,
-  ride: RideOffer | null = null,
+  pick: TeamRow | null = null,
 ): { career: Career; report: SeasonReport } {
   const series = seriesOf(career);
   if (!seasonOver(series, career.season)) throw new Error('the season is not over');
@@ -385,10 +405,30 @@ export function closeSeason(
     career.sponsor.seasons > 1
       ? { ...career.sponsor, seasons: career.sponsor.seasons - 1 }
       : { ...career.sponsor, seasons: 1 };
-  const moved = ride ? seriesById(ride.seriesId) : undefined;
-  if (ride && !careerOffers(career).some((o) => o.teamId === ride.teamId)) {
-    throw new Error('that ride was not offered');
+  const offers = careerOffers(career);
+  const resign = offers.find((o) => o.state === 'resign');
+  const sign = pick ?? resign ?? null;
+  if (sign && !offers.some((o) => o.seriesId === sign.seriesId && o.teamId === sign.teamId)) {
+    throw new Error('that team made no offer');
   }
+  const leaving = sign !== null && sign.state === 'wants';
+  const moved =
+    leaving && sign.seriesId !== career.seriesId ? seriesById(sign.seriesId) : undefined;
+  const key = (seriesId: string, teamId: string) => `${seriesId}/${teamId}`;
+  const teamShops = leaving
+    ? { ...career.teamShops, [key(career.seriesId, career.contract.teamId)]: upkeep.shop }
+    : career.teamShops;
+  const shop = leaving
+    ? (career.teamShops[key(sign.seriesId, sign.teamId)] ?? newShop(sign.facilities))
+    : upkeep.shop;
+  const contract: Contract = sign
+    ? {
+        seriesId: sign.seriesId,
+        teamId: sign.teamId,
+        teamName: sign.teamName,
+        seasons: sign.seasons,
+      }
+    : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
   return {
     career: {
       ...career,
@@ -396,13 +436,15 @@ export function closeSeason(
       seriesId: moved?.id ?? career.seriesId,
       season: newSeason(moved ?? series, year),
       driver,
-      shop: ride ? newShop(ride.facilities) : upkeep.shop,
-      money: career.money + (ride?.bonus ?? 0),
+      shop,
+      money: career.money + (sign?.bonus ?? 0),
       sponsor,
       // Rivals are car numbers in this series; a new series starts clean.
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
-      team: ride?.teamName ?? career.team,
+      team: contract.teamName,
+      contract,
+      teamShops,
     },
     report: { summary, dropped: upkeep.dropped, down },
   };

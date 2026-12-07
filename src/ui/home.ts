@@ -4,7 +4,8 @@
  * the season) and one list of everything else, each row showing its key
  * number. Pure, so it's tested without a page; `src/game/home-view.ts` draws it.
  */
-import { careerOffers, seriesOf, type Career } from '../career/career';
+import { careerBoard, seriesOf, type Career } from '../career/career';
+import { offersLine } from './teams';
 import { overall } from '../career/driver';
 import { pointsPosition, seasonOver, seasonRank, standings } from '../career/season';
 import { money } from '../data/purse';
@@ -148,16 +149,14 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
   };
   if (over) {
     const rank = seasonRank(series, career.season, PLAYER.number);
-    const offers = careerOffers(career).length;
+    const board = careerBoard(career);
+    const offers = board.filter((r) => r.state === 'wants').length;
     return {
       ...head,
       hero: {
         kind: 'season-over',
         title: rank === 1 ? 'Champion' : `${ordinal(rank)} in points`,
-        line:
-          offers > 0
-            ? `${offers} ${offers === 1 ? 'team wants' : 'teams want'} you next season.`
-            : `${me?.wins ?? 0} ${me?.wins === 1 ? 'win' : 'wins'} this season.`,
+        line: offersLine(board),
         offers,
         nextYear: career.year + 1,
       },

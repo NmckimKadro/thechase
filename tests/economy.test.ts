@@ -85,8 +85,8 @@ function runCareer(seed: number): SeasonLine[] {
       bank: career.money,
       shop: (f.engine + f.chassis + f.body + f.fanZone) / 4,
     });
-    const offers = careerOffers(career);
-    const best = offers[0] ?? null;
+    // The bot signs with the strongest team that wants it, highest series first.
+    const best = careerOffers(career).find((o) => o.state === 'wants') ?? null;
     career = closeSeason(career, best).career;
   }
   return lines;

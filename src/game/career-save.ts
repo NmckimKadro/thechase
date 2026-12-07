@@ -4,10 +4,79 @@
  * of throwing them away.
  */
 import { CAREER_VERSION, newTotals, type Career } from '../career/career';
+import { seriesById } from '../data/ladder';
 import { PLAYER } from '../data/roster';
+import { NATIONAL_SERIES, PREMIER_SERIES, TRUCK_SERIES } from '../data/series';
+import { PLAYER_TEAM_ID, STARTER_TEAMS } from '../data/tour';
 import type { KeyValueStore } from './settings';
 
 export const CAREER_KEY = 'thechase.career.v1';
+
+/** Team names before save version 5, Truck then National then Premier, best first. */
+const OLD_SERIES_TEAMS = [
+  'Anchor Point Racing',
+  'Bluff City Motorsports',
+  'Bonfire Racing',
+  'Broken Spoke Racing',
+  'Canebrake Motorsports',
+  'Cardinal Lane Racing',
+  'Copper Ridge Racing',
+  'Crescent Motorsports',
+  'Driftwood Racing',
+  'Elm Street Speed',
+  'Four Corners Racing',
+  'Granite State Motorsports',
+  'High Desert Racing',
+  'Ironhorse Motorsports',
+  'Kingfisher Speed',
+  'Long Haul Racing',
+  'Midnight Oil Racing',
+  'Millstone Motorsports',
+  'Mountain Laurel Racing',
+  'Night Train Racing',
+  'Northwind Motorsports',
+  'Ozark Speed',
+  'Palmetto Racing',
+  'Piedmont Motorsports',
+  'Red Clay Racing',
+  'Rolling Thunder Speed',
+  'Saltmarsh Racing',
+  'Silver Creek Motorsports',
+  'Six Mile Racing',
+  'Stillwater Motorsports',
+  'Blue Ridge Racing',
+  'Cypress Bend Racing',
+  'Ember Motorsports',
+  'Hickory Hill Racing',
+  'Gold Coast Speed',
+  'Sweetwater Racing',
+  'Tall Pines Motorsports',
+];
+
+/** Old team names to the names that replaced them in save version 5. */
+const RENAMED: Record<string, string> = {
+  'Kettle Creek Racing': 'Cousin-in-Law Motorsports',
+  'Low Gap Speed': 'Van Halt Motorsports',
+  'Cardinal Hill Racing': 'Kitchen Racing',
+  'Ashby Motorsports': 'Venturetti Motorsports',
+  'Redline Works': 'Rev Up Racing',
+  'Bayou Speed': 'Peak Racing Group',
+  'Northstar Racing': 'Kimball Racing',
+  'Hollis Brothers': 'Turbo Motorsports',
+  'Tri-County Racing': 'Mulligan Racing',
+  'Switchback Motorsports': 'Country Clubb Racing',
+  'Prairie Fire Racing': 'Slow Track Racing',
+  ...Object.fromEntries(
+    OLD_SERIES_TEAMS.map((old, i) => {
+      const ladder = [TRUCK_SERIES, NATIONAL_SERIES, PREMIER_SERIES];
+      const sizes = ladder.map((s) => s.teams.length);
+      let k = i;
+      let s = 0;
+      while (s < sizes.length - 1 && k >= (sizes[s] ?? 0)) k -= sizes[s++] ?? 0;
+      return [old, ladder[s]?.teams[k]?.name ?? old];
+    }),
+  ),
+};
 
 /**
  * Upgrades from each older version, keyed by the version they upgrade from.
@@ -57,6 +126,27 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       sponsor: sponsor
         ? { ...sponsor, perRace: cc(sponsor.perRace), bonus: cc(sponsor.bonus) }
         : old.sponsor,
+    };
+  },
+  // 4 → 5: team contracts. Teams got new names (nods to real teams); the
+  // career gets a contract with its team, up at the end of this season, and
+  // no remembered shops yet.
+  4: (old) => {
+    const name = typeof old.team === 'string' ? (RENAMED[old.team] ?? old.team) : '';
+    const seriesId = typeof old.seriesId === 'string' ? old.seriesId : 'regional';
+    const series = seriesById(seriesId);
+    const team =
+      STARTER_TEAMS.find((t) => t.name === name) ?? series?.teams.find((t) => t.name === name);
+    return {
+      ...old,
+      team: team?.name ?? name,
+      contract: {
+        seriesId,
+        teamId: team?.id ?? PLAYER_TEAM_ID,
+        teamName: team?.name ?? name,
+        seasons: 1,
+      },
+      teamShops: {},
     };
   },
 };
@@ -129,7 +219,12 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     typeof d.name.first === 'string' &&
     typeof d.name.last === 'string' &&
     num(d.face) &&
-    typeof d.team === 'string'
+    typeof d.team === 'string' &&
+    obj(d.contract) &&
+    typeof d.contract.teamId === 'string' &&
+    typeof d.contract.seriesId === 'string' &&
+    num(d.contract.seasons) &&
+    obj(d.teamShops)
   );
 }
 
