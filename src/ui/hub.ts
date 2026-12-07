@@ -128,6 +128,8 @@ export interface StandingRow {
   pos: number | null;
   num: string;
   name: string;
+  /** The driver's star rating, 0.5 to 5 in half steps (yours is your overall). */
+  stars: number;
   points: number;
   /** Points behind the leader (of the playoff round, during one). */
   behind: number;
@@ -155,6 +157,10 @@ export function standingsRows(career: Career, top = Infinity): StandingRow[] {
       pos,
       num,
       name: nameOf(num, series),
+      stars:
+        num === PLAYER.number
+          ? overall(career.driver.ratings)
+          : (driverIn(series, num)?.rating ?? 0),
       points,
       behind: lead - points,
       wins: s?.wins ?? 0,

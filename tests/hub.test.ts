@@ -65,6 +65,8 @@ describe('career hub', () => {
       expect(r.behind).toBe((rows[0]?.points ?? 0) - r.points);
       expect(r.top10).toBeGreaterThanOrEqual(r.top5);
       expect(r.top5).toBeGreaterThanOrEqual(r.wins);
+      expect(r.stars).toBeGreaterThanOrEqual(0.5);
+      expect(r.stars * 2).toBe(Math.round(r.stars * 2));
     }
     expect(rows.filter((r) => r.wins === 1)).toHaveLength(1);
     expect(rows.filter((r) => r.top10 === 1)).toHaveLength(10);

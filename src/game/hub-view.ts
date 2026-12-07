@@ -293,7 +293,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         h('div', '', h('dt', '', t.label), h('dd', 'px', t.value), h('small', '', t.sub)),
       );
     }
-    const cols = ['Pos', 'Car', 'Driver', 'Points', 'Behind', 'Wins', 'Top 5', 'Top 10'];
+    const cols = ['Pos', 'Car', 'Driver', 'Rating', 'Points', 'Behind', 'Wins', 'Top 5', 'Top 10'];
     const head = h('li', 'head', ...cols.map((c) => h('span', '', c)));
     const list = h('ol', 'hub-table full', head);
     for (const r of standingsRows(career)) {
@@ -305,6 +305,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           h('span', 'n px', r.pos === null ? '-' : String(r.pos)),
           h('span', 'num px', carNumber(r.num)),
           h('span', 'name', r.name),
+          r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
           h('span', 'pts px', String(r.points)),
           h('span', 'px', r.pos === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`),
           h('span', 'px', n(r.wins)),
