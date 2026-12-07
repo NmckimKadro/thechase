@@ -64,6 +64,7 @@ import {
   shopRows,
   sponsorMarket,
   standingsRows,
+  standingsSummary,
   type HubTab,
 } from '../ui/hub';
 import { careerOffers, seriesOf } from '../career/career';
@@ -286,25 +287,38 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   }
 
   function standingsTab(career: Career): Node[] {
-    const list = h('ol', 'hub-table');
+    const tiles = h('dl', 'stats standing-tiles');
+    for (const t of standingsSummary(career)) {
+      tiles.append(
+        h('div', '', h('dt', '', t.label), h('dd', 'px', t.value), h('small', '', t.sub)),
+      );
+    }
+    const cols = ['Pos', 'Car', 'Driver', 'Rating', 'Points', 'Behind', 'Wins', 'Top 5', 'Top 10'];
+    const head = h('li', 'head', ...cols.map((c) => h('span', '', c)));
+    const list = h('ol', 'hub-table full', head);
     for (const r of standingsRows(career)) {
+      const n = (v: number) => (v > 0 ? String(v) : '-');
       list.append(
         h(
           'li',
-          [r.me ? 'me' : '', r.cut ? 'cut' : ''].join(' ').trim(),
-          h('span', 'n px', String(r.pos)),
+          [r.me ? 'me' : '', r.cut ? 'cut' : '', r.pos === 1 ? 'lead' : ''].join(' ').trim(),
+          h('span', 'n px', r.pos === null ? '-' : String(r.pos)),
           h('span', 'num px', carNumber(r.num)),
           h('span', 'name', r.name),
-          h('span', 'pts px', `${r.points}`),
-          h('span', 'wins', r.wins > 0 ? `${r.wins} ${r.wins === 1 ? 'win' : 'wins'}` : ''),
+          r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
+          h('span', 'pts px', String(r.points)),
+          h('span', 'px', r.pos === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`),
+          h('span', 'px', n(r.wins)),
+          h('span', 'px', n(r.top5)),
+          h('span', 'px', n(r.top10)),
         ),
       );
     }
     const line = playoffLine(career);
-    const head = line ? [h('p', 'hub-line', line)] : [];
+    const notes = line ? [h('p', 'hub-line', line)] : [];
     if (career.season.results.length === 0)
-      head.push(h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'));
-    return [h('section', 'hub-panel', ...head, list)];
+      notes.push(h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'));
+    return [tiles, h('section', 'hub-panel', ...notes, list)];
   }
 
   function garageTab(career: Career): Node[] {

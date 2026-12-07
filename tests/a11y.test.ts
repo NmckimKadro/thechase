@@ -29,6 +29,22 @@ describe('accessibility', () => {
     ['clear', color.clear, 'sunk', color.surfaceSunk],
     ['draft', color.draft, 'sunk', color.surfaceSunk],
     ['caution', color.caution, 'surface', color.surface],
+    // Paper: menus and career screens.
+    ['paper ink', color.paperInk, 'paper', color.paper],
+    ['paper ink', color.paperInk, 'paper sunk', color.paperSunk],
+    ['paper ink', color.paperInk, 'paper bright', color.paperBright],
+    ['paper ink', color.paperInk, 'selected', color.paperSelected],
+    ['paper ink muted', color.paperInkMuted, 'paper', color.paper],
+    ['paper ink muted', color.paperInkMuted, 'paper sunk', color.paperSunk],
+    ['paper ink muted', color.paperInkMuted, 'selected', color.paperSelected],
+    ['paper accent', color.paperAccent, 'paper', color.paper],
+    ['paper accent', color.paperAccent, 'selected', color.paperSelected],
+    ['paper clear', color.paperClear, 'paper', color.paper],
+    ['paper caution', color.paperCaution, 'paper', color.paper],
+    ['paper bright', color.paperBright, 'red (buttons on paper)', color.red],
+    ['paper bright', color.paperBright, 'paper accent', color.paperAccent],
+    ['chalk', color.chalk, 'infield', color.infield],
+    ['chalk muted', color.chalkMuted, 'infield', color.infield],
   ];
   for (const [fgName, fg, bgName, bg] of pairs) {
     it(`${fgName} on ${bgName} passes AA`, () => {

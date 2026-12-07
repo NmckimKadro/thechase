@@ -9,6 +9,8 @@
   --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --edge: var(--space-3);
+  /* Hairlines and empty pips: the line color on dark, a tan rule on paper. */
+  --color-rule: var(--color-line);
 }
 * {
   box-sizing: border-box;
@@ -20,6 +22,8 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font: var(--text-md) / 1.4 var(--font-body);
+  /* Pixel faces come in one weight: never smear a fake bold over them. */
+  font-synthesis: none;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -43,6 +47,41 @@ p {
   margin: 0;
 }
 
+/* Paper: menus and career screens are cream cards with black ink outlines on
+   infield green. The race HUD keeps the dark scheme; inside the overlays and
+   the tour the surface, ink and line colors swap to paper, so the rules below
+   read the same custom properties either way. Highlights (flag) turn red ink,
+   since flag yellow can't be read on cream. */
+.overlay,
+.tour {
+  --color-bg: var(--color-infield);
+  --color-surface: var(--color-paper);
+  --color-surface-sunk: var(--color-paper-sunk);
+  --color-glass: var(--color-paper-sunk);
+  --color-line: var(--color-paper-ink);
+  --color-line-strong: var(--color-paper-ink);
+  --color-ink: var(--color-paper-ink);
+  --color-ink-muted: var(--color-paper-ink-muted);
+  --color-flag: var(--color-paper-accent);
+  --color-flag-deep: var(--color-paper-selected);
+  --color-red-deep: var(--color-paper);
+  --color-clear: var(--color-paper-clear);
+  --color-caution: var(--color-paper-caution);
+  --color-danger: var(--color-paper-danger);
+  --color-rule: var(--color-paper-rule);
+  color: var(--color-ink);
+}
+/* Headings straight on the grass, above the cards: chalk with an ink shadow. */
+:is(.home-top, .hub-top, .nc-top) > :not(button) {
+  --color-ink: var(--color-chalk);
+  --color-ink-muted: var(--color-chalk-muted);
+  --color-flag: var(--color-chalk);
+  color: var(--color-ink);
+}
+:is(.home-top .brand, .home-where b, .hub-top h2, .nc-top h2) {
+  text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-paper-ink);
+}
+
 .game {
   position: fixed;
   inset: 0;
@@ -63,7 +102,7 @@ p {
   left: calc(var(--edge) + var(--safe-l));
   padding: var(--space-2) var(--space-3);
   background: var(--color-glass);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-md);
   pointer-events: none;
 }
@@ -97,7 +136,7 @@ p {
   list-style: none;
   margin: var(--space-1) 0 0;
   padding: var(--space-1) 0 0;
-  border-top: 1px solid var(--color-line);
+  border-top: var(--ink-thin) solid var(--color-line);
   width: 168px;
 }
 .board-row {
@@ -157,7 +196,7 @@ p {
   transform: translateX(-50%) scale(0.9);
   padding: var(--space-1) var(--space-4);
   background: var(--color-glass);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-md);
   color: var(--color-flag);
   font-size: var(--text-xl);
@@ -185,7 +224,7 @@ p {
   width: var(--touch-min);
   height: var(--touch-min);
   background: var(--color-glass);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-md);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -334,7 +373,7 @@ p {
   gap: 2px;
   min-width: var(--touch-min);
   min-height: var(--touch-min);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-glass);
   cursor: pointer;
@@ -436,7 +475,7 @@ p {
   max-width: 520px;
   padding: var(--space-4);
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-lg);
 }
 /* Cards that set their own display (the hub) still hide. */
@@ -485,7 +524,7 @@ p {
   padding: var(--space-2) var(--space-3);
   text-align: left;
   background: var(--color-surface-sunk);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
   cursor: pointer;
 }
@@ -519,7 +558,7 @@ p {
 }
 .ghost {
   background: transparent;
-  border: 2px solid var(--color-line-strong);
+  border: var(--ink-bold) solid var(--color-line-strong);
 }
 .row {
   display: grid;
@@ -568,7 +607,7 @@ p {
   width: 200px;
   padding: var(--space-1) var(--space-3) var(--space-2);
   background: var(--color-glass);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-md);
   pointer-events: none;
   text-align: center;
@@ -661,7 +700,7 @@ p {
 .stats div {
   padding: var(--space-2);
   background: var(--color-glass);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-sm);
 }
 .stats dt {
@@ -820,7 +859,7 @@ p {
 .hub-body .stats div {
   padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-lg);
 }
 .hub-body .stats dt {
@@ -846,7 +885,7 @@ p {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: 1px solid var(--color-line);
+  border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-glass);
 }
@@ -895,7 +934,7 @@ p {
   min-width: 0;
   padding: var(--space-3);
   background: var(--color-surface);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-lg);
 }
 .hub-panel h3.eyebrow {
@@ -952,7 +991,7 @@ p {
   gap: var(--space-2);
   min-height: 30px;
   padding: 0 var(--space-2);
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-rule);
   font-size: var(--text-sm);
 }
 /* The cut line: drivers above it go on. */
@@ -986,7 +1025,7 @@ p {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-rule);
 }
 .hub-list.two li {
   grid-template-columns: minmax(0, 1fr) 6em;
@@ -1001,7 +1040,7 @@ p {
   min-height: 56px;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   background: var(--color-surface-sunk);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
 }
 .hub-list.two li.on {
@@ -1057,7 +1096,7 @@ p {
   height: 14px;
 }
 .star .base polygon {
-  fill: var(--color-line);
+  fill: var(--color-rule);
 }
 .star .part {
   position: absolute;
@@ -1106,7 +1145,7 @@ p {
   width: 6px;
   height: 12px;
   border-radius: 1px;
-  background: var(--color-line);
+  background: var(--color-rule);
 }
 .pips i:nth-child(even) {
   margin-right: 3px;
@@ -1122,7 +1161,7 @@ p {
   display: block;
   height: 4px;
   border-radius: 2px;
-  background: var(--color-line);
+  background: var(--color-rule);
   overflow: hidden;
 }
 .progress i {
@@ -1163,7 +1202,7 @@ p {
   font-size: var(--text-xl);
   line-height: 1;
   background: var(--color-surface-sunk);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
   cursor: pointer;
 }
@@ -1189,7 +1228,7 @@ p {
   padding-bottom: var(--space-2);
   overflow: hidden;
   background: var(--color-surface-sunk);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
 }
 .sponsor-cards li.on {
@@ -1285,8 +1324,11 @@ p {
   width: 16px;
   height: 16px;
   border-radius: 2px;
-  background: repeating-conic-gradient(var(--color-ink) 0 25%, var(--color-track) 0 50%) 0 0 / 8px
-    8px;
+  background: repeating-conic-gradient(
+      var(--color-paper-bright) 0 25%,
+      var(--color-paper-ink) 0 50%
+    )
+    0 0 / 8px 8px;
   outline: 1px solid var(--color-line-strong);
 }
 
@@ -1468,7 +1510,7 @@ p {
   padding: var(--space-3);
   text-align: left;
   background: var(--color-surface);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-lg);
   cursor: pointer;
   transition: border-color var(--motion-fast);
@@ -1647,7 +1689,7 @@ p {
   font: var(--text-lg) / 1 var(--font-display);
   color: var(--color-ink);
   background: var(--color-surface-sunk);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
   -webkit-user-select: text;
   user-select: text;
@@ -1697,7 +1739,7 @@ p {
   display: block;
   flex: none;
   background: var(--color-surface-sunk);
-  border: 2px solid var(--color-line);
+  border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
 }
 .nc-actions {
@@ -1829,4 +1871,136 @@ p {
   height: 0.5em;
   margin-left: 0;
   vertical-align: 0.03em;
+}
+
+/* Bold ink: cards and buttons on paper sit on a hard ink shadow, and press
+   down into it. Full-screen menus lie on mown infield stripes. */
+:is(.card.homescreen, .card.hub.full, .card.newcareer) {
+  background:
+    repeating-linear-gradient(90deg, var(--color-infield-stripe) 0 24px, transparent 24px 48px),
+    var(--color-bg);
+}
+.overlay
+  :is(
+    .tile,
+    .home-hero,
+    .hub-panel,
+    .go,
+    .ghost,
+    .seg button,
+    .step,
+    .sponsor-cards li,
+    .hub-list.two li,
+    .hub-body .stats div,
+    .face-art,
+    .nc-welcome,
+    .nc-news,
+    .nc-field input
+  ),
+.tour-tip,
+.overlay > .card:not(.homescreen, .full, .newcareer) {
+  border: var(--ink-bold) solid var(--color-line);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-paper-ink);
+}
+.overlay :is(.tile, .go, .ghost, .seg button, .step):active:not(:disabled) {
+  transform: translate(var(--ink-thin), var(--ink-thin));
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-paper-ink);
+}
+.overlay :is(.seg button[aria-pressed='true'], .hub-list.two li.on, .sponsor-cards li.on) {
+  border-color: var(--color-line);
+  background: var(--color-flag-deep);
+}
+.overlay .go {
+  color: var(--color-paper-bright);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.overlay .ghost {
+  background: var(--color-surface);
+}
+/* Labels over panels and tiles: small pixel capitals with an ink rule under. */
+.overlay :is(.eyebrow, .hub-panel h3.eyebrow) {
+  font-family: var(--font-label);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.overlay :is(.tile, .hub-panel) > .eyebrow:first-child,
+.hub-panel h3.eyebrow {
+  padding-bottom: var(--space-1);
+  border-bottom: var(--ink-bold) solid var(--color-line);
+}
+/* The next race is the red ink stamp on its card. */
+.home-hero > .eyebrow:first-child {
+  align-self: flex-start;
+  padding: 2px var(--space-2);
+  color: var(--color-paper-bright);
+  background: var(--color-paper-accent);
+}
+/* Quick race in flag yellow, the sponsor's card a shade brighter. */
+.overlay .tile.quick {
+  background: var(--color-paper-selected);
+}
+.overlay .tile.quick .num {
+  color: var(--color-ink);
+}
+.overlay .tile.hot {
+  background: var(--color-paper-bright);
+}
+.overlay .tile:hover {
+  border-color: var(--color-line);
+}
+
+/* The race HUD keeps its dark glass, outlined in the same ink. */
+:is(.standing, .say, .pausebtn, .speedo, .pad, .meter, .pill, .tip) {
+  border: var(--ink-bold) solid var(--color-paper-ink);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-paper-ink);
+}
+.push {
+  border-color: var(--color-paper-ink);
+}
+.lane.car {
+  border-color: var(--color-danger);
+}
+.game.cb .lane.car {
+  border-color: var(--color-flag);
+}
+.pad:active {
+  box-shadow: none;
+}
+/* Home tile labels read at a glance: a full size step up from the eyebrows elsewhere. */
+.homescreen :is(.tile, .home-hero) > .eyebrow:first-child {
+  font-size: var(--text-md);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+.overlay .hub-panel h3.eyebrow {
+  font-size: var(--text-sm);
+}
+
+/* Standings: the whole field scrolls under a header that stays put. */
+.standing-tiles {
+  margin: 0;
+}
+.hub-table.full li {
+  grid-template-columns: 2.2em 2.6em minmax(5.5em, 1fr) 82px repeat(5, 4em);
+}
+.hub-table.full li > :nth-child(n + 5) {
+  text-align: right;
+}
+.hub-table.full li.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 28px;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  background: var(--color-surface);
+  border-bottom: var(--ink-bold) solid var(--color-line);
+}
+.hub-table.full li.lead .pts {
+  color: var(--color-flag);
+}
+.hub-table.full li:not(.head) > .px {
+  font-size: var(--text-md);
 }
