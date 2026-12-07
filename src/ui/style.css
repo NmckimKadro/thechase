@@ -1967,3 +1967,12 @@ p {
 .pad:active {
   box-shadow: none;
 }
+/* Home tile labels read at a glance: a full size step up from the eyebrows elsewhere. */
+.homescreen :is(.tile, .home-hero) > .eyebrow:first-child {
+  font-size: var(--text-md);
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+.overlay .hub-panel h3.eyebrow {
+  font-size: var(--text-sm);
+}
