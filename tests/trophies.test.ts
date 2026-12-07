@@ -64,7 +64,7 @@ describe('trophy room and record', () => {
       history: [{ year: 0, seriesId: 'regional', position: 3, points: 1, wins: 2, champion: '3' }],
     };
     const c = migrateCareer(JSON.parse(JSON.stringify(v1)));
-    expect(c?.version).toBe(2);
+    expect(c?.version).toBe(3);
     expect(c?.totals).toEqual({
       starts: 2,
       wins: 3,

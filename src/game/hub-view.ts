@@ -16,6 +16,8 @@ import { activeBody, carNumber, chosenNumber, PLAYER, type Sponsor } from '../da
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { color } from '../ui/tokens';
 import { logoBadge, nameInk } from './logo-view';
+import { faceArt } from './face-view';
+import { fullName } from '../career/identity';
 
 /** The garage's line about the car: who paints it, and when the picked number is taken. */
 function carLine(): string {
@@ -112,6 +114,12 @@ function sponsorBand(sp: Sponsor): HTMLElement {
 /** A titled panel on a career screen. */
 function panel(title: string, ...kids: Kids): HTMLElement {
   return h('section', 'hub-panel', h('h3', 'eyebrow', title), ...kids);
+}
+
+/** Marks a panel so the career tour can point at it. */
+function tagged(name: string, el: HTMLElement): HTMLElement {
+  el.dataset.panel = name;
+  return el;
 }
 
 /** Half-star pips: ten of them for five stars. */
@@ -288,25 +296,40 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'div',
         'hub-cols',
-        panel(
-          'Shops',
-          h('p', 'hub-line', shopLine(career)),
-          shops,
-          h(
-            'div',
-            'hub-car',
-            carArt(PLAYER.sponsor, 96, 60, carNumber(PLAYER.number)),
-            h('p', 'hub-line', carLine()),
+        tagged(
+          'shops',
+          panel(
+            career.team ? `${career.team} shops` : 'Shops',
+            h('p', 'hub-line', shopLine(career)),
+            shops,
             h(
               'div',
-              'stepper',
-              button('step px', '-', () => actions.number(-1)),
-              h('b', 'px car-num', carNumber(PLAYER.number)),
-              button('step px', '+', () => actions.number(1)),
+              'hub-car',
+              carArt(PLAYER.sponsor, 96, 60, carNumber(PLAYER.number)),
+              h('p', 'hub-line', carLine()),
+              h(
+                'div',
+                'stepper',
+                button('step px', '-', () => actions.number(-1)),
+                h('b', 'px car-num', carNumber(PLAYER.number)),
+                button('step px', '+', () => actions.number(1)),
+              ),
             ),
           ),
         ),
-        panel('You', h('p', 'hub-line', driverLine(career)), ratings),
+        tagged(
+          'driver',
+          panel(
+            fullName(career.name),
+            h(
+              'div',
+              'hub-driver',
+              faceArt(career.face, PLAYER.sponsor, 64),
+              h('p', 'hub-line', driverLine(career)),
+            ),
+            ratings,
+          ),
+        ),
       ),
     ];
   }
@@ -490,6 +513,10 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     render,
     setTab(t: HubTab) {
       tab = t;
+    },
+    /** The screen the hub shows (or would show when opened). */
+    get tab(): HubTab {
+      return tab;
     },
     setNotice(text: string) {
       notice = text;

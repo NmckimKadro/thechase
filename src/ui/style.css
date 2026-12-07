@@ -1469,3 +1469,256 @@ p {
     font-size: var(--text-xxl);
   }
 }
+
+/* New career: welcome, name/face/team, then the signing news. Full screen like
+   home, a Back button top left. */
+.overlay:has(> #newcareer:not([hidden])) {
+  background: var(--color-bg);
+}
+.card.newcareer {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: var(--space-3);
+  overflow: auto;
+  padding: calc(var(--space-3) + var(--safe-t)) calc(var(--space-4) + var(--safe-r))
+    calc(var(--space-3) + var(--safe-b)) calc(var(--space-4) + var(--safe-l));
+  background: var(--color-bg);
+  border: 0;
+  border-radius: 0;
+}
+.card.newcareer > * {
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+}
+.nc-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--touch-min);
+}
+.nc-top h2 {
+  margin: 0;
+  font-size: var(--text-xxl);
+  line-height: 1;
+}
+.nc-top .hub-home {
+  flex: none;
+  width: auto;
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  font-size: var(--text-xl);
+  background: var(--color-surface);
+}
+.nc-welcome,
+.nc-news {
+  margin-block: auto;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 3px solid var(--color-red);
+  border-radius: var(--radius-lg);
+}
+.card.newcareer .nc-welcome {
+  max-width: 560px;
+  text-align: center;
+}
+.nc-welcome h1,
+.nc-news h1 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xxl);
+  font-weight: 400;
+  line-height: 1;
+}
+.card .nc-welcome p,
+.card .nc-news p {
+  color: var(--color-ink);
+}
+.nc-welcome .go {
+  margin-top: var(--space-2);
+}
+.nc-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+}
+.nc-who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.nc-names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.nc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nc-field .eyebrow {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.nc-field input {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  /* 16 px or more, or iOS zooms in on focus. */
+  font: var(--text-lg) / 1 var(--font-display);
+  color: var(--color-ink);
+  background: var(--color-surface-sunk);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.nc-field input:focus {
+  outline: none;
+  border-color: var(--color-flag);
+}
+.nc-teams {
+  margin: 0;
+}
+.card .nc-teams button {
+  text-align: left;
+  padding: var(--space-1) var(--space-2);
+}
+.nc-teams b {
+  font-size: var(--text-md);
+  line-height: 1.1;
+}
+.nc-face-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.nc-face-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.nc-face-row .step {
+  display: grid;
+  place-items: center;
+}
+.nc-face-row .chev {
+  margin: 0 0 0 var(--space-1);
+}
+.nc-next .chev {
+  margin: 0 var(--space-1) 0 0;
+  transform: rotate(-135deg);
+}
+.nc-face-no {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.face-art {
+  display: block;
+  flex: none;
+  background: var(--color-surface-sunk);
+  border: 2px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+.nc-actions {
+  grid-template-columns: 1fr 2fr;
+}
+.go:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.nc-news {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+.nc-news .eyebrow {
+  color: var(--color-ink-muted);
+}
+.hub-driver {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The career tour: a ring around what the tip is about, the rest dimmed. */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.tour[hidden] {
+  display: none;
+}
+.tour-shade {
+  position: fixed;
+  inset: 0;
+  background: var(--color-scrim);
+}
+.tour-spot {
+  position: fixed;
+  border: 3px solid var(--color-flag);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 200vmax var(--color-scrim);
+  transition:
+    left var(--motion-fast),
+    top var(--motion-fast),
+    width var(--motion-fast),
+    height var(--motion-fast);
+}
+.tour-shade[hidden],
+.tour-spot[hidden] {
+  display: none;
+}
+.tour-tip {
+  position: fixed;
+  width: min(300px, 42vw);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 2px solid var(--color-flag);
+  border-radius: var(--radius-md);
+  pointer-events: auto;
+}
+.tour-tip .tour-step {
+  display: block;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  color: var(--color-ink-muted);
+}
+.tour-tip p {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.tour-actions .link {
+  min-height: var(--touch-min);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tour-actions .go {
+  width: auto;
+  min-width: 96px;
+  min-height: var(--touch-min);
+}
+.tour-actions .go[hidden] {
+  display: none;
+}

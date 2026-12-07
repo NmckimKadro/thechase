@@ -19,8 +19,8 @@ import { PLAYER } from '../data/roster';
 import { seriesById, seriesTrack } from '../data/ladder';
 import { earningsFor } from '../data/purse';
 import { lapsFor, type RaceLength } from '../data/race-length';
+import { starterTeam, type DriverName, type Identity } from './identity';
 import {
-  PLAYER_TEAM_ID,
   REGIONAL_TOUR,
   seriesDrivers,
   teamOf,
@@ -74,7 +74,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 2;
+export const CAREER_VERSION = 3;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -123,11 +123,22 @@ export interface Career {
   fans: FanState;
   history: SeasonSummary[];
   totals: CareerTotals;
+  /** The driver's name from the New career screen (empty in saves from before it). */
+  name: DriverName;
+  /** Face number (`faceLook` in identity.ts). */
+  face: number;
+  /** The team the player drives for: the starter team, then each ride taken. */
+  team: string;
 }
 
-export function newCareer(seed: number, difficulty: Difficulty, length: RaceLength): Career {
+export function newCareer(
+  seed: number,
+  difficulty: Difficulty,
+  length: RaceLength,
+  who: Identity = { name: { first: '', last: '' }, face: 0, teamId: '' },
+): Career {
   const series = REGIONAL_TOUR;
-  const team = series.teams.find((t) => t.id === PLAYER_TEAM_ID);
+  const team = starterTeam(who.teamId);
   return {
     version: CAREER_VERSION,
     seed: seed >>> 0,
@@ -137,13 +148,16 @@ export function newCareer(seed: number, difficulty: Difficulty, length: RaceLeng
     seriesId: series.id,
     season: newSeason(series, 1),
     driver: newDriver(),
-    shop: newShop(team?.facilities ?? { engine: 3, chassis: 3, body: 2, fanZone: 2 }),
+    shop: newShop(team.facilities),
     money: CAREER.startMoney,
     chief: null,
     sponsor: firstDeal(),
     fans: newFans(),
     history: [],
     totals: newTotals(),
+    name: { first: who.name.first.trim(), last: who.name.last.trim() },
+    face: who.face,
+    team: team.name,
   };
 }
 
@@ -386,6 +400,7 @@ export function closeSeason(
       // Rivals are car numbers in this series; a new series starts clean.
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
+      team: ride?.teamName ?? career.team,
     },
     report: { summary, dropped: upkeep.dropped, down },
   };

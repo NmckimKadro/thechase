@@ -52,6 +52,13 @@ export const SCENE = {
   mapOutline: '#141619',
 } as const;
 
+/** Driver portraits (face.ts): skin tones and hair colors, by the numbers in `faceLook`. */
+export const FACE = {
+  skin: ['#f3d2b3', '#e8b98f', '#c98e62', '#a86b45', '#7a4a2e', '#5a3521'],
+  hair: ['#1c1a19', '#4a2f1d', '#7a5230', '#d9b26a', '#a8442a', '#9a9a96'],
+  mouth: '#5a2a24',
+} as const;
+
 /** The player's car when no paint is set: the default paint's red. */
 export const PLAYER_COLOR = '#e8332a';
 
