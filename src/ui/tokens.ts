@@ -35,13 +35,42 @@ export const color = {
   cashDeep: '#1f7a3a',
   cashInk: '#0f3d1d',
   track: '#0c0e10',
+
+  // Paper: the menus and career screens ("bold ink paddock"). Cream cards with
+  // black ink outlines and hard shadows on infield green, like the car art.
+  // style.css swaps these in for the surface, ink and line colors above inside
+  // menus, so most rules don't need to know which scheme they're in.
+  /** Infield grass behind full-screen menus, and its mowing stripes. */
+  infield: '#2d5a3a',
+  infieldStripe: 'rgba(0, 0, 0, 0.07)',
+  paper: '#f4ecd6',
+  paperBright: '#fff8e6',
+  paperSunk: '#e9dfc4',
+  /** Hairlines and empty pips on paper. */
+  paperRule: '#d3c6a5',
+  /** The ink: text on paper, every outline and every hard shadow. */
+  paperInk: '#141414',
+  paperInkMuted: '#5a5244',
+  /** Highlights on paper (flag yellow can't be read on cream). */
+  paperAccent: '#b8321d',
+  /** Selected cards and buttons on paper. */
+  paperSelected: '#ffe27a',
+  paperClear: '#1f7a3a',
+  paperCaution: '#8a5a00',
+  paperDanger: '#b8321d',
+  /** Text straight on the infield (headings above the cards). */
+  chalk: '#fff8e6',
+  chalkMuted: '#d9e6d5',
 } as const;
 
 export const font = {
   /** Pixel display face for numbers, headings and buttons: a racing-jersey look,
    *  sharp at every size, and a 5 that can't be read as an S. Single weight. */
   display: "'Jersey 10', ui-monospace, monospace",
-  body: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /** Pixel body face: readable at small sizes, and its 5 is a 5 too. */
+  body: "'DotGothic16', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /** Small all-caps pixel labels over panels and tiles (eyebrows). */
+  label: "'Silkscreen', 'DotGothic16', ui-monospace, monospace",
 } as const;
 
 /** Type scale in px. */
@@ -72,10 +101,18 @@ export const space = {
   6: 32,
 } as const;
 
+/** Corners stay nearly square: chunky blocks, not soft cards. */
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 14,
+  sm: 2,
+  md: 3,
+  lg: 4,
+} as const;
+
+/** Ink outlines and the hard drop shadow under cards and buttons, in px. */
+export const ink = {
+  thin: 2,
+  bold: 3,
+  drop: 4,
 } as const;
 
 /** Smallest touch target, in px. */
@@ -96,6 +133,7 @@ export function cssVariables(): Record<string, string> {
   for (const [k, v] of Object.entries(textLarge)) vars[`--text-large-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(space)) vars[`--space-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(radius)) vars[`--radius-${k}`] = `${v}px`;
+  for (const [k, v] of Object.entries(ink)) vars[`--ink-${k}`] = `${v}px`;
   for (const [k, v] of Object.entries(motion)) vars[`--motion-${k}`] = v;
   vars['--touch-min'] = `${touchMin}px`;
   return vars;
