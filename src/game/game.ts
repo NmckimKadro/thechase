@@ -27,7 +27,8 @@ import {
   fieldFor,
   PLAYER,
   setActiveRoster,
-  setPlayerPaint,
+  setPlayerCar,
+  HOUSE_SPONSOR,
   takenNumbers,
 } from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
@@ -61,12 +62,12 @@ import {
   type RaceReport,
 } from '../career/career';
 import { upgradeShop } from '../career/facilities';
-import type { SponsorGoal } from '../career/sponsor';
+import { sponsorLook, type SponsorGoal } from '../career/sponsor';
 import { costsLine, RATING_LABELS } from '../ui/hub';
 import { loadCareer, saveCareer } from './career-save';
 import { createHubView } from './hub-view';
 import { createHomeView } from './home-view';
-import { createPaintView } from './paint-view';
+import { stepNumber } from '../data/car-number';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
 import {
@@ -699,10 +700,11 @@ export function startGame(): void {
       hubCard.hidden = true;
       showHome();
     },
-    paint() {
-      hubCard.hidden = true;
-      paintFrom = 'hub';
-      paintShop.open(settings.paint);
+    number(dir) {
+      settings.number = stepNumber(settings.number, dir, takenNumbers());
+      saveSettings(store, settings);
+      applyCar();
+      renderHub();
     },
     newCareer() {
       startCareer();
@@ -721,6 +723,7 @@ export function startGame(): void {
       if (!career) return;
       career = { ...career, sponsor: deal };
       saveCareer(store, career);
+      applyCar();
       renderHub();
     },
     hire(chief) {
@@ -781,11 +784,6 @@ export function startGame(): void {
         menuText();
         menu.hidden = false;
         el('btn-go').focus({ preventScroll: true });
-      } else if (tile === 'paint') {
-        paintFrom = 'home';
-        if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
-        else setActiveRoster(fieldFor(fieldSize));
-        paintShop.open(settings.paint);
       } else {
         hub.setTab(tile);
         openHub();
@@ -806,12 +804,12 @@ export function startGame(): void {
     },
   });
   function renderHome() {
+    applyCar();
     if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
     home.render(career, {
       tutorialDone: settings.tutorialDone,
       difficulty,
       length: raceLength,
-      paint: settings.paint,
       quickTrack: track,
     });
     if (!homeCard.hidden) requestAnimationFrame(home.shown);
@@ -822,30 +820,18 @@ export function startGame(): void {
     settingsCard.hidden = true;
     pausedCard.hidden = true;
     hubCard.hidden = true;
-    paintCard.hidden = true;
     homeCard.hidden = false;
     overlay.hidden = false;
     renderHome();
   }
 
-  // Paint shop: from home or the hub's Garage tab.
-  const paintCard = el('paint');
-  let paintFrom: 'home' | 'hub' = 'home';
-  const paintShop = createPaintView(paintCard, {
-    change(p) {
-      settings.paint = p;
-      setPlayerPaint(p);
-      saveSettings(store, settings);
-    },
-    done() {
-      paintCard.hidden = true;
-      if (paintFrom === 'hub') openHub();
-      else showHome();
-    },
-    taken: takenNumbers,
-  });
-  setPlayerPaint(settings.paint);
+  /** The sponsor paints the player's car: the signed one, or the house sponsor before a career. */
+  function applyCar() {
+    setPlayerCar(career ? sponsorLook(career.sponsor.sponsor) : HOUSE_SPONSOR, settings.number);
+  }
+  applyCar();
   function renderHub() {
+    applyCar();
     hub.render(career, difficulty, raceLength);
   }
   function openHub() {

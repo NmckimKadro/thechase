@@ -439,7 +439,7 @@ p {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
 }
-/* Cards that set their own display (hub, paint shop) still hide. */
+/* Cards that set their own display (the hub) still hide. */
 .overlay .card[hidden] {
   display: none;
 }
@@ -1077,77 +1077,23 @@ p {
   display: none;
 }
 
-/* Garage tab: the car and the way into the paint shop. */
+/* Garage tab: the car in its sponsor's paint, and its number. */
 .hub-car {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 8em;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
+  margin-top: var(--space-2);
 }
-.hub-car .buy {
-  min-height: var(--touch-min);
-  font-size: var(--text-md);
-}
-
-/* Paint shop: the car from behind and the side, controls beside it. */
-.card.paint {
-  max-width: 760px;
-  display: grid;
-  grid-template-columns: 2fr 3fr;
-  gap: var(--space-4);
-  max-height: calc(100dvh - 2 * var(--space-3));
-}
-.paint-show {
-  display: grid;
-  grid-template-rows: auto 1fr 1fr auto;
-  gap: var(--space-2);
-  min-height: 0;
-}
-.paint-show h2 {
+.hub-car .hub-line {
   margin: 0;
 }
-.paint-car {
-  /* The grid sizes the frame and the canvas fills it, so the canvas's own
-     pixel size never feeds back into the layout (that made the car grow on
-     every tap). */
-  position: relative;
-  min-height: 72px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-line);
-  overflow: hidden;
-}
-.paint-car canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.paint-controls {
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-right: var(--space-1);
-}
-.paint-controls .seg {
-  margin-bottom: 0;
-}
-.paint-controls .seg b {
-  font-size: var(--text-md);
-}
-.seg.four {
-  grid-template-columns: repeat(4, 1fr);
-}
-.paint-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.paint-label {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
+.car-num {
+  min-width: 2.2ch;
+  text-align: center;
+  font-size: var(--text-xxl);
+  font-weight: 400;
+  line-height: 1;
 }
 .stepper {
   display: flex;
@@ -1164,52 +1110,93 @@ p {
   border-radius: var(--radius-md);
   cursor: pointer;
 }
-.paint-num {
-  min-width: 2.2ch;
-  text-align: center;
-  font-size: var(--text-xxl);
-  font-weight: 400;
-  line-height: 1;
+.car-art {
+  display: block;
 }
-.swatches {
+
+/* Deals: a card per sponsor offer, its logo and name on its own color over the
+   car it would paint. The signed one in flag yellow. */
+.sponsor-cards {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.sponsor-cards li {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
-}
-.swatch {
-  min-height: var(--touch-min);
-  border: 2px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.swatch[aria-pressed='true'] {
-  border-color: var(--color-flag);
-  box-shadow: inset 0 0 0 2px var(--color-surface);
-}
-.marks {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: var(--space-1);
-}
-.mark {
-  min-height: var(--touch-min);
-  padding: var(--space-1);
+  padding-bottom: var(--space-2);
+  overflow: hidden;
   background: var(--color-surface-sunk);
   border: 2px solid var(--color-line);
   border-radius: var(--radius-md);
-  cursor: pointer;
 }
-.mark canvas {
-  display: block;
-  width: 100%;
-  height: 28px;
-}
-.mark[aria-pressed='true'] {
-  border-color: var(--color-flag);
+.sponsor-cards li.on {
   background: var(--color-flag-deep);
+  border-color: var(--color-flag);
+}
+.sponsor-cards .band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 3px solid var(--color-surface-sunk);
+}
+.sponsor-cards .band .logo {
+  flex: none;
+}
+.sponsor-cards .band b {
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 400;
+  line-height: 1;
+}
+.sponsor-cards .car-art {
+  align-self: center;
+}
+.sponsor-cards small {
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--color-ink-muted);
+}
+.sponsor-cards .buy,
+.sponsor-cards .tag {
+  margin: auto var(--space-2) 0;
+  width: auto;
+  min-height: var(--touch-min);
+  font-size: var(--text-md);
+}
+.sponsor-cards .tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-lg);
+  color: var(--color-flag);
+}
+/* During a season: the signed sponsor and its car. */
+.sponsor-signed {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.card .sponsor-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.sponsor-name .logo {
+  flex: none;
 }
 
-/* With a card up (menu, settings, hub, paint shop, pause, results), the race
+/* With a card up (menu, settings, hub, pause, results), the race
    HUD steps back so the card is the only thing on screen. */
 .game:has(.overlay:not([hidden])) :is(.standing, .speedo, .cluster, .pausebtn, .say, .tip) {
   visibility: hidden;
@@ -1464,9 +1451,14 @@ p {
 .tile.hot .num {
   color: var(--color-flag);
 }
-/* No career yet: the hero and two tall tiles (quick race, paint shop). */
+/* The sponsor's car takes the last column, both rows. */
+.tile.car:not(.quick) {
+  grid-column: 4;
+  grid-row: 1 / 3;
+}
+/* No career yet: the hero and one tall tile (quick race). */
 .homescreen.fresh .home-board {
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: 1.4fr 1fr;
 }
 .homescreen.fresh .tile {
   grid-row: 1 / 3;

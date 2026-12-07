@@ -9,9 +9,9 @@
  * Pure drawing: reads the car's place and livery, never writes sim state.
  */
 import { tuning } from '../sim';
-import type { PaintPattern } from '../data/paint';
 import type { CarClass } from '../data/car-class';
-import type { SponsorMark } from '../data/roster';
+import type { PaintPattern, Sponsor, SponsorMark } from '../data/roster';
+import { ICONS, logoIcon, type LogoIcon } from '../data/logos';
 import { font } from '../ui/tokens';
 import { SCENE, shade } from './palette';
 
@@ -23,6 +23,20 @@ export interface Livery {
   accent?: string;
   /** How the second color sits on the body; a center stripe when unset. */
   pattern?: PaintPattern;
+  /** The sponsor's logo, drawn on the bumper band in place of the mark. */
+  logo?: LogoIcon;
+}
+
+const liveries = new WeakMap<Sponsor, Livery>();
+
+/** A sponsor's paint with its logo, made once per sponsor. */
+export function sponsorLivery(sp: Sponsor): Livery {
+  let lv = liveries.get(sp);
+  if (!lv) {
+    lv = { ...sp, logo: logoIcon(sp) };
+    liveries.set(sp, lv);
+  }
+  return lv;
 }
 
 export interface Projected {
@@ -193,7 +207,7 @@ interface Sprite {
 const sprites = new Map<string, Sprite>();
 
 function spriteFor(lv: Livery, num: string, S: number, body: CarBody): Sprite {
-  const key = `${body}|${lv.primary}|${lv.secondary}|${lv.accent ?? ''}|${lv.pattern ?? ''}|${lv.mark}|${num}|${S}`;
+  const key = `${body}|${lv.primary}|${lv.secondary}|${lv.accent ?? ''}|${lv.pattern ?? ''}|${lv.mark}|${lv.logo ?? ''}|${num}|${S}`;
   const hit = sprites.get(key);
   if (hit) return hit;
   const ff = PERSP / (PERSP + tuning.CAR_LENGTH);
@@ -324,6 +338,20 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number, 
       g.textBaseline = 'middle';
       g.fillText(num, 0, 0.05);
       g.restore();
+      // The sponsor's logo on the rear quarter panel.
+      if (lv.logo) {
+        const zl = (axles[0] ?? 1.5) + 0.2;
+        const hl = sh.deck - 0.08;
+        const lo = P(sx * 0.99, zl, hl);
+        const la = P(sx * 0.99, zl + 1, hl);
+        const lb = P(sx * 0.99, zl, hl + 1);
+        g.save();
+        g.transform(la[0] - lo[0], la[1] - lo[1], lb[0] - lo[0], lb[1] - lo[1], lo[0], lo[1]);
+        g.scale(1, -1);
+        const size = Math.min(1.1, (sh.deck - sh.sill) * 0.7);
+        drawLogo(g, lv.logo, -size / 2, 0, size, ink);
+        g.restore();
+      }
     }
     // Tires in their arches.
     for (const z of axles) {
@@ -588,7 +616,12 @@ function tailPanel(
   g.fillRect(x - w * 0.02, y + h * 0.84, w * 1.04, h * 0.16);
   const pad = bh * 0.2;
   const ink = lv.accent ?? lv.primary;
-  drawMark(g, lv.mark, bx + pad, by + pad, bw * 0.6 - pad * 2, bh - pad * 2, ink);
+  if (lv.logo) {
+    const sz = bh - pad * 1.2;
+    drawLogo(g, lv.logo, bx + bw * 0.3 - sz / 2, by + (bh - sz) / 2, sz, ink);
+  } else {
+    drawMark(g, lv.mark, bx + pad, by + pad, bw * 0.6 - pad * 2, bh - pad * 2, ink);
+  }
   g.fillStyle = ink;
   g.font = `${bh * 1.05}px ${font.display}`;
   g.textAlign = 'center';
@@ -665,6 +698,30 @@ function scuffs(
   }
 }
 
+const logoPaths = new Map<LogoIcon, Path2D>();
+
+/** A sponsor logo's icon in a `size` square at x, y. */
+export function drawLogo(
+  ctx: CanvasRenderingContext2D,
+  icon: LogoIcon,
+  x: number,
+  y: number,
+  size: number,
+  col: string,
+): void {
+  let path = logoPaths.get(icon);
+  if (!path) {
+    path = new Path2D(ICONS[icon]);
+    logoPaths.set(icon, path);
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  ctx.fillStyle = col;
+  ctx.fill(path, 'evenodd');
+  ctx.restore();
+}
+
 function drawMark(
   ctx: CanvasRenderingContext2D,
   mark: SponsorMark,
@@ -739,15 +796,4 @@ export function drawPreview(
   const sh = sp.canvas.height / RES;
   const u = Math.min(w / sw, h / sh);
   ctx.drawImage(sp.canvas, (w - sw * u) / 2, (h - sh * u) / 2, sw * u, sh * u);
-}
-
-/** A sponsor mark on its own, for the paint editor's buttons. */
-export function drawMarkIcon(
-  ctx: CanvasRenderingContext2D,
-  mark: SponsorMark,
-  w: number,
-  h: number,
-  col: string,
-): void {
-  drawMark(ctx, mark, w * 0.15, h * 0.28, w * 0.7, h * 0.44, col);
 }

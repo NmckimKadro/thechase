@@ -1,6 +1,7 @@
 import type { DriverStyle } from '../sim';
 import type { CarClass } from './car-class';
-import type { Paint, PaintPattern } from './paint';
+import { DEFAULT_NUMBER } from './car-number';
+import type { LogoIcon } from './logos';
 
 /**
  * The field: fictional drivers and sponsors. Every name here is made up
@@ -10,6 +11,9 @@ import type { Paint, PaintPattern } from './paint';
 
 /** Simple invented sponsor marks, drawn as flat shapes on the rear bumper. */
 export type SponsorMark = 'stripe' | 'chevron' | 'dot' | 'diamond' | 'split' | 'ring' | 'bars';
+
+/** How a sponsor lays its second color over the car. */
+export type PaintPattern = 'stripe' | 'twin' | 'roof' | 'plain';
 
 export interface Sponsor {
   name: string;
@@ -22,6 +26,8 @@ export interface Sponsor {
   accent?: string;
   /** How the second color is laid over the body (a center stripe when unset). */
   pattern?: PaintPattern;
+  /** The logo's icon; picked from the name when unset (`logoIcon`). */
+  logo?: LogoIcon;
 }
 
 export interface Driver {
@@ -42,14 +48,24 @@ const s = (name: string, primary: string, secondary: string, mark: SponsorMark):
   mark,
 });
 
-/** The player's car. Its sponsor paint comes from the paint editor (`setPlayerPaint`). */
+/** The sponsor a career starts with, and the quick race car before a career. */
+export const HOUSE_SPONSOR: Sponsor = {
+  name: 'Night Owl Coffee',
+  primary: '#cf2a22',
+  secondary: '#f1f0ea',
+  mark: 'chevron',
+  pattern: 'stripe',
+  logo: 'moon',
+};
+
+/** The player's car. The signed sponsor paints it (`setPlayerCar`). */
 export const PLAYER: Driver = {
   first: 'You',
   last: 'You',
   number: '88',
   rating: 3,
   style: 'clean',
-  sponsor: s('Night Owl Coffee', '#e8332a', '#f1f0ea', 'chevron'),
+  sponsor: HOUSE_SPONSOR,
 };
 
 /** AI drivers in grid order. The first nine keep the prototype's numbers and colors. */
@@ -425,38 +441,31 @@ export function driverByNumber(num: string): Driver | undefined {
   return active.find((d) => d.number === num);
 }
 
-/** The number painted on the player's car. */
-let painted = PLAYER.number;
+/** The number the player picked for the car. */
+let chosen = DEFAULT_NUMBER;
 
-/** Paints the player's car: colors, pattern and mark, and the number on screen. */
-export function setPlayerPaint(paint: Paint): void {
-  PLAYER.sponsor = {
-    name: PLAYER.sponsor.name,
-    primary: paint.body,
-    secondary: paint.trim,
-    accent: paint.numberColor,
-    pattern: paint.pattern,
-    mark: paint.mark,
-  };
-  painted = paint.number;
+/** Puts the player in the sponsor's paint, with the number they picked. */
+export function setPlayerCar(sponsor: Sponsor, number: string): void {
+  PLAYER.sponsor = sponsor;
+  chosen = number;
 }
 
-/** The number the player painted, whether or not it shows in this series. */
-export function paintedNumber(): string {
-  return painted;
+/** The number the player picked, whether or not it shows in this series. */
+export function chosenNumber(): string {
+  return chosen;
 }
 
-/** Car numbers other drivers run in the active roster: the paint editor skips them. */
+/** Car numbers other drivers run in the active roster: the number picker skips them. */
 export function takenNumbers(): Set<string> {
   return new Set(active.map((d) => d.number));
 }
 
 /**
  * The number to show for a car. The player's car keeps `PLAYER.number` as its
- * id in the sim and the career, and shows its painted number, unless a driver
+ * id in the sim and the career, and shows the number the player picked, unless a driver
  * in this series already runs that number.
  */
 export function carNumber(num: string): string {
   if (num !== PLAYER.number) return num;
-  return active.some((d) => d.number === painted) ? PLAYER.number : painted;
+  return active.some((d) => d.number === chosen) ? PLAYER.number : chosen;
 }

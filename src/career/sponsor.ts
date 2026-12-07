@@ -5,7 +5,7 @@
  * richer ones. Every sponsor is made up.
  */
 import { createRng, nextFloat } from '../sim';
-import { PLAYER, type Sponsor } from '../data/roster';
+import { HOUSE_SPONSOR, type PaintPattern, type Sponsor } from '../data/roster';
 
 export type GoalKind = 'finish' | 'led' | 'clean' | 'passes';
 
@@ -52,31 +52,42 @@ export const SPONSOR = {
   passTargets: [5, 8, 12],
 } as const;
 
-const s = (name: string, primary: string, secondary: string, mark: Sponsor['mark']): Sponsor => ({
-  name,
-  primary,
-  secondary,
-  mark,
-});
+const s = (
+  name: string,
+  primary: string,
+  secondary: string,
+  mark: Sponsor['mark'],
+  pattern: PaintPattern,
+): Sponsor => ({ name, primary, secondary, mark, pattern });
 
-/** Sponsors that can make the player an offer. */
+/** Sponsors that can make the player an offer. Each one's colors paint the car. */
 export const SPONSOR_POOL: readonly Sponsor[] = [
-  s('Brightwater Pools', '#00a6c8', '#ffd23f', 'ring'),
-  s('Summit Auto Glass', '#2d4fd6', '#f1f0ea', 'chevron'),
-  s('Big Oak Insurance', '#2bb673', '#1d2024', 'diamond'),
-  s('Lucky Horseshoe Diner', '#e8332a', '#ffd23f', 'dot'),
-  s('Redwood Pet Food', '#8a1c2b', '#f1f0ea', 'stripe'),
-  s('Wildflower Honey', '#ffb000', '#7a3cff', 'bars'),
-  s('Ridgeline Trucking', '#1d2024', '#ff8a00', 'split'),
-  s('Starlight Drive-In', '#3b3d70', '#ffd23f', 'chevron'),
-  s('Copper Kettle Chili', '#c07a2c', '#1d2024', 'ring'),
-  s('Meadowlark Bakery', '#f08a5d', '#f1f0ea', 'diamond'),
+  s('Brightwater Pools', '#00a6c8', '#ffd23f', 'ring', 'twin'),
+  s('Summit Auto Glass', '#2d4fd6', '#f1f0ea', 'chevron', 'roof'),
+  s('Big Oak Insurance', '#2bb673', '#1d2024', 'diamond', 'stripe'),
+  s('Lucky Horseshoe Diner', '#cf2a22', '#ffd23f', 'dot', 'twin'),
+  s('Redwood Pet Food', '#8a1c2b', '#f1f0ea', 'stripe', 'stripe'),
+  s('Wildflower Honey', '#ffb000', '#7a3cff', 'bars', 'twin'),
+  s('Ridgeline Trucking', '#1d2024', '#ff8a00', 'split', 'roof'),
+  s('Starlight Drive-In', '#3b3d70', '#ffd23f', 'chevron', 'stripe'),
+  s('Copper Kettle Chili', '#c07a2c', '#1d2024', 'ring', 'roof'),
+  s('Meadowlark Bakery', '#f08a5d', '#f1f0ea', 'diamond', 'stripe'),
 ];
 
-/** The deal a new career starts with: the player's own colors. */
+/**
+ * A sponsor's current look. Saves keep a copy of the sponsor; this reads the
+ * colors, pattern and logo from the pool by name, so saved deals pick up
+ * changes to the art.
+ */
+export function sponsorLook(sponsor: Sponsor): Sponsor {
+  if (sponsor.name === HOUSE_SPONSOR.name) return HOUSE_SPONSOR;
+  return SPONSOR_POOL.find((p) => p.name === sponsor.name) ?? sponsor;
+}
+
+/** The deal a new career starts with: the house sponsor. */
 export function firstDeal(): SponsorDeal {
   return {
-    sponsor: PLAYER.sponsor,
+    sponsor: HOUSE_SPONSOR,
     perRace: SPONSOR.startPerRace,
     bonus: SPONSOR.startBonus,
     seasons: 1,

@@ -18,22 +18,15 @@ describe('home screen', () => {
     expect(homeView(null, false).hero.kind).toBe('learn');
     const v = homeView(null, true);
     expect(v.hero.kind).toBe('start');
-    expect(v.tiles.map((t) => t.id)).toEqual(['quick', 'paint']);
+    expect(v.tiles.map((t) => t.id)).toEqual(['quick']);
   });
 
-  it('puts the next race up front with six tiles beside it', () => {
+  it('puts the next race up front with five tiles beside it', () => {
     const v = homeView(newCareer(1, 'pro', 'short'), true);
     expect(v.series).toBe('Regional Stock Car Tour');
     expect(v.sub).toBe('Season 1 · Round 1 of 11');
     expect(v.hero.kind).toBe('race');
-    expect(v.tiles.map((t) => t.id)).toEqual([
-      'standings',
-      'garage',
-      'paint',
-      'deals',
-      'record',
-      'quick',
-    ]);
+    expect(v.tiles.map((t) => t.id)).toEqual(['standings', 'garage', 'deals', 'record', 'quick']);
     // Before the first race the market is open, and the tile says so.
     const deals = v.tiles.find((t) => t.id === 'deals');
     expect(deals?.hot).toBe(true);
