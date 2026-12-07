@@ -5,7 +5,7 @@
  * from the pure views in `src/ui/hub.ts`; every change goes back to the game
  * through `HubActions`, which owns the career.
  */
-import type { Career } from '../career/career';
+import { CAREER, type Career } from '../career/career';
 import type { CrewChief } from '../career/crew-chief';
 import type { FacilityKey } from '../career/facilities';
 import { champion, seasonOver, seasonRank, standings } from '../career/season';
@@ -48,6 +48,7 @@ function carArt(sponsor: Sponsor, w: number, ht: number, num: string): HTMLCanva
 import type { Difficulty } from '../sim';
 import {
   chiefLine,
+  chiefSpecialty,
   chiefMarket,
   dealLine,
   driverLine,
@@ -122,6 +123,54 @@ function tagged(name: string, el: HTMLElement): HTMLElement {
   return el;
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+/** A five-point star in a 24 × 24 box. */
+const STAR_POINTS =
+  '12,1.5 15.1,8.3 22.5,9.1 17,14.1 18.5,21.5 12,17.8 5.5,21.5 7,14.1 1.5,9.1 8.9,8.3';
+
+function starIcon(cls: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', cls);
+  const p = document.createElementNS(SVG, 'polygon');
+  p.setAttribute('points', STAR_POINTS);
+  svg.append(p);
+  return svg;
+}
+
+/**
+ * Star ratings drawn as stars, Retro Bowl style: five stars filled in half
+ * steps, and a crew chief's boost as outlined stars past the filled ones.
+ */
+function starRow(value: number, boosted = value): HTMLElement {
+  const row = h('span', 'stars');
+  row.setAttribute('role', 'img');
+  row.setAttribute(
+    'aria-label',
+    boosted > value ? `${value} stars, ${boosted} with the crew chief` : `${value} stars`,
+  );
+  for (let k = 0; k < 5; k++) {
+    const fill = Math.min(1, Math.max(0, value - k));
+    const boost = Math.min(1, Math.max(0, boosted - k));
+    const star = h('span', 'star');
+    star.append(starIcon('base'));
+    if (boost > fill) {
+      const b = h('span', 'part boost');
+      b.style.width = `${boost * 100}%`;
+      b.append(starIcon(''));
+      star.append(b);
+    }
+    if (fill > 0) {
+      const f = h('span', 'part on');
+      f.style.width = `${fill * 100}%`;
+      f.append(starIcon(''));
+      star.append(f);
+    }
+    row.append(star);
+  }
+  return row;
+}
+
 /** Half-star pips: ten of them for five stars. */
 function stars(value: number, boosted = value): HTMLElement {
   const row = h('span', 'pips');
@@ -151,7 +200,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'p',
         '',
-        `You start in the Regional Tour with a small team, ${money(50_000)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; pick those in the race menu first.`,
+        `You start in the Regional Tour with a small team, ${money(CAREER.startMoney)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; pick those in the race menu first.`,
       ),
       h(
         'div',
@@ -289,7 +338,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       const fill = bar.firstElementChild as HTMLElement;
       fill.style.width = `${Math.round(r.progress * 100)}%`;
       ratings.append(
-        h('li', '', h('div', 'what', h('b', '', r.label)), stars(r.stars, r.boosted), bar),
+        h('li', '', h('div', 'what', h('b', '', r.label)), starRow(r.stars, r.boosted), bar),
       );
     }
     return [
@@ -357,6 +406,18 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         );
       }
       sponsor = [offers];
+      // The price sits on the button, like Retro Bowl's staff hires.
+      const hireButton = (c: CrewChief) => {
+        const b = h(
+          'button',
+          'ghost buy hire px',
+          h('b', '', money(c.salary)),
+          h('small', '', 'a season'),
+        ) as HTMLButtonElement;
+        b.setAttribute('aria-label', `Hire ${c.name} for ${money(c.salary)} a season`);
+        b.addEventListener('click', () => actions.hire(c));
+        return b;
+      };
       const market = h('ul', 'hub-list two');
       for (const c of chiefMarket(career)) {
         const current = career.chief?.id === c.id;
@@ -364,10 +425,13 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           h(
             'li',
             current ? 'on' : '',
-            h('div', 'what', h('b', '', c.name), h('small', '', chiefLine(c))),
-            current
-              ? h('span', 'tag px', 'Hired')
-              : button('ghost buy px', 'Hire', () => actions.hire(c)),
+            h(
+              'div',
+              'what',
+              h('b', '', c.name),
+              h('small', 'chief-meta', starRow(c.stars), chiefSpecialty(c)),
+            ),
+            current ? h('span', 'tag px', 'Hired') : hireButton(c),
           ),
         );
       }
@@ -395,7 +459,12 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       chief = career.chief
         ? [
             h('p', 'hub-big px', career.chief.name),
-            h('p', 'hub-line', `${chiefLine(career.chief)}.`),
+            h(
+              'p',
+              'hub-line chief-meta',
+              starRow(career.chief.stars),
+              `${chiefLine(career.chief)}.`,
+            ),
           ]
         : [h('p', 'hub-line', 'None this season.')];
     }

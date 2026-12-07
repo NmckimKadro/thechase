@@ -38,7 +38,7 @@ describe('crew chiefs', () => {
 
   it('costs more for more stars', () => {
     expect(salaryFor(5)).toBeGreaterThan(salaryFor(3));
-    expect(salaryFor(1)).toBe(5000);
+    expect(salaryFor(1)).toBe(5);
   });
 
   it('boosts the specialty rating, speeds up its growth, and adds a little speed', () => {

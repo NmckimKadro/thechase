@@ -29,7 +29,7 @@ describe('career hub', () => {
     const c = newCareer(1, 'pro', 'short');
     const head = hubHeader(c);
     expect(head.title).toBe('Regional Stock Car Tour, season 1');
-    expect(head.sub).toBe('Round 1 of 11. $50,000 in the bank.');
+    expect(head.sub).toBe('Round 1 of 11. 50 CC in the bank.');
   });
 
   it('describes the next race in plain words', () => {
@@ -71,11 +71,11 @@ describe('career hub', () => {
       ...c,
       shop: { ...c.shop, facilities: { engine: 8, chassis: 6, body: 5, fanZone: 5 } },
     };
-    expect(shopLine(big)).toMatch(/^Running the shops costs \$2,000 a race\./);
+    expect(shopLine(big)).toMatch(/^Running the shops costs 2 CC a race\./);
     expect(costsLine({ salary: 0, bills: 0 })).toBe('Prize money');
-    expect(costsLine({ salary: 500, bills: 0 })).toBe('Crew chief $500');
-    expect(costsLine({ salary: 0, bills: 2000 })).toBe('Shop bills $2,000');
-    expect(costsLine({ salary: 500, bills: 2000 })).toBe('Costs $2,500');
+    expect(costsLine({ salary: 1, bills: 0 })).toBe('Crew chief 1 CC');
+    expect(costsLine({ salary: 0, bills: 2 })).toBe('Shop bills 2 CC');
+    expect(costsLine({ salary: 1, bills: 2 })).toBe('Costs 3 CC');
   });
 
   it('shows seven ratings and opens the market only before the first race', () => {

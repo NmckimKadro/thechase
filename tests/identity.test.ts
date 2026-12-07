@@ -102,7 +102,7 @@ describe('new career identity', () => {
     delete old.face;
     delete old.team;
     const up = migrateCareer({ ...old, version: 2 });
-    expect(up?.version).toBe(3);
+    expect(up?.version).toBe(4);
     expect(up?.name).toEqual({ first: '', last: '' });
     expect(up?.team).toBe('Kettle Creek Racing');
   });

@@ -45,10 +45,10 @@ describe('home screen', () => {
   });
 
   it('writes money short enough for a tile', () => {
-    expect(shortMoney(950)).toBe('$950');
-    expect(shortMoney(82_400)).toBe('$82K');
-    expect(shortMoney(1_250_000)).toBe('$1.3M');
-    expect(shortMoney(2_000_000)).toBe('$2M');
-    expect(shortMoney(14_500_000)).toBe('$15M');
+    expect(shortMoney(50)).toBe('50 CC');
+    expect(shortMoney(950)).toBe('950 CC');
+    expect(shortMoney(1_250)).toBe('1.3K CC');
+    expect(shortMoney(14_500)).toBe('15K CC');
+    expect(shortMoney(2_000_000)).toBe('2M CC');
   });
 });

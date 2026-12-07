@@ -37,13 +37,13 @@ export interface GoalResult {
 
 export const SPONSOR = {
   /** The first deal of a career. */
-  startPerRace: 1_000,
-  startBonus: 2_500,
+  startPerRace: 1,
+  startBonus: 3,
   /** Offers at appeal 0 and 1 (between, scaled) in the regional tour; series scale them by `pay`. */
-  perRaceMin: 1_000,
-  perRaceMax: 5_000,
-  bonusMin: 2_000,
-  bonusMax: 10_000,
+  perRaceMin: 1,
+  perRaceMax: 5,
+  bonusMin: 2,
+  bonusMax: 10,
   offers: 3,
   /** Goal odds, in order: finish, led, clean, passes. */
   odds: [0.5, 0.15, 0.15, 0.2],
@@ -115,9 +115,9 @@ export function sponsorOffers(seed: number, year: number, appeal: number, pay = 
       sponsor,
       perRace: roundTo(
         pay * (SPONSOR.perRaceMin + (SPONSOR.perRaceMax - SPONSOR.perRaceMin) * t),
-        500,
+        1,
       ),
-      bonus: roundTo(pay * (SPONSOR.bonusMin + (SPONSOR.bonusMax - SPONSOR.bonusMin) * t), 500),
+      bonus: roundTo(pay * (SPONSOR.bonusMin + (SPONSOR.bonusMax - SPONSOR.bonusMin) * t), 1),
       seasons: 1 + Math.floor(nextFloat(rng) * 3),
     });
   }
@@ -145,13 +145,13 @@ export function raceGoal(
     const targets = SPONSOR.finishTargets.filter((t) => t <= fieldSize);
     const target = targets.find((t) => t >= want) ?? targets[targets.length - 1] ?? 1;
     const hard = target === 1 ? 2 : target <= 3 ? 1.5 : target <= 5 ? 1.2 : 1;
-    return { kind: 'finish', target, bonus: roundTo(deal.bonus * hard, 500) };
+    return { kind: 'finish', target, bonus: Math.max(1, roundTo(deal.bonus * hard, 1)) };
   }
   if (roll < pFinish + pLed) return { kind: 'led', target: 1, bonus: deal.bonus };
   if (roll < pFinish + pLed + pClean) return { kind: 'clean', target: 0, bonus: deal.bonus };
   const i = Math.floor(nextFloat(rng) * SPONSOR.passTargets.length);
   const target = SPONSOR.passTargets[i] ?? 5;
-  return { kind: 'passes', target, bonus: roundTo(deal.bonus * (target >= 12 ? 1.3 : 1), 500) };
+  return { kind: 'passes', target, bonus: roundTo(deal.bonus * (target >= 12 ? 1.3 : 1), 1) };
 }
 
 export function goalMet(goal: SponsorGoal, r: GoalResult): boolean {

@@ -71,6 +71,7 @@ import { createHubView } from './hub-view';
 import { createHomeView } from './home-view';
 import { createNewCareerView } from './new-career-view';
 import { createTourView } from './tour-view';
+import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
 import { stepNumber } from '../data/car-number';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
@@ -105,6 +106,7 @@ export function startGame(): void {
   let camera = cameraFromUrl();
   const renderer = createRenderer(canvas, camera);
   const overlay = el('overlay');
+  showCoins(overlay);
   const menu = el('menu');
   const results = el('results');
   const pausedCard = el('paused');

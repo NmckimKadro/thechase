@@ -13,6 +13,7 @@ import { activeBody, carNumber, PLAYER } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
 import { color } from '../ui/tokens';
+import { logoBadge } from './logo-view';
 
 export interface HomeActions {
   race(): void;
@@ -176,7 +177,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       hero.append(
         h('span', 'eyebrow', 'Career'),
         h('h1', 'px', 'Start a career'),
-        h('p', '', 'The Regional Tour, a small team and $50,000.'),
+        h('p', '', 'The Regional Tour, a small team and 50 Chase Cash.'),
         h('div', 'grow'),
         picker('Difficulty', DIFFICULTIES, o.difficulty, actions.difficulty),
         picker(
@@ -217,6 +218,15 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     for (const t of v.tiles) {
       const kids: Kids = [h('span', 'eyebrow', t.label)];
       if (t.car) {
+        // The signed sponsor: its logo and name above the car it paints.
+        const sp = PLAYER.sponsor;
+        const band = h(
+          'div',
+          'home-sponsor',
+          logoBadge(sp, 40, { round: true }),
+          h('b', 'px', sp.name),
+        );
+        kids.push(band);
         const car = artFrame(
           'home-car',
           (c) => {

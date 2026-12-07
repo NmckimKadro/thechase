@@ -40,6 +40,25 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     face: 0,
     team: 'Kettle Creek Racing',
   }),
+  // 3 → 4: money becomes Chase Cash, like Retro Bowl's coaching credits: 1 CC
+  // for every $1,000 (bank, earnings, the chief's salary, the sponsor deal).
+  3: (old) => {
+    const cc = (v: unknown) => (typeof v === 'number' ? Math.round(v / 1000) : v);
+    const obj = (v: unknown) =>
+      v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+    const totals = obj(old.totals);
+    const chief = obj(old.chief);
+    const sponsor = obj(old.sponsor);
+    return {
+      ...old,
+      money: cc(old.money),
+      totals: totals ? { ...totals, earnings: cc(totals.earnings) } : old.totals,
+      chief: chief ? { ...chief, salary: cc(chief.salary) } : old.chief,
+      sponsor: sponsor
+        ? { ...sponsor, perRace: cc(sponsor.perRace), bonus: cc(sponsor.bonus) }
+        : old.sponsor,
+    };
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {

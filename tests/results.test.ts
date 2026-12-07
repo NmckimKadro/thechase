@@ -46,12 +46,14 @@ describe('prize money', () => {
   it('the series scales the purse, and laps led add a bonus', () => {
     expect(earningsFor(1, 40, 0, 8).finish).toBe(WINNER_PURSE * 8);
     expect(earningsFor(1, 40, 0).finish).toBe(WINNER_PURSE);
-    const e = earningsFor(3, 20, 4);
-    expect(e.lapsLed).toBe(4 * WINNER_PURSE * LAP_LED_SHARE);
+    // Laps led pay a fraction of a CC each, added up before rounding.
+    const e = earningsFor(3, 20, 20);
+    expect(e.total - earningsFor(3, 20, 0).total).toBe(20 * WINNER_PURSE * LAP_LED_SHARE);
     expect(e.total).toBe(e.finish + e.lapsLed);
   });
 
-  it('formats dollars', () => {
-    expect(money(40000)).toBe('$40,000');
+  it('formats Chase Cash', () => {
+    expect(money(40)).toBe('40 CC');
+    expect(money(1250)).toBe('1,250 CC');
   });
 });

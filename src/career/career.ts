@@ -74,11 +74,11 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 3;
+export const CAREER_VERSION = 4;
 
 export const CAREER = {
   /** Money at the start of a career. */
-  startMoney: 50_000,
+  startMoney: 50,
 } as const;
 
 export interface SeasonSummary {

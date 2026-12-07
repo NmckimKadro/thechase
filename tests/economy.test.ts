@@ -23,7 +23,7 @@ import { runBotRace } from '../src/sim';
 const CAREERS = Number(process.env.ECONOMY_CAREERS ?? 0);
 const SEASONS = Number(process.env.ECONOMY_SEASONS ?? 10);
 /** The bot keeps this much in the bank before it buys anything. */
-const RESERVE = 25_000;
+const RESERVE = 25;
 /** ...and this many races of shop bills at the level it would buy. */
 const BILL_RACES = 5;
 
@@ -104,9 +104,9 @@ describe.skipIf(!CAREERS)('career economy', () => {
             String(l.year).padEnd(5),
             l.series.padEnd(26),
             String(l.rank).padStart(4),
-            ('$' + Math.round(l.income / 1000) + 'k').padStart(9),
-            ('$' + Math.round(l.spent / 1000) + 'k').padStart(9),
-            ('$' + Math.round(l.bank / 1000) + 'k').padStart(9),
+            Math.round(l.income).toLocaleString('en-US').padStart(9),
+            Math.round(l.spent).toLocaleString('en-US').padStart(9),
+            Math.round(l.bank).toLocaleString('en-US').padStart(9),
             l.shop.toFixed(1).padStart(6),
           ].join('  '),
         );

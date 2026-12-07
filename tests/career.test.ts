@@ -73,6 +73,32 @@ describe('career', () => {
     expect(raceSetup(c)?.config.aiNumbers).not.toContain(PLAYER.number);
   });
 
+  it('turns dollars in an old save into Chase Cash', () => {
+    const c = newCareer(2, 'pro', 'short');
+    const old = {
+      ...c,
+      version: 3,
+      money: 82_400,
+      totals: { ...c.totals, earnings: 412_600 },
+      chief: {
+        ...(c.chief ?? {}),
+        name: 'A. Chief',
+        stars: 2,
+        specialty: 'short',
+        age: 50,
+        salary: 20_000,
+      },
+      sponsor: { ...c.sponsor, perRace: 1_500, bonus: 3_000 },
+    };
+    const up = migrateCareer(JSON.parse(JSON.stringify(old)));
+    expect(up?.version).toBe(4);
+    expect(up?.money).toBe(82);
+    expect(up?.totals.earnings).toBe(413);
+    expect(up?.chief?.salary).toBe(20);
+    expect(up?.sponsor.perRace).toBe(2);
+    expect(up?.sponsor.bonus).toBe(3);
+  });
+
   it('refuses a save it does not understand', () => {
     const store = memoryStore();
     expect(loadCareer(store)).toBeNull();

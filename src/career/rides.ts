@@ -32,7 +32,7 @@ export const RIDES = {
   /** At most this many offers a season. */
   maxOffers: 3,
   /** Signing bonus per tier of the new series. */
-  bonusPerTier: 15_000,
+  bonusPerTier: 15,
 } as const;
 
 /** How good the season looked to teams up the ladder. */

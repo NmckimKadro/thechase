@@ -92,7 +92,7 @@ describe('shop bills', () => {
   });
 
   it('scales with the series pay', () => {
-    expect(shopBills(even(10), 4)).toBe(shopBills(even(10)) * 4);
+    expect(shopBills(even(10), 4)).toBe(Math.round(4 * 3.6 * 4));
   });
 });
 

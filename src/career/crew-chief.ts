@@ -38,7 +38,7 @@ export const CREW_CHIEF = {
   /** Progress in the specialty grows this much faster per star. */
   growthPerStar: 0.15,
   /** Salary per season: this times stars squared. */
-  salaryPerStar2: 5_000,
+  salaryPerStar2: 5,
   /** How many chiefs are on the market between seasons. */
   marketSize: 4,
 } as const;
@@ -85,7 +85,7 @@ const LAST = [
 ];
 
 export function salaryFor(stars: number): number {
-  return Math.round((CREW_CHIEF.salaryPerStar2 * stars * stars) / 1000) * 1000;
+  return Math.round(CREW_CHIEF.salaryPerStar2 * stars * stars);
 }
 
 /**
