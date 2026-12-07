@@ -28,6 +28,8 @@ import {
   PLAYER,
   setActiveRoster,
   setPlayerCar,
+  STAR_PACE,
+  STAR_PAR,
   HOUSE_SPONSOR,
   takenNumbers,
 } from '../data/roster';
@@ -185,6 +187,8 @@ export function startGame(): void {
       playerSlot: TUTORIAL_RACE.playerSlot,
       aiNumbers: ai.map((d) => d.number),
       aiTraits: ai.map((d) => ({ rating: d.rating, style: d.style })),
+      starPar: STAR_PAR,
+      starPace: STAR_PACE,
       playerNumber: PLAYER.number,
     });
   }
@@ -282,6 +286,8 @@ export function startGame(): void {
       playerSlot: order.indexOf(0),
       aiNumbers: aiInOrder.map((d) => d.number),
       aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
+      starPar: STAR_PAR,
+      starPace: STAR_PACE,
       playerNumber: PLAYER.number,
     });
   }

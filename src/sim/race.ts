@@ -71,6 +71,15 @@ export interface RaceConfig {
   rivals?: readonly string[];
   /** The player's car: what the team's facilities give it. Missing is a neutral car. */
   car?: CarSetup;
+  /**
+   * The AI star rating that runs at neutral pace (3 when missing, as for
+   * drawn traits). Rosters
+   * whose stars mean the same thing in every series set it, so a 4-star
+   * driver is fast wherever it races.
+   */
+  starPar?: number;
+  /** Pace per star away from `starPar` (AI.pacePerStar when missing). */
+  starPace?: number;
 }
 
 /**
@@ -197,7 +206,9 @@ export type RaceEvent =
   | { type: 'finished'; position: number; out: boolean };
 
 export interface RaceState {
-  config: Readonly<Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits' | 'car' | 'rivals'>>> & {
+  config: Readonly<
+    Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace'>>
+  > & {
     readonly car?: CarSetup;
     readonly rivals?: readonly string[];
   };
@@ -374,7 +385,7 @@ export function createRace(config: RaceConfig): RaceState {
           : pro
             ? AI.proPaceMin + r * AI.proPaceSpread
             : AI.rookiePaceMin + r * AI.rookiePaceSpread;
-      car.pace += AI.pacePerStar * (car.rating - 3);
+      car.pace += (config.starPace ?? AI.pacePerStar) * (car.rating - (config.starPar ?? 3));
       if (car.style === 'aggressive') car.pace += AI.aggressivePace;
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
     }

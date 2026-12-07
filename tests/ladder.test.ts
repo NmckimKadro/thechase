@@ -38,9 +38,11 @@ describe('the career ladder', () => {
     expect(new Set(names).size).toBe(names.length);
     const teams = LADDER.flatMap((s) => s.teams.map((t) => t.name));
     expect(new Set(teams).size).toBe(teams.length);
-    expect(
-      LADDER.flatMap((s) => s.drivers).filter((d) => d.style === 'rookie' && d.rating > 3),
-    ).toEqual([]);
+    // Rookies are the weakest drivers in their own series (stars rise with the series).
+    for (const s of LADDER) {
+      const low = Math.min(...s.drivers.map((d) => d.rating));
+      expect(s.drivers.filter((d) => d.style === 'rookie' && d.rating > low + 1)).toEqual([]);
+    }
     const sponsors = all.map((d) => d.sponsor.name);
     expect(new Set(sponsors).size).toBe(sponsors.length);
   });

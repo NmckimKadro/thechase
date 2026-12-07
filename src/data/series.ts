@@ -430,9 +430,9 @@ function drawTeams(drivers: readonly Driver[], names: readonly string[], top: nu
 
 const r = (round: number, name: string, trackId: string): SeasonRace => ({ round, name, trackId });
 
-const TRUCK_DRIVERS = drawDrivers(0x7a11, 33, 1.5, 4.5);
-const NATIONAL_DRIVERS = drawDrivers(0x9e57, 37, 2, 5);
-const PREMIER_DRIVERS = drawDrivers(0xc0de, 39, 2.5, 5);
+const TRUCK_DRIVERS = drawDrivers(0x7a11, 33, 2, 4);
+const NATIONAL_DRIVERS = drawDrivers(0x9e57, 37, 2.5, 4.5);
+const PREMIER_DRIVERS = drawDrivers(0xc0de, 39, 3, 5);
 
 export const TRUCK_SERIES: Series = {
   id: 'truck',
