@@ -263,8 +263,14 @@ export function dealLine(deal: SponsorDeal): string {
   return `${money(deal.perRace)} a race, ${money(deal.bonus)} goal bonus, ${seasons}`;
 }
 
+/** What a crew chief is best at: "Tire saving". */
+export function chiefSpecialty(chief: CrewChief): string {
+  return RATING_LABELS[chief.specialty];
+}
+
+/** The hired chief's line (the stars are drawn beside it): "Tire saving, 5 CC a season". */
 export function chiefLine(chief: CrewChief): string {
-  return `${chief.stars} ${chief.stars === 1 ? 'star' : 'stars'}, ${RATING_LABELS[chief.specialty].toLowerCase()}, ${money(chief.salary)} a season`;
+  return `${chiefSpecialty(chief)}, ${money(chief.salary)} a season`;
 }
 
 /** The next race, or null when the season is over. */
