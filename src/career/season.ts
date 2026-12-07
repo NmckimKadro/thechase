@@ -65,6 +65,7 @@ export interface Standing {
   points: number;
   wins: number;
   top5: number;
+  top10: number;
   /** Best finish this season, for breaking ties. */
   best: number;
   starts: number;
@@ -79,7 +80,7 @@ export function standings(season: Season): Standing[] {
   const row = (num: string) => {
     let r = table.get(num);
     if (!r) {
-      r = { num, points: 0, wins: 0, top5: 0, best: 999, starts: 0 };
+      r = { num, points: 0, wins: 0, top5: 0, top10: 0, best: 999, starts: 0 };
       table.set(num, r);
     }
     return r;
@@ -92,6 +93,7 @@ export function standings(season: Season): Standing[] {
       r.starts++;
       if (pos === 1) r.wins++;
       if (pos <= 5) r.top5++;
+      if (pos <= 10) r.top10++;
       r.best = Math.min(r.best, pos);
     });
   }

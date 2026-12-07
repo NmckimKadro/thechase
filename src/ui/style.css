@@ -1976,3 +1976,31 @@ p {
 .overlay .hub-panel h3.eyebrow {
   font-size: var(--text-sm);
 }
+
+/* Standings: the whole field scrolls under a header that stays put. */
+.standing-tiles {
+  margin: 0;
+}
+.hub-table.full li {
+  grid-template-columns: 2.2em 2.6em minmax(6em, 1fr) repeat(5, 4.2em);
+}
+.hub-table.full li > :nth-child(n + 4) {
+  text-align: right;
+}
+.hub-table.full li.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 28px;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  background: var(--color-surface);
+  border-bottom: var(--ink-bold) solid var(--color-line);
+}
+.hub-table.full li.lead .pts {
+  color: var(--color-flag);
+}
+.hub-table.full li:not(.head) > .px {
+  font-size: var(--text-md);
+}

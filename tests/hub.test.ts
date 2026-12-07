@@ -13,6 +13,7 @@ import {
   shopRows,
   sponsorMarket,
   standingsRows,
+  standingsSummary,
 } from '../src/ui/hub';
 import { PLAYER } from '../src/data/roster';
 
@@ -54,6 +55,31 @@ describe('career hub', () => {
     expect(me?.points).toBeGreaterThan(0);
     expect(hubHeader(c).sub).toMatch(/^Round 2 of 11, \d+(st|nd|rd|th) in points\./);
   }, 30_000);
+
+  it('lists the whole field with points behind, wins, top 5s and top 10s', () => {
+    const c = afterOneRace();
+    const rows = standingsRows(c);
+    expect(rows.length).toBe(c.season.results[0]?.order.length);
+    expect(rows[0]?.behind).toBe(0);
+    for (const r of rows) {
+      expect(r.behind).toBe((rows[0]?.points ?? 0) - r.points);
+      expect(r.top10).toBeGreaterThanOrEqual(r.top5);
+      expect(r.top5).toBeGreaterThanOrEqual(r.wins);
+    }
+    expect(rows.filter((r) => r.wins === 1)).toHaveLength(1);
+    expect(rows.filter((r) => r.top10 === 1)).toHaveLength(10);
+    const summary = standingsSummary(c);
+    expect(summary.map((t) => t.label)).toEqual(['Your spot', 'Behind', 'Leader', 'Races left']);
+    expect(summary[3]?.value).toBe('10');
+  }, 30_000);
+
+  it('shows the field at zero before the first race', () => {
+    const c = newCareer(1, 'pro', 'short');
+    const rows = standingsRows(c);
+    expect(rows.length).toBeGreaterThan(10);
+    expect(rows.every((r) => r.pos === null && r.points === 0)).toBe(true);
+    expect(rows.some((r) => r.me)).toBe(true);
+  });
 
   it('prices each shop and only lets you buy what you can afford', () => {
     const c = newCareer(1, 'pro', 'short');

@@ -124,50 +124,92 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
 }
 
 export interface StandingRow {
-  pos: number;
+  /** Place in the table, or null before anyone has raced. */
+  pos: number | null;
   num: string;
   name: string;
   points: number;
+  /** Points behind the leader (of the playoff round, during one). */
+  behind: number;
   wins: number;
+  top5: number;
+  top10: number;
   me: boolean;
   /** The last row that goes on (into the playoffs, or to the next round). */
   cut?: boolean;
 }
 
 /**
- * The table: the top `top` rows, plus the player if they're further back.
- * During a playoff round, the drivers still in it with their round points.
+ * The table, the whole field by default (`top` cuts it to the top rows, plus
+ * the player if they're further back). During a playoff round, the drivers
+ * still in it with their round points. Before the first race, the field at zero.
  */
-export function standingsRows(career: Career, top = 8): StandingRow[] {
+export function standingsRows(career: Career, top = Infinity): StandingRow[] {
   const series = seriesOf(career);
   const picture = playoffPicture(series, career.season);
-  if (picture?.stage === 'round') {
-    const wins = new Map(standings(career.season).map((s) => [s.num, s.wins]));
-    return picture.table.map((r, i) => ({
-      pos: i + 1,
-      num: r.num,
-      name: nameOf(r.num, series),
-      points: r.points,
-      wins: wins.get(r.num) ?? 0,
-      me: r.num === PLAYER.number,
-      cut: i + 1 === picture.advance,
-    }));
-  }
   const table = standings(career.season);
-  const cutAt = picture?.stage === 'regular' ? picture.advance : 0;
-  const rows = table.map((s, i) => ({
-    pos: i + 1,
-    num: s.num,
-    name: nameOf(s.num, series),
-    points: s.points,
-    wins: s.wins,
-    me: s.num === PLAYER.number,
-    cut: i + 1 === cutAt,
-  }));
+  const season = new Map(table.map((s) => [s.num, s]));
+  const row = (num: string, pos: number | null, points: number, lead: number) => {
+    const s = season.get(num);
+    return {
+      pos,
+      num,
+      name: nameOf(num, series),
+      points,
+      behind: lead - points,
+      wins: s?.wins ?? 0,
+      top5: s?.top5 ?? 0,
+      top10: s?.top10 ?? 0,
+      me: num === PLAYER.number,
+    };
+  };
+  let rows: StandingRow[];
+  let cutAt = 0;
+  if (picture?.stage === 'round') {
+    const lead = picture.table[0]?.points ?? 0;
+    rows = picture.table.map((r, i) => row(r.num, i + 1, r.points, lead));
+    cutAt = picture.advance;
+  } else if (table.length === 0) {
+    const field = [PLAYER.number, ...series.drivers.map((d) => d.number)];
+    rows = field.slice(0, series.fieldSize).map((num) => row(num, null, 0, 0));
+  } else {
+    const lead = table[0]?.points ?? 0;
+    rows = table.map((s, i) => row(s.num, i + 1, s.points, lead));
+    cutAt = picture?.stage === 'regular' ? picture.advance : 0;
+  }
+  for (const r of rows) if (cutAt > 0 && r.pos === cutAt) r.cut = true;
   const shown = rows.slice(0, Math.max(top, cutAt));
   const me = rows.find((r) => r.me);
   if (me && !shown.includes(me)) shown.push(me);
   return shown;
+}
+
+/** The four numbers over the standings: your place, the gap, the leader, races left. */
+export function standingsSummary(career: Career): { label: string; value: string; sub: string }[] {
+  const series = seriesOf(career);
+  const rows = standingsRows(career);
+  const me = rows.find((r) => r.me);
+  const leader = rows[0];
+  const left = Math.max(0, series.schedule.length - career.season.results.length);
+  const raced = career.season.results.length > 0;
+  return [
+    {
+      label: 'Your spot',
+      value: raced && me?.pos ? `P${me.pos}` : '-',
+      sub: raced && me ? `${me.points} points` : 'No races yet',
+    },
+    {
+      label: 'Behind',
+      value: raced && me ? (me.behind === 0 ? 'Lead' : String(me.behind)) : '-',
+      sub: raced && me && me.behind === 0 ? 'You lead it' : 'points to the leader',
+    },
+    {
+      label: 'Leader',
+      value: raced && leader ? String(leader.points) : '-',
+      sub: raced && leader ? leader.name : 'Nobody yet',
+    },
+    { label: 'Races left', value: String(left), sub: `of ${series.schedule.length}` },
+  ];
 }
 
 export interface ShopRow {
