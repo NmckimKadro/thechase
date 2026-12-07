@@ -41,7 +41,7 @@ export function firstPick(rows: readonly TeamRow[]): TeamRow | undefined {
 }
 
 export function tierLine(r: TeamRow): string {
-  return `${r.seriesName} · ${TIER_NAMES[r.tier]}`;
+  return `${TIER_NAMES[r.tier]} · ${r.seriesName.replace(' Stock Car', '')}`;
 }
 
 /** What the deal is, or why there's none. */

@@ -2003,10 +2003,23 @@ p {
 }
 .hub-table.full li:not(.head) > .px {
   font-size: var(--text-md);
+}
 
 /* Pick your team: the team board (every team in reach, best first) and the picked team. */
+.hub-body:has(.team-cols) {
+  overflow: hidden;
+}
+/* The board scrolls inside its card; the picked team and its Sign button stay in view. */
 .team-cols {
+  flex: 1;
+  min-height: 0;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.team-cols > .hub-panel:first-child {
+  min-height: 0;
+  overflow-y: auto;
 }
 .team-board h3.eyebrow {
   margin: var(--space-2) var(--space-1) var(--space-1);
@@ -2055,15 +2068,23 @@ p {
   color: var(--color-ink-muted);
 }
 .team-row.on {
-  border-color: var(--color-flag);
+  border: var(--ink-thin) solid var(--color-line);
   background: var(--color-flag-deep);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-line);
 }
 .team-detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  position: sticky;
-  top: 0;
+  gap: var(--space-1);
+  min-height: 0;
+  overflow-y: auto;
+}
+.team-detail .go {
+  flex: none;
+  margin-top: auto;
+}
+.team-detail .hub-line {
+  margin: 0;
 }
 .card .team-name {
   margin: 0;
@@ -2073,7 +2094,7 @@ p {
 }
 .team-shop {
   display: grid;
-  gap: var(--space-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;

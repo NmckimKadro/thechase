@@ -575,7 +575,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   let drawn: HubTab | null = null;
 
   function render(career: Career | null, difficulty: Difficulty, length: RaceLength) {
-    const keep = drawn === tab ? (card.querySelector('.hub-body')?.scrollTop ?? 0) : 0;
+    const same = drawn === tab;
+    const keep = same ? (card.querySelector('.hub-body')?.scrollTop ?? 0) : 0;
+    const keepBoard = same ? (card.querySelector('.team-board')?.parentElement?.scrollTop ?? 0) : 0;
     drawn = career ? tab : null;
     card.replaceChildren();
     card.classList.toggle('full', career !== null);
@@ -626,6 +628,8 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       body,
     );
     body.scrollTop = keep;
+    const board = card.querySelector('.team-board')?.parentElement;
+    if (board) board.scrollTop = keepBoard;
   }
 
   return {
