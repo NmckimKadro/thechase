@@ -9,7 +9,7 @@ import { overall } from '../career/driver';
 import { pointsPosition, seasonOver, seasonRank, standings } from '../career/season';
 import { money } from '../data/purse';
 import { lapsFor } from '../data/race-length';
-import { carNumber, PLAYER } from '../data/roster';
+import { PLAYER } from '../data/roster';
 import type { Track } from '../sim/track';
 import { goalText } from '../career/sponsor';
 import { nextSetup, offSeason, type HubTab } from './hub';
@@ -41,13 +41,15 @@ export type HomeHero =
     }
   | { kind: 'season-over'; title: string; line: string; offers: number; nextYear: number };
 
-export type HomeTileId = HubTab | 'paint' | 'quick';
+export type HomeTileId = HubTab | 'quick';
 
 export interface HomeTile {
   id: HomeTileId;
   label: string;
-  /** The tile's one number, big, in the display face; empty for the paint tile (it shows the car). */
+  /** The tile's one number, big, in the display face; empty for the car tile (it shows the car). */
   value: string;
+  /** Shows the player's car in its sponsor's paint instead of a number. */
+  car?: boolean;
   sub: string;
   /** Draws the eye: something waits there (an open market). */
   hot: boolean;
@@ -79,21 +81,13 @@ const QUICK: HomeTile = {
   sub: 'Any track, any length',
   hot: false,
 };
-const paintTile = (): HomeTile => ({
-  id: 'paint',
-  label: 'Paint shop',
-  value: '',
-  sub: `Your #${carNumber(PLAYER.number)}`,
-  hot: false,
-});
-
 export function homeView(career: Career | null, tutorialDone: boolean): HomeView {
   if (!career) {
     return {
       series: null,
       sub: 'Stock car racing',
       hero: tutorialDone ? { kind: 'start' } : { kind: 'learn' },
-      tiles: [QUICK, paintTile()],
+      tiles: [QUICK],
     };
   }
   const series = seriesOf(career);
@@ -127,13 +121,13 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       sub: `${overall(career.driver.ratings)} stars · shops`,
       hot: false,
     },
-    paintTile(),
     {
       id: 'deals',
-      label: 'Deals',
-      value: open ? 'Open' : shortMoney(career.sponsor.perRace),
-      sub: open ? 'Sign before round 1' : `a race, ${career.sponsor.sponsor.name}`,
+      label: 'Sponsor',
+      value: '',
+      sub: open ? `${career.sponsor.sponsor.name} · deals open` : career.sponsor.sponsor.name,
       hot: open,
+      car: true,
     },
     {
       id: 'record',

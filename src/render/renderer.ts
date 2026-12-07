@@ -21,7 +21,7 @@ import { activeBody, carNumber, driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 import { drawBackdrop, drawProp, sceneFor } from './scenery';
-import { drawCar, type Livery } from './cars';
+import { drawCar, sponsorLivery, type Livery } from './cars';
 
 const SEGMENTS = 200;
 const DRAW_DISTANCE = 120;
@@ -580,7 +580,7 @@ export function createRenderer(
 /** Sponsor colors from the roster by car number, or generated colors for unknown cars. */
 function liveryFor(c: Car, race: RaceState): Livery {
   const d = driverByNumber(c.num);
-  if (d) return d.sponsor;
+  if (d) return sponsorLivery(d.sponsor);
   if (c.isPlayer) return { primary: PLAYER_COLOR, secondary: SCENE.roofNumber, mark: 'chevron' };
   const primary = aiColor(c.id < race.playerIndex ? c.id : c.id - 1);
   return { primary, secondary: shade(primary, 0.5), mark: 'stripe' };

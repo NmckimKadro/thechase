@@ -9,18 +9,16 @@ import type { Career } from '../career/career';
 import { RACE_MINUTES, type RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
 import { pos, type Track } from '../sim/track';
-import type { Paint } from '../data/paint';
-import { activeBody } from '../data/roster';
-import { drawPreview } from '../render/cars';
+import { activeBody, carNumber, PLAYER } from '../data/roster';
+import { drawPreview, sponsorLivery } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
-import { liveryOf } from './paint-view';
 import { color } from '../ui/tokens';
 
 export interface HomeActions {
   race(): void;
   learn(): void;
   newCareer(): void;
-  /** Open a hub tab, the paint shop or the quick race menu. */
+  /** Open a hub tab or the quick race menu. */
   open(tile: HomeTileId): void;
   settings(): void;
   difficulty(d: Difficulty): void;
@@ -147,7 +145,6 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       tutorialDone: boolean;
       difficulty: Difficulty;
       length: RaceLength;
-      paint: Paint;
       /** The quick race menu's track, drawn on the tile before a career starts. */
       quickTrack: Track;
     },
@@ -219,7 +216,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     grid.setAttribute('aria-label', 'Menu');
     for (const t of v.tiles) {
       const kids: Kids = [h('span', 'eyebrow', t.label)];
-      if (t.id === 'paint') {
+      if (t.car) {
         const car = artFrame(
           'home-car',
           (c) => {
@@ -229,8 +226,8 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
                 g,
                 c.width,
                 c.height,
-                liveryOf(o.paint),
-                o.paint.number,
+                sponsorLivery(PLAYER.sponsor),
+                carNumber(PLAYER.number),
                 40,
                 activeBody(),
               );
@@ -248,7 +245,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
         kids.push(h('b', 'px num', t.value));
       }
       kids.push(h('span', 'sub', t.sub));
-      const art = t.id === 'paint' || (t.id === 'quick' && !career);
+      const art = t.car || (t.id === 'quick' && !career);
       const cls = ['tile', t.id === 'quick' ? 'quick' : '', t.hot ? 'hot' : '', art ? 'car' : '']
         .filter(Boolean)
         .join(' ');

@@ -9,17 +9,39 @@ import type { Career } from '../career/career';
 import type { CrewChief } from '../career/crew-chief';
 import type { FacilityKey } from '../career/facilities';
 import { champion, seasonOver, seasonRank, standings } from '../career/season';
-import type { SponsorDeal } from '../career/sponsor';
+import { sponsorLook, type SponsorDeal } from '../career/sponsor';
 import { money } from '../data/purse';
 import { RACE_MINUTES, type RaceLength } from '../data/race-length';
-import { carNumber, paintedNumber, PLAYER } from '../data/roster';
+import { activeBody, carNumber, chosenNumber, PLAYER, type Sponsor } from '../data/roster';
+import { drawPreview, sponsorLivery } from '../render/cars';
+import { color } from '../ui/tokens';
+import { logoBadge, nameInk } from './logo-view';
 
-/** The garage's line about the car, saying when the painted number is taken. */
+/** The garage's line about the car: who paints it, and when the picked number is taken. */
 function carLine(): string {
-  const shown = carNumber(PLAYER.number);
   const taken =
-    shown === paintedNumber() ? '' : ` Another driver runs ${paintedNumber()} in this series.`;
-  return `Number ${shown}.${taken} Pick its number, colors and sponsor mark.`;
+    carNumber(PLAYER.number) === chosenNumber()
+      ? ''
+      : ` Another driver runs ${chosenNumber()} in this series, so you run ${PLAYER.number}.`;
+  return `${PLAYER.sponsor.name} paints the car.${taken}`;
+}
+
+/** The car in a sponsor's paint, seen from behind and a little to the side. */
+function carArt(sponsor: Sponsor, w: number, ht: number, num: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  const r = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  c.width = Math.round(w * r);
+  c.height = Math.round(ht * r);
+  c.style.width = `${w}px`;
+  c.style.height = `${ht}px`;
+  c.className = 'car-art';
+  c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d');
+  if (g) {
+    g.scale(r, r);
+    drawPreview(g, w, ht, sponsorLivery(sponsor), num, 40, activeBody());
+  }
+  return c;
 }
 import type { Difficulty } from '../sim';
 import {
@@ -50,8 +72,8 @@ export interface HubActions {
   back(): void;
   newCareer(): void;
   upgrade(key: FacilityKey): void;
-  /** Open the paint shop. */
-  paint(): void;
+  /** Step the car number up or down. */
+  number(dir: 1 | -1): void;
   sign(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
   /** Start next season: in the same seat, or with a ride from `careerOffers`. */
@@ -72,6 +94,19 @@ function button(cls: string, text: string, onClick: () => void, disabled = false
   b.disabled = disabled;
   b.addEventListener('click', onClick);
   return b;
+}
+
+/** A sponsor card's top: its logo coin and name on the sponsor's color. */
+function sponsorBand(sp: Sponsor): HTMLElement {
+  const band = h(
+    'div',
+    'band',
+    logoBadge(sp, 30, { round: true, invert: true }),
+    h('b', 'px', sp.name),
+  );
+  band.style.background = sp.primary;
+  band.style.color = nameInk(sp, color.ink, color.inkOnAccent);
+  return band;
 }
 
 /** A titled panel on a career screen. */
@@ -260,8 +295,15 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           h(
             'div',
             'hub-car',
+            carArt(PLAYER.sponsor, 96, 60, carNumber(PLAYER.number)),
             h('p', 'hub-line', carLine()),
-            button('ghost buy px', 'Paint shop', actions.paint),
+            h(
+              'div',
+              'stepper',
+              button('step px', '-', () => actions.number(-1)),
+              h('b', 'px car-num', carNumber(PLAYER.number)),
+              button('step px', '+', () => actions.number(1)),
+            ),
           ),
         ),
         panel('You', h('p', 'hub-line', driverLine(career)), ratings),
@@ -274,15 +316,17 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     let sponsor: Node[];
     let chief: Node[];
     if (open) {
-      // The signed deal is in the list, marked, so it isn't shown twice.
-      const offers = h('ul', 'hub-list two');
+      // The signed deal is one of the cards, marked, so it isn't shown twice.
+      const offers = h('ul', 'sponsor-cards');
       for (const d of sponsorMarket(career)) {
         const current = d.sponsor.name === career.sponsor.sponsor.name;
         offers.append(
           h(
             'li',
             current ? 'on' : '',
-            h('div', 'what', h('b', '', d.sponsor.name), h('small', '', dealLine(d))),
+            sponsorBand(d.sponsor),
+            carArt(d.sponsor, 104, 60, carNumber(PLAYER.number)),
+            h('small', '', dealLine(d)),
             current
               ? h('span', 'tag px', 'Signed')
               : button('ghost buy px', 'Sign', () => actions.sign(d)),
@@ -311,9 +355,19 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         market,
       ].filter((n): n is HTMLElement => n !== null);
     } else {
+      const sp = sponsorLook(career.sponsor.sponsor);
       sponsor = [
-        h('p', 'hub-big px', career.sponsor.sponsor.name),
-        h('p', 'hub-line', `${dealLine(career.sponsor)}.`),
+        h(
+          'div',
+          'sponsor-signed',
+          carArt(sp, 120, 72, carNumber(PLAYER.number)),
+          h(
+            'div',
+            '',
+            h('p', 'hub-big px sponsor-name', logoBadge(sp, 32), sp.name),
+            h('p', 'hub-line', `${dealLine(career.sponsor)}.`),
+          ),
+        ),
       ];
       chief = career.chief
         ? [
