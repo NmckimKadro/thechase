@@ -21,12 +21,14 @@ import {
   TOGGLE_GROUPS,
   type ToggleKey,
 } from '../ui/settings';
+import { CONTROL_CHOICES, controlAbout, controlLines, type ControlScheme } from '../ui/controls';
 
 export interface SettingsActions {
   back(): void;
   difficulty(d: Difficulty): void;
   length(l: RaceLength): void;
   toggle(key: ToggleKey): void;
+  controls(c: ControlScheme): void;
   /** Delete the career (after the player confirmed). */
   restart(): void;
   newCareer(): void;
@@ -44,6 +46,7 @@ export interface SettingsState {
   /** Opened from the start screen: back goes there, and there's no Main menu button. */
   fromStart: boolean;
   toggles: Record<ToggleKey, boolean>;
+  controls: ControlScheme;
 }
 
 type Kids = (Node | string | null | false)[];
@@ -84,7 +87,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
   let confirming = false;
   let last: SettingsState | null = null;
   /** The page shown: the career's options, or the device toggles. */
-  let page: 'career' | 'device' = 'career';
+  let page: 'career' | 'controls' | 'device' = 'career';
 
   function careerPanel(s: SettingsState): HTMLElement {
     const panel = h(
@@ -121,6 +124,25 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       }
       return h('section', 'hub-panel', h('h3', 'eyebrow', g.title), list);
     });
+  }
+
+  /** The race controls: the scheme on the left, how it drives on the right. */
+  function controlPanels(s: SettingsState): HTMLElement[] {
+    const how = h('div', 'set-how');
+    for (const l of controlLines(s.controls)) {
+      how.append(h('p', 'set-more', h('span', 'what', h('b', '', l.what), h('small', '', l.how))));
+    }
+    return [
+      h(
+        'section',
+        'hub-panel',
+        h('h3', 'eyebrow', 'Race controls'),
+        h('p', 'hub-line', 'Try each one. You can switch any time.'),
+        picker('Race controls', CONTROL_CHOICES, s.controls, actions.controls),
+        h('p', 'hub-line set-about', controlAbout(s.controls)),
+      ),
+      h('section', 'hub-panel', h('h3', 'eyebrow', 'How it drives'), how),
+    ];
   }
 
   /** One thing to do: what it is on the left, its button on the right. */
@@ -202,6 +224,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     seg.setAttribute('aria-label', 'Settings page');
     for (const [id, label] of [
       ['career', 'Career'],
+      ['controls', 'Controls'],
       ['device', 'Sound and display'],
     ] as const) {
       const b = button('px', [label], () => {
@@ -232,7 +255,11 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       h(
         'div',
         'hub-cols',
-        ...(page === 'career' ? [careerPanel(s), morePanel(s)] : togglePanels(s)),
+        ...(page === 'career'
+          ? [careerPanel(s), morePanel(s)]
+          : page === 'controls'
+            ? controlPanels(s)
+            : togglePanels(s)),
       ),
     );
     card.replaceChildren(

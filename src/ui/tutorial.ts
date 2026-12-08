@@ -3,6 +3,7 @@
  * player has done the thing it asks for. Pure (it only reads the race), so it
  * can be tested with the sim alone.
  */
+import type { ControlScheme } from './controls';
 import { inCorner, playerCar, type RaceState } from '../sim';
 
 export type TutorialStep = 'gas' | 'brake' | 'lanes' | 'draft' | 'bump' | 'go';
@@ -125,17 +126,30 @@ export function tutorialProgress(t: Tutorial): { step: number; of: number } | nu
 export const QUIET_DURING_LESSONS: readonly string[] = ['moved-over', 'block', 'grudge', 'lap'];
 
 /** The tip for the current step: a short title and one line of how. */
-export function tutorialTip(t: Tutorial): { title: string; body: string } {
+export function tutorialTip(
+  t: Tutorial,
+  controls: ControlScheme = 'classic',
+): { title: string; body: string } {
+  const brakeOnly = controls === 'brake';
   switch (currentStep(t)) {
     case 'gas':
-      return { title: 'Hold Gas', body: 'Press and hold Gas as the light goes green.' };
+      return brakeOnly
+        ? {
+            title: 'Launch',
+            body: 'Hold Brake on the countdown and let go as the light goes green.',
+          }
+        : { title: 'Hold Gas', body: 'Press and hold Gas as the light goes green.' };
     case 'brake':
       return {
         title: 'Brake for the turn',
-        body: 'Brake until the speed bar is under the white mark, then back to Gas.',
+        body: brakeOnly
+          ? 'Brake until the speed bar is under the white mark, then let go.'
+          : 'Brake until the speed bar is under the white mark, then back to Gas.',
       };
     case 'lanes':
-      return { title: 'Change lanes', body: 'Tap High to move up a lane, Low to come back down.' };
+      return controls === 'classic'
+        ? { title: 'Change lanes', body: 'Tap High to move up a lane, Low to come back down.' }
+        : { title: 'Change lanes', body: 'Swipe right to move up a lane, left to come back down.' };
     case 'draft':
       return {
         title: 'Catch the draft',
@@ -144,7 +158,9 @@ export function tutorialTip(t: Tutorial): { title: string; body: string } {
     case 'bump':
       return {
         title: 'Bump them along',
-        body: 'Stay on the bumper with Gas held to push the car ahead. Not too hard.',
+        body: brakeOnly
+          ? 'Stay on the bumper to push the car ahead. Not too hard.'
+          : 'Stay on the bumper with Gas held to push the car ahead. Not too hard.',
       };
     case 'go':
       return {

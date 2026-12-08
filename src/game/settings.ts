@@ -4,6 +4,7 @@
  * breaks the game. The career save will live next to it in Phase 3.
  */
 import type { Difficulty } from '../sim';
+import { readControls, type ControlScheme } from '../ui/controls';
 import type { RaceLength } from '../data/race-length';
 import { DEFAULT_NUMBER, readCarNumber } from '../data/car-number';
 
@@ -19,6 +20,8 @@ export interface Settings {
   raceLength: RaceLength;
   /** Gas and Brake under the left thumb, lanes under the right. */
   leftHanded: boolean;
+  /** How the car is driven: classic buttons, two pedals with swipes, or Brake only. */
+  controls: ControlScheme;
   /** No camera roll or shake, no pulsing or sliding UI. */
   reducedMotion: boolean;
   /** Spotter warnings in yellow and blue instead of red and green. */
@@ -54,6 +57,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     trackId: 'lone-pine',
     raceLength: 'short',
     leftHanded: false,
+    controls: 'classic',
     reducedMotion: prefersReducedMotion,
     colorBlind: false,
     largeText: false,
@@ -86,6 +90,7 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
     out.raceLength = r.raceLength;
   }
   out.number = readCarNumber(r.number, r.paint);
+  out.controls = readControls(r.controls);
   if (typeof r.trackId === 'string' && /^[a-z0-9-]{1,40}$/.test(r.trackId)) out.trackId = r.trackId;
   if (typeof r.quickSeries === 'string' && /^[a-z]{1,20}$/.test(r.quickSeries)) {
     out.quickSeries = r.quickSeries;
