@@ -67,6 +67,15 @@ describe('home screen', () => {
     expect(v.strip.every((n) => n.state === 'done')).toBe(true);
   }, 60_000);
 
+  it('writes your name in the table like the other drivers', () => {
+    const c = newCareer(1, 'pro', 'short', {
+      name: { first: 'Nolan', last: 'Reed' },
+      face: 0,
+      teamId: '',
+    });
+    expect(homeView(c, true).table?.rows.find((r) => r.me)?.name).toBe('N. Reed');
+  });
+
   it('keeps you in the table: the leader, then the cars around you', () => {
     const rows = Array.from({ length: 20 }, (_, i) => ({ pos: i + 1, me: i === 11 }));
     expect(tableRows(rows).map((r) => r.pos)).toEqual([1, 10, 11, 12, 13]);

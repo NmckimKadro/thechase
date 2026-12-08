@@ -188,7 +188,7 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
 
   const rows = standingsRows(career).map((r) => ({
     pos: done > 0 ? r.pos : null,
-    name: r.me ? 'You' : r.name,
+    name: r.name,
     points: r.points,
     me: r.me,
   }));
