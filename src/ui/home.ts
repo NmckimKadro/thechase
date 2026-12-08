@@ -218,7 +218,7 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
         ? 'Sign a sponsor'
         : setup
           ? `${goalText(setup.goal)} +${money(setup.goal.bonus)}`
-          : `${money(career.sponsor.perRace)} a race`,
+          : `${money(career.sponsor.bonus)} for a Regular goal`,
       open: open || !career.sponsor,
     },
     buttons: CAREER_BUTTONS,

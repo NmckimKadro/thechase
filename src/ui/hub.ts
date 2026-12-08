@@ -318,7 +318,14 @@ export function sponsorMarket(career: Career): SponsorDeal[] {
 
 export function dealLine(deal: SponsorDeal): string {
   const seasons = deal.seasons === 1 ? '1 season' : `${deal.seasons} seasons`;
-  return `${money(deal.perRace)} a race, ${money(deal.bonus)} goal bonus, ${seasons}`;
+  return `${sponsorSize(deal)}: ${money(deal.bonus)} for a Regular goal, ${seasons}`;
+}
+
+/** How big a sponsor is, by its level: bigger ones set harder goals and pay more. */
+export function sponsorSize(deal: SponsorDeal): string {
+  if (deal.level >= 0.67) return 'Big sponsor';
+  if (deal.level >= 0.34) return 'Mid-size sponsor';
+  return 'Small sponsor';
 }
 
 /** What a crew chief is best at: "Tire saving". */

@@ -7,49 +7,62 @@
 import { createRng, nextFloat } from '../sim';
 import { HOUSE_SPONSOR, type PaintPattern, type Sponsor } from '../data/roster';
 
-export type GoalKind = 'finish' | 'led' | 'clean' | 'passes';
+/**
+ * Before each race the driver picks one of three finish goals (Nolan,
+ * 2026-12-08, like NASCAR 26): Easy, Regular or Hard. The sponsor pays only
+ * when the goal is met; harder goals pay more. Bigger sponsors (a higher
+ * `level`) move all three targets up the field and pay more for them.
+ */
+export type GoalLevel = 'easy' | 'regular' | 'hard';
+
+export const GOAL_LEVELS: readonly GoalLevel[] = ['easy', 'regular', 'hard'];
+
+export const GOAL_NAMES: Record<GoalLevel, string> = {
+  easy: 'Easy',
+  regular: 'Regular',
+  hard: 'Hard',
+};
 
 export interface SponsorGoal {
-  kind: GoalKind;
-  /** finish: this position or better. passes: at least this many. Others: unused. */
+  level: GoalLevel;
+  /** Finish here or better. */
   target: number;
+  /** Paid if the goal is met. */
   bonus: number;
 }
 
 export interface SponsorDeal {
   sponsor: Sponsor;
-  /** Paid every race. */
-  perRace: number;
-  /** A goal's bonus at normal difficulty; harder goals pay more. */
+  /** What the Regular goal pays; Easy pays less and Hard more (`SPONSOR.pay`). */
   bonus: number;
+  /** How big the sponsor is, 0 to 1: bigger ones set harder goals. */
+  level: number;
   /** Seasons left on the deal, counting this one. */
   seasons: number;
 }
 
 export interface GoalResult {
   position: number;
-  lapsLed: number;
-  contacts: number;
-  passes: number;
   /** Knocked out of the race. */
   out: boolean;
 }
 
 export const SPONSOR = {
-  /** The first deal of a career. */
-  startPerRace: 1,
-  startBonus: 3,
-  /** Offers at appeal 0 and 1 (between, scaled) in the regional tour; series scale them by `pay`. */
-  perRaceMin: 1,
-  perRaceMax: 5,
-  bonusMin: 2,
-  bonusMax: 10,
+  /** The Regular goal's pay at appeal 0 and 1 in the regional tour; series scale it by `pay`. */
+  bonusMin: 4,
+  bonusMax: 16,
   offers: 3,
-  /** Goal odds, in order: finish, led, clean, passes. */
-  odds: [0.5, 0.15, 0.15, 0.2],
-  /** Finish targets the goal can ask for. */
-  finishTargets: [1, 3, 5, 10, 15, 20],
-  passTargets: [5, 8, 12],
+  /** Each goal's pay against the Regular goal's. */
+  pay: { easy: 0.4, regular: 1, hard: 2 } as Record<GoalLevel, number>,
+  /**
+   * Targets from the expected finish (the grid spot): Easy is a few spots
+   * worse than it, Regular and Hard a share of it. A level-1 sponsor moves
+   * each one up by `levelShift` spots.
+   */
+  easyBehind: 3,
+  regularShare: 0.75,
+  hardShare: 0.45,
+  levelShift: { easy: 3, regular: 2, hard: 2 } as Record<GoalLevel, number>,
 } as const;
 
 const s = (
@@ -84,14 +97,9 @@ export function sponsorLook(sponsor: Sponsor): Sponsor {
   return SPONSOR_POOL.find((p) => p.name === sponsor.name) ?? sponsor;
 }
 
-/** The deal a new career starts with: the house sponsor. */
+/** A small one-season deal with the house sponsor (tests and old saves). */
 export function firstDeal(): SponsorDeal {
-  return {
-    sponsor: HOUSE_SPONSOR,
-    perRace: SPONSOR.startPerRace,
-    bonus: SPONSOR.startBonus,
-    seasons: 1,
-  };
+  return { sponsor: HOUSE_SPONSOR, bonus: SPONSOR.bonusMin, level: 0, seasons: 1 };
 }
 
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
@@ -113,11 +121,8 @@ export function sponsorOffers(seed: number, year: number, appeal: number, pay = 
     const t = Math.min(1, Math.max(0, a + (nextFloat(rng) - 0.5) * 0.3));
     out.push({
       sponsor,
-      perRace: roundTo(
-        pay * (SPONSOR.perRaceMin + (SPONSOR.perRaceMax - SPONSOR.perRaceMin) * t),
-        1,
-      ),
       bonus: roundTo(pay * (SPONSOR.bonusMin + (SPONSOR.bonusMax - SPONSOR.bonusMin) * t), 1),
+      level: Math.round(t * 100) / 100,
       seasons: 1 + Math.floor(nextFloat(rng) * 3),
     });
   }
@@ -125,64 +130,55 @@ export function sponsorOffers(seed: number, year: number, appeal: number, pay = 
 }
 
 /**
- * The goal for one race. `expected` is where the driver is expected to finish
- * (the grid spot does). Seeded per career and round, so a reload gives the
- * same goal.
+ * The three goals for a race. `expected` is where the driver is expected to
+ * finish (the grid spot does). Hard asks for more than Regular, Regular more
+ * than Easy, until they meet at a win.
  */
-export function raceGoal(
+export function raceGoals(
   deal: SponsorDeal,
-  seed: number,
-  round: number,
   expected: number,
   fieldSize: number,
-): SponsorGoal {
-  const rng = createRng((seed ^ Math.imul(round + 13, 0xc2b2ae35)) >>> 0);
-  const roll = nextFloat(rng);
-  const [pFinish, pLed, pClean] = SPONSOR.odds;
-  if (roll < pFinish) {
-    // A step better than expected, from the list of round numbers.
-    const want = Math.max(1, Math.round(expected * 0.7));
-    const targets = SPONSOR.finishTargets.filter((t) => t <= fieldSize);
-    const target = targets.find((t) => t >= want) ?? targets[targets.length - 1] ?? 1;
-    const hard = target === 1 ? 2 : target <= 3 ? 1.5 : target <= 5 ? 1.2 : 1;
-    return { kind: 'finish', target, bonus: Math.max(1, roundTo(deal.bonus * hard, 1)) };
-  }
-  if (roll < pFinish + pLed) return { kind: 'led', target: 1, bonus: deal.bonus };
-  if (roll < pFinish + pLed + pClean) return { kind: 'clean', target: 0, bonus: deal.bonus };
-  const i = Math.floor(nextFloat(rng) * SPONSOR.passTargets.length);
-  const target = SPONSOR.passTargets[i] ?? 5;
-  return { kind: 'passes', target, bonus: roundTo(deal.bonus * (target >= 12 ? 1.3 : 1), 1) };
+): Record<GoalLevel, SponsorGoal> {
+  const lv = Math.min(1, Math.max(0, deal.level));
+  const clamp = (n: number) => Math.min(fieldSize, Math.max(1, Math.round(n)));
+  const shift = (g: GoalLevel) => Math.round(SPONSOR.levelShift[g] * lv);
+  const easy = clamp(expected + SPONSOR.easyBehind - shift('easy'));
+  const regular = Math.max(
+    1,
+    Math.min(easy - 1, clamp(expected * SPONSOR.regularShare - shift('regular'))),
+  );
+  const hard = Math.max(
+    1,
+    Math.min(regular - 1, clamp(expected * SPONSOR.hardShare - shift('hard'))),
+  );
+  const pay = (g: GoalLevel) => Math.max(1, roundTo(deal.bonus * SPONSOR.pay[g], 1));
+  return {
+    easy: { level: 'easy', target: easy, bonus: pay('easy') },
+    regular: { level: 'regular', target: regular, bonus: pay('regular') },
+    hard: { level: 'hard', target: hard, bonus: pay('hard') },
+  };
 }
 
 export function goalMet(goal: SponsorGoal, r: GoalResult): boolean {
-  if (r.out) return false;
-  switch (goal.kind) {
-    case 'finish':
-      return r.position <= goal.target;
-    case 'led':
-      return r.lapsLed >= 1;
-    case 'clean':
-      return r.contacts === 0;
-    case 'passes':
-      return r.passes >= goal.target;
-  }
+  return !r.out && r.position <= goal.target;
 }
+
+const ordinal = (n: number) => {
+  const sfx = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${sfx}`;
+};
 
 /** The goal in plain words, for the hub and the results screen. */
-export function goalText(goal: SponsorGoal): string {
-  switch (goal.kind) {
-    case 'finish':
-      return goal.target === 1 ? 'Win the race' : `Finish in the top ${goal.target}`;
-    case 'led':
-      return 'Lead a lap';
-    case 'clean':
-      return 'Finish without contact';
-    case 'passes':
-      return `Make ${goal.target} passes`;
-  }
+export function goalText(goal: Pick<SponsorGoal, 'target'>): string {
+  return goal.target === 1 ? 'Win the race' : `Finish ${ordinal(goal.target)} or better`;
 }
 
-/** What the sponsor pays for a race: the race fee, plus the bonus if the goal was hit. */
-export function sponsorPay(deal: SponsorDeal, goal: SponsorGoal, r: GoalResult): number {
-  return deal.perRace + (goalMet(goal, r) ? goal.bonus : 0);
+/** The target alone, for the goal buttons: "14th", "Win". */
+export function goalSpot(goal: Pick<SponsorGoal, 'target'>): string {
+  return goal.target === 1 ? 'Win' : ordinal(goal.target);
+}
+
+/** What the sponsor pays for a race: the goal's pay if it was met, else nothing. */
+export function sponsorPay(goal: SponsorGoal, r: GoalResult): number {
+  return goalMet(goal, r) ? goal.bonus : 0;
 }

@@ -2,72 +2,78 @@ import { describe, expect, it } from 'vitest';
 import {
   firstDeal,
   goalMet,
+  goalSpot,
   goalText,
-  raceGoal,
+  raceGoals,
   sponsorOffers,
   sponsorPay,
   SPONSOR_POOL,
-  type GoalResult,
+  type SponsorDeal,
 } from '../src/career/sponsor';
 
-const result = (over: Partial<GoalResult> = {}): GoalResult => ({
-  position: 8,
-  lapsLed: 0,
-  contacts: 2,
-  passes: 6,
-  out: false,
+const deal = (over: Partial<SponsorDeal> = {}): SponsorDeal => ({
+  ...firstDeal(),
+  bonus: 5,
+  level: 0,
   ...over,
 });
 
-describe('sponsors', () => {
-  it('sets the same goal for the same round, a mix across a season', () => {
-    const deal = firstDeal();
-    expect(raceGoal(deal, 5, 3, 12, 24)).toEqual(raceGoal(deal, 5, 3, 12, 24));
-    const kinds = new Set<string>();
-    for (let r = 1; r <= 40; r++) kinds.add(raceGoal(deal, 5, r, 12, 24).kind);
-    expect(kinds).toEqual(new Set(['finish', 'led', 'clean', 'passes']));
+describe('sponsor goals', () => {
+  it('asks Easy, Regular and Hard finishes from the grid spot, harder paying more', () => {
+    const g = raceGoals(deal(), 12, 24);
+    expect(g.easy.target).toBe(15);
+    expect(g.regular.target).toBe(9);
+    expect(g.hard.target).toBe(5);
+    expect(g.easy.bonus).toBe(2);
+    expect(g.regular.bonus).toBe(5);
+    expect(g.hard.bonus).toBe(10);
   });
 
-  it('asks for a finish a bit better than expected, and pays more for harder ones', () => {
-    const deal = firstDeal();
-    for (let r = 1; r <= 60; r++) {
-      const g = raceGoal(deal, 11, r, 12, 24);
-      if (g.kind !== 'finish') continue;
-      expect(g.target).toBe(10);
-      expect(g.bonus).toBe(deal.bonus);
+  it('sets harder goals for a bigger sponsor', () => {
+    const small = raceGoals(deal({ level: 0 }), 12, 24);
+    const big = raceGoals(deal({ level: 1 }), 12, 24);
+    expect(big.easy.target).toBeLessThan(small.easy.target);
+    expect(big.regular.target).toBeLessThan(small.regular.target);
+    expect(big.hard.target).toBeLessThan(small.hard.target);
+  });
+
+  it('keeps the goals in order and inside the field, down to a win', () => {
+    for (let spot = 1; spot <= 40; spot++) {
+      for (const level of [0, 0.5, 1]) {
+        const g = raceGoals(deal({ level }), spot, 40);
+        expect(g.hard.target).toBeGreaterThanOrEqual(1);
+        expect(g.easy.target).toBeLessThanOrEqual(40);
+        expect(g.hard.target).toBeLessThanOrEqual(g.regular.target);
+        expect(g.regular.target).toBeLessThanOrEqual(g.easy.target);
+        if (g.regular.target > 1) expect(g.hard.target).toBeLessThan(g.regular.target);
+      }
     }
-    for (let r = 1; r <= 60; r++) {
-      const g = raceGoal(deal, 11, r, 1, 24);
-      if (g.kind === 'finish') expect(g.target).toBe(1);
-      if (g.kind === 'finish') expect(g.bonus).toBe(deal.bonus * 2);
-    }
+    const pole = raceGoals(deal({ level: 1 }), 1, 40);
+    expect(pole.hard.target).toBe(1);
   });
 
-  it('checks each kind of goal', () => {
-    const b = 1000;
-    expect(goalMet({ kind: 'finish', target: 10, bonus: b }, result())).toBe(true);
-    expect(goalMet({ kind: 'finish', target: 5, bonus: b }, result())).toBe(false);
-    expect(goalMet({ kind: 'led', target: 1, bonus: b }, result({ lapsLed: 2 }))).toBe(true);
-    expect(goalMet({ kind: 'clean', target: 0, bonus: b }, result())).toBe(false);
-    expect(goalMet({ kind: 'clean', target: 0, bonus: b }, result({ contacts: 0 }))).toBe(true);
-    expect(goalMet({ kind: 'passes', target: 5, bonus: b }, result())).toBe(true);
-    expect(goalMet({ kind: 'finish', target: 10, bonus: b }, result({ out: true }))).toBe(false);
-    const deal = firstDeal();
-    expect(sponsorPay(deal, { kind: 'led', target: 1, bonus: b }, result())).toBe(deal.perRace);
-    expect(sponsorPay(deal, { kind: 'finish', target: 10, bonus: b }, result())).toBe(
-      deal.perRace + b,
-    );
-    expect(goalText({ kind: 'finish', target: 1, bonus: b })).toBe('Win the race');
-    expect(goalText({ kind: 'passes', target: 8, bonus: b })).toBe('Make 8 passes');
+  it('pays only when the goal is met', () => {
+    const goal = { level: 'regular' as const, target: 10, bonus: 5 };
+    expect(goalMet(goal, { position: 10, out: false })).toBe(true);
+    expect(goalMet(goal, { position: 11, out: false })).toBe(false);
+    expect(goalMet(goal, { position: 3, out: true })).toBe(false);
+    expect(sponsorPay(goal, { position: 4, out: false })).toBe(5);
+    expect(sponsorPay(goal, { position: 14, out: false })).toBe(0);
+    expect(goalText({ target: 1 })).toBe('Win the race');
+    expect(goalText({ target: 12 })).toBe('Finish 12th or better');
+    expect(goalSpot({ target: 3 })).toBe('3rd');
+    expect(goalSpot({ target: 1 })).toBe('Win');
   });
 
-  it('makes richer offers to a more appealing driver', () => {
+  it('makes bigger, richer offers to a more appealing driver', () => {
     const low = sponsorOffers(3, 2, 0.1);
     const high = sponsorOffers(3, 2, 0.9);
     expect(low).toHaveLength(3);
     expect(new Set(low.map((d) => d.sponsor.name)).size).toBe(3);
-    const avg = (ds: typeof low) => ds.reduce((a, d) => a + d.perRace, 0) / ds.length;
-    expect(avg(high)).toBeGreaterThan(avg(low) * 2);
+    const avg = (ds: typeof low, f: (d: SponsorDeal) => number) =>
+      ds.reduce((a, d) => a + f(d), 0) / ds.length;
+    expect(avg(high, (d) => d.bonus)).toBeGreaterThan(avg(low, (d) => d.bonus) * 2);
+    expect(avg(high, (d) => d.level)).toBeGreaterThan(avg(low, (d) => d.level));
     for (const d of high) expect(SPONSOR_POOL).toContain(d.sponsor);
   });
 });
