@@ -143,10 +143,43 @@ The prototype oval is 60% corners, so this is most of the lap.
 | Shorter bottom | Progress × (1 − 0.25 × lateral offset / radius): about +2.4% on the bottom lane, −2.4% on the top |
 | Net corner speed (3 lanes) | Bottom 1.024, middle 1.01, top 0.996 × BASE, if you get in clean |
 | AI | Lifts to its lane's limit, +0.006 per star of rating away from 3 |
-| Loose | Into a corner more than 2.5 units/s over the limit: the car scrubs at 15 units/s² down to 0.95 × the limit, or at the full brake with Brake held |
+| Loose | Into a corner more than the margin over the limit (2.5 units/s, 1.5 on Legend): the car scrubs at 15 units/s² down to 0.95 × the limit, or at the full brake with Brake held. Caught with Brake within the catch window (Pro 0.3 s, Legend 0.2 s) it only scrubs to 0.985 × the limit |
 | Slide up | Loose for 0.45 s (scrubbing alone doesn't get there in time; a stab of Brake does): the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
 
 Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within its braking distance (with the brake building up) + 6 units of the corner, and stays on the brake down to the limit.
+
+## Skill gap in the corners (Dec 8)
+
+Nolan wants Legend to have a real skill gap, so equal cars and drivers don't post the same laps. Before, braking 4 units/s too early cost 0.03 s a lap at Sunflower: under the limit, Gas got the speed back at the full 30 units/s². `CORNER_FEEL` in tuning.ts, by difficulty:
+
+| | Rookie | Pro | Legend |
+|---|---|---|---|
+| Speed back after braking for a turn (`cornerGain`, until the turn ends) | 30 units/s² (all of it) | 1.6 | 0.8 |
+| Margin over the limit before the car goes loose | 2.5 units/s | 2.5 | 1.5 |
+| Over the limit inside the margin (`edgeBleed`) | settles at once | settles at once | bleeds off at 3 units/s² (riding the edge is quicker) |
+| Catch window for a slide (`catchWindow`) | none | 0.3 s | 0.2 s |
+| Turn speed mark and draft cue on the HUD | yes | yes | no (assists off) |
+
+Only braking counts: `race.cornerCap` is set to your speed when Brake goes down within 60 units of a turn (`LINE.capLook`) or in it, and climbs at `cornerGain` until the turn ends; only the last 6 units/s under the limit come back slowly (`LINE.capBand`), so a hard brake out of a box still gets most of its speed back. Being held up by a car ahead doesn't set it. The first try capped every under-limit speed in a corner, traffic included, and 40-car full races fell apart (Pro top 5 45% → 17%, Legend average P9.4 → P19.0).
+
+Lap time by brake aim, a lone car, 6 laps (`npx vitest run tools/skill-probe --silent=false`; seconds lost against the best aim):
+
+| Track | Level | 4 under | 2 under | 1 under | On the limit | 3 over (loose) |
+|---|---|---|---|---|---|---|
+| Sunflower (10.9 s laps) | Pro | +0.11 | +0.03 | +0.01 | +0.01 | +0.51 |
+| | Legend | +0.20 | +0.05 | +0.02 | +0.01 | +0.37 |
+| Valley of the Sun (9.3 s) | Pro | +0.22 | +0.08 | +0.03 | +0.02 | +0.80 |
+| | Legend | +0.29 | +0.11 | +0.05 | +0.02 | +0.75 |
+
+Before → after, 5-lap balance (1,000 seeds), and full 25-lap races (60 seeds), same seeds. No AI pace changed:
+
+| | Before | After |
+|---|---|---|
+| 5-lap | Rookie 85.0% P1.56, Pro 23.1% P2.84, Legend 7.1% P3.95 | Rookie 85.0% P1.56, Pro 23.2% P2.84, Legend 6.9% P3.98 |
+| Full, 20 cars | Rookie 98.3%, Pro 35.0%, Legend 23.3% | Rookie 98.3%, Pro 41.7%, Legend 18.3% |
+| Full, 40 cars | Rookie 71.7%, Pro 3.3%, Legend 0% | Rookie 71.7%, Pro 5.0%, Legend 0% |
+
+The bot brakes to just over the limit every turn, so it loses almost nothing; a player who brakes early pays for it. 40-car Legend was under its 2–10% target before and still is.
 
 ## Brake that builds up (Dec 8)
 

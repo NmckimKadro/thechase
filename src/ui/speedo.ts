@@ -1,7 +1,8 @@
 /**
  * The speedometer, bottom middle: your speed, and when a turn is coming up (or
  * you're in one), a mark at the most speed your lane carries through it. Over
- * the mark the car goes loose. Pure, so it can be tested.
+ * the mark the car goes loose. Legend shows no mark (assists off, Nolan Dec 8):
+ * you learn each turn's speed yourself. Pure, so it can be tested.
  */
 import {
   cornerLimit,
@@ -45,13 +46,18 @@ export function speedoReading(race: RaceState): SpeedoReading {
   const fill = dial(P.v);
   const turn = inCorner(track, P.s);
   const coming = turn || distanceToCorner(track, P.s) < Math.max(P.v, 1) * LOOK_AHEAD;
-  if (!coming || race.phase !== 'race' || race.caution) {
+  const legend = race.config.difficulty === 'legend';
+  if (!coming || race.phase !== 'race' || race.caution || legend) {
     return { mph, fill, mark: null, markMph: 0, state: 'none', label: '' };
   }
   const limit = cornerLimit(race, P);
   const markMph = Math.round(toMph(limit, track));
   const state: SpeedoState =
-    P.v <= limit + 0.25 ? 'ok' : P.v <= limit + tuning.LINE.margin ? 'near' : 'over';
+    P.v <= limit + 0.25
+      ? 'ok'
+      : P.v <= limit + tuning.CORNER_FEEL[race.config.difficulty].margin
+        ? 'near'
+        : 'over';
   const label = state === 'ok' ? `Turn: ${markMph} max` : turn ? 'Too fast' : 'Brake for the turn';
   return { mph, fill, mark: dial(limit), markMph, state, label };
 }

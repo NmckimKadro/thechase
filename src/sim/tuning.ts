@@ -159,15 +159,37 @@ export const LINE = {
   /** Corner limit × BASE on the bottom lane; the top lane gets `spread` more. */
   cornerLimit: 1.0,
   spread: 0.02,
-  /** Entering (or dropping a lane in) a corner more than this many units/s over the limit makes the car loose. */
-  margin: 2.5,
   /** Loose, the car scrubs at `scrub` units/s² down to looseFloor × the limit. */
   scrub: 15,
   looseFloor: 0.95,
+  /** A slide caught in time (CORNER_FEEL.catchWindow) only scrubs to this share of the limit. */
+  catchFloor: 0.985,
+  /** Braking within this many units of a turn (or in it) counts as braking for it (CORNER_FEEL.cornerGain). */
+  capLook: 60,
+  /** Only the last this-many units/s under the turn's limit come back slowly; below that, speed comes back at once. */
+  capBand: 6,
   /** Seconds loose before the car slides up a lane. */
   slideSeconds: 0.45,
   /** AI corner speed per star of rating away from 3 stars. */
   cornerPerStar: 0.006,
+} as const;
+
+/**
+ * How the corners feel at each difficulty (Nolan, Dec 8: a real skill gap on
+ * Legend, so equal cars don't post the same laps).
+ * - `cornerGain`: after braking for a turn, units/s² the car can gain back
+ *   until the turn ends. Brake too early or too much and the speed only comes
+ *   back slowly, so every brake point costs or saves time. Being held up by
+ *   traffic doesn't count. Rookie (30, the full ACCEL) gets it all back at once.
+ * - `margin`: units/s over the limit you can enter without going loose.
+ * - `edgeBleed`: over the limit (inside the margin) the extra speed bleeds off
+ *   at this rate instead of at once, so a car on the edge is quicker; 0 settles it at once.
+ * - `catchWindow`: seconds after going loose that a stab of Brake catches the slide.
+ */
+export const CORNER_FEEL = {
+  rookie: { cornerGain: 30, margin: 2.5, edgeBleed: 0, catchWindow: 0 },
+  pro: { cornerGain: 1.6, margin: 2.5, edgeBleed: 0, catchWindow: 0.3 },
+  legend: { cornerGain: 0.8, margin: 1.5, edgeBleed: 3, catchWindow: 0.2 },
 } as const;
 
 /**

@@ -12,10 +12,14 @@ import {
   type RaceEvent,
   type RaceState,
 } from '../src/sim';
-import { BASE_SPEED, PLAYER } from '../src/sim/tuning';
+import { BASE_SPEED, CORNER_FEEL, LINE, PLAYER } from '../src/sim/tuning';
 
 /** A green-flag race with only the player, parked `before` units before turn 1. */
-function approach(before: number, lane = 0, difficulty: 'rookie' | 'pro' = 'pro'): RaceState {
+function approach(
+  before: number,
+  lane = 0,
+  difficulty: 'rookie' | 'pro' | 'legend' = 'pro',
+): RaceState {
   const race = createRace({ seed: 1, difficulty, fieldSize: 1, laps: 5, playerSlot: 0 });
   while (race.phase === 'countdown') step(race);
   drainEvents(race);
@@ -111,5 +115,68 @@ describe('corners: gas, brake and the line', () => {
     const v0 = P.v;
     for (let f = 0; f < 60; f++) step(race);
     expect(P.v).toBeLessThan(v0 - 5);
+  });
+});
+
+describe('corners: the skill gap (Dec 8)', () => {
+  /** Into the turn at `limit + over`, then Gas through it; distance covered after 3 s. */
+  function throughAt(over: number, difficulty: 'rookie' | 'pro' | 'legend'): RaceState {
+    const race = approach(1, 0, difficulty);
+    const P = playerCar(race);
+    for (let i = 0; i < 2; i++) step(race); // into the turn
+    P.v = cornerLimit(race, P) + over;
+    race.cornerCap = P.v; // as if it had just braked to this speed for the turn
+    setPush(race, true);
+    for (let f = 0; f < 180; f++) step(race);
+    return race;
+  }
+
+  it('braking too early costs time on Pro and more on Legend, nothing on Rookie', () => {
+    // Held up by traffic (no brake) the speed comes back at once.
+    const held = approach(1, 0, 'legend');
+    const H = playerCar(held);
+    for (let i = 0; i < 2; i++) step(held);
+    H.v = cornerLimit(held, H) - 6;
+    setPush(held, true);
+    for (let f = 0; f < 30; f++) step(held);
+    expect(H.v).toBeGreaterThan(cornerLimit(held, H) - 0.5);
+    const lost = (d: 'rookie' | 'pro' | 'legend') =>
+      playerCar(throughAt(0, d)).s - playerCar(throughAt(-6, d)).s;
+    expect(lost('rookie')).toBeLessThan(1);
+    expect(lost('pro')).toBeGreaterThan(lost('rookie') + 3);
+    expect(lost('legend')).toBeGreaterThan(lost('pro'));
+  });
+
+  it('Legend: a little over the limit carries through and is quicker (riding the edge)', () => {
+    const edge = throughAt(CORNER_FEEL.legend.margin - 0.3, 'legend');
+    expect(edge.loose).toBe(0);
+    expect(playerCar(edge).s).toBeGreaterThan(playerCar(throughAt(0, 'legend')).s);
+    // Past the margin it goes loose.
+    const race = approach(1, 0, 'legend');
+    const P = playerCar(race);
+    for (let i = 0; i < 2; i++) step(race);
+    P.v = cornerLimit(race, P) + CORNER_FEEL.legend.margin + 1;
+    setPush(race, true);
+    step(race);
+    expect(race.loose).toBeGreaterThan(0);
+  });
+
+  it('a slide caught at once keeps more speed than one caught late', () => {
+    const slide = (brakeAfter: number) => {
+      const race = approach(1, 0, 'pro');
+      const P = playerCar(race);
+      for (let i = 0; i < 2; i++) step(race);
+      P.v = cornerLimit(race, P) + CORNER_FEEL.pro.margin + 3;
+      setPush(race, true);
+      let low = P.v;
+      for (let f = 0; f < 60; f++) {
+        setBrake(race, race.loose > brakeAfter);
+        step(race);
+        low = Math.min(low, P.v);
+      }
+      return low / cornerLimit(race, P);
+    };
+    expect(slide(0)).toBeGreaterThan(LINE.catchFloor - 0.01);
+    expect(slide(0.35)).toBeLessThan(slide(0) - 0.015);
   });
 });

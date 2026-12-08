@@ -31,7 +31,7 @@ describe('speedometer', () => {
     expect(ok.state).toBe('ok');
     expect(ok.mark).not.toBeNull();
     expect(ok.label).toContain(String(ok.markMph));
-    P.v = limit + tuning.LINE.margin + 3;
+    P.v = limit + tuning.CORNER_FEEL.pro.margin + 3;
     const over = speedoReading(race);
     expect(over.state).toBe('over');
     expect(over.label).toBe('Brake for the turn');
