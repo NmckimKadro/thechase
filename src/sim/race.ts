@@ -51,6 +51,8 @@ export const DRIVER_STYLES: readonly DriverStyle[] = ['clean', 'aggressive', 'bl
 export interface DriverTraits {
   rating: number;
   style: DriverStyle;
+  /** Pace from the team's car (its shops), added to the driver's: `teamCarPace` in career/facilities.ts. */
+  car?: number;
 }
 
 export interface RaceConfig {
@@ -381,6 +383,7 @@ export function createRace(config: RaceConfig): RaceState {
             : AI.rookiePaceMin + r * AI.rookiePaceSpread;
       car.pace += (config.starPace ?? AI.pacePerStar) * (car.rating - (config.starPar ?? 3));
       if (car.style === 'aggressive') car.pace += AI.aggressivePace;
+      car.pace += traits.car ?? 0;
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
     }
     cars.push(car);

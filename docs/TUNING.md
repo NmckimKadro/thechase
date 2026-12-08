@@ -339,6 +339,10 @@ Effect on the bot (5-lap scenario, 200 seeds; then 24 cars, 20 laps at Lone Pine
 
 Speed is the sharpest lever: an engine step of 0.4% per level took Pro from 6% (start) to 63% (all 10s), so it was cut to 0.15%. Quick races don't set a car, so the balance test is unchanged (Rookie 84.0%, Pro 25.0%, Legend 8.0%).
 
+**AI team cars** (Dec 8, Nolan): AI cars get pace from their team's shops too, `TEAM_CAR.perLevel` 0.15% per level of team rating (the four shops' average), measured from the average team of the field's five best drivers, so the front of the field runs as before. A series' best and worst teams are about 4 levels apart: 0.6% pace, half a star of driver (stars are 1.2% each). Quick races and career races both pass it; the balance test has no roster, so it's unchanged.
+
+Bot at Lone Pine, Pro, full fields, 20 laps, from mid-grid (team car off → on): regional tour 29% → 30% wins (P2.8 → P2.4, 100 / 60 seeds), Truck 1% → 0% (P8.2 → P8.1), National 0% → 0% (P11.0 → P11.3), Premier 0% → 0% (P14.0 → P14.9). First tries: measured from the field's average team, the front got faster (regional 30% → 15%); from the best team, everyone else got slower (regional 29% → 35%).
+
 Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus another 0.35 if it hasn't been upgraded in 2 or more seasons. A full point of wear drops the shop a level (never below 1); upgrading clears the shop's wear. A shop nobody touches loses its first level after season 2, then about one every season and a half.
 
 ## Driver ratings

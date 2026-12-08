@@ -6,6 +6,8 @@ import {
   purseScale,
   seasonUpkeep,
   shopBills,
+  TEAM_CAR,
+  teamCarPace,
   upgrade,
   upgradeCost,
   upgradeShop,
@@ -117,5 +119,33 @@ describe('facility upkeep', () => {
     let shop = newShop(even(1));
     for (let y = 1; y < 10; y++) shop = seasonUpkeep(shop, y).shop;
     expect(shop.facilities).toEqual(even(1));
+  });
+
+  it('gives AI cars pace from their team, measured from the front-runners', () => {
+    const cars = [
+      { team: 9, stars: 5 },
+      { team: 9, stars: 4.5 },
+      { team: 7, stars: 4.5 },
+      { team: 5, stars: 4 },
+      { team: 5, stars: 4 },
+      { team: 3, stars: 3 },
+    ];
+    const pace = teamCarPace(cars);
+    // The five best drivers' teams average 7: that's par.
+    expect(pace[2]).toBeCloseTo(0);
+    expect(pace[0]).toBeCloseTo(2 * TEAM_CAR.perLevel);
+    expect(pace[5]).toBeCloseTo(-4 * TEAM_CAR.perLevel);
+    const run = (car: number) => {
+      const race = createRace({
+        seed: 4,
+        difficulty: 'pro',
+        fieldSize: 2,
+        laps: 3,
+        playerSlot: 0,
+        aiTraits: [{ rating: 3, style: 'clean', car }],
+      });
+      return race.cars.find((c) => !c.isPlayer)?.pace ?? 0;
+    };
+    expect(run(0.003) - run(0)).toBeCloseTo(0.003);
   });
 });

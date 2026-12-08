@@ -144,3 +144,21 @@ export function seasonUpkeep(shop: Shop, year: number): { shop: Shop; dropped: F
   }
   return { shop: { facilities, wear, upgradedIn: { ...shop.upgradedIn } }, dropped };
 }
+
+/**
+ * AI cars are faster or slower with their team's shops (Nolan, 2026-12-08),
+ * worth about a third of what driver stars are: `perLevel` pace for each level
+ * of team rating (the four shops' average) away from the teams of the field's
+ * `front` best drivers. Measuring from the front keeps the cars you race for
+ * the win, and how hard a race is to win, where they were. A series' best and
+ * worst teams are about 4 levels apart: 0.6% pace, half a star of driver.
+ */
+export const TEAM_CAR = { perLevel: 0.0015, front: 5 } as const;
+
+/** Each AI car's pace from its team's rating, measured from the front-runners' teams. */
+export function teamCarPace(cars: readonly { team: number; stars: number }[]): number[] {
+  if (cars.length === 0) return [];
+  const front = [...cars].sort((a, b) => b.stars - a.stars).slice(0, TEAM_CAR.front);
+  const par = front.reduce((a, c) => a + c.team, 0) / front.length;
+  return cars.map((c) => TEAM_CAR.perLevel * (c.team - par));
+}
