@@ -15,6 +15,7 @@ import type { Track } from '../sim/track';
 import { goalText } from '../career/sponsor';
 import { FANS } from '../career/fans';
 import { seriesTrack } from '../data/ladder';
+import { TRACK_TOWNS } from '../data/tracks';
 import { nextSetup, offSeason, standingsRows, type HubTab } from './hub';
 
 const KIND_WORDS = {
@@ -197,8 +198,8 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
             ? `P${at}`
             : null
         : state === 'next' && setup
-          ? `${KIND_SHORT[setup.track.kind]} · start P${setup.gridSpot}`
-          : KIND_SHORT[seriesTrack(series, race).kind],
+          ? `${TRACK_TOWNS[race.trackId] ?? KIND_SHORT[setup.track.kind]} · start P${setup.gridSpot}`
+          : (TRACK_TOWNS[race.trackId] ?? KIND_SHORT[seriesTrack(series, race).kind]),
     };
   });
 
