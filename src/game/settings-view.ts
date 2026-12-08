@@ -7,6 +7,8 @@
  * `SettingsActions`.
  */
 import type { Career } from '../career/career';
+import { money } from '../data/purse';
+import { backButton, screenFoot, screenTop } from './screen-frame';
 import type { RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
 import {
@@ -178,7 +180,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     last = s;
     if (!s.career) confirming = false;
     const keep = card.querySelector('.hub-body')?.scrollTop ?? 0;
-    const homeBtn = button('ghost px hub-home', [h('i', 'chev'), 'Home'], () => {
+    const homeBtn = backButton('home', () => {
       confirming = false;
       actions.back();
     });
@@ -193,14 +195,13 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       ),
     );
     card.replaceChildren(
-      h(
-        'div',
-        'hub-top',
-        homeBtn,
-        h('h2', 'px', 'Settings'),
-        h('p', 'hub-where', 'Saved on this device.'),
+      screenTop(
+        'Settings',
+        s.career ? money(s.career.money) : null,
+        s.career ? `Y${s.career.year}` : null,
       ),
       body,
+      screenFoot(homeBtn),
     );
     if (confirming && s.career) card.append(confirmCard(s.career));
     body.scrollTop = keep;

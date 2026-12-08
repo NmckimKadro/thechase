@@ -96,7 +96,7 @@ p {
 .home-strip {
   text-shadow: none;
 }
-:is(.hub-top h2, .nc-top h2) {
+.nc-top h2 {
   text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-shadow);
 }
 
@@ -803,7 +803,7 @@ p {
   max-width: none;
   display: grid;
   grid-template-columns: minmax(0, 1080px);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   justify-content: center;
   gap: var(--space-3);
   padding: calc(var(--space-3) + var(--safe-t)) calc(var(--space-4) + var(--safe-r))
@@ -812,43 +812,37 @@ p {
   border: 0;
   border-radius: 0;
 }
-.hub-top {
-  display: flex;
+/* The frame every full screen shares, like Retro Bowl's: Chase Cash top left,
+   the title between checkered flags, the year top right, and a bottom row that
+   starts with a square back arrow. */
+.screen-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
-.hub-top h2 {
-  flex: none;
-  margin: 0;
-  font-size: var(--text-xxl);
-  line-height: 1;
-}
-.card .hub-where {
-  flex: 1;
+.screen-foot {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
   min-width: 0;
-  margin: 0;
-  font-size: var(--text-md);
-  line-height: 1.2;
 }
-/* The series on its own line in gold, then the round, points and bank: two
-   short lines instead of one that ran off the screen. */
-.hub-where b {
-  display: block;
-  color: var(--color-flag);
-  font-weight: 400;
-}
-.hub-top .hub-home {
+.card .back-arrow {
   flex: none;
-  width: auto;
+  width: 64px;
   min-height: var(--touch-min);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) 0 var(--space-3);
-  font-size: var(--text-xl);
+  display: grid;
+  place-items: center;
+  padding: 0;
   color: var(--color-ink);
   background: var(--color-surface);
+}
+.back-arrow svg {
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+  filter: drop-shadow(2px 2px 0 var(--color-shadow));
 }
 /* A drawn chevron, not a text arrow. */
 .chev {
@@ -859,10 +853,64 @@ p {
   border-bottom: 3px solid currentColor;
   transform: rotate(45deg);
 }
-.hub-top .hub-go {
+/* Links to the other screens fill the row; the screen's action ends it. */
+.foot-nav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+}
+.card .foot-nav button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  font-size: var(--text-lg);
+  white-space: nowrap;
+}
+/* Standings: the series as buttons along the bottom (like Retro Bowl's
+   conferences), the picked one dark like Schedule's, then a
+   week stepper. */
+.screen-foot .foot-series {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.card .foot-series button {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  font-size: var(--text-lg);
+  text-align: center;
+  white-space: nowrap;
+}
+.foot-week {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  white-space: nowrap;
+}
+.foot-week span {
+  min-width: 7.5em;
+  text-align: center;
+}
+.foot-week .step {
+  display: grid;
+  place-items: center;
+}
+.foot-week .chev {
+  margin: 0 0 0 var(--space-1);
+}
+.foot-week .nc-next .chev {
+  margin: 0 var(--space-1) 0 0;
+}
+.screen-foot .hub-go {
   flex: none;
   width: auto;
-  min-width: 160px;
+  min-width: 180px;
   min-height: var(--touch-min);
   padding: 0 var(--space-5);
   font-size: var(--text-xl);
@@ -1598,7 +1646,7 @@ p {
   gap: var(--space-3);
 }
 /* Money and year lean like number plates. */
-.homescreen .chip {
+:is(.homescreen, .screen-top) .chip {
   justify-self: start;
   min-width: 96px;
   padding: 2px var(--space-3);
@@ -1610,7 +1658,7 @@ p {
   text-align: center;
   transform: skewX(-10deg);
 }
-.homescreen .chip:last-child {
+:is(.homescreen, .screen-top) .chip:last-child {
   justify-self: end;
 }
 .home-title {

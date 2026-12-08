@@ -20,6 +20,7 @@ import {
   type SponsorDeal,
 } from '../career/sponsor';
 import { money } from '../data/purse';
+import { backButton, screenFoot, screenTop } from './screen-frame';
 import { RACE_LENGTH_NAMES, type RaceLength } from '../data/race-length';
 import { activeBody, carNumber, chosenNumber, PLAYER, type Sponsor } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
@@ -63,8 +64,8 @@ import {
   staffLine,
   dealLine,
   driverLine,
+  footNav,
   HUB_TABS,
-  hubHeader,
   nameOf,
   nextRaceView,
   nextSetup,
@@ -75,7 +76,9 @@ import {
   shopRows,
   sponsorMarket,
   sponsorSize,
+  pickedSeason,
   standingsRows,
+  type StandingsPick,
   standingsSummary,
   type HubTab,
 } from '../ui/hub';
@@ -282,9 +285,55 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     return out;
   }
 
+  /** Standings: the series shown ('' is yours) and races counted (-1 is all run). */
+  let standSeries = '';
+  let standRound = -1;
+
+  function standingsPick(career: Career): StandingsPick {
+    const series = seriesFor(standSeries || career.seriesId, career);
+    return standRound < 0 ? { series } : { series, round: standRound };
+  }
+
+  /** The bottom row on Standings: the four series, then back and forward a week. */
+  function standingsFoot(career: Career): HTMLElement[] {
+    const { series, season, run } = pickedSeason(career, standingsPick(career));
+    const redraw = () => actions.open('standings');
+    const pick = h('div', 'seg foot-series');
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', 'Series');
+    for (const c of seriesChoices(career)) {
+      const b = button('', c.label, () => {
+        if (c.id === series.id) return;
+        standSeries = c.id;
+        standRound = -1;
+        redraw();
+      });
+      b.classList.add('px');
+      b.setAttribute('aria-pressed', String(c.id === series.id));
+      if (c.mine) b.setAttribute('aria-label', `${c.label}, your series`);
+      pick.append(b);
+    }
+    const shown = season.results.length;
+    const step = (to: number) => () => {
+      standRound = to >= run ? -1 : to;
+      redraw();
+    };
+    const prev = button('ghost step px', '', step(shown - 1), shown <= 0);
+    prev.append(h('i', 'chev'));
+    prev.setAttribute('aria-label', 'A race earlier');
+    const next = button('ghost step px nc-next', '', step(shown + 1), shown >= run);
+    next.append(h('i', 'chev'));
+    next.setAttribute('aria-label', 'A race later');
+    const label = shown === 0 ? 'Before race 1' : `After race ${shown}`;
+    const week = h('div', 'foot-week', prev, h('span', 'px', label), next);
+    week.setAttribute('aria-live', 'polite');
+    return [pick, week];
+  }
+
   function standingsTab(career: Career): Node[] {
+    const pick = standingsPick(career);
     const tiles = h('dl', 'stats standing-tiles');
-    for (const t of standingsSummary(career)) {
+    for (const t of standingsSummary(career, pick)) {
       tiles.append(
         h('div', '', h('dt', '', t.label), h('dd', 'px', t.value), h('small', '', t.sub)),
       );
@@ -292,7 +341,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const cols = ['Pos', 'Car', 'Driver', 'Rating', 'Points', 'Behind', 'Wins', 'Top 5', 'Top 10'];
     const head = h('li', 'head', ...cols.map((c) => h('span', '', c)));
     const list = h('ol', 'hub-table full', head);
-    for (const r of standingsRows(career)) {
+    for (const r of standingsRows(career, Infinity, pick)) {
       const n = (v: number) => (v > 0 ? String(v) : '-');
       list.append(
         h(
@@ -317,9 +366,10 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ),
       );
     }
-    const line = playoffLine(career);
+    const { mine, season } = pickedSeason(career, pick);
+    const line = mine && standRound < 0 ? playoffLine(career) : null;
     const notes = line ? [h('p', 'hub-line', line)] : [];
-    if (career.season.results.length === 0)
+    if (season.results.length === 0)
       notes.push(h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'));
     return [tiles, h('section', 'hub-panel', ...notes, list)];
   }
@@ -551,7 +601,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     ];
   }
 
-  /** Staff hires' header button: a new list for a little Chase Cash. */
+  /** Staff hires' bottom-row button: a new list for a little Chase Cash. */
   function refreshButton(career: Career): HTMLElement {
     return button(
       'ghost px hub-go refresh',
@@ -944,7 +994,6 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       card.append(...startView(difficulty, length));
       return;
     }
-    const head = hubHeader(career);
     const over = seasonOver(seriesOf(career), career.season);
     const body = h('div', 'hub-body');
     body.append(
@@ -974,7 +1023,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           ? 'Season complete'
           : 'Next race'
         : (HUB_TABS.find((t) => t.id === tab)?.label ?? '');
-    // The next-race screen keeps its big action; the others are just Home.
+    // The bottom row's action: Race on the next-race screen, Refresh on Staff hires.
     const go =
       tab === 'staff'
         ? refreshButton(career)
@@ -986,23 +1035,26 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               ? button('go px hub-go', 'Race', actions.race)
               : button('go px hub-go', 'Pick your sponsor', () => actions.open('sponsor'));
     // Staff hires goes back to the Front office, like a sub-page.
-    const sub = tab === 'staff';
-    const homeBtn = button(
-      'ghost px hub-home',
-      '',
-      sub ? () => actions.open('office') : actions.back,
-    );
-    homeBtn.append(h('i', 'chev'), sub ? 'Office' : 'Home');
+    const back =
+      tab === 'staff'
+        ? backButton('the front office', () => actions.open('office'))
+        : backButton('home', actions.back);
     card.append(
-      h(
-        'div',
-        'hub-top',
-        homeBtn,
-        h('h2', 'px', title),
-        h('p', 'hub-where', h('b', '', head.title), ` ${head.sub}`),
+      screenTop(title, money(career.money), `Y${career.year}`),
+      body,
+      screenFoot(
+        back,
+        ...(tab === 'standings'
+          ? standingsFoot(career)
+          : [
+              h(
+                'nav',
+                'foot-nav',
+                ...footNav(tab).map((n) => button('ghost px', n.label, () => actions.open(n.id))),
+              ),
+            ]),
         go,
       ),
-      body,
     );
     body.scrollTop = keep;
     const board = card.querySelector('.team-board')?.parentElement;
@@ -1032,6 +1084,8 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         picked = '';
         schedSeries = '';
         schedRound = 0;
+        standSeries = '';
+        standRound = -1;
         schedShow = 'result';
       }
       tab = t;
