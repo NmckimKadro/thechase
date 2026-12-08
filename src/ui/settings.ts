@@ -6,7 +6,7 @@
 import { raceSetup, seriesOf, type Career } from '../career/career';
 import { fullName } from '../career/identity';
 import { money } from '../data/purse';
-import { lapsFor, RACE_LENGTHS, RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { lapsFor, RACE_LENGTH_NAMES, RACE_LENGTHS, type RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
 
 export const DIFFICULTY_CHOICES: readonly { id: Difficulty; label: string; about: string }[] = [
@@ -20,7 +20,7 @@ export const DIFFICULTY_CHOICES: readonly { id: Difficulty; label: string; about
 ];
 
 export const LENGTH_CHOICES: readonly { id: RaceLength; label: string }[] = RACE_LENGTHS.map(
-  (id) => ({ id, label: `${RACE_MINUTES[id]} min` }),
+  (id) => ({ id, label: RACE_LENGTH_NAMES[id] }),
 );
 
 export function difficultyAbout(d: Difficulty): string {
@@ -30,9 +30,9 @@ export function difficultyAbout(d: Difficulty): string {
 /** What the race length means for the career's next race, or for any race before one. */
 export function lengthLine(career: Career | null, length: RaceLength): string {
   const setup = career ? raceSetup(career) : null;
-  if (!setup) return `About ${RACE_MINUTES[length]} minutes a race. Laps depend on the track.`;
+  if (!setup) return `${RACE_LENGTH_NAMES[length]} races. Laps depend on the track.`;
   const name = setup.track.name.replace(/ (Motor |International )?Speedway$/, '');
-  return `Next race: ${lapsFor(setup.track, length)} laps at ${name}, about ${RACE_MINUTES[length]} minutes.`;
+  return `Next race: ${lapsFor(setup.track, length)} laps at ${name}.`;
 }
 
 /** The career panel's line under its title. */
