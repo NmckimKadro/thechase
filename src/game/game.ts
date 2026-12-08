@@ -88,6 +88,7 @@ import { upgradeShop } from '../career/facilities';
 import { sponsorLook, type SponsorGoal } from '../career/sponsor';
 import { costsLine, RATING_LABELS } from '../ui/hub';
 import { clearCareer, loadCareer, saveCareer } from './career-save';
+import { autoGas, autoGasStart, CONTROL_SCHEMES, swipeLane } from '../ui/controls';
 import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
 import type { HubTab } from '../ui/hub';
@@ -283,7 +284,7 @@ export function startGame(): void {
   function updateTip() {
     if (!tutorial || !running) return;
     updateTutorial(tutorial, race);
-    const t = tutorialTip(tutorial);
+    const t = tutorialTip(tutorial, settings.controls);
     const key = `${t.title}|${tutorial.note}`;
     if (key === tipShown) return;
     tipShown = key;
@@ -1076,12 +1077,33 @@ export function startGame(): void {
     return running && !paused;
   }
   function setPushHeld(down: boolean) {
+    // Brake only: the game holds Gas (see syncAutoGas).
+    if (settings.controls === 'brake') return;
     push.classList.toggle('on', down && live());
     if (live()) setPush(race, down);
   }
   function setBrakeHeld(down: boolean) {
+    if (brakeHeld && !down) brakeLetGo = true;
+    brakeHeld = down;
     brake.classList.toggle('on', down && live());
     if (live()) setBrake(race, down);
+  }
+  /** Brake only: whether Brake is down, and whether it was let go since the last tick. */
+  let brakeHeld = false;
+  let brakeLetGo = false;
+  let autoGasRace: RaceState | null = null;
+  let autoGasState = autoGasStart();
+  /** Brake only: before each tick, hold Gas whenever Brake isn't (after the launch). */
+  function syncAutoGas() {
+    if (settings.controls !== 'brake') return;
+    if (autoGasRace !== race) {
+      autoGasRace = race;
+      autoGasState = autoGasStart();
+      brakeLetGo = false;
+    }
+    const gas = autoGas(autoGasState, race, brakeHeld, brakeLetGo);
+    brakeLetGo = false;
+    setPush(race, gas);
   }
   function shift(dir: -1 | 1) {
     if (live()) shiftLane(race, dir);
@@ -1137,6 +1159,28 @@ export function startGame(): void {
   for (const b of [low, high, push, brake]) {
     b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   }
+  // Swipes change lanes in the Two pedals and Brake only schemes: anywhere on
+  // the race screen, or by sliding a held pedal sideways. Each SWIPE_PX of
+  // sideways travel is one lane, so a long drag can cross two.
+  const swipes = new Map<number, { x: number; y: number }>();
+  const gameRoot = el('game');
+  gameRoot.addEventListener('pointerdown', (e) => {
+    if (settings.controls === 'classic' || !live()) return;
+    const t = e.target as Element | null;
+    if (t?.closest('.overlay, .pausebtn, .lane')) return;
+    swipes.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  gameRoot.addEventListener('pointermove', (e) => {
+    const from = swipes.get(e.pointerId);
+    if (!from) return;
+    const dir = swipeLane(e.clientX - from.x, e.clientY - from.y);
+    if (!dir) return;
+    shift(dir);
+    swipes.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  for (const ev of ['pointerup', 'pointercancel'] as const) {
+    gameRoot.addEventListener(ev, (e) => swipes.delete(e.pointerId));
+  }
   window.addEventListener('blur', () => {
     setPushHeld(false);
     setBrakeHeld(false);
@@ -1166,7 +1210,9 @@ export function startGame(): void {
     if (e.key === ' ') {
       if (running) {
         e.preventDefault();
-        setPushHeld(true);
+        // Brake only has no Gas: Space brakes instead.
+        if (settings.controls === 'brake') setBrakeHeld(true);
+        else setPushHeld(true);
       }
       return;
     }
@@ -1184,7 +1230,10 @@ export function startGame(): void {
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.key === ' ') setPushHeld(false);
+    if (e.key === ' ') {
+      if (settings.controls === 'brake') setBrakeHeld(false);
+      else setPushHeld(false);
+    }
     if (e.key === 'Shift' || e.key === 's' || e.key === 'S') setBrakeHeld(false);
   });
   document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
@@ -1290,6 +1339,14 @@ export function startGame(): void {
   function applySettings() {
     const root = el('game');
     root.classList.toggle('lefty', settings.leftHanded);
+    // Race controls: Two pedals puts Brake under the left thumb; Brake only
+    // has no Gas button.
+    for (const c of CONTROL_SCHEMES) root.classList.toggle(`ctl-${c}`, settings.controls === c);
+    if (settings.controls === 'pedals') root.querySelector('.cluster.left')?.append(brake);
+    else push.before(brake);
+    push.hidden = settings.controls === 'brake';
+    setPushHeld(false);
+    setBrakeHeld(false);
     // Car and tire meters sit over the right-hand cluster: the pedals, or the
     // lanes when left-handed (the board fills the top left).
     const meters = root.querySelector(settings.leftHanded ? '.cluster.left' : '.cluster.right');
@@ -1319,6 +1376,7 @@ export function startGame(): void {
         colorBlind: settings.colorBlind,
         largeText: settings.largeText,
       },
+      controls: settings.controls,
     };
   }
   /** Change the career's race options, or the ones a new career starts on. */
@@ -1337,6 +1395,12 @@ export function startGame(): void {
     mainMenu: showStart,
     difficulty: (d) => careerOptions({ difficulty: d }),
     length: (l) => careerOptions({ length: l }),
+    controls(c) {
+      settings.controls = c;
+      saveSettings(store, settings);
+      applySettings();
+      settingsView.render(settingsState());
+    },
     toggle(key) {
       settings[key] = !settings[key];
       saveSettings(store, settings);
@@ -1470,6 +1534,7 @@ export function startGame(): void {
       const a = advance(loop, elapsed, tuning.SIM_DT);
       for (let i = 0; i < a.steps && running; i++) {
         snapshot();
+        syncAutoGas();
         step(race);
         handleEvents();
       }

@@ -489,6 +489,32 @@ p {
   }
 }
 
+/* Race controls (Settings, Controls page). Two pedals: Brake under the left
+   thumb as big as Gas, and the lane buttons shrink to the spotter's two tags
+   (lanes change by swipe). Brake only: no Gas, so Brake takes its size. */
+#track {
+  touch-action: none;
+}
+.game.ctl-pedals .cluster.left .brake,
+.game.ctl-brake .brake {
+  width: 136px;
+  height: 104px;
+  font-size: var(--text-xl);
+}
+.game.ctl-brake .push {
+  display: none;
+}
+.game.ctl-pedals .lanes {
+  pointer-events: none;
+}
+.game.ctl-pedals .lane {
+  width: 64px;
+  height: auto;
+  min-height: 0;
+  padding: 2px 0;
+  font-size: var(--text-xs);
+}
+
 /* Menu and results cards. */
 .overlay {
   position: absolute;
