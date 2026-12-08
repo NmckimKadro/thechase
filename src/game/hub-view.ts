@@ -1,6 +1,6 @@
 /**
  * The career screens home's tiles open: the next race (or the season wrap-up),
- * standings, garage, deals and record. Each is a full screen with a Home button
+ * standings, schedule, garage, deals and record. Each is a full screen with a Home button
  * top left and no tab strip: home is where you pick a screen. Builds plain DOM
  * from the pure views in `src/ui/hub.ts`; every change goes back to the game
  * through `HubActions`, which owns the career.
@@ -68,6 +68,14 @@ import {
   type HubTab,
 } from '../ui/hub';
 import { recordTiles, seasonLines, trophies } from '../career/trophies';
+import {
+  defaultRound,
+  pointsView,
+  raceDetail,
+  seriesChoices,
+  seriesFor,
+  weekRows,
+} from '../ui/schedule';
 import type { TeamRow } from '../career/contracts';
 import { careerBoard, seriesOf } from '../career/career';
 import {
@@ -571,6 +579,164 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     return [h('div', 'hub-cols team-cols', h('section', 'hub-panel', list), detail)];
   }
 
+  /** Schedule: the series shown, the round picked, and race result or points. */
+  let schedSeries = '';
+  let schedRound = 0;
+  let schedShow: 'result' | 'points' = 'result';
+  /** A new series or pick: the lists start from the top (or the picked week) again. */
+  let schedMoved = { weeks: false, detail: false };
+
+  function scheduleTab(career: Career): Node[] {
+    const series = seriesFor(schedSeries || career.seriesId, career);
+    schedSeries = series.id;
+    if (schedRound < 1 || schedRound > series.schedule.length)
+      schedRound = defaultRound(career, series);
+    const redraw = () => actions.open('schedule');
+
+    const pick = h('div', 'seg sched-series');
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', 'Series');
+    for (const c of seriesChoices(career)) {
+      const b = h(
+        'button',
+        '',
+        h('b', 'px', c.label),
+        c.mine ? h('span', '', 'Your series') : null,
+      );
+      b.setAttribute('aria-pressed', String(c.id === series.id));
+      b.addEventListener('click', () => {
+        if (c.id === schedSeries) return;
+        schedSeries = c.id;
+        schedRound = 0;
+        schedMoved = { weeks: true, detail: true };
+        redraw();
+      });
+      pick.append(b);
+    }
+
+    const weeks = h('ol', 'sched-weeks');
+    for (const w of weekRows(career, series)) {
+      const on = w.round === schedRound && schedShow === 'result';
+      const side =
+        w.state === 'off'
+          ? h('small', '', '')
+          : w.winner
+            ? h('small', 'win', w.mine ? `${w.winner} · ${w.mine}` : w.winner)
+            : h(
+                'small',
+                w.state === 'next' ? 'next' : '',
+                w.state === 'next' ? 'This weekend' : '',
+              );
+      const kids = [
+        h('span', 'wk px', String(w.weekend)),
+        h('span', 'what', h('b', '', w.name), h('small', '', w.track)),
+        side,
+      ];
+      if (w.round === null) {
+        weeks.append(h('li', 'off', ...kids));
+        continue;
+      }
+      const b = h('button', `week ${w.state}${on ? ' on' : ''}`, ...kids);
+      b.setAttribute('aria-pressed', String(on));
+      const round = w.round;
+      b.addEventListener('click', () => {
+        schedRound = round;
+        schedShow = 'result';
+        schedMoved.detail = true;
+        redraw();
+      });
+      weeks.append(h('li', '', b));
+    }
+
+    const show = h('div', 'seg compact sched-show');
+    show.setAttribute('role', 'group');
+    show.setAttribute('aria-label', 'Show');
+    for (const [id, label] of [
+      ['result', 'Race result'],
+      ['points', 'Points'],
+    ] as const) {
+      const b = h('button', '', h('b', 'px', label));
+      b.setAttribute('aria-pressed', String(schedShow === id));
+      b.addEventListener('click', () => {
+        schedShow = id;
+        schedMoved.detail = true;
+        redraw();
+      });
+      show.append(b);
+    }
+
+    const detail = h('section', 'hub-panel sched-detail', show);
+    const cell = (v: string, cls = 'px') => h('span', cls, v);
+    if (schedShow === 'points') {
+      const p = pointsView(career, series);
+      detail.append(h('h3', 'eyebrow', series.name), h('p', 'hub-line', p.line));
+      if (p.rows.length > 0) {
+        const list = h(
+          'ol',
+          'hub-table sched-table',
+          h(
+            'li',
+            'head',
+            ...['Pos', 'Car', 'Driver', 'Rating', 'Pts', 'Wins'].map((c) => h('span', '', c)),
+          ),
+        );
+        for (const r of p.rows)
+          list.append(
+            h(
+              'li',
+              [r.me ? 'me' : '', r.pos === 1 ? 'lead' : ''].join(' ').trim(),
+              cell(String(r.pos), 'n px'),
+              cell(carNumber(r.num), 'num px'),
+              h('span', 'name', r.name),
+              r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
+              cell(String(r.points), 'pts px'),
+              cell(r.wins > 0 ? String(r.wins) : '-'),
+            ),
+          );
+        detail.append(list);
+      }
+    } else {
+      const d = raceDetail(career, series, schedRound);
+      if (d) {
+        detail.append(
+          h('h3', 'eyebrow', d.where),
+          h('p', 'px team-name', d.name),
+          h('p', 'hub-line sched-track', d.track),
+        );
+        if (d.note) detail.append(h('p', 'hub-line', d.note));
+        if (d.rows.length > 0) {
+          const list = h(
+            'ol',
+            'hub-table sched-table',
+            h(
+              'li',
+              'head',
+              ...['Pos', 'Car', 'Driver', 'Rating', 'Pts', 'Led'].map((c) => h('span', '', c)),
+            ),
+          );
+          for (const r of d.rows)
+            list.append(
+              h(
+                'li',
+                [r.me ? 'me' : '', r.pos === 1 ? 'lead' : ''].join(' ').trim(),
+                cell(String(r.pos), 'n px'),
+                cell(carNumber(r.num), 'num px'),
+                h('span', 'name', r.name),
+                r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
+                cell(String(r.points), 'pts px'),
+                r.led ? h('i', 'led', 'Led') : h('span', '', ''),
+              ),
+            );
+          detail.append(list);
+        }
+      }
+    }
+    return [
+      pick,
+      h('div', 'hub-cols sched-cols', h('section', 'hub-panel sched-list', weeks), detail),
+    ];
+  }
+
   /** The screen last drawn, so a redraw of the same screen keeps its scroll. */
   let drawn: HubTab | null = null;
 
@@ -578,6 +744,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const same = drawn === tab;
     const keep = same ? (card.querySelector('.hub-body')?.scrollTop ?? 0) : 0;
     const keepBoard = same ? (card.querySelector('.team-board')?.parentElement?.scrollTop ?? 0) : 0;
+    const keepWeeks =
+      same && !schedMoved.weeks ? (card.querySelector('.sched-list')?.scrollTop ?? -1) : -1;
+    const keepDetail =
+      same && !schedMoved.detail ? (card.querySelector('.sched-detail')?.scrollTop ?? 0) : 0;
+    schedMoved = { weeks: false, detail: false };
     drawn = career ? tab : null;
     card.replaceChildren();
     card.classList.toggle('full', career !== null);
@@ -593,13 +764,15 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ? [h('section', 'hub-panel', ...raceTab(career))]
         : tab === 'standings'
           ? standingsTab(career)
-          : tab === 'garage'
-            ? garageTab(career)
-            : tab === 'deals'
-              ? dealsTab(career)
-              : tab === 'teams'
-                ? teamsTab(career)
-                : recordTab(career)),
+          : tab === 'schedule'
+            ? scheduleTab(career)
+            : tab === 'garage'
+              ? garageTab(career)
+              : tab === 'deals'
+                ? dealsTab(career)
+                : tab === 'teams'
+                  ? teamsTab(career)
+                  : recordTab(career)),
     );
     const title =
       tab === 'race'
@@ -630,12 +803,33 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     body.scrollTop = keep;
     const board = card.querySelector('.team-board')?.parentElement;
     if (board) board.scrollTop = keepBoard;
+    const weeks = card.querySelector<HTMLElement>('.sched-list');
+    if (weeks) {
+      if (keepWeeks >= 0) weeks.scrollTop = keepWeeks;
+      else {
+        // First look: the picked round in the middle of the list, once the
+        // screen is showing and has a size.
+        const center = () => {
+          const on = weeks.querySelector<HTMLElement>('.week.on, .week.next');
+          if (on) weeks.scrollTop = Math.max(0, on.offsetTop - weeks.clientHeight / 2);
+        };
+        center();
+        requestAnimationFrame(center);
+      }
+    }
+    const detail = card.querySelector<HTMLElement>('.sched-detail');
+    if (detail) detail.scrollTop = keepDetail;
   }
 
   return {
     render,
     setTab(t: HubTab) {
-      if (t !== tab) picked = '';
+      if (t !== tab) {
+        picked = '';
+        schedSeries = '';
+        schedRound = 0;
+        schedShow = 'result';
+      }
       tab = t;
     },
     /** The screen the hub shows (or would show when opened). */

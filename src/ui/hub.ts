@@ -28,10 +28,11 @@ import type { Series } from '../data/tour';
 import { lapsFor, RACE_MINUTES } from '../data/race-length';
 import { money } from '../data/purse';
 
-export type HubTab = 'race' | 'standings' | 'garage' | 'deals' | 'record' | 'teams';
+export type HubTab = 'race' | 'standings' | 'schedule' | 'garage' | 'deals' | 'record' | 'teams';
 export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'race', label: 'Next race' },
   { id: 'standings', label: 'Standings' },
+  { id: 'schedule', label: 'Schedule' },
   { id: 'garage', label: 'Garage' },
   { id: 'deals', label: 'Deals' },
   { id: 'record', label: 'Record' },

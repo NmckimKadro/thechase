@@ -14,6 +14,7 @@ import { PLAYER } from '../data/roster';
 import type { Track } from '../sim/track';
 import { goalText } from '../career/sponsor';
 import { nextSetup, offSeason, type HubTab } from './hub';
+import { scheduleTile } from './schedule';
 
 const KIND_WORDS = {
   short: 'Short track',
@@ -57,6 +58,8 @@ export interface HomeTile {
 }
 
 export interface HomeView {
+  /** Quick race is a button in the top bar (with a career; before one it's a tile). */
+  quickButton: boolean;
   /** The series name, or null before a career. */
   series: string | null;
   /** "Round 4 of 11" */
@@ -85,6 +88,7 @@ const QUICK: HomeTile = {
 export function homeView(career: Career | null, tutorialDone: boolean): HomeView {
   if (!career) {
     return {
+      quickButton: false,
       series: null,
       sub: 'Stock car racing',
       hero: tutorialDone ? { kind: 'start' } : { kind: 'learn' },
@@ -138,9 +142,15 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       sub: `${t.wins === 1 ? 'win' : 'wins'} in ${t.starts} ${t.starts === 1 ? 'start' : 'starts'}`,
       hot: false,
     },
-    QUICK,
+    {
+      id: 'schedule',
+      label: 'Schedule',
+      ...scheduleTile(career),
+      hot: false,
+    },
   ];
   const head = {
+    quickButton: true,
     series: series.name,
     sub: over
       ? `Season ${career.year} complete`

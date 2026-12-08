@@ -68,7 +68,9 @@ describe('season and points', () => {
         fieldSize: 24,
         laps: 4,
         playerSlot: 14,
-        track: raceTrack(REGIONAL_TOUR.schedule[2] ?? { round: 3, name: '', trackId: 'lone-pine' }),
+        track: raceTrack(
+          REGIONAL_TOUR.schedule[2] ?? { round: 3, weekend: 4, name: '', trackId: 'lone-pine' },
+        ),
         aiNumbers: drivers.map((d) => d.number),
         playerNumber: PLAYER.number,
       },
