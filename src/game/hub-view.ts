@@ -28,11 +28,7 @@ import { color } from '../ui/tokens';
 import { logoBadge, nameInk } from './logo-view';
 import { faceArt } from './face-view';
 import { fullName } from '../career/identity';
-
-/** The garage's line about the car: who paints it and where the number comes from. */
-function carLine(career: Career): string {
-  return `The ${carNumber(PLAYER.number)} for ${career.contract.teamName}, in ${PLAYER.sponsor.name} paint.`;
-}
+import { overall } from '../career/driver';
 
 /** The car in a sponsor's paint, seen from behind and a little to the side. */
 function carArt(sponsor: Sponsor, w: number, ht: number, num: string): HTMLCanvasElement {
@@ -58,7 +54,7 @@ import {
   chiefMarket,
   staffLine,
   dealLine,
-  driverLine,
+  driverFacts,
   HUB_TABS,
   nameOf,
   nextRaceView,
@@ -103,6 +99,7 @@ import {
   dealLine as teamDealLine,
   firstPick,
   lineupRows,
+  shortName,
   offersLine,
   ordinal,
   rowKey,
@@ -298,18 +295,32 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const setup = nextSetup(career);
     if (!setup) return out;
     const v = nextRaceView(career, setup);
+    const fact = (label: string, value: string) =>
+      h('div', '', h('dt', '', label), h('dd', 'px', value));
+    const playoff = playoffLine(career);
     const lines: (HTMLElement | null)[] = [
-      h('h3', 'px', v.name),
-      h('p', 'hub-line', h('b', '', v.track), ` ${v.detail}`),
-      h('p', 'hub-line', v.grid),
-      playoffLine(career) ? h('p', 'hub-line', playoffLine(career) ?? '') : null,
+      playoff ? h('p', 'hub-line', playoff) : null,
       h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
       v.tip ? h('p', 'hub-line', h('b', '', 'Crew chief: '), v.tip) : null,
       v.rivals ? h('p', 'hub-line warn', v.rivals) : null,
     ];
-    for (const n of lines) if (n) out.push(n);
+    out.push(
+      h(
+        'div',
+        'hub-cols race-cols',
+        panel(
+          v.track,
+          h('p', 'px team-name', v.name),
+          h('dl', 'facts', ...v.facts.map((f) => fact(f.label, f.value))),
+        ),
+        panel('Your weekend', ...lines),
+      ),
+    );
     return out;
   }
+
+  /** Watches the standings strip's size, to leave out notes that don't fit. */
+  let stripFit: ResizeObserver | null = null;
 
   /** Standings: the series shown ('' is yours) and races counted (-1 is all run). */
   let standSeries = '';
@@ -384,7 +395,12 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
             'name',
             h('b', '', r.name),
             r.team
-              ? h('small', 'team-tag', makeBadge(r.team.make, 12), h('span', '', r.team.name))
+              ? h(
+                  'small',
+                  'team-tag',
+                  makeBadge(r.team.make, 12),
+                  h('span', '', shortName(r.team.name)),
+                )
               : null,
           ),
           r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
@@ -408,6 +424,21 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const rail = h('div', 'stand-rail', up, down);
     rail.setAttribute('aria-hidden', 'true');
     requestAnimationFrame(() => requestAnimationFrame(mark));
+    // A tile's short note (a name) that won't fit is left out, not cut off.
+    // Measured once the screen is shown and has a size, again on a resize, and
+    // when a label's face loads and widens it (so the labels are watched too).
+    const fitNotes = () => {
+      for (const note of strip.querySelectorAll<HTMLElement>('small')) {
+        note.hidden = false;
+        note.hidden = note.scrollWidth > note.clientWidth + 1;
+      }
+    };
+    stripFit?.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      stripFit = new ResizeObserver(fitNotes);
+      stripFit.observe(strip);
+      for (const label of strip.querySelectorAll('dt')) stripFit.observe(label);
+    }
     const { mine, season } = pickedSeason(career, pick);
     const line = mine && standRound < 0 ? playoffLine(career) : null;
     const notes = line ? [h('p', 'hub-line', line)] : [];
@@ -427,6 +458,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       fill.style.width = `${Math.round(r.progress * 100)}%`;
       ratings.append(h('li', '', h('b', '', r.label), starRow(r.stars, r.boosted), bar));
     }
+    const fact = (label: string, value: Node | string) =>
+      h('div', '', h('dt', '', label), h('dd', 'px', value));
+    const stars = overall(career.driver.ratings);
     return [
       h(
         'div',
@@ -439,15 +473,25 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               'div',
               'hub-driver',
               faceArt(career.face, PLAYER.sponsor, 52),
-              h('p', 'hub-line', driverLine(career)),
+              h(
+                'dl',
+                'facts',
+                fact('Overall', starRow(stars)),
+                ...driverFacts(career).map((f) => fact(f.label, f.value)),
+              ),
             ),
             h(
               'div',
               'hub-car',
               carArt(PLAYER.sponsor, 84, 52, carNumber(PLAYER.number)),
-              h('p', 'hub-line', carLine(career)),
+              h(
+                'dl',
+                'facts',
+                fact('Car', `#${carNumber(PLAYER.number)}`),
+                fact('Team', shortName(career.contract.teamName)),
+                fact('Paint', PLAYER.sponsor.name),
+              ),
             ),
-            button('ghost px garage-office', 'Shops and crew chief', () => actions.open('office')),
           ),
         ),
         tagged('driver', panel('Star ratings', ratings)),
@@ -651,12 +695,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               'div',
               'staff-one',
               staffCard(chief, { mine: true, foot: h('span', 'tag', chiefPrice(chief)) }),
-              h(
-                'div',
-                'staff-side',
-                h('p', 'hub-line', staffLine(chief)),
-                button('go px', 'Staff hires', () => actions.open('staff')),
-              ),
+              h('div', 'staff-side', h('p', 'hub-line', staffLine(chief))),
             ),
           ),
         ),
@@ -1179,7 +1218,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const body = h('div', 'hub-body');
     body.append(
       ...(tab === 'race'
-        ? [h('section', 'hub-panel', ...raceTab(career))]
+        ? over
+          ? [h('section', 'hub-panel', ...raceTab(career))]
+          : raceTab(career)
         : tab === 'standings'
           ? standingsTab(career)
           : tab === 'schedule'
@@ -1208,13 +1249,17 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const go =
       tab === 'staff'
         ? refreshButton(career)
-        : tab !== 'race'
-          ? null
-          : over
-            ? button('go px hub-go', 'Pick your team', () => actions.open('teams'))
-            : career.sponsor
-              ? button('go px hub-go', 'Race', actions.race)
-              : button('go px hub-go', 'Pick your sponsor', () => actions.open('sponsor'));
+        : tab === 'garage'
+          ? button('ghost px hub-go', 'Shops and crew chief', () => actions.open('office'))
+          : tab === 'office'
+            ? button('ghost px hub-go', 'Staff hires', () => actions.open('staff'))
+            : tab !== 'race'
+              ? null
+              : over
+                ? button('go px hub-go', 'Pick your team', () => actions.open('teams'))
+                : career.sponsor
+                  ? button('go px hub-go', 'Race', actions.race)
+                  : button('go px hub-go', 'Pick your sponsor', () => actions.open('sponsor'));
     // Staff hires goes back to the Front office, like a sub-page.
     const back =
       tab === 'staff'

@@ -887,6 +887,8 @@ p {
   text-align: center;
 }
 .foot-week .step {
+  /* As tall as every other bottom-row button (a ghost button is 48 px). */
+  min-height: var(--touch-min);
   display: grid;
   place-items: center;
 }
@@ -1014,6 +1016,8 @@ p {
   margin: 0 0 var(--space-1);
   font-size: var(--text-sm);
   line-height: 1.4;
+  /* No one-word last lines. */
+  text-wrap: pretty;
 }
 .hub-line b {
   color: var(--color-ink);
@@ -1205,7 +1209,7 @@ p {
 
 /* Garage: you and your car on the left, the seven star ratings on the right. */
 .garage-cols {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: stretch;
 }
 .garage-cols > .hub-panel:first-child {
@@ -1221,13 +1225,15 @@ p {
   align-items: center;
   gap: var(--space-3);
 }
-:is(.hub-car, .hub-driver) .hub-line {
-  margin: 0;
+/* Beside the face and the car: label and value rows, the value on the right. */
+:is(.hub-car, .hub-driver) .facts {
+  flex: 1;
 }
-.card .garage-office {
-  margin-top: auto;
-  min-height: var(--touch-min);
-  font-size: var(--text-lg);
+:is(.hub-car, .hub-driver) .car-art {
+  flex: none;
+}
+.hub-driver .facts .stars {
+  display: inline-flex;
 }
 .hub-list.ratings li {
   min-height: 0;
@@ -1235,7 +1241,7 @@ p {
   grid-template-columns: minmax(0, 1fr) auto 5em;
   align-items: center;
   gap: var(--space-3);
-  padding: 4px 0;
+  padding: 2px 0;
 }
 .hub-list.ratings li:last-child {
   border-bottom: 0;
@@ -1258,6 +1264,18 @@ p {
   display: block;
 }
 
+/* Next race: the race and its facts on the left, your weekend on the right,
+   as tall as each other and in the middle of the screen. */
+.hub-body:has(> :is(.race-cols, .deals-cols)) {
+  justify-content: center;
+}
+:is(.race-cols, .deals-cols) {
+  align-items: stretch;
+}
+.race-cols .facts {
+  margin-top: var(--space-2);
+}
+
 /* Front office: the team's shops as ten-segment bars, like Retro Bowl's
    facilities, and the crew chief's card beside them. */
 .office-cols {
@@ -1277,6 +1295,7 @@ p {
   gap: 2px;
 }
 .office-bars li {
+  min-height: var(--touch-min);
   display: grid;
   grid-template-columns: 8.5em minmax(0, 1fr) 1.6em 4.6em;
   align-items: center;
@@ -1338,12 +1357,8 @@ p {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--space-2);
-}
-.staff-side .go {
-  min-height: var(--touch-min);
-  font-size: var(--text-lg);
 }
 
 /* A staff card: role band on top, portrait, name, stars, specialty, price. */
@@ -1720,7 +1735,8 @@ p {
 /* The boxes: white outlines with the title sitting in the top line. */
 .home-mid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  /* The pylon gets the wider half: driver and team names read in full. */
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: var(--space-5);
   min-height: 0;
   padding-top: var(--space-2);
@@ -1824,7 +1840,7 @@ p {
   text-overflow: ellipsis;
 }
 .mini-table .pts {
-  width: 3em;
+  width: 2.2em;
   text-align: right;
 }
 .mini-table .me {
@@ -1873,45 +1889,48 @@ p {
   line-height: 1;
 }
 
-/* The sponsor's car beside its logo and name. */
+/* The sponsor: its logo and name across the top, then the car beside the goal. */
 .box.sponsor {
-  flex-direction: row;
+  gap: var(--space-1);
+}
+.sponsor-row {
+  flex: 1;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 0;
 }
 .box.sponsor .home-car {
-  flex: 0.9 1 0;
+  flex: 1 1 0;
   align-self: stretch;
   min-width: 0;
   min-height: 0;
-}
-.sponsor-name {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
 }
 .sponsor-title {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  max-width: 100%;
+  min-width: 0;
 }
 .sponsor-title .logo {
   flex: none;
 }
-.sponsor-name b {
+.sponsor-title b {
   min-width: 0;
   font-size: var(--text-lg);
   font-weight: 400;
-  line-height: 0.95;
+  line-height: 1;
+  white-space: nowrap;
 }
-.sponsor-name .goal {
+.box.sponsor .goal {
+  flex: 1.2 1 0;
+  min-width: 0;
   font-size: var(--text-xs);
   line-height: 1.2;
   color: var(--color-gold);
+}
+.box.sponsor .goal .pay {
+  white-space: nowrap;
 }
 /* The frame takes the box's space; the canvas lies on it at the same size, so
    its drawing buffer can't change the layout (that squashed the art on iOS). */
@@ -1930,8 +1949,8 @@ p {
 .box.driver {
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  padding-inline: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-3);
   --color-rule: var(--color-navy);
 }
 .box.driver .plate {
@@ -2507,7 +2526,8 @@ p {
   background: var(--color-flag-deep);
   text-shadow: 1px 0 0 currentColor;
 }
-/* Name and team on one line, the team small after the name. */
+/* Name and team on one line, the team small after the name in the body face
+   (narrower than the label face, so long team names read in full). */
 .stand-row .name {
   display: flex;
   align-items: baseline;
@@ -2521,6 +2541,8 @@ p {
 }
 .stand-row .team-tag {
   align-self: center;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
 }
 .stand-rail {
   grid-row: -2;
@@ -2755,7 +2777,6 @@ p {
   margin-left: var(--space-2);
   font-family: var(--font-label);
   font-size: var(--text-xs);
-  letter-spacing: 0.04em;
   opacity: 0.8;
 }
 
@@ -3114,8 +3135,9 @@ p {
   text-align: left;
 }
 .sched-weeks > li.off {
-  border-width: 0 0 1px;
-  border-color: var(--color-rule);
+  /* The same side borders as a race row, so the columns line up. */
+  border-width: 0 2px 1px;
+  border-color: transparent transparent var(--color-rule);
   border-radius: 0;
 }
 .week {
@@ -3713,5 +3735,8 @@ p {
   }
   .hub-body .stats dd {
     font-size: var(--text-xl);
+  }
+  .trophies li {
+    padding-block: 6px;
   }
 }

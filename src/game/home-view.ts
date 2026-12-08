@@ -45,6 +45,13 @@ function button(cls: string, kids: Kids, onClick: () => void): HTMLButtonElement
   return b;
 }
 
+/** The sponsor goal, its pay ("+8 CC") kept on one line so the coin never sits alone. */
+function goalLine(line: string): HTMLElement {
+  const m = / (\+?[\d,]+ CC)$/.exec(line);
+  if (!m) return h('span', 'goal', line);
+  return h('span', 'goal', line.slice(0, m.index) + ' ', h('span', 'pay', m[1] ?? ''));
+}
+
 const DIFFICULTIES: [Difficulty, string][] = [
   ['rookie', 'Rookie'],
   ['pro', 'Pro'],
@@ -194,10 +201,33 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
           r.me ? 'me' : '',
           h('td', 'pos px', r.pos ? String(r.pos) : '-'),
           h('td', 'make', r.team ? makeBadge(r.team.make, 14) : ''),
-          h('td', 'name px', r.name, r.team ? h('small', 'team', shortName(r.team.name)) : null),
+          // A pylon shows last names; the team follows when the row has room for it.
+          h(
+            'td',
+            'name px',
+            h('span', '', r.name.replace(/^\S+\. /, '')),
+            r.team ? h('small', 'team', shortName(r.team.name)) : null,
+          ),
           h('td', 'pts px', String(r.points)),
         );
         t.append(tr);
+      }
+      // A team name that won't fit beside its driver is left out, not cut off.
+      const fitTeams = () => {
+        for (const td of t.querySelectorAll<HTMLElement>('td.name')) {
+          const team = td.querySelector<HTMLElement>('.team');
+          if (!team) continue;
+          team.hidden = false;
+          team.hidden = td.scrollWidth > td.clientWidth + 1;
+        }
+      };
+      draws.push(fitTeams);
+      if (typeof ResizeObserver !== 'undefined') {
+        // The table, and each name and team: they widen when their face loads.
+        const ro = new ResizeObserver(fitTeams);
+        ro.observe(t);
+        for (const e of t.querySelectorAll('td.name > *')) ro.observe(e);
+        observers.push(ro);
       }
       const sb = button(
         'box-btn',
@@ -256,13 +286,9 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     const sponsorBox = box(
       `sponsor${v.deal?.open ? ' hot' : ''}`,
       v.deal?.open ? 'Deals open' : 'Sponsor',
-      car.frame,
-      h(
-        'div',
-        'sponsor-name',
-        h('span', 'sponsor-title', logoBadge(sp, 24, { round: true }), h('b', 'px', sp.name)),
-        v.deal ? h('span', 'goal', v.deal.line) : null,
-      ),
+      // The name across the top, then the car beside this race's goal.
+      h('span', 'sponsor-title', logoBadge(sp, 24, { round: true }), h('b', 'px', sp.name)),
+      h('div', 'sponsor-row', car.frame, v.deal ? goalLine(v.deal.line) : null),
     );
     const row = h('div', 'side-row');
     if (career) {
@@ -275,7 +301,6 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
             'driver',
             'Driver',
             h('span', 'plate px', `#${carNumber(PLAYER.number)}`),
-            h('b', 'stars-num px', String(v.stars ?? 0)),
             starRow(v.stars ?? 0),
           ),
         ],

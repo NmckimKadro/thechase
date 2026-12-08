@@ -12,6 +12,11 @@ import { PLAYER } from '../data/roster';
 import { raceTrack, type Series } from '../data/tour';
 import { nameOf, tableName } from './hub';
 
+/** "Sand Coast International Speedway" → "Sand Coast": the place, for one short line. */
+export function placeName(track: string): string {
+  return track.replace(/( International)?( Motor)? (Speedway|Superspeedway|Raceway)$/, '');
+}
+
 const KIND_SHORT = {
   short: 'Short',
   intermediate: 'Intermediate',
@@ -67,7 +72,7 @@ export function weekRows(career: Career, series: Series): WeekRow[] {
         round: null,
         state: 'off',
         name: 'Off weekend',
-        track: t ? `The others race at ${t.name}` : '',
+        track: t ? `The others race at ${placeName(t.name)}` : '',
         winner: null,
         mine: null,
       });
