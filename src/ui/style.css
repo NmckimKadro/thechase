@@ -1,5 +1,16 @@
 /* Race screen. Every value comes from the design tokens in src/ui/tokens.ts,
    which main.ts applies as custom properties before the first frame. */
+
+/* The body face: Jersey 20 is drawn small on its em, so it's scaled up to sit
+   with the type scale (16px body text reads like 16px). */
+@font-face {
+  font-family: 'Jersey Body';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 128%;
+  src: url('@fontsource/jersey-20/files/jersey-20-latin-400-normal.woff2') format('woff2');
+}
 :root {
   color-scheme: dark;
   /* Notches and the home indicator. Browsers give env(); the Android app's
@@ -76,7 +87,15 @@ p {
   --color-shadow: var(--color-navy);
   color: var(--color-ink);
 }
-/* Headings straight on the field get a navy drop. */
+/* Headings straight on the field get a navy drop; all other text on the blue
+   gets a smaller one so it pops. Not on the yellow strip, where it would smear. */
+.overlay,
+.tour {
+  text-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
+}
+.home-strip {
+  text-shadow: none;
+}
 :is(.hub-top h2, .nc-top h2) {
   text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-shadow);
 }
@@ -809,14 +828,15 @@ p {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: var(--text-md);
+  line-height: 1.2;
 }
+/* The series on its own line in gold, then the round, points and bank: two
+   short lines instead of one that ran off the screen. */
 .hub-where b {
-  color: var(--color-ink);
-  font-weight: 600;
+  display: block;
+  color: var(--color-flag);
+  font-weight: 400;
 }
 .hub-top .hub-home {
   flex: none;
@@ -2214,7 +2234,7 @@ p {
 /* Labels over panels and tiles: small pixel capitals with an ink rule under. */
 .overlay :is(.eyebrow, .hub-panel h3.eyebrow) {
   font-family: var(--font-label);
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 .overlay .hub-panel > .eyebrow:first-child,
