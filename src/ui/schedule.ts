@@ -10,7 +10,7 @@ import { champion, playoffPicture, pointsFor, standings } from '../career/season
 import { driverIn, LADDER, seriesById } from '../data/ladder';
 import { PLAYER } from '../data/roster';
 import { raceTrack, type Series } from '../data/tour';
-import { nameOf } from './hub';
+import { nameOf, tableName } from './hub';
 
 const KIND_SHORT = {
   short: 'Short',
@@ -142,7 +142,7 @@ export function raceDetail(career: Career, series: Series, round: number): RaceD
   const rows = res.order.map((num, i) => ({
     pos: i + 1,
     num,
-    name: nameOf(num, series),
+    name: tableName(career, num, series),
     stars: starsOf(career, series, num),
     points: pointsFor(i + 1, res.led.includes(num)),
     led: res.led.includes(num),
@@ -174,7 +174,7 @@ export function pointsView(career: Career, series: Series): PointsView {
   const rows = table.map((s, i) => ({
     pos: i + 1,
     num: s.num,
-    name: nameOf(s.num, series),
+    name: tableName(career, s.num, series),
     stars: starsOf(career, series, s.num),
     points: s.points,
     wins: s.wins,

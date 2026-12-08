@@ -149,6 +149,24 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       teamShops: {},
     };
   },
+  // 5 → 6: sponsors pay only for a finish goal the driver picks (Easy, Regular
+  // or Hard). The old race fee folds into the goal's pay; every deal is a
+  // middling sponsor.
+  5: (old) => {
+    const sponsor =
+      old.sponsor && typeof old.sponsor === 'object'
+        ? (old.sponsor as Record<string, unknown>)
+        : null;
+    const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+    const { perRace, ...rest } = sponsor ?? {};
+    return {
+      ...old,
+      sponsor: sponsor
+        ? { ...rest, bonus: Math.max(1, num(sponsor.bonus) + num(perRace)), level: 0.3 }
+        : null,
+      goalPick: 'regular',
+    };
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {
@@ -208,7 +226,8 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     num(driver.age) &&
     obj(shop) &&
     obj(shop.facilities) &&
-    obj(d.sponsor) &&
+    (obj(d.sponsor) || d.sponsor === null) &&
+    (d.goalPick === 'easy' || d.goalPick === 'regular' || d.goalPick === 'hard') &&
     obj(fans) &&
     Array.isArray(fans.rivals) &&
     Array.isArray(d.history) &&

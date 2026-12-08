@@ -57,8 +57,9 @@ import {
   type FacilityKey,
   type Shop,
 } from './facilities';
-import { afterRace, newFans, rivalNumbers, type FanState } from './fans';
-import { teamBoard, teamOffers, type Contract, type TeamRow } from './contracts';
+import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
+import { teamBoard, teamMake, teamOffers, type Contract, type TeamRow } from './contracts';
+import type { MakeId } from '../data/makes';
 import {
   addResult,
   champion,
@@ -73,15 +74,16 @@ import {
   type Season,
 } from './season';
 import {
-  firstDeal,
   goalMet,
-  raceGoal,
+  raceGoals,
+  sponsorOffers,
   sponsorPay,
+  type GoalLevel,
   type SponsorDeal,
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 5;
+export const CAREER_VERSION = 6;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -129,7 +131,13 @@ export interface Career {
   chief: CrewChief | null;
   /** How many times the hiring list was refreshed this season (missing: none). */
   hires?: number;
-  sponsor: SponsorDeal;
+  /**
+   * The signed sponsor, or null until one is signed: a career starts without
+   * one, and a deal that runs out ends at the close of its last season.
+   */
+  sponsor: SponsorDeal | null;
+  /** The sponsor goal picked on Deals for the coming races (save version 6). */
+  goalPick: GoalLevel;
   fans: FanState;
   history: SeasonSummary[];
   totals: CareerTotals;
@@ -146,6 +154,35 @@ export interface Career {
    * for stay with the team, and are there again on a return.
    */
   teamShops: Record<string, Shop>;
+}
+
+const NO_DEAL: SponsorDeal = {
+  sponsor: { name: '', primary: '', secondary: '', mark: 'dot' },
+  bonus: 0,
+  level: 0,
+  seasons: 0,
+};
+
+/** Sponsor offers this year: what they pay grows with the driver, fans and fan zone. */
+export function careerSponsorOffers(career: Career): SponsorDeal[] {
+  const stars = overall(career.driver.ratings);
+  const fanZoneBoost = (career.shop.facilities.fanZone - 1) * 0.02;
+  return sponsorOffers(
+    career.seed,
+    career.year,
+    appeal(career.fans, stars) + fanZoneBoost,
+    seriesOf(career).pay,
+  );
+}
+
+/** Pick the sponsor goal for the coming races. */
+export function pickGoal(career: Career, level: GoalLevel): Career {
+  return { ...career, goalPick: level };
+}
+
+/** Sign a sponsor deal (it replaces the one before). */
+export function signSponsor(career: Career, deal: SponsorDeal): Career {
+  return { ...career, sponsor: { ...deal } };
 }
 
 /** The career with new race options (Settings): they count from the next race. */
@@ -180,7 +217,8 @@ export function newCareer(
     shop: newShop(team.facilities),
     money: CAREER.startMoney,
     chief: starterChief(seed >>> 0),
-    sponsor: firstDeal(),
+    sponsor: null,
+    goalPick: 'regular',
     fans: newFans(),
     history: [],
     totals: newTotals(),
@@ -212,6 +250,28 @@ export function refreshHires(career: Career): Career | null {
   };
 }
 
+/** A team as the screens show it: its name and make. */
+export interface TeamTag {
+  name: string;
+  make: MakeId;
+}
+
+/** The player's team. */
+export function playerTeam(career: Career): TeamTag {
+  const c = career.contract;
+  return { name: c.teamName, make: teamMake(c.seriesId, c.teamId) };
+}
+
+/**
+ * The team of a car in the career's series (the player's own team for the
+ * player), or null for a car with no team.
+ */
+export function carTeam(career: Career, num: string): TeamTag | null {
+  if (num === PLAYER.number) return playerTeam(career);
+  const t = teamOf(seriesOf(career), num);
+  return t ? { name: t.name, make: t.make } : null;
+}
+
 /** The series the career is racing in this season. */
 export function seriesOf(career: Career): Series {
   return seriesById(career.seriesId) ?? REGIONAL_TOUR;
@@ -221,7 +281,10 @@ export interface RaceSetup {
   round: SeasonRace;
   track: Track;
   config: RaceConfig;
+  /** The picked goal (one of `goals`). */
   goal: SponsorGoal;
+  /** The Easy, Regular and Hard goals for this race. */
+  goals: Record<GoalLevel, SponsorGoal>;
   /** The player's grid spot, from 1. */
   gridSpot: number;
 }
@@ -276,14 +339,10 @@ export function raceSetup(career: Career): RaceSetup | null {
     car,
     rivals: rivalNumbers(career.fans),
   };
-  const goal = raceGoal(
-    career.sponsor,
-    career.seed ^ career.year,
-    round.round,
-    gridSpot,
-    config.fieldSize,
-  );
-  return { round, track, config, goal, gridSpot };
+  // No sponsor, no pay: the goals still show what a sponsor would ask.
+  const goals = raceGoals(career.sponsor ?? NO_DEAL, gridSpot, config.fieldSize);
+  if (!career.sponsor) for (const g of Object.values(goals)) g.bonus = 0;
+  return { round, track, config, goal: goals[career.goalPick], goals, gridSpot };
 }
 
 /** What a finished race did, for the results and hub screens. */
@@ -327,14 +386,8 @@ export function finishRace(
     st.lapsLed,
     series.pay * purseScale(career.shop.facilities),
   ).total;
-  const outcome = {
-    position: pos,
-    lapsLed: st.lapsLed,
-    contacts: st.contacts,
-    passes: st.passes,
-    out: race.player.out,
-  };
-  const sponsor = sponsorPay(career.sponsor, goal, outcome);
+  const outcome = { position: pos, out: race.player.out };
+  const sponsor = career.sponsor ? sponsorPay(goal, outcome) : 0;
   const salary = Math.round(chiefOf(career).salary / series.schedule.length);
   const bills = shopBills(career.shop.facilities, series.pay);
   const growth = raceGrowth(race);
@@ -443,10 +496,12 @@ export function closeSeason(
   const driver = ageDriver(career.driver, avg, series.fieldSize);
   const down = RATING_KEYS.filter((k) => driver.ratings[k] < career.driver.ratings[k]);
   const year = career.year + 1;
+  // A deal with seasons left carries over; one that's up ends, and the
+  // driver signs a new sponsor before the first race.
   const sponsor =
-    career.sponsor.seasons > 1
+    career.sponsor && career.sponsor.seasons > 1
       ? { ...career.sponsor, seasons: career.sponsor.seasons - 1 }
-      : { ...career.sponsor, seasons: 1 };
+      : null;
   const offers = careerOffers(career);
   const resign = offers.find((o) => o.state === 'resign');
   const sign = pick ?? resign ?? null;

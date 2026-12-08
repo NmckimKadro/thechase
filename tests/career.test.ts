@@ -4,10 +4,13 @@ import {
   closeSeason,
   finishRace,
   newCareer,
+  pickGoal,
   raceSetup,
+  signSponsor,
   type Career,
 } from '../src/career/career';
 import { shopBills } from '../src/career/facilities';
+import { firstDeal } from '../src/career/sponsor';
 import {
   CAREER_KEY,
   clearCareer,
@@ -74,6 +77,29 @@ describe('career', () => {
     );
   }, 60_000);
 
+  it('races for the picked sponsor goal and pays only when it is met', () => {
+    const c = signSponsor(newCareer(42, 'pro', 'short'), { ...firstDeal(), bonus: 6 });
+    expect(c.goalPick).toBe('regular');
+    const hard = pickGoal(c, 'hard');
+    const setup = raceSetup(hard);
+    if (!setup) throw new Error('no race');
+    expect(setup.goal).toEqual(setup.goals.hard);
+    expect(setup.goals.hard.target).toBeLessThan(setup.goals.easy.target);
+    expect(setup.goals.hard.bonus).toBeGreaterThan(setup.goals.easy.bonus);
+    const bot = runBotRace(setup.config, 600);
+    const out = finishRace(hard, bot.race, setup.goal);
+    expect(out.report.sponsor).toBe(out.report.goalMet ? setup.goal.bonus : 0);
+    expect(out.report.goalMet).toBe(
+      !bot.race.player.out && out.report.position <= setup.goal.target,
+    );
+  }, 60_000);
+
+  it('pays nothing toward goals without a sponsor', () => {
+    const setup = raceSetup(newCareer(42, 'pro', 'short'));
+    if (!setup) throw new Error('no race');
+    for (const g of Object.values(setup.goals)) expect(g.bonus).toBe(0);
+  });
+
   it('builds the same race from the same career', () => {
     const c = newCareer(7, 'rookie', 'medium');
     expect(raceSetup(c)).toEqual(raceSetup(c));
@@ -95,15 +121,17 @@ describe('career', () => {
         age: 50,
         salary: 20_000,
       },
-      sponsor: { ...c.sponsor, perRace: 1_500, bonus: 3_000 },
+      sponsor: { ...firstDeal(), perRace: 1_500, bonus: 3_000 },
     };
     const up = migrateCareer(JSON.parse(JSON.stringify(old)));
     expect(up?.version).toBe(CAREER_VERSION);
     expect(up?.money).toBe(82);
     expect(up?.totals.earnings).toBe(413);
     expect(up?.chief?.salary).toBe(20);
-    expect(up?.sponsor.perRace).toBe(2);
-    expect(up?.sponsor.bonus).toBe(3);
+    // The old race fee (2 CC) folds into the goal pay (3 CC) in version 6.
+    expect(up?.sponsor?.bonus).toBe(5);
+    expect(up?.sponsor?.level).toBe(0.3);
+    expect(up?.goalPick).toBe('regular');
   });
 
   it('refuses a save it does not understand', () => {

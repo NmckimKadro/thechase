@@ -128,3 +128,13 @@ function shadeUncached(hex: string, f: number): string {
     Math.round(Math.max(0, Math.min(255, f < 1 ? v * f : v + (255 - v) * (f - 1))));
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
+
+/** Badge colors for the car makes (data/makes.ts): ink, gold, blue, white, red, navy. */
+export const MAKE_INK: Record<string, string> = {
+  k: '#141414',
+  g: '#ffd23f',
+  b: '#2f6fe0',
+  w: '#ffffff',
+  r: '#cf2a22',
+  n: '#14204a',
+};

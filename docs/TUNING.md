@@ -322,9 +322,15 @@ With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 
 
 ## Sponsors
 
-`SPONSOR` in `src/career/sponsor.ts`. A career starts with $1,000 a race and a $2,500 goal bonus. Offers run from $1,000 to $5,000 a race and $2,000 to $10,000 a bonus in the regional tour (times the series' `pay`), by appeal (0 to 1) with a ±15% spread, for 1 to 3 seasons; three offers each off-season.
+`SPONSOR` in `src/career/sponsor.ts`. A career starts with no sponsor. Sponsors pay only for goals, and only when the goal is met: there is no money per race. Offers set the Regular goal's pay from 4 to 16 CC in the regional tour (times the series' `pay`), by appeal (0 to 1) with a ±15% spread, for 1 to 3 seasons; three offers each off-season. The same spread sets the sponsor's `level` (0 to 1): Small below 0.34, Mid-size below 0.67, then Big.
 
-Each race has one goal: a finish (50%), lead a lap (15%), no contact (15%) or passes (20%: 5, 8 or 12). The finish goal asks for the first of 1, 3, 5, 10, 15, 20 at or past 70% of the expected spot, and pays ×2 for a win, ×1.5 for a top 3, ×1.2 for a top 5. Twelve passes pays ×1.3. Knocked out of the race, no goal counts.
+Before each race the driver picks a goal on Deals (it stays picked; Regular to start). Every goal is a finish, worked out from the starting spot (the expected finish):
+
+- **Easy:** 3 spots worse than the start; pays 0.4 × the Regular pay.
+- **Regular:** 75% of the start, at least one spot better than Easy; pays the Regular pay.
+- **Hard:** 45% of the start, at least one spot better than Regular; pays 2 × the Regular pay.
+
+A Big sponsor (level 1) moves Easy up 3 spots and Regular and Hard up 2 (in between, in proportion). Targets stay inside the field and stop at a win. Knocked out of the race, no goal counts. Pay rounds to whole CC, at least 1.
 
 ## Starting grid
 

@@ -168,12 +168,13 @@ export function signingNews(o: {
   teamName: string;
   seriesName: string;
   number: string;
+  /** The car's sponsor, or empty when one is still to be signed. */
   sponsor: string;
   opener: string;
 }): string[] {
   const last = o.name.last.trim() || 'The rookie';
   return [
-    `${o.teamName} has signed ${o.age}-year-old rookie ${fullName(o.name)} to drive the #${o.number} ${o.sponsor} car in the ${o.seriesName}.`,
+    `${o.teamName} has signed ${o.age}-year-old rookie ${fullName(o.name)} to drive the #${o.number} ${o.sponsor ? `${o.sponsor} ` : ''}car in the ${o.seriesName}.${o.sponsor ? '' : ' Next up: finding a sponsor to put on it.'}`,
     `${last} makes a first start at the ${o.opener}. The team is small and the budget is tight, but a few good finishes would get the bigger teams calling.`,
   ];
 }

@@ -68,10 +68,13 @@ export const font = {
   /** Pixel display face for numbers, headings and buttons: a racing-jersey look,
    *  sharp at every size, and a 5 that can't be read as an S. Single weight. */
   display: "'Jersey 10', ui-monospace, monospace",
-  /** Pixel body face: readable at small sizes, and its 5 is a 5 too. */
-  body: "'DotGothic16', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-  /** Small all-caps pixel labels over panels and tiles (eyebrows). */
-  label: "'Silkscreen', 'DotGothic16', ui-monospace, monospace",
+  /** Chunky pixel body face, the heavier cut of the display family (Nolan's
+   *  pick over DotGothic16, which read thin). style.css loads it as 'Jersey Body'
+   *  scaled up so the type scale's sizes read like a normal body face. */
+  body: "'Jersey Body', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  /** Small all-caps pixel labels in tables and tiles. Panel eyebrows use its
+   *  bold cut (weight 700). */
+  label: "'Silkscreen', ui-monospace, monospace",
 } as const;
 
 /** Type scale in px. */

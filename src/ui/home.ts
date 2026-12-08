@@ -4,7 +4,7 @@
  * the season) and one list of everything else, each row showing its key
  * number. Pure, so it's tested without a page; `src/game/home-view.ts` draws it.
  */
-import { careerBoard, seriesOf, type Career } from '../career/career';
+import { careerBoard, playerTeam, seriesOf, type Career, type TeamTag } from '../career/career';
 import { offersLine } from './teams';
 import { overall } from '../career/driver';
 import { seasonOver, seasonRank } from '../career/season';
@@ -60,6 +60,7 @@ export interface StandingLine {
   name: string;
   points: number;
   me: boolean;
+  team: TeamTag | null;
 }
 
 /** The box under the strip: the top of the table, then the cars around you. */
@@ -82,6 +83,10 @@ export interface HomeView {
   money: string | null;
   /** "Y1" in the top bar. */
   year: string | null;
+  /** Your team, in the top bar; null before a career. */
+  team: TeamTag | null;
+  /** No sponsor signed: the main button opens the sponsor pick before the next race. */
+  needSponsor: boolean;
   hero: HomeHero;
   strip: StripNode[];
   table: HomeTable | null;
@@ -148,6 +153,8 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       sub: 'Stock car racing',
       money: null,
       year: null,
+      team: null,
+      needSponsor: false,
       hero: tutorialDone ? { kind: 'start' } : { kind: 'learn' },
       strip: [],
       table: null,
@@ -189,9 +196,10 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
 
   const rows = standingsRows(career).map((r) => ({
     pos: done > 0 ? r.pos : null,
-    name: r.me ? 'You' : r.name,
+    name: r.name,
     points: r.points,
     me: r.me,
+    team: r.team,
   }));
   const head = {
     series: series.name,
@@ -200,17 +208,19 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       : `Season ${career.year} · Round ${done + 1} of ${total}`,
     money: money(career.money),
     year: `Y${career.year}`,
+    team: playerTeam(career),
+    needSponsor: !career.sponsor && !over,
     strip,
     table: { title: series.name.replace(/ Series$/, ''), rows: tableRows(rows) },
     fans: { pct: fanPercent(career.fans.fans), count: shortCount(career.fans.fans) },
     stars: overall(career.driver.ratings),
     deal: {
-      line: open
+      line: !career.sponsor
         ? 'Sign a sponsor'
         : setup
           ? `${goalText(setup.goal)} +${money(setup.goal.bonus)}`
-          : `${money(career.sponsor.perRace)} a race`,
-      open,
+          : `${money(career.sponsor.bonus)} for a Regular goal`,
+      open: open || !career.sponsor,
     },
     buttons: CAREER_BUTTONS,
   };
@@ -239,7 +249,11 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       track: tr,
       detail: `${KIND_WORDS[tr.kind]} · ${lapsFor(tr, career.length)} laps · start P${setup.gridSpot}`,
       goal: `${goalText(setup.goal)}: ${money(setup.goal.bonus)}`,
-      note: open ? 'Sign a sponsor first.' : null,
+      note: !career.sponsor
+        ? 'Sign a sponsor first.'
+        : open
+          ? 'Deals are open before the first race.'
+          : null,
     },
   };
 }

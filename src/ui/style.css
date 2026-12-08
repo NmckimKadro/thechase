@@ -1,5 +1,16 @@
 /* Race screen. Every value comes from the design tokens in src/ui/tokens.ts,
    which main.ts applies as custom properties before the first frame. */
+
+/* The body face: Jersey 20 is drawn small on its em, so it's scaled up to sit
+   with the type scale (16px body text reads like 16px). */
+@font-face {
+  font-family: 'Jersey Body';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 128%;
+  src: url('@fontsource/jersey-20/files/jersey-20-latin-400-normal.woff2') format('woff2');
+}
 :root {
   color-scheme: dark;
   /* Notches and the home indicator. Browsers give env(); the Android app's
@@ -76,7 +87,15 @@ p {
   --color-shadow: var(--color-navy);
   color: var(--color-ink);
 }
-/* Headings straight on the field get a navy drop. */
+/* Headings straight on the field get a navy drop; all other text on the blue
+   gets a smaller one so it pops. Not on the yellow strip, where it would smear. */
+.overlay,
+.tour {
+  text-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
+}
+.home-strip {
+  text-shadow: none;
+}
 :is(.hub-top h2, .nc-top h2) {
   text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-shadow);
 }
@@ -809,14 +828,15 @@ p {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: var(--text-md);
+  line-height: 1.2;
 }
+/* The series on its own line in gold, then the round, points and bank: two
+   short lines instead of one that ran off the screen. */
 .hub-where b {
-  color: var(--color-ink);
-  font-weight: 600;
+  display: block;
+  color: var(--color-flag);
+  font-weight: 400;
 }
 .hub-top .hub-home {
   flex: none;
@@ -1000,7 +1020,8 @@ p {
 }
 .hub-table li.me {
   color: var(--color-flag);
-  background: var(--color-flag-deep);
+  /* Pixel faces have one weight: a one-pixel echo makes your row bold. */
+  text-shadow: 1px 0 0 currentColor;
 }
 .hub-table .n,
 .hub-table .num,
@@ -1856,13 +1877,11 @@ p {
 }
 .mini-table .me {
   color: var(--color-gold);
-  background: var(--color-navy);
+  /* Pixel faces have one weight: a one-pixel echo makes your row bold. */
+  text-shadow: 1px 0 0 currentColor;
 }
 .mini-table .me .pos {
   background: var(--color-gold);
-}
-.mini-table .me .pts {
-  padding-right: var(--space-1);
 }
 
 /* Fans as shift lights: green to yellow to red, lit up to your share. */
@@ -2400,7 +2419,7 @@ p {
 /* Labels over panels and tiles: small pixel capitals with an ink rule under. */
 .overlay :is(.eyebrow, .hub-panel h3.eyebrow) {
   font-family: var(--font-label);
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 .overlay .hub-panel > .eyebrow:first-child,
@@ -2544,29 +2563,208 @@ p {
   line-height: 1;
   color: var(--color-ink);
 }
-.team-shop {
+/* The picked team: make badge and name, stars and make, three facts, the drivers. */
+.make-badge {
+  flex: none;
+  display: block;
+}
+.team-row b {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.team-row b span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-head,
+.team-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.team-head .team-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.make-name {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-flag);
+}
+.team-facts {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+}
+.team-facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  background: var(--color-navy);
+  box-shadow: 3px 3px 0 var(--color-shadow);
+}
+.team-facts dt {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+.team-facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  line-height: 1.1;
+  color: var(--color-flag);
+}
+.team-facts dd small {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.team-lineup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.team-shop li {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr) 1.5em;
+.team-lineup li {
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+.team-lineup b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-lineup .plate {
+  flex: none;
+  min-width: 26px;
+  padding: 0 3px;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--color-outline);
+  background: var(--color-flag);
+  border: 2px solid var(--color-outline);
+}
+.team-lineup .stars-num {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-flag);
+}
+.team-lineup .you b {
+  color: var(--color-flag);
+}
+
+/* Standings: the team under each driver. */
+.hub-table.full li .name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.15;
+}
+.hub-table.full li .name b {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-family: var(--font-label);
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
 }
-.team-shop .progress {
-  height: 6px;
+.team-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.team-shop b {
-  text-align: right;
-  font-weight: 400;
-  font-size: var(--text-md);
-  color: var(--color-ink);
+
+/* Home: your team in the top bar, and each driver's team on the pylon. */
+.home-title.team {
+  font-size: var(--text-xl);
+}
+.mini-table .make {
+  width: 30px;
+  padding-left: 2px;
+}
+.mini-table .name .team {
+  margin-left: var(--space-2);
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
+/* Pick your sponsor: three wide cards, car beside the numbers. */
+.sponsor-cards.pick li {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.sponsor-cards.pick .band,
+.sponsor-cards.pick .go {
+  grid-column: 1 / 3;
+}
+.sponsor-cards.pick .go {
+  justify-self: stretch;
+  width: auto;
+  margin: var(--space-1) var(--space-2) 0;
+  min-height: var(--touch-min);
+}
+.deal-stats {
+  display: grid;
+  gap: 2px;
+  margin: 0 var(--space-2) 0 0;
+}
+.deal-stats div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  border-bottom: 2px dashed var(--color-line);
+}
+.deal-stats dt {
+  white-space: nowrap;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+.deal-stats dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-flag);
+}
+
+/* Race board: a small make badge before each name. */
+.b-name .make-badge {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -1px;
 }
 
 /* Settings: the career's race options on the left, device toggles on the right. */
@@ -2855,4 +3053,48 @@ p {
     padding-top: 0;
     padding-bottom: 0;
   }
+}
+
+/* Deals: the sponsor goal for the next race, Easy, Regular or Hard. */
+.goal-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-4);
+}
+.goal-pick .goal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: var(--space-1);
+  font: inherit;
+  color: var(--color-ink);
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  cursor: pointer;
+}
+.goal-pick .goal.on {
+  color: var(--color-navy);
+  background: var(--color-gold);
+}
+.goal-level {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.goal-pick .goal b {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  line-height: 1;
+}
+.goal-pick .goal small {
+  font-size: var(--text-xs);
+}
+.goal-pay {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
 }
