@@ -132,10 +132,21 @@ export function createRenderer(
   let H = 0;
   let dpr = 1;
   let maxScale = 2;
+  // The notch and home bar: the minimap and spotter arrows stay inside them.
+  // A hidden probe resolves the page's --safe-* insets (style.css) to pixels.
+  const probe = document.createElement('div');
+  probe.className = 'safe-probe';
+  probe.setAttribute('aria-hidden', 'true');
+  canvas.parentElement?.append(probe);
+  const safe = { l: 0, r: 0, t: 0 };
   const resize = () => {
     dpr = Math.min(maxScale, window.devicePixelRatio || 1);
     W = canvas.clientWidth;
     H = canvas.clientHeight;
+    const ps = getComputedStyle(probe);
+    safe.l = parseFloat(ps.paddingLeft) || 0;
+    safe.r = parseFloat(ps.paddingRight) || 0;
+    safe.t = parseFloat(ps.paddingTop) || 0;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
   };
@@ -470,11 +481,13 @@ export function createRenderer(
         }
         ctx.stroke();
       }
-      // Arrow beside the player's car, kept above the thumb clusters in the bottom corners.
-      const py = Math.min(HY + cam.height * (depth / cam.back) * FY, H * 0.5 + 30);
+      // Arrows either side of the player's car, inside the HUD: clear of the
+      // running order board, the meters over the pedals and the notch.
+      const py = Math.min(HY + cam.height * (depth / cam.back) * FY, H * 0.5 + 48);
+      const side = Math.min(120, W * 0.14);
       for (const [d, ax] of [
-        [-1, 14],
-        [1, W - 14],
+        [-1, W / 2 - side],
+        [1, W / 2 + side],
       ] as const) {
         if (spotter(race, d) !== 'car') continue;
         const arrow = options.colorBlind ? SCENE.spotterArrowSafe : SCENE.spotterArrow;
@@ -484,7 +497,11 @@ export function createRenderer(
         ctx.moveTo(ax, py - 30);
         ctx.lineTo(ax - d * 18, py - 48);
         ctx.lineTo(ax - d * 18, py - 12);
+        ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = color.outline;
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
     }
 
@@ -522,7 +539,7 @@ export function createRenderer(
       mapPath.closePath();
     }
     ctx.save();
-    ctx.translate(W - 12 - (mapW * ms) / 2, 14 + (mapH * ms) / 2);
+    ctx.translate(W - safe.r - 14 - (mapW * ms) / 2, safe.t + 14 + (mapH * ms) / 2);
     ctx.fillStyle = SCENE.mapBack;
     ctx.fillRect((-mapW * ms) / 2 - 6, (-mapH * ms) / 2 - 6, mapW * ms + 12, mapH * ms + 12);
     ctx.scale(ms, ms);
@@ -576,6 +593,7 @@ export function createRenderer(
     },
     destroy() {
       ro.disconnect();
+      probe.remove();
     },
   };
 }

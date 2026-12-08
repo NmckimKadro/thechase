@@ -12,6 +12,11 @@ import { playerCar, runningOrder, type Car, type RaceState } from '../sim';
 const ROW_HEIGHT = 20;
 const AROUND = 2;
 const TOP = 5;
+/**
+ * Seconds between reorders. Two cars side by side can swap places every few
+ * ticks; without a pause the rows would be stuck mid-slide on top of each other.
+ */
+const REORDER_EVERY = 0.6;
 
 export interface BoardRow {
   car: Car;
@@ -74,6 +79,8 @@ export function formatGap(r: BoardRow): string {
 
 export interface Board {
   update(race: RaceState): void;
+  /** Your place as the board shows it (it holds an order for a moment), or null before the first update. */
+  shownPosition(): number | null;
 }
 
 /**
@@ -88,7 +95,9 @@ export function createBoard(
   const prevTop = new Map<number, number>();
   let lastKey = '';
   let lastGapUpdate = 0;
+  let lastReorder = -Infinity;
   let lastRace: RaceState | null = null;
+  let shown: number | null = null;
 
   function rowEl(car: Car): HTMLElement {
     let el = rowsById.get(car.id);
@@ -127,16 +136,21 @@ export function createBoard(
         list.replaceChildren();
         lastKey = '';
         lastGapUpdate = -1;
+        lastReorder = -Infinity;
+        shown = null;
       }
       const rows = boardRows(race);
       const key = rows.map((r) => `${r.car.id}:${r.gapBefore ? 1 : 0}`).join(',');
       const orderChanged = key !== lastKey;
       const now = race.clock;
+      // Hold the last order (and its numbers) until the rows have finished sliding.
+      if (orderChanged && now - lastReorder < REORDER_EVERY) return;
       if (!orderChanged && now - lastGapUpdate < 0.25) return;
       lastGapUpdate = now;
 
       if (orderChanged) {
         lastKey = key;
+        lastReorder = now;
         const keep = new Set<HTMLElement>();
         let top = 0;
         rows.forEach((r) => {
@@ -171,7 +185,9 @@ export function createBoard(
         const gap = el.children[4];
         if (pos) pos.textContent = String(r.position);
         if (gap) gap.textContent = formatGap(r);
+        if (r.isPlayer) shown = r.position;
       }
     },
+    shownPosition: () => shown,
   };
 }
