@@ -50,9 +50,9 @@ export function tierLine(r: TeamRow): string {
 export function dealLine(r: TeamRow): string {
   const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
   if (r.state === 'wants')
-    return `${yrs(r.seasons)}, ${money(r.bonus)} to sign. Their shop comes with the seat.`;
+    return `${yrs(r.seasons)}, and they pay you a ${money(r.bonus)} signing bonus. Their shop comes with the seat.`;
   if (r.state === 'resign')
-    return `Your contract is up. They'll keep you for ${yrs(r.seasons)}, ${money(r.bonus)} to re-sign.`;
+    return `Your contract is up. They'll keep you for ${yrs(r.seasons)} and pay you a ${money(r.bonus)} bonus to re-sign.`;
   if (r.state === 'yours') return `You're under contract: ${r.reason}.`;
   return `${r.reason}.`;
 }
