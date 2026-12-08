@@ -33,7 +33,7 @@ export const CONTROL_CHOICES: readonly { id: ControlScheme; label: string; about
     id: 'brake',
     label: 'Brake only',
     about:
-      'Always flat out. Brake for the turns, swipe for lanes. Hold Brake on the countdown, let go at the green.',
+      'Always flat out. Tap Brake to lift, hold it to brake. Swipe for lanes. Hold Brake on the countdown, let go at the green.',
   },
 ];
 
@@ -42,7 +42,7 @@ export function controlAbout(c: ControlScheme): string {
 }
 
 export function readControls(v: unknown): ControlScheme {
-  return CONTROL_SCHEMES.find((c) => c === v) ?? 'classic';
+  return CONTROL_SCHEMES.find((c) => c === v) ?? 'brake';
 }
 
 /** Sideways travel, in CSS pixels, that counts as a lane swipe. */
@@ -109,8 +109,8 @@ export function controlLines(c: ControlScheme): readonly { what: string; how: st
     case 'brake':
       return [
         { what: 'Speed', how: 'The car is always flat out.' },
-        { what: 'Right thumb', how: 'Hold Brake before the turns. Let go at the green to launch.' },
-        { what: 'Lanes', how: 'Swipe right to move up, left to come down, or tap Low and High.' },
+        { what: 'Right thumb', how: 'Tap Brake to lift, hold it to brake. Let go at the green.' },
+        { what: 'Lanes', how: 'Swipe right to move up, left to come down.' },
       ];
   }
 }

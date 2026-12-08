@@ -6,6 +6,7 @@
  * superspeedways it rides in line and pulls out only with two cars pushing it.
  */
 import {
+  brakeDecel,
   carAhead,
   cornerLimit,
   createRace,
@@ -36,8 +37,19 @@ export interface BotResult {
 }
 
 const LAUNCH_AT = 2.7;
-/** Braking distance per unit/s over the limit (speed × time to shed it at the brake's 30 units/s²). */
-const BRAKE_LOOKAHEAD = 3;
+/**
+ * Distance the brake needs to shed speed from `v` to `limit`, having been
+ * held `held` seconds already (it builds up from a lift, `brakeDecel`).
+ */
+function brakingDistance(v: number, limit: number, held: number): number {
+  let d = 0;
+  for (let i = 0; v > limit && i < 300; i++) {
+    v -= brakeDecel(held) * SIM_DT;
+    held += SIM_DT;
+    d += v * SIM_DT;
+  }
+  return d;
+}
 const CLOSE_GAP = 22;
 /** Superspeedways: the bot pulls out of line once this many cars push it. */
 const PACK_PULL_OUT = 2;
@@ -72,7 +84,10 @@ export function runBotRace(
       const toCorner = distanceToCorner(race.track, P.s);
       const limit = cornerLimit(race, P);
       const brakeFor =
-        toCorner > 0 && P.v > limit + 1 && toCorner < (P.v - limit) * BRAKE_LOOKAHEAD + 8;
+        toCorner > 0 &&
+        (race.brake
+          ? P.v > limit + 0.3 // once on the brake, stay on it down to the limit
+          : P.v > limit + 1 && toCorner < brakingDistance(P.v, limit + 1, 0) + 6);
       setBrake(race, brakeFor);
       setPush(race, !brakeFor);
       if (

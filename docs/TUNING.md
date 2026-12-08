@@ -47,7 +47,7 @@ Before tire wear was spread over the race length (`tireWearLaps`), tires ran out
 | Draft speed (behind a car, gap < 45) | ×1.04 at full strength, scaled by the track's draft strength (below) |
 | Gas (held) | Target ×1.06 |
 | Gas off (coasting) | Target ×0.7, slowing 8 units/s each second |
-| Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas and the draft |
+| Brake (held) | Target ×0.6; overrides Gas and the draft. It builds up: a lift (12 units/s², 6 in the draft) for the first 0.15 s, then up to 42 units/s² over 0.2 s (`brakeDecel` in race.ts) |
 | Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
 | Start lineup | Double file, odd spots inside and even spots outside; no choice. The leader is 10 units short of the line at green |
@@ -143,10 +143,24 @@ The prototype oval is 60% corners, so this is most of the lap.
 | Shorter bottom | Progress × (1 − 0.25 × lateral offset / radius): about +2.4% on the bottom lane, −2.4% on the top |
 | Net corner speed (3 lanes) | Bottom 1.024, middle 1.01, top 0.996 × BASE, if you get in clean |
 | AI | Lifts to its lane's limit, +0.006 per star of rating away from 3 |
-| Loose | Into a corner more than 1.5 units/s over the limit: the car scrubs at 22 units/s² down to 0.95 × the limit |
-| Slide up | Loose for 0.3 s: the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
+| Loose | Into a corner more than 2.5 units/s over the limit: the car scrubs at 15 units/s² down to 0.95 × the limit, or at the full brake with Brake held |
+| Slide up | Loose for 0.45 s (scrubbing alone doesn't get there in time; a stab of Brake does): the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
 
-Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within (speed over the limit) × 3 + 8 units of the corner.
+Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within its braking distance (with the brake building up) + 6 units of the corner, and stays on the brake down to the limit.
+
+## Brake that builds up (Dec 8)
+
+Nolan leaned to Brake only as the controls for everyone, with the brake reworked: every press was a full brake, so feathering through a corner was choppy. Now a press lifts first and builds to a full brake, a loose car can be saved with a stab of Brake, and a lift in the draft costs half. Brake only is the default (older settings that never picked a scheme move to it).
+
+A gentler start to every brake costs time each corner, so the full brake went from 30 to 42 units/s². Before → after (the same seeds):
+
+| | Before | After |
+|---|---|---|
+| 5-lap, 1,000 seeds | Rookie 85.2% P1.57, Pro 23.4% P2.87, Legend 6.9% P4.05 | Rookie 85.0% P1.56, Pro 23.1% P2.84, Legend 7.1% P3.95 |
+| Full, 20 cars (60 seeds) | Rookie 100%, Pro 38%, Legend 23% | Rookie 98.3%, Pro 35%, Legend 23.3% |
+| Full, 40 cars (60 seeds) | Rookie 67%, Pro 8%, Legend 0% | Rookie 71.7%, Pro 3.3%, Legend 0% |
+
+With the build-up but the brake left at 30, 20-car Legend fell from 22% to 15% (100 seeds). 40-car Pro is 2 wins in 60 against 5 before; at 40 units/s² it was 6% on 100 seeds, so it's mostly noise, but it's the one to watch.
 
 ## No tire wear (Dec 8)
 

@@ -22,6 +22,11 @@ export interface Settings {
   leftHanded: boolean;
   /** How the car is driven: classic buttons, two pedals with swipes, or Brake only. */
   controls: ControlScheme;
+  /**
+   * The player picked a scheme in Settings. Until then they get the default,
+   * Brake only (Nolan, Dec 8), even if an older save stored Classic.
+   */
+  controlsPicked: boolean;
   /** No camera roll or shake, no pulsing or sliding UI. */
   reducedMotion: boolean;
   /** Spotter warnings in yellow and blue instead of red and green. */
@@ -57,7 +62,8 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     trackId: 'lone-pine',
     raceLength: 'short',
     leftHanded: false,
-    controls: 'classic',
+    controls: 'brake',
+    controlsPicked: false,
     reducedMotion: prefersReducedMotion,
     colorBlind: false,
     largeText: false,
@@ -90,7 +96,10 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
     out.raceLength = r.raceLength;
   }
   out.number = readCarNumber(r.number, r.paint);
-  out.controls = readControls(r.controls);
+  if (r.controlsPicked === true) {
+    out.controls = readControls(r.controls);
+    out.controlsPicked = true;
+  }
   if (typeof r.trackId === 'string' && /^[a-z0-9-]{1,40}$/.test(r.trackId)) out.trackId = r.trackId;
   if (typeof r.quickSeries === 'string' && /^[a-z]{1,20}$/.test(r.quickSeries)) {
     out.quickSeries = r.quickSeries;

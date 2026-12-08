@@ -16,12 +16,17 @@ function store(data: Record<string, string>) {
 }
 
 describe('control schemes', () => {
-  it('reads a saved scheme, and falls back to classic', () => {
-    expect(readControls('brake')).toBe('brake');
+  it('reads a picked scheme, and otherwise starts on Brake only', () => {
+    expect(readControls('classic')).toBe('classic');
     expect(readControls('pedals')).toBe('pedals');
-    expect(readControls('turbo')).toBe('classic');
-    expect(loadSettings(store({ [SETTINGS_KEY]: '{"controls":"brake"}' })).controls).toBe('brake');
-    expect(loadSettings(store({})).controls).toBe('classic');
+    expect(readControls('turbo')).toBe('brake');
+    const picked = '{"controls":"classic","controlsPicked":true}';
+    expect(loadSettings(store({ [SETTINGS_KEY]: picked })).controls).toBe('classic');
+    // An older save stored Classic without anyone picking it: Brake only now.
+    expect(loadSettings(store({ [SETTINGS_KEY]: '{"controls":"classic"}' })).controls).toBe(
+      'brake',
+    );
+    expect(loadSettings(store({})).controls).toBe('brake');
   });
 
   it('describes every scheme', () => {

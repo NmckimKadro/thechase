@@ -226,6 +226,12 @@ export interface RaceState {
   /** Brake held: the car slows so you can drop back out of a box. Beats Push. */
   brake: boolean;
   /**
+   * Seconds Brake has been held, 0 when it's up. The brake builds up: for
+   * PLAYER.liftSeconds it only lifts, then it ramps to full over
+   * PLAYER.rampSeconds, so a tap scrubs a little and a hold brakes hard.
+   */
+  brakeTime: number;
+  /**
    * Seconds the player's car has been loose (into a corner too fast for its
    * lane), 0 when it isn't. While loose it scrubs speed, and after
    * LINE.slideSeconds it slides up a lane.
@@ -416,6 +422,7 @@ export function createRace(config: RaceConfig): RaceState {
     player: { boost: 0, bumping: false, damage: 0, out: false },
     push: false,
     brake: false,
+    brakeTime: 0,
     loose: 0,
     pressedAt: -9,
     launched: false,
@@ -823,6 +830,17 @@ export function cornerLimit(race: RaceState, c: Car): number {
   return limit * race.track.aiCorner * rookie;
 }
 
+/**
+ * How hard the brake slows the car after it has been held `held` seconds:
+ * a lift at first (half that in the draft, where the car ahead takes the
+ * air), then up to PLAYER.brakeDecel over PLAYER.rampSeconds.
+ */
+export function brakeDecel(held: number, drafting = false): number {
+  const lift = PLAYER.liftDecel * (drafting ? PLAYER.draftLift : 1);
+  const r = clamp((held - PLAYER.liftSeconds) / PLAYER.rampSeconds, 0, 1);
+  return lift + (PLAYER.brakeDecel - lift) * r;
+}
+
 /** Hold or release the brake. While held it overrides Push. */
 export function setBrake(race: RaceState, down: boolean): void {
   if (race.brake !== down) record(race, 1, down ? 1 : 0);
@@ -906,6 +924,7 @@ function stepRace(race: RaceState, dt: number): void {
   const eventsBefore = race.events.length;
 
   if (race.track.push > 0) findLines(race);
+  race.brakeTime = race.brake ? race.brakeTime + dt : 0;
 
   // Speed and position.
   for (const c of cars) {
@@ -924,10 +943,10 @@ function stepRace(race: RaceState, dt: number): void {
       if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft;
       if (race.track.push > 0) target *= pushFor(race, c);
       else if (player.bumping) target *= PLAYER.bump;
-      // Braking beats Gas and every boost.
+      // Braking beats Gas and every boost. It builds up the longer it's held.
       if (race.brake) {
         target = BASE_SPEED * PLAYER.brake;
-        decel = PLAYER.brakeDecel;
+        decel = brakeDecel(race.brakeTime, c.drafting);
       }
       if (player.boost > 0) {
         target *= PLAYER.launchBoost;
@@ -1290,6 +1309,7 @@ function startCaution(race: RaceState, carId: number): void {
   race.player.boost = 0;
   race.push = false;
   race.brake = false;
+  race.brakeTime = 0;
   // Line crossings skipped under yellow: the leader is credited with them; no lap time.
   if (P.s >= race.track.startLine) {
     const crossed = Math.floor((P.s - race.track.startLine) / L) + 1;
