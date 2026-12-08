@@ -3375,46 +3375,284 @@ p {
   text-shadow: none;
 }
 
-/* Quick race: the track, length and field on the left, difficulty on the right. */
-.quick-cols {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  align-items: stretch;
-}
-.quick-cols .seg.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.quick-cols [data-kind] {
-  padding: var(--space-1);
-}
-.quick-cols [data-kind] b {
-  font-size: var(--text-lg);
-}
-.quick-cols [data-kind] span {
-  font-size: var(--text-xs);
-}
-.quick-cols .hub-panel {
+/* Quick race, like Retro Bowl's Exhibition Game: your driver on the left,
+   length, field and difficulty in the middle, the track on the right. */
+.quick-body {
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
 }
-.card .quick-cols .team-name {
-  margin-bottom: 2px;
-}
-.quick-cols .seg {
-  margin: var(--space-2) 0 0;
-}
-.quick-cols .hub-line {
-  margin: 0;
-}
-.seg.quick-difficulty {
-  grid-template-columns: 1fr;
+.qr-cols {
+  flex: 1;
+  min-height: 0;
+  max-height: 440px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.8fr) minmax(0, 1fr);
   gap: var(--space-2);
+}
+.qr-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+}
+.card .qr-panel p {
   margin: 0;
 }
-.card .quick-difficulty button {
-  padding: var(--space-1) var(--space-3);
+.qr-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
 }
-.quick-difficulty span {
+.qr-value {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--text-lg);
+  line-height: 1.1;
+  color: var(--color-gold);
+}
+.qr-tname .qr-value {
+  font-size: var(--text-md);
+}
+.card .qr-arrow {
+  flex: none;
+  width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-sunk);
+}
+.card .qr-arrow.big {
+  min-height: 72px;
+}
+.qr-arrow .tri {
+  width: 0;
+  height: 0;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  filter: drop-shadow(2px 2px 0 var(--color-shadow));
+}
+.qr-arrow .tri.l {
+  border-right: 12px solid currentColor;
+}
+.qr-arrow .tri.r {
+  border-left: 12px solid currentColor;
+}
+.qr-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: 100%;
+}
+.qr-car {
+  min-width: 0;
+  max-width: calc(100% - 2 * var(--touch-min) - 2 * var(--space-1));
+  height: auto;
+}
+.card .qr-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xl);
+  line-height: 1;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.qr-plate {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1;
+  text-shadow: none;
+  border: var(--ink-bold) solid var(--color-white);
+  border-radius: var(--radius-sm);
+  box-shadow: 2px 2px 0 var(--color-shadow);
+}
+.card .qr-team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ink);
+  font-size: var(--text-md);
+}
+.qr-mid {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.qr-opt {
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+.card .qr-opt h3.eyebrow {
+  margin: 0 0 var(--space-1);
+  padding-bottom: 0;
+  border-bottom: 0;
   font-size: var(--text-xs);
+}
+.qr-opt .qr-arrow .tri {
+  border-top-width: 7px;
+  border-bottom-width: 7px;
+}
+.qr-opt .qr-stepper {
+  gap: var(--space-1);
+}
+.qr-opt .qr-value {
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+.qr-note {
+  display: none;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+.qr-map {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-height: 150px;
+}
+.qr-map path {
+  fill: none;
+  stroke-linejoin: round;
+}
+.qr-map .ink {
+  stroke: var(--color-navy);
+}
+.qr-map .wall {
+  stroke: var(--color-white);
+}
+.qr-map .road {
+  stroke: var(--color-track);
+}
+.card .qr-facts,
+.card .qr-line {
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.card .qr-line {
+  color: var(--color-ink);
+}
+.card .qr-count {
+  font-size: var(--text-sm);
+  color: var(--color-gold);
+}
+/* The bottom row: All drivers on the main view; the series while picking. */
+.card .qr-all {
+  flex: 0 1 220px;
+  min-height: var(--touch-min);
+  font-size: var(--text-lg);
+}
+.screen-foot .qr-foot-series {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.card .qr-foot-series button {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  font-size: var(--text-lg);
+  text-align: center;
+  white-space: nowrap;
+}
+.quick:not(.picking) .qr-foot-series,
+.quick.picking .qr-all,
+.quick.picking .hub-go,
+.quick.picking .foot-gap {
+  display: none;
+}
+@media (min-height: 430px) {
+  .qr-note {
+    display: block;
+  }
+}
+/* All drivers: every team in the series and its cars, picked by number. */
+.qr-teams {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: min-content;
+  gap: var(--space-1);
+  align-content: start;
+}
+.qr-teamcell.wide {
+  grid-column: 1 / -1;
+}
+.qr-teams.dense .qr-cars {
+  flex-wrap: nowrap;
+}
+.qr-teams.dense .qr-pick .qr-plate {
+  min-width: 36px;
+  height: 26px;
+}
+.qr-teams.dense {
+  gap: 3px var(--space-1);
+}
+.qr-teams.dense .qr-teamcell {
+  padding: 0 var(--space-1) var(--space-1);
+}
+.card .qr-teams.dense .qr-tn {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.qr-teamcell {
+  min-width: 0;
+  padding: 2px var(--space-2) var(--space-1);
+  background: var(--color-surface);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+.card .qr-tn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 2px;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qr-tn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qr-cars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.card .qr-pick {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.qr-pick .qr-plate {
+  min-width: 40px;
+  height: 28px;
+}
+.qr-pick.on .qr-plate {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
 }
 
 /* Phones in landscape: a tighter frame, so every screen's panels fit without

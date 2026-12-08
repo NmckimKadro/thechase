@@ -21,7 +21,6 @@ import {
   startingGrid,
   type GridEntry,
   type Track,
-  type TrackKind,
 } from '../sim';
 import {
   DRIVERS,
@@ -34,7 +33,22 @@ import {
   HOUSE_SPONSOR,
   NO_SPONSOR,
 } from '../data/roster';
-import { trackById, TRACKS } from '../data/tracks';
+import { trackById } from '../data/tracks';
+import { classTrack } from '../data/car-class';
+import {
+  cycle,
+  DIFFICULTIES,
+  gridTeam,
+  LENGTHS,
+  TRACKS_AZ,
+  quickDriver,
+  quickRoster,
+  quickSeries,
+  stepDriver,
+  stepSeries,
+  stepTrack,
+} from '../ui/quick';
+import { createQuickView } from './quick-view';
 import { lapsFor, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
@@ -95,9 +109,7 @@ import {
   type Settings,
 } from './settings';
 
-const FIELD_WORDS: Record<FieldSize, string> = { 10: 'Ten', 20: 'Twenty', 40: 'Forty' };
 /** Your team rating (1-10) until the career has teams: mid-pack. */
-const PLAYER_TEAM = 6;
 
 /** Camera from ?cam=close|mid|far, for comparing distances on a phone. */
 function cameraFromUrl(): CameraName {
@@ -194,6 +206,7 @@ export function startGame(): void {
   function tutorialRace(): RaceState {
     const ai = fieldFor(TUTORIAL_RACE.fieldSize);
     setActiveRoster(DRIVERS);
+    applyCar();
     return createRace({
       seed: 2026,
       difficulty: TUTORIAL_RACE.difficulty,
@@ -287,21 +300,25 @@ export function startGame(): void {
     const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
     // The grid comes from ratings, not qualifying. Until the career has teams,
     // a driver's team rating follows their stars, and yours is mid-pack.
-    const ai = fieldFor(fieldSize);
+    // You take the picked driver's car; the rest of the field is the best of
+    // their series, and each car's team shops set its grid spot.
+    const series = quickSeries(settings.quickSeries);
+    const me = quickDriver(series, settings.quickDriver);
+    const ai = quickRoster(series, me.number, fieldSize);
     const entries: GridEntry[] = [
-      { team: PLAYER_TEAM, stars: PLAYER.rating },
-      ...ai.map((d) => ({ team: 1 + (d.rating - 0.5) * 2, stars: d.rating })),
+      { team: gridTeam(series, me), stars: me.rating },
+      ...ai.map((d) => ({ team: gridTeam(series, d), stars: d.rating })),
     ];
     const order = startingGrid(entries, seed);
     const aiInOrder = order.filter((i) => i > 0).map((i) => ai[i - 1] ?? PLAYER);
     fresh = true;
-    setActiveRoster(DRIVERS);
+    applyQuickCar();
     return createRace({
       seed,
       difficulty,
-      fieldSize,
+      fieldSize: ai.length + 1,
       laps: lapsFor(track, raceLength),
-      track,
+      track: classTrack(track, series.carClass),
       playerSlot: order.indexOf(0),
       aiNumbers: aiInOrder.map((d) => d.number),
       aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
@@ -328,6 +345,8 @@ export function startGame(): void {
     enterFullscreen();
     // Race the grid the menu showed; "Race again" gets a new one.
     if (!fresh) race = tutorial ? tutorialRace() : (careerRace() ?? newRace());
+    // A quick race: the menu's screens may have swapped the roster and your car since.
+    else if (!tutorial && !careerGoal) applyQuickCar();
     fresh = false;
     tipShown = '';
     tip.hidden = !tutorial;
@@ -670,7 +689,7 @@ export function startGame(): void {
     // A career race keeps its series' version of the track (draft, tire wear).
     const next = career ? raceSetup(career) : null;
     const saved = loadSavedRace(store, (id) =>
-      next && next.track.id === id ? next.track : TRACKS.find((t) => t.id === id),
+      next && next.track.id === id ? next.track : TRACKS_AZ.find((t) => t.id === id),
     );
     if (!saved) return;
     if (career && next && next.config.seed === saved.config.seed) {
@@ -689,12 +708,12 @@ export function startGame(): void {
         `Picking up where you left off. ${el('paused-sub').textContent}`;
       return;
     }
-    // Not the career's race after all: back to the plain track.
-    if (next && saved.track === next.track) saved.track = trackById(saved.track.id);
+    // A quick race: the picked series' version of the track, and its field.
+    saved.track = classTrack(trackById(saved.track.id), quickSeries(settings.quickSeries).carClass);
     const size = FIELD_SIZES.find((f) => f === saved.config.fieldSize);
     if (size) setFieldSize(size);
     setDifficulty(saved.config.difficulty);
-    setTrack(saved.track);
+    setTrack(trackById(saved.track.id));
     race = saved;
     fresh = false;
     snapshot();
@@ -915,7 +934,8 @@ export function startGame(): void {
     career: showHome,
     quick() {
       startCard.hidden = true;
-      menuText();
+      quickView.reset();
+      remake();
       menu.hidden = false;
       el('btn-go').focus({ preventScroll: true });
     },
@@ -950,6 +970,8 @@ export function startGame(): void {
 
   /** The sponsor paints the player's car: the signed one, or the house sponsor before a career. */
   function applyCar() {
+    if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
+    else setActiveRoster(DRIVERS);
     setPlayerCar(
       career ? (career.sponsor ? sponsorLook(career.sponsor.sponsor) : NO_SPONSOR) : HOUSE_SPONSOR,
       career ? career.number : settings.number,
@@ -1172,58 +1194,57 @@ export function startGame(): void {
       ),
     );
   });
+  /** The quick race screen: series, driver, length, field, difficulty and track. */
+  const quickView = createQuickView(menu, {
+    series(dir) {
+      setQuickSeries(stepSeries(settings.quickSeries, dir).id);
+    },
+    pickSeries: setQuickSeries,
+    driver(dir) {
+      const series = quickSeries(settings.quickSeries);
+      setQuickDriver(stepDriver(series, settings.quickDriver, dir).number);
+    },
+    pickDriver: setQuickDriver,
+    track(dir) {
+      setTrack(stepTrack(track.id, dir));
+    },
+    length(dir) {
+      setRaceLength(cycle(LENGTHS, raceLength, dir));
+    },
+    field(dir) {
+      setFieldSize(cycle(FIELD_SIZES, fieldSize, dir));
+    },
+    difficulty(dir) {
+      setDifficulty(cycle(DIFFICULTIES, difficulty, dir));
+    },
+    back: showStart,
+  });
   function menuText() {
-    el('menu-title').textContent = track.name;
-    if (!settings.tutorialDone) {
-      el('menu-sub').textContent = 'New here? A short race teaches you the controls.';
-      return;
-    }
-    el('menu-sub').textContent =
-      `${lapsFor(track, raceLength)} laps of ${track.miles} mi. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
-  }
-  const KIND_WORDS = {
-    short: 'Short track',
-    intermediate: 'Intermediate',
-    superspeedway: 'Superspeedway',
-  };
-  /**
-   * The track menu: a button per kind, each showing the track picked for that
-   * kind. Tap a kind to race it; tap it again for the next track of that kind
-   * (the picked button's arrow says so).
-   */
-  const byKind = (kind: TrackKind) => TRACKS.filter((t) => t.kind === kind);
-  const kindPick: Record<TrackKind, Track> = {
-    short: byKind('short')[0] ?? track,
-    intermediate: byKind('intermediate')[0] ?? track,
-    superspeedway: byKind('superspeedway')[0] ?? track,
-  };
-  kindPick[track.kind] = track;
-  function kindButtons() {
-    document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => {
-      const kind = b.dataset.kind as TrackKind;
-      const t = kindPick[kind];
-      const list = byKind(kind);
-      b.setAttribute('aria-pressed', String(kind === track.kind));
-      b.innerHTML = '';
-      const name = document.createElement('b');
-      name.className = 'px';
-      name.textContent = KIND_WORDS[kind];
-      const about = document.createElement('span');
-      const short = t.name.replace(
-        / (Motor |International )?(Speedway|Raceway|Superspeedway)$/,
-        '',
-      );
-      // The picked kind shows an arrow: tap again for its next track.
-      about.textContent = kind === track.kind && list.length > 1 ? `${short} ›` : short;
-      b.append(name, about);
+    const series = quickSeries(settings.quickSeries);
+    quickView.render({
+      series,
+      driver: quickDriver(series, settings.quickDriver),
+      track,
+      length: raceLength,
+      field: fieldSize,
+      difficulty,
+      laps: lapsFor(track, raceLength),
+      start: race.playerIndex + 1,
+      learn: !settings.tutorialDone,
     });
   }
-  function setTrack(t: Track) {
-    track = t;
-    kindPick[t.kind] = t;
-    settings.trackId = t.id;
-    saveSettings(store, settings);
-    kindButtons();
+  /** Puts you in the picked driver's car, with the rest of their series around you. */
+  function applyQuickCar() {
+    const series = quickSeries(settings.quickSeries);
+    const me = quickDriver(series, settings.quickDriver);
+    setActiveRoster(
+      series.drivers.filter((d) => d !== me),
+      series.carClass.id,
+    );
+    setPlayerCar(me.sponsor, me.number);
+  }
+  /** A new grid for the menu after any pick changes. */
+  function remake() {
     if (!running) {
       race = newRace();
       snapshot();
@@ -1231,57 +1252,36 @@ export function startGame(): void {
     menuText();
     hudKey = '';
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const kind = b.dataset.kind as TrackKind;
-      const list = byKind(kind);
-      const t = kindPick[kind];
-      // Already on this kind: move on to its next track.
-      const next = track.kind === kind ? (list[(list.indexOf(t) + 1) % list.length] ?? t) : t;
-      setTrack(next);
-    });
-  });
-  kindButtons();
+  function setQuickSeries(id: string) {
+    settings.quickSeries = quickSeries(id).id;
+    // Keep the number if the new series has it, else its first driver.
+    settings.quickDriver = quickDriver(quickSeries(id), settings.quickDriver).number;
+    saveSettings(store, settings);
+    remake();
+  }
+  function setQuickDriver(num: string) {
+    settings.quickDriver = num;
+    saveSettings(store, settings);
+    remake();
+  }
+  function setTrack(t: Track) {
+    track = t;
+    settings.trackId = t.id;
+    saveSettings(store, settings);
+    remake();
+  }
   function setRaceLength(l: RaceLength) {
     raceLength = l;
     settings.raceLength = l;
     saveSettings(store, settings);
-    document.querySelectorAll<HTMLButtonElement>('[data-length]').forEach((o) => {
-      o.setAttribute('aria-pressed', String(o.dataset.length === l));
-    });
-    if (!running) {
-      race = newRace();
-      snapshot();
-    }
-    menuText();
-    hudKey = '';
+    remake();
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-length]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const l = b.dataset.length;
-      setRaceLength(l === 'medium' || l === 'long' ? l : 'short');
-    });
-  });
   function setFieldSize(n: FieldSize) {
     fieldSize = n;
     settings.fieldSize = n;
     saveSettings(store, settings);
-    document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((o) => {
-      o.setAttribute('aria-pressed', String(Number(o.dataset.field) === n));
-    });
-    if (!running) {
-      race = newRace();
-      snapshot();
-    }
-    menuText();
-    hudKey = '';
+    remake();
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-field]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const n = Number(b.dataset.field);
-      setFieldSize(FIELD_SIZES.find((f) => f === n) ?? 10);
-    });
-  });
 
   // Settings: saved on change, applied to the page and the renderer.
   function applySettings() {
@@ -1371,7 +1371,6 @@ export function startGame(): void {
     settingsCard.hidden = false;
     settingsView.open(settingsState());
   }
-  el('btn-menu-back').addEventListener('click', showStart);
   applySettings();
   setDifficulty(difficulty);
   setFieldSize(fieldSize);
@@ -1406,7 +1405,8 @@ export function startGame(): void {
         quick() {
           showStart();
           startCard.hidden = true;
-          menuText();
+          quickView.reset();
+          remake();
           menu.hidden = false;
         },
         hub(tab: HubTab) {
