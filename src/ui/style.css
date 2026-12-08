@@ -302,8 +302,8 @@ p {
 .game.lefty .pedals {
   flex-direction: row-reverse;
 }
-/* The running order board fills the top left, so there the car and tire
-   meters move over the lanes on the right (game.ts moves them). */
+/* The running order board fills the top left, so there the car
+   meter moves over the lanes on the right (game.ts moves it). */
 /* Color-blind spotter: blue for clear, yellow for a car alongside. */
 .game.cb .lane:not(.car):not(.wall) small {
   color: var(--color-draft);
@@ -330,7 +330,7 @@ p {
 }
 
 /* Thumb clusters: lanes and the draft cue under the left thumb; Brake, Gas,
-   car damage and tires under the right. */
+   and car damage under the right. */
 .cluster {
   position: absolute;
   bottom: calc(var(--edge) + var(--safe-b));
@@ -372,7 +372,6 @@ p {
   background: var(--color-draft);
   transition: background-color var(--motion-base);
 }
-#tire-fill,
 #car-fill {
   width: 100%;
   background: var(--color-clear);
@@ -1291,7 +1290,7 @@ p {
   display: none;
 }
 
-/* Garage: you and your car on the left, the seven star ratings on the right. */
+/* Garage: you and your car on the left, the six star ratings on the right. */
 .garage-cols {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: stretch;

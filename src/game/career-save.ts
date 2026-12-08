@@ -317,6 +317,31 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
         : null;
     return { ...old, contract: contract ? { ...contract, salary: 0 } : old.contract };
   },
+  // 8 → 9: no more tire wear (Nolan, 2026-12-08). The tire saving rating goes,
+  // and a crew chief who specialized in it now specializes in racecraft.
+  8: (old) => {
+    const obj = (v: unknown) =>
+      v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+    const driver = obj(old.driver);
+    const drop = (r: unknown) => {
+      const o = obj(r);
+      if (!o) return r;
+      const rest = { ...o };
+      delete rest.tireSaving;
+      return rest;
+    };
+    const fix = (c: unknown) => {
+      const chief = obj(c);
+      return chief && chief.specialty === 'tireSaving' ? { ...chief, specialty: 'racecraft' } : c;
+    };
+    return {
+      ...old,
+      driver: driver
+        ? { ...driver, ratings: drop(driver.ratings), progress: drop(driver.progress) }
+        : old.driver,
+      chief: fix(old.chief),
+    };
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {

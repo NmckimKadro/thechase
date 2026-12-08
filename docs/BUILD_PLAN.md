@@ -26,7 +26,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Telling cars apart | Sponsor colors and mark on the rear bumper with a small number in the corner, plus a name tag on the car ahead and cars alongside. |
 | Launch scope | Four series: regional tour, trucks, national, premier (fictional names). Saturday-night short tracks come in an update. |
 | Difficulty | Rookie, Pro and Legend all ship at launch. |
-| Pit stops | None. Tires wear across the whole race, so saving them is the strategy. No fuel. |
+| Pit stops | None. No tire wear (removed Dec 8, Nolan: too confusing) and no fuel. |
 | Qualifying | None. The starting grid comes from the team rating and the driver's rating for that type of track, with some randomness. |
 | Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, body shop, fan zone) at levels 1 to 10, bought with money. |
 | Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
@@ -136,7 +136,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Banking and speed feel per track (camera roll, horizon, speed lines): roll and a slight horizon lift in the corners scale with banking; faint speed lines over about 175 mph, moving with your speed; all off with Reduced motion
 - [x] Race length setting (Short, Medium, Long) with lap counts scaled per track (5, 10 or 15 minutes on the menu; laps from each track's measured lap time, `src/data/race-length.ts`)
 - [x] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
-- [x] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length (wear spreads over race distance; short tracks ×1.3, intermediates ×1, superspeedways ×0.2)
+- [x] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length (wear spreads over race distance; short tracks ×1.3, intermediates ×1, superspeedways ×0.2). Removed Dec 8 (Nolan: more confusing than fun); damage stays
 - [x] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow (a spin, or a random incident about once every 10 minutes on Pro at 20 cars and rarely on Legend; the leader paces, the field closes up double file in order, one to go, you pick inside or outside, green at the restart zone). Dec 5 (Nolan): no lane choice at the start or restarts, and the caution laps are skipped: 2 laps come off and the field lines up like the start, odds inside, evens outside
 - [x] Speedometer bottom middle with the turn speed for your lane (playtest request): a mark on the dial as a turn comes up, the fill turns yellow then red over it, and the label says to brake
 - [x] Results screen: finish, laps led, passes, best lap, earnings (`race.stats`; prize money from `src/data/purse.ts`, scaled per series by `pay`)
@@ -147,7 +147,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 **Exit check:**
 - Short, Medium and Long races land within a minute of 5, 10 and 15 minutes on every track type.
-- Tire saving matters: on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races. Passes at the short track (`npm run balance:tires`: 3.1 places); superspeedways barely wear tires by design, and at the intermediate the bot wins either way (see TUNING.md).
+- ~~Tire saving matters~~ (tire wear removed Dec 8): on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races. Passes at the short track (`npm run balance:tires`: 3.1 places); superspeedways barely wear tires by design, and at the intermediate the bot wins either way (see TUNING.md).
 - A new player finishes the tutorial and a Short race without help.
 
 ## Phase 3: Career v1 (one series)

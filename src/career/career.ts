@@ -91,7 +91,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 8;
+export const CAREER_VERSION = 9;
 
 export const CAREER = {
   /** Money at the start of a career. */

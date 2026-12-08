@@ -20,7 +20,7 @@ import {
   type RaceState,
 } from './race';
 import { COUNTDOWN_SECONDS, SIM_DT } from './tuning';
-import { distanceToCorner, inCorner } from './track';
+import { distanceToCorner } from './track';
 
 export interface BotResult {
   /** Finishing position, or fieldSize + 1 if the race hit the time limit. */
@@ -44,10 +44,8 @@ const PACK_PULL_OUT = 2;
 
 /** How the bot drives. The default holds nothing back. */
 export interface BotOptions {
-  /** Stay off the bottom lane through the turns (it wears tires most). */
+  /** Stay off the bottom lane through the turns. */
   highLine?: boolean;
-  /** Ease off the gas through the turns once at the lane's limit (saves tires). */
-  liftInTurns?: boolean;
 }
 
 export function runBotRace(
@@ -76,9 +74,7 @@ export function runBotRace(
       const brakeFor =
         toCorner > 0 && P.v > limit + 1 && toCorner < (P.v - limit) * BRAKE_LOOKAHEAD + 8;
       setBrake(race, brakeFor);
-      // Saving tires: ease off once at the turn's limit.
-      const lift = options.liftInTurns && inCorner(race.track, P.s) && P.v >= limit - 0.5;
-      setPush(race, !brakeFor && !lift);
+      setPush(race, !brakeFor);
       if (
         options.highLine &&
         P.laneTarget === 0 &&

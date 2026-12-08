@@ -76,26 +76,15 @@ export const PLAYER = {
   perfectLaunchWindow: 0.4,
   /** Pressing Gas this soon after green still gives a good jump. */
   goodJumpWindow: 0.3,
-  gripBase: 0.92,
-  gripFromTires: 0.08,
-  tireWearPush: 1.1,
-  tireWearCruise: 0.3,
-  /** The wear rates are for a race this long (about 5 laps of the prototype oval); longer races wear slower so a set lasts the race. */
-  tireWearDistance: 5000,
-  /** Legend: tires wear this much faster, and grip drops up to `falloff` more below `falloffBelow`% life. */
-  legendWear: 1.12,
-  falloffBelow: 40,
-  falloff: 0.04,
   contactSpeed: 0.72,
   contactOtherSpeed: 0.92,
-  contactTireLoss: 8,
   contactSpinSeconds: 0.7,
 } as const;
 
 export const AI = {
   rookiePaceMin: 0.955,
   rookiePaceSpread: 0.04,
-  proPaceMin: 0.968,
+  proPaceMin: 0.986,
   proPaceSpread: 0.035,
   draft: 1.03,
   bumpedBoost: 1.03,
@@ -103,7 +92,7 @@ export const AI = {
   moveOverAfterRookie: 0.6,
   moveOverAfterPro: 1.6,
   moveOverAfterLegend: 2.2,
-  legendPaceMin: 0.968,
+  legendPaceMin: 1.002,
   legendPaceSpread: 0.035,
   /** Legend: blockers and aggressive drivers block, more often. */
   legendBlockRate: 0.6,
@@ -168,18 +157,8 @@ export const LINE = {
   looseFloor: 0.95,
   /** Seconds loose before the car slides up a lane. */
   slideSeconds: 0.3,
-  /** Extra tire wear in the corners on the bottom lane, fading to none at the top (0.8 = ×1.8). */
-  lowWear: 0.8,
-  /** Extra tire wear while over the limit. */
-  slideWear: 1,
   /** AI corner speed per star of rating away from 3 stars. */
   cornerPerStar: 0.006,
-  /**
-   * Worn-out tires grip less in the turns: below `tireCornerBelow`% life the
-   * player's corner limit drops, down to `tireCorner` less at 0%.
-   */
-  tireCorner: 0.045,
-  tireCornerBelow: 30,
 } as const;
 
 /**

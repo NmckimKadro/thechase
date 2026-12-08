@@ -39,7 +39,7 @@ describe('facilities and money', () => {
     expect(carSetup(even(5))).toEqual(NEUTRAL_CAR);
     const top = carSetup(even(10));
     expect(top.speed).toBeGreaterThan(1);
-    expect(top.tireWear).toBeLessThan(1);
+    expect(top.grip).toBeGreaterThan(1);
     expect(top.damage).toBeLessThan(1);
     expect(top.draft).toBeGreaterThan(1);
     expect(purseScale(even(1))).toBe(1);
@@ -48,7 +48,7 @@ describe('facilities and money', () => {
     );
   });
 
-  it('makes the car faster down the straight and wear its tires slower', () => {
+  it('makes the car faster down the straight', () => {
     const run = (car = NEUTRAL_CAR) => {
       const race = createRace({
         seed: 3,
@@ -60,12 +60,11 @@ describe('facilities and money', () => {
       });
       race.push = true;
       for (let i = 0; i < 60 * 30; i++) step(race);
-      return { s: playerCar(race).s, tire: race.player.tire };
+      return { s: playerCar(race).s };
     };
     const base = run();
     const top = run(carSetup(even(10)));
     expect(top.s).toBeGreaterThan(base.s);
-    expect(top.tire).toBeGreaterThan(base.tire);
   });
 
   it('replays a race with its car the same way', () => {

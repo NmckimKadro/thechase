@@ -121,8 +121,8 @@ export const LENGTH_WORDS: Record<RaceLength, string> = {
 };
 export const DIFFICULTIES: readonly Difficulty[] = ['rookie', 'pro', 'legend'];
 export const DIFFICULTY_WORDS: Record<Difficulty, [string, string]> = {
-  rookie: ['Rookie', 'No tire wear or wrecks'],
-  pro: ['Pro', 'Tires wear, contact hurts'],
+  rookie: ['Rookie', 'No cautions or wrecks'],
+  pro: ['Pro', 'Cautions, contact hurts'],
   legend: ['Legend', 'Grudges, wrecks end races'],
 };
 

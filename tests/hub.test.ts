@@ -98,9 +98,9 @@ describe('career hub', () => {
     expect(costsLine({ salary: 1, bills: 2 })).toBe('Costs 3 CC');
   });
 
-  it('shows seven ratings and opens the market only before the first race', () => {
+  it('shows six ratings and opens the market only before the first race', () => {
     const c = newCareer(1, 'pro', 'short');
-    expect(ratingRows(c)).toHaveLength(7);
+    expect(ratingRows(c)).toHaveLength(6);
     expect(offSeason(c)).toBe(true);
     expect(chiefMarket(c)).toHaveLength(4);
     expect(sponsorMarket(c).length).toBeGreaterThan(0);

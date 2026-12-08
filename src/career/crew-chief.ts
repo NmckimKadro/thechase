@@ -15,7 +15,6 @@ export const SPECIALTIES: readonly Specialty[] = [
   'intermediate',
   'superspeedway',
   'drafting',
-  'tireSaving',
   'racecraft',
 ];
 
@@ -182,7 +181,7 @@ export function chiefTip(chief: CrewChief, kind: TrackKind): string {
   if (chief.specialty === kind) {
     switch (kind) {
       case 'short':
-        return 'Short tracks eat tires. Brake early and let them burn theirs up first.';
+        return 'Short tracks are won on the brakes. Brake early, get on it early.';
       case 'intermediate':
         return 'The high line carries speed here. Pass on the outside off the turns.';
       case 'superspeedway':
@@ -192,8 +191,6 @@ export function chiefTip(chief: CrewChief, kind: TrackKind): string {
   switch (chief.specialty) {
     case 'drafting':
       return 'Tuck in behind someone on the straights. The draft does the work.';
-    case 'tireSaving':
-      return 'Ease off Gas in the turns early on. You will want that grip at the end.';
     case 'racecraft':
       return 'Clean passes only. Damage will cost you more than one spot.';
     default:
