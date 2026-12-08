@@ -744,9 +744,19 @@ export function currentLap(race: RaceState): number {
   return clamp(lap, 1, race.config.laps);
 }
 
-/** Speed in mph for the HUD. */
+/** Speed in mph for the HUD. `track.mph` is the class's speed at its base speed. */
 export function toMph(v: number, track?: Track): number {
-  return (v / BASE_SPEED) * (track?.mph ?? MPH_AT_BASE);
+  return (v / baseSpeed(track)) * (track?.mph ?? MPH_AT_BASE);
+}
+
+/** Base speed for the track's car class: BASE_SPEED × its power. */
+export function baseSpeed(track?: Track): number {
+  return BASE_SPEED * (track?.power ?? 1);
+}
+
+/** How far over the corner limit (units/s) the player can enter before going loose. */
+export function looseMargin(track?: Track): number {
+  return LINE.margin * (track?.handling ?? 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -826,7 +836,7 @@ export function cornerLimit(race: RaceState, c: Car): number {
   const up = c.lane / Math.max(1, race.track.lanes - 1);
   const turn = turnSpeed(race.track, c.s);
   const limit =
-    BASE_SPEED *
+    baseSpeed(race.track) *
     (LINE.cornerLimit * race.track.corner * turn +
       LINE.spread * race.track.laneSpread * up +
       skill);
@@ -933,25 +943,27 @@ function stepRace(race: RaceState, dt: number): void {
   race.brakeTime = race.brake ? race.brakeTime + dt : 0;
 
   // Speed and position.
+  const base = baseSpeed(race.track);
   for (const c of cars) {
     const [ahead, gap] = carAhead(race, c);
     c.drafting = !!ahead && gap < DRAFT_RANGE;
     let target: number;
-    let accel = ACCEL;
+    // Less power pulls less; the brakes are the same in every class, so a
+    // slower car stops sooner and its brake point is easier to hit.
+    let accel = ACCEL * (race.track.power ?? 1);
     let decel = BRAKE;
     if (c.isPlayer) {
       // Gas (race.push) held: full speed. Let go and the car coasts down.
       const car = race.config.car ?? NEUTRAL_CAR;
       target =
-        BASE_SPEED *
-        (race.push ? Math.min(PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
+        base * (race.push ? Math.min(PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
       if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft;
       if (race.track.push > 0) target *= pushFor(race, c);
       else if (player.bumping) target *= PLAYER.bump;
       // Braking beats Gas and every boost. It builds up the longer it's held.
       if (race.brake) {
-        target = BASE_SPEED * PLAYER.brake;
+        target = base * PLAYER.brake;
         decel = brakeDecel(race.brakeTime, c.drafting);
       }
       if (player.boost > 0) {
@@ -960,7 +972,7 @@ function stepRace(race: RaceState, dt: number): void {
       }
     } else {
       target =
-        BASE_SPEED *
+        base *
         aiFlatOut(race, c) *
         (c.drafting ? 1 + (AI.draft - 1) * race.track.draft : 1) *
         (race.track.push > 0 ? pushFor(race, c) : c.bumped > 0 ? AI.bumpedBoost : 1);
@@ -979,7 +991,7 @@ function stepRace(race: RaceState, dt: number): void {
       const limit = cornerLimit(race, c);
       if (!c.isPlayer && target > limit) target = limit;
       if (c.isPlayer) {
-        if (race.loose === 0 && c.v > limit + LINE.margin && race.phase === 'race') {
+        if (race.loose === 0 && c.v > limit + looseMargin(race.track) && race.phase === 'race') {
           race.loose = dt;
           race.events.push({ type: 'loose' });
         }
@@ -1146,7 +1158,7 @@ function stepRace(race: RaceState, dt: number): void {
     const aggressive = c.style === 'aggressive';
     const look = aggressive ? AI.aggressivePassLook : AI.passLook;
     const slower = aggressive ? 0.998 : 0.995;
-    if (ahead && gap < look && ahead.v < BASE_SPEED * c.pace * slower) {
+    if (ahead && gap < look && ahead.v < baseSpeed(race.track) * c.pace * slower) {
       for (const lane of [c.laneTarget - 1, c.laneTarget + 1]) {
         if (!validLane(race, lane)) continue;
         if (laneClearFor(race, lane, c)) {
@@ -1425,7 +1437,8 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
   if (race.loose === 0) return;
   const before = race.loose;
   race.loose += dt;
-  if (before >= LINE.slideSeconds || race.loose < LINE.slideSeconds) return;
+  const slide = LINE.slideSeconds * (race.track.handling ?? 1);
+  if (before >= slide || race.loose < slide) return;
   const lane = P.laneTarget + 1;
   if (!validLane(race, lane)) {
     hitWall(race, P);
