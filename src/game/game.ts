@@ -33,7 +33,6 @@ import {
   STAR_PAR,
   HOUSE_SPONSOR,
   NO_SPONSOR,
-  takenNumbers,
 } from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
 import { lapsFor, type RaceLength } from '../data/race-length';
@@ -78,11 +77,12 @@ import { clearCareer, loadCareer, saveCareer } from './career-save';
 import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
 import { createHomeView } from './home-view';
+import { createStartView } from './start-view';
 import { createNewCareerView } from './new-career-view';
 import { createTourView } from './tour-view';
 import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
-import { stepNumber } from '../data/car-number';
+import { teamSeat } from '../career/contracts';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
 import {
@@ -121,6 +121,7 @@ export function startGame(): void {
   const pausedCard = el('paused');
   const hubCard = el('hub');
   const homeCard = el('home');
+  const startCard = el('start');
   const newCareerCard = el('newcareer');
   const settingsCard = el('settings');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
@@ -237,15 +238,18 @@ export function startGame(): void {
     h.textContent = pos === 1 ? 'You won your first race.' : 'Tutorial done.';
     const p = document.createElement('p');
     p.textContent =
-      'You know the controls. Pick a track, a length and a difficulty, and go racing.';
+      'You know the controls. Start your career, or try a quick race from the main menu.';
     words.append(h, p);
     head.append(big, words);
     const row = document.createElement('div');
     row.className = 'row';
     const menuBtn = document.createElement('button');
     menuBtn.className = 'go px';
-    menuBtn.textContent = 'Pick a race';
-    menuBtn.onclick = quit;
+    menuBtn.textContent = 'Continue';
+    menuBtn.onclick = () => {
+      quit();
+      showHome();
+    };
     const again = document.createElement('button');
     again.className = 'ghost px';
     again.textContent = 'Tutorial again';
@@ -481,7 +485,7 @@ export function startGame(): void {
     };
     const homeBtn = document.createElement('button');
     homeBtn.className = 'ghost px';
-    homeBtn.textContent = 'Home';
+    homeBtn.textContent = 'Menu';
     homeBtn.onclick = quit;
     row.className = 'row go-three';
     row.append(again, swap, homeBtn);
@@ -613,7 +617,11 @@ export function startGame(): void {
     menu.hidden = true;
     homeCard.hidden = true;
     results.hidden = true;
-    el('btn-quit').textContent = careerGoal ? 'Back to career' : 'Quit to home';
+    el('btn-quit').textContent = careerGoal
+      ? 'Back to career'
+      : tutorial
+        ? 'Quit to home'
+        : 'Quit to menu';
     pausedCard.hidden = false;
     overlay.hidden = false;
     el('btn-resume').focus({ preventScroll: true });
@@ -627,6 +635,7 @@ export function startGame(): void {
   }
   function quit() {
     clearSavedRace(store);
+    const wasTutorial = tutorial !== null;
     if (tutorial) endTutorial();
     tip.hidden = true;
     paused = false;
@@ -647,7 +656,9 @@ export function startGame(): void {
     snapshot();
     menuText();
     hudKey = '';
-    showHome();
+    // The tutorial is the career's first step; a quick race goes back to the start.
+    if (wasTutorial) showHome();
+    else showStart();
   }
 
   /**
@@ -725,12 +736,6 @@ export function startGame(): void {
       hubCard.hidden = true;
       showHome();
     },
-    number(dir) {
-      settings.number = stepNumber(settings.number, dir, takenNumbers());
-      saveSettings(store, settings);
-      applyCar();
-      renderHub();
-    },
     newCareer() {
       hubCard.hidden = true;
       openNewCareer();
@@ -794,9 +799,9 @@ export function startGame(): void {
       hub.setTab(tab);
       renderHub();
     },
-    nextSeason(pick) {
+    nextSeason(pick, number) {
       if (!career) return;
-      const closed = closeSeason(career, pick);
+      const closed = closeSeason(career, pick, number);
       career = closed.career;
       saveCareer(store, career);
       const r = closed.report;
@@ -810,9 +815,9 @@ export function startGame(): void {
       const moved = pick?.state === 'wants';
       const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
       const start = moved
-        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}, ${money(pick.bonus)} signing bonus.`
+        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}${pick.salary > 0 ? ` at ${money(pick.salary)} a season` : ''}${pick.bonus > 0 ? `, ${money(pick.bonus)} signing bonus` : ''}, and you run the ${career.number}.`
         : pick?.state === 'resign'
-          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}. ${money(pick.bonus)} bonus. Season ${career.year} begins.`
+          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}${pick.salary > 0 ? ` at ${money(pick.salary)} a season` : ''}${pick.bonus > 0 ? `, ${money(pick.bonus)} bonus` : ''}. Season ${career.year} begins.`
           : `Season ${career.year} begins.`;
       const losses =
         lost.length > 0
@@ -879,16 +884,10 @@ export function startGame(): void {
     newCareer: openNewCareer,
     open(tile) {
       homeCard.hidden = true;
-      if (tile === 'quick') {
-        menuText();
-        menu.hidden = false;
-        el('btn-go').focus({ preventScroll: true });
-      } else {
-        hub.setTab(tile);
-        openHub();
-      }
+      hub.setTab(tile);
+      openHub();
     },
-    settings: openSettings,
+    settings: () => openSettings('home'),
     difficulty(d) {
       setDifficulty(d);
       renderHome();
@@ -908,7 +907,35 @@ export function startGame(): void {
     });
     if (!homeCard.hidden) requestAnimationFrame(home.shown);
   }
+  /** Where Settings was opened from, so its back arrow returns there. */
+  let settingsFrom: 'home' | 'start' = 'home';
+  // The start screen: the first thing the game shows, Career or Quick race.
+  const startView = createStartView(startCard, {
+    career: showHome,
+    quick() {
+      startCard.hidden = true;
+      menuText();
+      menu.hidden = false;
+      el('btn-go').focus({ preventScroll: true });
+    },
+    settings: () => openSettings('start'),
+  });
+  function showStart() {
+    menu.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    pausedCard.hidden = true;
+    hubCard.hidden = true;
+    newCareerCard.hidden = true;
+    homeCard.hidden = true;
+    applyCar();
+    startView.render(career);
+    startCard.hidden = false;
+    overlay.hidden = false;
+    startView.focus();
+  }
   function showHome() {
+    startCard.hidden = true;
     menu.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
@@ -924,7 +951,8 @@ export function startGame(): void {
   function applyCar() {
     setPlayerCar(
       career ? (career.sponsor ? sponsorLook(career.sponsor.sponsor) : NO_SPONSOR) : HOUSE_SPONSOR,
-      settings.number,
+      career ? career.number : settings.number,
+      career ? teamSeat(career.contract.seriesId, career.contract.teamId) : null,
     );
   }
   applyCar();
@@ -1274,6 +1302,7 @@ export function startGame(): void {
       career,
       difficulty: career ? career.difficulty : difficulty,
       length: career ? career.length : raceLength,
+      fromStart: settingsFrom === 'start',
       toggles: {
         sound: settings.sound,
         haptics: settings.haptics,
@@ -1296,7 +1325,8 @@ export function startGame(): void {
     settingsView.render(settingsState());
   }
   const settingsView = createSettingsView(settingsCard, {
-    back: showHome,
+    back: () => (settingsFrom === 'start' ? showStart() : showHome()),
+    mainMenu: showStart,
     difficulty: (d) => careerOptions({ difficulty: d }),
     length: (l) => careerOptions({ length: l }),
     toggle(key) {
@@ -1327,7 +1357,9 @@ export function startGame(): void {
       start();
     },
   });
-  function openSettings() {
+  function openSettings(from: 'home' | 'start' = 'home') {
+    settingsFrom = from;
+    startCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
     hubCard.hidden = true;
@@ -1338,14 +1370,14 @@ export function startGame(): void {
     settingsCard.hidden = false;
     settingsView.open(settingsState());
   }
-  el('btn-menu-back').addEventListener('click', showHome);
+  el('btn-menu-back').addEventListener('click', showStart);
   applySettings();
   setDifficulty(difficulty);
   setFieldSize(fieldSize);
   setTrack(track);
   setRaceLength(raceLength);
   resumeSaved();
-  if (!running) showHome();
+  if (!running) showStart();
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
     if (typing(e) || (e.key !== 'c' && e.key !== 'C')) return;

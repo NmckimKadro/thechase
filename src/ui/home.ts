@@ -43,7 +43,7 @@ export type HomeHero =
     }
   | { kind: 'season-over'; title: string; line: string; offers: number; nextYear: number };
 
-export type HomeTileId = HubTab | 'quick';
+export type HomeTileId = HubTab;
 
 /** One stop on the schedule strip: the last race, the next one and the one after. */
 export interface StripNode {
@@ -138,12 +138,12 @@ export function tableRows<T extends { me: boolean }>(rows: T[], size = 5): T[] {
 
 const KIND_SHORT = { short: 'Short', intermediate: 'Intermediate', superspeedway: 'Superspeedway' };
 
-const FRESH_BUTTONS: HomeButton[] = [{ id: 'quick', label: 'Quick race' }];
+// Quick race lives on the start screen, not here (Nolan, 2026-12-08).
+const FRESH_BUTTONS: HomeButton[] = [];
 const CAREER_BUTTONS: HomeButton[] = [
   { id: 'garage', label: 'Garage' },
   { id: 'office', label: 'Office' },
   { id: 'record', label: 'Record' },
-  { id: 'quick', label: 'Quick race' },
 ];
 
 export function homeView(career: Career | null, tutorialDone: boolean): HomeView {

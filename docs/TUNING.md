@@ -506,7 +506,7 @@ These are meant as feel differences between series, not targets. In a career, ea
 - **What you bring:** your overall stars plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal. Last season counts in full in your series, 0.5 for the series above, 0.15 two up and nothing three up, so skipping a series takes the stars for it. Teams in a higher series only call after a top-half points finish.
 - A team you clear has an open seat 80% of the time (seeded by career, year and team); your own team always does.
 - **Contracts:** Powerhouse and Contender 2 to 3 seasons, Midfield and Backmarker 1 to 2. Mid-contract only a team 1 star better than yours, or one a series up, can buy you out.
-- **Signing bonus:** 4 CC × the team's stars × the series' pay; half that to re-sign.
+- **Pay (Nolan, 2026-12-08):** regional teams only offer the seat: no salary, no bonus. Above it a team pays a **salary** of 6 CC × its stars × the series' pay at the start of each season of the deal (a 3-star Truck team 29 CC, a 5-star Premier team 120 CC), plus a one-time **signing bonus** of 4 CC × its stars × the series' pay, half that to re-sign. Deals signed before save version 8 pay no salary.
 
 The team's shop comes with the seat; the shop you leave stays with that team. Rivals clear when you change series.
 

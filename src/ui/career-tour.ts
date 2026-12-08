@@ -46,7 +46,7 @@ export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'garage',
     target: '.hub-home',
-    text: 'Tap Home to go back.',
+    text: 'Tap the back arrow, bottom left, to go home.',
     next: 'tap',
   },
   {
@@ -64,7 +64,7 @@ export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'deals',
     target: '.hub-home',
-    text: 'Tap Home.',
+    text: 'Tap the back arrow.',
     next: 'tap',
   },
   {

@@ -58,7 +58,15 @@ import {
   type Shop,
 } from './facilities';
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
-import { teamBoard, teamMake, teamOffers, type Contract, type TeamRow } from './contracts';
+import {
+  teamBoard,
+  teamMake,
+  teamNumbers,
+  teamOffers,
+  teamSeat,
+  type Contract,
+  type TeamRow,
+} from './contracts';
 import type { MakeId } from '../data/makes';
 import {
   addResult,
@@ -83,7 +91,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 6;
+export const CAREER_VERSION = 8;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -147,6 +155,12 @@ export interface Career {
   face: number;
   /** The team the player drives for: the starter team, then each team signed with. */
   team: string;
+  /**
+   * The car number shown for the player (save version 7): one of the team's
+   * numbers, picked on signing (`teamNumbers`); the team's seat number to
+   * start. A teammate who runs it shows the seat number (`carNumber`).
+   */
+  number: string;
   /** The deal with that team (save version 5). */
   contract: Contract;
   /**
@@ -225,7 +239,14 @@ export function newCareer(
     name: { first: who.name.first.trim(), last: who.name.last.trim() },
     face: who.face,
     team: team.name,
-    contract: { seriesId: series.id, teamId: team.id, teamName: team.name, seasons: 1 },
+    number: team.seat,
+    contract: {
+      seriesId: series.id,
+      teamId: team.id,
+      teamName: team.name,
+      seasons: 1,
+      salary: 0,
+    },
     teamShops: {},
   };
 }
@@ -266,9 +287,10 @@ export function playerTeam(career: Career): TeamTag {
  * The team of a car in the career's series (the player's own team for the
  * player), or null for a car with no team.
  */
-export function carTeam(career: Career, num: string): TeamTag | null {
-  if (num === PLAYER.number) return playerTeam(career);
-  const t = teamOf(seriesOf(career), num);
+export function carTeam(career: Career, num: string, series?: Series): TeamTag | null {
+  const own = seriesOf(career);
+  if (num === PLAYER.number && (!series || series.id === own.id)) return playerTeam(career);
+  const t = teamOf(series ?? own, num);
   return t ? { name: t.name, make: t.make } : null;
 }
 
@@ -476,6 +498,7 @@ export interface SeasonReport {
 export function closeSeason(
   career: Career,
   pick: TeamRow | null = null,
+  number: string | null = null,
 ): { career: Career; report: SeasonReport } {
   const series = seriesOf(career);
   if (!seasonOver(series, career.season)) throw new Error('the season is not over');
@@ -524,6 +547,7 @@ export function closeSeason(
         teamId: sign.teamId,
         teamName: sign.teamName,
         seasons: sign.seasons,
+        salary: sign.salary,
       }
     : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
   return {
@@ -534,12 +558,20 @@ export function closeSeason(
       season: newSeason(moved ?? series, year),
       driver,
       shop,
-      money: career.money + (sign?.bonus ?? 0),
+      // A signing bonus on signing, and the salary at the start of each season of the deal.
+      money: career.money + (sign?.bonus ?? 0) + contract.salary,
       sponsor,
       // Rivals are car numbers in this series; a new series starts clean.
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
       team: contract.teamName,
+      // A new team means one of its numbers, picked on signing (its seat
+      // number if none is); staying keeps the one the player runs.
+      number: leaving
+        ? number && teamNumbers(contract.seriesId, contract.teamId).includes(number)
+          ? number
+          : (teamSeat(contract.seriesId, contract.teamId) ?? career.number)
+        : career.number,
       contract,
       teamShops,
       hires: 0,
