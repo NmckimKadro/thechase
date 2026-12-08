@@ -5,8 +5,10 @@ import '@fontsource/silkscreen/latin-700.css';
 import './ui/style.css';
 import { startGame } from './game/game';
 import { applyTokens } from './ui/tokens';
+import { trackViewport } from './platform/viewport';
 import { registerSW } from 'virtual:pwa-register';
 
+trackViewport();
 applyTokens();
 startGame();
 
