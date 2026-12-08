@@ -10,6 +10,7 @@ import {
   position,
   startingGrid,
   type Difficulty,
+  type DriverTraits,
   type GridEntry,
   type RaceConfig,
   type RaceState,
@@ -54,6 +55,7 @@ import {
   purseScale,
   seasonUpkeep,
   shopBills,
+  teamCarPace,
   type FacilityKey,
   type Shop,
 } from './facilities';
@@ -316,6 +318,15 @@ function raceSeed(career: Career, round: number): number {
   return (Math.imul(career.seed ^ 0x9e3779b9, 31) + career.year * 1009 + round * 7919) >>> 0;
 }
 
+/** AI drivers' traits for the race, with each car's pace from its team's shops. */
+export function aiTraitsWithCars(
+  drivers: readonly { rating: number; style: DriverTraits['style'] }[],
+  teamRatings: readonly number[],
+): DriverTraits[] {
+  const pace = teamCarPace(drivers.map((d, i) => ({ team: teamRatings[i] ?? 3, stars: d.rating })));
+  return drivers.map((d, i) => ({ rating: d.rating, style: d.style, car: pace[i] ?? 0 }));
+}
+
 /** The next race on the calendar, ready to run, or null when the season is over. */
 export function raceSetup(career: Career): RaceSetup | null {
   const series = seriesOf(career);
@@ -354,7 +365,10 @@ export function raceSetup(career: Career): RaceSetup | null {
     track,
     playerSlot: gridSpot - 1,
     aiNumbers: aiInOrder.map((d) => d.number),
-    aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
+    aiTraits: aiTraitsWithCars(
+      aiInOrder,
+      aiInOrder.map((d) => team(d.number)),
+    ),
     starPar: STAR_PAR,
     starPace: STAR_PACE,
     playerNumber: PLAYER.number,

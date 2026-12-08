@@ -70,6 +70,7 @@ import { packLevel, spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
 import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
+  aiTraitsWithCars,
   closeSeason,
   hireChief,
   refreshHires,
@@ -319,7 +320,10 @@ export function startGame(): void {
       track: classTrack(track, series.carClass),
       playerSlot: order.indexOf(0),
       aiNumbers: aiInOrder.map((d) => d.number),
-      aiTraits: aiInOrder.map((d) => ({ rating: d.rating, style: d.style })),
+      aiTraits: aiTraitsWithCars(
+        aiInOrder,
+        aiInOrder.map((d) => gridTeam(series, d)),
+      ),
       starPar: STAR_PAR,
       starPace: STAR_PACE,
       playerNumber: PLAYER.number,
