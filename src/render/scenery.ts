@@ -118,7 +118,17 @@ const PLACES: Record<string, { horizon: Horizon; infield: readonly Prop[] }> = {
   'red-mesa': { horizon: 'mesas', infield: ['billboard', 'hauler'] },
   'harbor-lights': { horizon: 'city', infield: ['hauler', 'billboard', 'tower'] },
   'thunder-flats': { horizon: 'flat', infield: ['tower', 'hauler', 'billboard'] },
+  'the-handle': { horizon: 'pines', infield: ['tree', 'tree', 'hauler', 'tree'] },
+  'blue-ridge': { horizon: 'hills', infield: ['hauler', 'tree', 'billboard'] },
+  'neon-valley': { horizon: 'city', infield: ['billboard', 'tower', 'hauler'] },
+  'state-line': { horizon: 'city', infield: ['hauler', 'hauler'] },
+  'tri-peaks': { horizon: 'pines', infield: ['tree', 'tree', 'billboard'] },
 };
+
+const SURFACES = {
+  concrete: ['#a9a9a3', '#b1b1ab'],
+  dirt: ['#9b6a3f', '#a67448'],
+} as const;
 
 const KIND_PLACE: Record<TrackKind, { horizon: Horizon; infield: readonly Prop[] }> = {
   short: { horizon: 'hills', infield: ['hauler', 'tree'] },
@@ -128,8 +138,8 @@ const KIND_PLACE: Record<TrackKind, { horizon: Horizon; infield: readonly Prop[]
 
 const cache = new Map<string, SceneSet>();
 
-export function sceneFor(track: Pick<Track, 'id' | 'kind' | 'scenery'>): SceneSet {
-  const key = `${track.id}|${track.kind}|${track.scenery}`;
+export function sceneFor(track: Pick<Track, 'id' | 'kind' | 'scenery' | 'surface'>): SceneSet {
+  const key = `${track.id}|${track.kind}|${track.scenery}|${track.surface ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const set: SceneSet = {
@@ -137,6 +147,12 @@ export function sceneFor(track: Pick<Track, 'id' | 'kind' | 'scenery'>): SceneSe
     ...STANDS[track.kind],
     ...(PLACES[track.id] ?? KIND_PLACE[track.kind]),
   };
+  if (track.surface && track.surface !== 'asphalt') {
+    const [a, b] = SURFACES[track.surface];
+    const f = Math.max(set.light, 0.75);
+    set.asphalt = shade(a, f);
+    set.asphaltAlt = shade(b, f);
+  }
   cache.set(key, set);
   return set;
 }

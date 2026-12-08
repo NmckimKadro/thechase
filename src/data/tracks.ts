@@ -4,6 +4,7 @@
  * player sees.
  */
 import { createOval, type Track } from '../sim';
+import { MOCK_TRACKS } from './mock-tracks';
 
 export const CEDAR_HOLLOW: Track = createOval({
   id: 'cedar-hollow',
@@ -162,6 +163,7 @@ export const TRACKS: readonly Track[] = [
   RED_MESA,
   HARBOR_LIGHTS,
   THUNDER_FLATS,
+  ...MOCK_TRACKS,
 ];
 
 /** One of each kind for the quick race menu. */

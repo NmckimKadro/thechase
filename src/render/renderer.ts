@@ -21,6 +21,7 @@ import { activeBody, carNumber, driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 import { drawBackdrop, drawProp, sceneFor } from './scenery';
+import { curvatureAt, pathPos, pieces, scaleTo, type Path } from '../sim/shape';
 import { drawCar, sponsorLivery, type Livery } from './cars';
 
 const SEGMENTS = 200;
@@ -75,12 +76,34 @@ interface TrackLayout {
   laneLines: number[];
 }
 
+const shapeCache = new Map<string, Path>();
+function shapePath(track: Track): Path | null {
+  if (!track.shape) return null;
+  let p = shapeCache.get(track.id);
+  if (!p) {
+    p = pieces(scaleTo(track.shape, track.length));
+    shapeCache.set(track.id, p);
+  }
+  return p;
+}
+function mapPos(track: Track, s: number, offset: number): [number, number] {
+  const p = shapePath(track);
+  if (!p) return pos(track, s, offset);
+  const [x, y] = pathPos(p, s, offset);
+  return [x, -y];
+}
+
 function layoutFor(track: Track): TrackLayout {
   const segLength = track.length / SEGMENTS;
   const segCurve = new Float32Array(SEGMENTS);
   const { straight: ls, radius: r } = track;
+  const shaped = shapePath(track);
   for (let i = 0; i < SEGMENTS; i++) {
     const m = (i + 0.5) * segLength;
+    if (shaped) {
+      segCurve[i] = -Math.min(0.6, CURVE * 95 * curvatureAt(shaped, m));
+      continue;
+    }
     const inCorner = (m >= ls && m < ls + Math.PI * r) || m >= 2 * ls + Math.PI * r;
     segCurve[i] = inCorner ? -CURVE : 0;
   }
@@ -506,14 +529,27 @@ export function createRenderer(
     }
 
     // Minimap, top right.
-    const mapW = track.straight + 2 * track.radius + 40;
-    const mapH = 2 * track.radius + 40;
+    let mapW = track.straight + 2 * track.radius + 40;
+    let mapH = 2 * track.radius + 40;
+    let mcx = 0;
+    let mcy = 0;
+    if (track.shape) {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let s = 0; s < track.length; s += 4) {
+        const [x, y] = mapPos(track, s, 0);
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      mapW = x1 - x0 + 40;
+      mapH = y1 - y0 + 40;
+      mcx = (x0 + x1) / 2;
+      mcy = (y0 + y1) / 2;
+    }
     // Every track's map fits the same box (sized for the prototype oval).
     const ms = Math.min(0.22, W / 2200) * Math.min(430 / mapW, 230 / mapH);
     if (!mapPath) {
       mapPath = new Path2D();
       for (let s = 0; s <= track.length; s += 2) {
-        const [mx, my] = pos(track, s, 0);
+        const [mx, my] = mapPos(track, s, 0);
         if (s) mapPath.lineTo(mx, my);
         else mapPath.moveTo(mx, my);
       }
@@ -524,6 +560,7 @@ export function createRenderer(
     ctx.fillStyle = SCENE.mapBack;
     ctx.fillRect((-mapW * ms) / 2 - 6, (-mapH * ms) / 2 - 6, mapW * ms + 12, mapH * ms + 12);
     ctx.scale(ms, ms);
+    ctx.translate(-mcx, -mcy);
     ctx.strokeStyle = SCENE.mapTrack;
     ctx.lineWidth = 26;
     ctx.stroke(mapPath);
@@ -535,7 +572,7 @@ export function createRenderer(
     for (let i = order.length - 1; i >= 0; i--) {
       const c = order[i];
       if (!c || c.isPlayer) continue;
-      const [mx, my] = pos(track, carS(c), laneOffset(track, carLane(c)));
+      const [mx, my] = mapPos(track, carS(c), laneOffset(track, carLane(c)));
       const near = Math.abs(i - me) <= 2 || race.cars.length <= 12;
       ctx.fillStyle = near || c === leader ? liveryFor(c, race).primary : SCENE.mapField;
       ctx.beginPath();
@@ -547,7 +584,7 @@ export function createRenderer(
         ctx.stroke();
       }
     }
-    const [px, py2] = pos(track, pS, laneOffset(track, pLane));
+    const [px, py2] = mapPos(track, pS, laneOffset(track, pLane));
     ctx.fillStyle = SCENE.mapPlayer;
     ctx.strokeStyle = SCENE.mapOutline;
     ctx.lineWidth = 4;

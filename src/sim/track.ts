@@ -30,6 +30,9 @@ export const PUSH_BY_KIND: Record<TrackKind, number> = {
 /** Scenery sets the sky and lighting; the renderer owns the colors. */
 export type Scenery = 'dusk' | 'night' | 'day';
 
+import type { Corner } from './shape';
+export type Surface = 'asphalt' | 'concrete' | 'dirt';
+
 export interface Track {
   /** Stable id for saves and the menu, e.g. "cedar-hollow". */
   id: string;
@@ -73,6 +76,9 @@ export interface Track {
   /** Typical green-flag lap time in seconds (measured with the balance bot); sets lap counts for a race length. */
   lapSeconds: number;
   scenery: Scenery;
+  /** Drawn shape (mockup): corners of a filleted polygon, scaled to the lap. */
+  shape?: readonly Corner[];
+  surface?: Surface;
 }
 
 export interface OvalSpec {
@@ -90,6 +96,8 @@ export interface OvalSpec {
   miles?: number;
   lapSeconds?: number;
   scenery?: Scenery;
+  shape?: readonly Corner[];
+  surface?: Surface;
   straight: number;
   radius: number;
   laneWidth: number;
@@ -120,6 +128,8 @@ export function createOval(spec: OvalSpec): Track {
     miles: spec.miles ?? 1.5,
     lapSeconds: spec.lapSeconds ?? length / 87,
     scenery: spec.scenery ?? 'dusk',
+    ...(spec.shape ? { shape: spec.shape } : {}),
+    ...(spec.surface ? { surface: spec.surface } : {}),
   };
 }
 
