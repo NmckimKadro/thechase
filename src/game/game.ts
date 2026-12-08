@@ -857,7 +857,6 @@ export function startGame(): void {
       tutorialDone: settings.tutorialDone,
       difficulty,
       length: raceLength,
-      quickTrack: track,
     });
     if (!homeCard.hidden) requestAnimationFrame(home.shown);
   }

@@ -12,7 +12,7 @@ import { addResult } from '../src/career/season';
 import { LADDER, seriesById } from '../src/data/ladder';
 import { PLAYER } from '../src/data/roster';
 import { REGIONAL_TOUR, seriesDrivers } from '../src/data/tour';
-import { pointsView, raceDetail, scheduleTile, weekRows } from '../src/ui/schedule';
+import { pointsView, raceDetail, weekRows } from '../src/ui/schedule';
 
 const PREMIER = seriesById('premier');
 const TRUCK = seriesById('truck');
@@ -118,7 +118,6 @@ describe('the season across series', () => {
     const c = afterRounds(11);
     for (const s of LADDER) expect(seasonFor(c, s).results).toHaveLength(s.schedule.length);
     expect(pointsView(c, PREMIER).line).toMatch(/^Champion: #\d+ /);
-    expect(scheduleTile(c).value).toBe('Done');
   });
 });
 
@@ -150,12 +149,5 @@ describe('schedule screen', () => {
     expect(raceDetail(c, PREMIER, 4)?.note).toBe('Runs this weekend.');
     expect(raceDetail(c, REGIONAL_TOUR, 3)?.note).toBe('Your next race.');
     expect(raceDetail(c, PREMIER, 9)?.note).toBe('Not run yet.');
-  });
-
-  it('the home tile says which weekend it is and who else races', () => {
-    expect(scheduleTile(afterRounds(2))).toEqual({
-      value: 'Wk 4',
-      sub: 'All four series race',
-    });
   });
 });

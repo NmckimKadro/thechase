@@ -163,7 +163,7 @@ function starIcon(cls: string): SVGSVGElement {
  * Star ratings drawn as stars, Retro Bowl style: five stars filled in half
  * steps, and a crew chief's boost as outlined stars past the filled ones.
  */
-function starRow(value: number, boosted = value): HTMLElement {
+export function starRow(value: number, boosted = value): HTMLElement {
   const row = h('span', 'stars');
   row.setAttribute('role', 'img');
   row.setAttribute(

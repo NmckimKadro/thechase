@@ -21,13 +21,13 @@ export interface TourStep {
 export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'home',
-    target: '.home-hero',
-    text: 'This is home. Your next race is here: the track, where you start and what your sponsor wants from you.',
+    target: '.home-strip',
+    text: 'This is home. The strip shows your last race, your next one and where you start. Tap it for the whole schedule.',
     next: 'ok',
   },
   {
     screen: 'home',
-    target: '.tile[data-tile="garage"]',
+    target: '.btn[data-tile="garage"]',
     text: "Let's look at your team. Tap Garage.",
     next: 'tap',
   },
@@ -51,8 +51,8 @@ export const CAREER_TOUR: readonly TourStep[] = [
   },
   {
     screen: 'home',
-    target: '.tile[data-tile="deals"]',
-    text: 'Sponsors pay you every race, plus a bonus when you meet their goal. Tap Sponsor.',
+    target: '[data-tile="deals"]',
+    text: 'Sponsors pay you every race, plus a bonus when you meet their goal. Tap your sponsor.',
     next: 'tap',
   },
   {
@@ -69,13 +69,13 @@ export const CAREER_TOUR: readonly TourStep[] = [
   },
   {
     screen: 'home',
-    target: '.tile[data-tile="standings"]',
+    target: '[data-tile="standings"]',
     text: 'Standings has the points. Record keeps your wins and trophies. Win the title, or race well enough, and bigger teams call.',
     next: 'ok',
   },
   {
     screen: 'home',
-    target: '.home-hero .go',
+    target: '.btn.race',
     text: 'When you are ready, tap Race. Good luck.',
     next: 'tap',
   },

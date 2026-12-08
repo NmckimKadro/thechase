@@ -7,14 +7,14 @@
 import { careerBoard, seriesOf, type Career } from '../career/career';
 import { offersLine } from './teams';
 import { overall } from '../career/driver';
-import { pointsPosition, seasonOver, seasonRank, standings } from '../career/season';
+import { seasonOver, seasonRank } from '../career/season';
 import { money } from '../data/purse';
 import { lapsFor } from '../data/race-length';
 import { PLAYER } from '../data/roster';
 import type { Track } from '../sim/track';
 import { goalText } from '../career/sponsor';
-import { nextSetup, offSeason, type HubTab } from './hub';
-import { scheduleTile } from './schedule';
+import { FANS } from '../career/fans';
+import { nextSetup, offSeason, standingsRows, type HubTab } from './hub';
 
 const KIND_WORDS = {
   short: 'Short track',
@@ -45,27 +45,56 @@ export type HomeHero =
 
 export type HomeTileId = HubTab | 'quick';
 
-export interface HomeTile {
+/** One stop on the schedule strip: the last race, the next one and the one after. */
+export interface StripNode {
+  /** "Round 4" */
+  label: string;
+  name: string;
+  state: 'done' | 'next' | 'later';
+  /** Under a run race: "Won", "P7". Under the next race: where you start. */
+  result: string | null;
+}
+
+export interface StandingLine {
+  pos: number | null;
+  name: string;
+  points: number;
+  me: boolean;
+}
+
+/** The box under the strip: the top of the table, then the cars around you. */
+export interface HomeTable {
+  title: string;
+  rows: StandingLine[];
+}
+
+export interface HomeButton {
   id: HomeTileId;
   label: string;
-  /** The tile's one number, big, in the display face; empty for the car tile (it shows the car). */
-  value: string;
-  /** Shows the player's car in its sponsor's paint instead of a number. */
-  car?: boolean;
-  sub: string;
-  /** Draws the eye: something waits there (an open market). */
-  hot: boolean;
 }
 
 export interface HomeView {
-  /** Quick race is a button in the top bar (with a career; before one it's a tile). */
-  quickButton: boolean;
   /** The series name, or null before a career. */
   series: string | null;
   /** "Round 4 of 11" */
   sub: string;
+  /** Chase Cash in the top bar, or null before a career. */
+  money: string | null;
+  /** "Y1" in the top bar. */
+  year: string | null;
   hero: HomeHero;
-  tiles: HomeTile[];
+  strip: StripNode[];
+  table: HomeTable | null;
+  /** Fan support, 0 to 100, and the head count under it. */
+  fans: { pct: number; count: string } | null;
+  /** The driver's overall stars. */
+  stars: number | null;
+  /**
+   * The sponsor box's line: this race's goal and bonus ("Make 8 passes +3 CC"),
+   * or a nudge when the market is open.
+   */
+  deal: { line: string; open: boolean } | null;
+  buttons: HomeButton[];
 }
 
 /** Chase Cash in a few characters for a tile: 82 CC, 1.2K CC. */
@@ -78,84 +107,111 @@ export function shortMoney(n: number): string {
 }
 const trim = (x: number) => (x >= 10 ? String(Math.round(x)) : x.toFixed(1).replace(/\.0$/, ''));
 
-const QUICK: HomeTile = {
-  id: 'quick',
-  label: 'Quick race',
-  value: 'Go',
-  sub: 'Any track, any length',
-  hot: false,
-};
+/** A head count in a few characters: 640, 2.4K, 1.1M. */
+export function shortCount(n: number): string {
+  return shortMoney(n).replace(' CC', '');
+}
+
+/**
+ * Fan support as a percent, like Retro Bowl's fan bar. On a log scale, so the
+ * first few hundred fans move it as much as the last fifty thousand: 100 fans
+ * is empty, `FANS.appealFans` (full marks with sponsors) is full.
+ */
+export function fanPercent(fans: number): number {
+  const x = Math.log10(Math.max(1, fans) / 100) / Math.log10(FANS.appealFans / 100);
+  return Math.round(100 * Math.min(1, Math.max(0, x)));
+}
+
+/** The table box: up to five rows, the leader first and you always in it. */
+export function tableRows<T extends { me: boolean }>(rows: T[], size = 5): T[] {
+  const i = rows.findIndex((r) => r.me);
+  if (i < size) return rows.slice(0, size);
+  const end = Math.min(rows.length, i + 2);
+  const first = rows[0];
+  return first ? [first, ...rows.slice(end - (size - 1), end)] : rows.slice(0, size);
+}
+
+const KIND_SHORT = { short: 'Short', intermediate: 'Intermediate', superspeedway: 'Superspeedway' };
+
+const FRESH_BUTTONS: HomeButton[] = [{ id: 'quick', label: 'Quick race' }];
+const CAREER_BUTTONS: HomeButton[] = [
+  { id: 'garage', label: 'Garage' },
+  { id: 'record', label: 'Record' },
+  { id: 'quick', label: 'Quick race' },
+];
+
 export function homeView(career: Career | null, tutorialDone: boolean): HomeView {
   if (!career) {
     return {
-      quickButton: false,
       series: null,
       sub: 'Stock car racing',
+      money: null,
+      year: null,
       hero: tutorialDone ? { kind: 'start' } : { kind: 'learn' },
-      tiles: [QUICK],
+      strip: [],
+      table: null,
+      fans: null,
+      stars: null,
+      deal: null,
+      buttons: FRESH_BUTTONS,
     };
   }
   const series = seriesOf(career);
   const done = career.season.results.length;
   const total = series.schedule.length;
   const over = seasonOver(series, career.season);
-  const table = standings(career.season);
-  const pts = pointsPosition(career.season, PLAYER.number);
-  const me = table.find((s) => s.num === PLAYER.number);
-  const leader = table[0];
-  const t = career.totals;
   const open = offSeason(career);
-  const gap =
-    !me || !leader
-      ? ''
-      : leader.num === PLAYER.number
-        ? `, leading by ${me.points - (table[1]?.points ?? 0)}`
-        : `, ${leader.points - me.points} back`;
-  const tiles: HomeTile[] = [
-    {
-      id: 'standings',
-      label: 'Standings',
-      value: done > 0 && pts > 0 ? ordinal(pts) : 'New',
-      sub: done > 0 && me ? `${me.points} pts${gap}` : 'Everyone starts on zero',
-      hot: false,
-    },
-    {
-      id: 'garage',
-      label: 'Garage',
-      value: shortMoney(career.money),
-      sub: `${overall(career.driver.ratings)} stars · shops`,
-      hot: false,
-    },
-    {
-      id: 'deals',
-      label: 'Sponsor',
-      value: '',
-      // The tile shows the sponsor's name and logo itself; this line is the deal.
-      sub: open ? 'Deals open' : `${money(career.sponsor.perRace)} a race`,
-      hot: open,
-      car: true,
-    },
-    {
-      id: 'record',
-      label: 'Record',
-      value: String(t.wins),
-      sub: `${t.wins === 1 ? 'win' : 'wins'} in ${t.starts} ${t.starts === 1 ? 'start' : 'starts'}`,
-      hot: false,
-    },
-    {
-      id: 'schedule',
-      label: 'Schedule',
-      ...scheduleTile(career),
-      hot: false,
-    },
-  ];
+  const setup = over ? null : nextSetup(career);
+
+  // The strip: the last race run, the next, the one after (three stops).
+  const first = Math.max(0, Math.min(done - 1, total - 3));
+  const strip: StripNode[] = series.schedule.slice(first, first + 3).map((race, k) => {
+    const i = first + k;
+    const res = career.season.results[i];
+    const at = res ? res.order.indexOf(PLAYER.number) + 1 : 0;
+    const state = res ? 'done' : i === done ? 'next' : 'later';
+    return {
+      label: `Round ${i + 1}`,
+      name: race.name,
+      state,
+      result: res
+        ? at === 1
+          ? 'Won'
+          : at > 0
+            ? `P${at}`
+            : null
+        : state === 'next' && setup
+          ? `${KIND_SHORT[setup.track.kind]} · start P${setup.gridSpot}`
+          : null,
+    };
+  });
+
+  const rows = standingsRows(career).map((r) => ({
+    pos: done > 0 ? r.pos : null,
+    name: r.me ? 'You' : r.name,
+    points: r.points,
+    me: r.me,
+  }));
   const head = {
-    quickButton: true,
     series: series.name,
     sub: over
       ? `Season ${career.year} complete`
       : `Season ${career.year} · Round ${done + 1} of ${total}`,
-    tiles,
+    money: money(career.money),
+    year: `Y${career.year}`,
+    strip,
+    table: { title: series.name.replace(/ Series$/, ''), rows: tableRows(rows) },
+    fans: { pct: fanPercent(career.fans.fans), count: shortCount(career.fans.fans) },
+    stars: overall(career.driver.ratings),
+    deal: {
+      line: open
+        ? 'Sign a sponsor'
+        : setup
+          ? `${goalText(setup.goal)} +${money(setup.goal.bonus)}`
+          : `${money(career.sponsor.perRace)} a race`,
+      open,
+    },
+    buttons: CAREER_BUTTONS,
   };
   if (over) {
     const rank = seasonRank(series, career.season, PLAYER.number);
@@ -172,7 +228,6 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       },
     };
   }
-  const setup = nextSetup(career);
   if (!setup) return { ...head, hero: { kind: 'start' } };
   const tr = setup.track;
   return {

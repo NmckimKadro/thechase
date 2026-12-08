@@ -9,7 +9,7 @@
   --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --edge: var(--space-3);
-  /* Hairlines and empty pips: the line color on dark, a tan rule on paper. */
+  /* Hairlines and empty pips: the line color on dark, navy on the menus. */
   --color-rule: var(--color-line);
 }
 * {
@@ -47,39 +47,38 @@ p {
   margin: 0;
 }
 
-/* Paper: menus and career screens are cream cards with black ink outlines on
-   infield green. The race HUD keeps the dark scheme; inside the overlays and
-   the tour the surface, ink and line colors swap to paper, so the rules below
-   read the same custom properties either way. Highlights (flag) turn red ink,
-   since flag yellow can't be read on cream. */
+/* Menus and career screens: Retro Bowl blue with white outlines, navy hard
+   shadows and gold highlights. The race HUD keeps the dark scheme; inside the
+   overlays and the tour the surface, ink and line colors swap to the field
+   colors, so the rules below read the same custom properties either way. */
+:root {
+  /* Hard shadows under outlined boxes: ink on the HUD, navy on the menus. */
+  --color-shadow: var(--color-outline);
+  --checks: repeating-conic-gradient(var(--color-navy) 0 25%, var(--color-white) 0 50%);
+}
 .overlay,
 .tour {
-  --color-bg: var(--color-infield);
-  --color-surface: var(--color-paper);
-  --color-surface-sunk: var(--color-paper-sunk);
-  --color-glass: var(--color-paper-sunk);
-  --color-line: var(--color-paper-ink);
-  --color-line-strong: var(--color-paper-ink);
-  --color-ink: var(--color-paper-ink);
-  --color-ink-muted: var(--color-paper-ink-muted);
-  --color-flag: var(--color-paper-accent);
-  --color-flag-deep: var(--color-paper-selected);
-  --color-red-deep: var(--color-paper);
-  --color-clear: var(--color-paper-clear);
-  --color-caution: var(--color-paper-caution);
-  --color-danger: var(--color-paper-danger);
-  --color-rule: var(--color-paper-rule);
+  --color-bg: var(--color-field);
+  --color-surface: var(--color-field);
+  --color-surface-sunk: var(--color-field-sunk);
+  --color-glass: var(--color-field-sunk);
+  --color-line: var(--color-field-ink);
+  --color-line-strong: var(--color-field-ink);
+  --color-ink: var(--color-field-ink);
+  --color-ink-muted: var(--color-field-ink-muted);
+  --color-flag: var(--color-gold);
+  --color-flag-deep: var(--color-navy);
+  --color-red-deep: var(--color-field-sunk);
+  --color-clear: var(--color-field-clear);
+  --color-caution: var(--color-gold);
+  --color-danger: var(--color-field-danger);
+  --color-rule: var(--color-navy);
+  --color-shadow: var(--color-navy);
   color: var(--color-ink);
 }
-/* Headings straight on the grass, above the cards: chalk with an ink shadow. */
-:is(.home-top, .hub-top, .nc-top) > :not(button) {
-  --color-ink: var(--color-chalk);
-  --color-ink-muted: var(--color-chalk-muted);
-  --color-flag: var(--color-chalk);
-  color: var(--color-ink);
-}
-:is(.home-top .brand, .home-where b, .hub-top h2, .nc-top h2) {
-  text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-paper-ink);
+/* Headings straight on the field get a navy drop. */
+:is(.hub-top h2, .nc-top h2) {
+  text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-shadow);
 }
 
 .game {
@@ -1326,11 +1325,8 @@ p {
   width: 16px;
   height: 16px;
   border-radius: 2px;
-  background: repeating-conic-gradient(
-      var(--color-paper-bright) 0 25%,
-      var(--color-paper-ink) 0 50%
-    )
-    0 0 / 8px 8px;
+  background: repeating-conic-gradient(var(--color-white) 0 25%, var(--color-navy) 0 50%) 0 0 / 8px
+    8px;
   outline: 1px solid var(--color-line-strong);
 }
 
@@ -1360,8 +1356,11 @@ p {
   z-index: 10;
 }
 
-/* Home: the screen the game opens on. A full-screen tile board: the next race
-   as the big red tile, then one tile per place to go, each with its number. */
+/* Home: the screen the game opens on, laid out like Retro Bowl's with a
+   racing spin: a top bar (money, title between checkered flags, year), the
+   yellow schedule strip as a start/finish line, the standings as a scoring
+   pylon beside fans as shift lights, the sponsor's car and the driver's stars,
+   then a row of forward-leaning buttons. */
 .overlay:has(> #home:not([hidden])) {
   background: var(--color-bg);
 }
@@ -1370,100 +1369,395 @@ p {
   inset: 0;
   max-width: none;
   display: grid;
-  /* On big screens the board stops growing and sits in the middle. */
-  grid-template-columns: minmax(0, 1080px);
-  grid-template-rows: auto minmax(0, 600px);
+  grid-template-columns: minmax(0, 1000px);
+  /* On tall screens the boxes stop growing and the whole board sits in the middle. */
+  grid-template-rows: auto auto minmax(0, 240px) auto;
   justify-content: center;
   align-content: center;
-  gap: var(--space-3);
-  padding: calc(var(--space-3) + var(--safe-t)) calc(var(--space-4) + var(--safe-r))
-    calc(var(--space-3) + var(--safe-b)) calc(var(--space-4) + var(--safe-l));
-  background: var(--color-bg);
+  gap: var(--space-2);
+  padding: calc(var(--space-2) + var(--safe-t)) calc(var(--space-4) + var(--safe-r))
+    calc(var(--space-2) + var(--safe-b)) calc(var(--space-4) + var(--safe-l));
+  background:
+    repeating-linear-gradient(-60deg, var(--color-field-stripe) 0 40px, transparent 40px 80px),
+    var(--color-bg);
   border: 0;
   border-radius: 0;
-}
-.homescreen .eyebrow {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
+  box-shadow: none;
 }
 .home-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* Money and year lean like number plates. */
+.homescreen .chip {
+  justify-self: start;
+  min-width: 96px;
+  padding: 2px var(--space-3);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  font-size: var(--text-lg);
+  line-height: 1.2;
+  text-align: center;
+  transform: skewX(-10deg);
+}
+.homescreen .chip:last-child {
+  justify-self: end;
+}
+.home-title {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-}
-.home-top .brand {
-  font-size: var(--text-xl);
-}
-.home-top .checker {
-  width: 20px;
-  height: 20px;
-  background-size: 10px 10px;
-}
-.homescreen .home-where {
-  flex: 1;
-  min-width: 0;
+  gap: var(--space-3);
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-xxl);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--color-shadow);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.home-where b {
-  margin-right: var(--space-2);
+.home-title span {
+  transform: skewX(-10deg);
+}
+/* A checkered flag each side of the title, waving outward. */
+.home-title .flag {
+  width: 30px;
+  height: 22px;
+  background: var(--checks) 0 0 / 7.5px 7.5px;
+  border: 2px solid var(--color-navy);
+  transform: skewY(-8deg);
+}
+.home-title .flag:last-child {
+  transform: skewY(8deg);
+}
+
+/* The schedule strip is the start/finish line: checkered edges, a dashed lane
+   line through three stops (a checkered flag once run, green next, grey after). */
+.home-strip {
+  position: relative;
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 14px var(--space-4);
+  background: var(--color-strip);
+  color: var(--color-navy);
+  min-height: 104px;
+}
+.home-strip::before,
+.home-strip::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: var(--checks) 0 0 / 8px 8px;
+}
+.home-strip::before {
+  top: 0;
+}
+.home-strip::after {
+  bottom: 0;
+}
+.strip-line {
+  /* How far along the season the red runs; set from the view. */
+  --done: 0%;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 66px;
+  height: 8px;
+  background: linear-gradient(
+    to right,
+    var(--color-red) 0 calc(var(--done) - 8%),
+    var(--color-white) var(--done),
+    var(--color-navy) var(--done)
+  );
+  -webkit-mask: repeating-linear-gradient(90deg, black 0 18px, transparent 18px 26px);
+  mask: repeating-linear-gradient(90deg, black 0 18px, transparent 18px 26px);
+}
+.strip-nodes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.strip-node {
+  display: grid;
+  grid-template-rows: 16px 24px 24px auto;
+  align-items: center;
+  justify-items: center;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  text-align: center;
+}
+.strip-node .label {
+  font-size: var(--text-md);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.strip-node .name {
+  max-width: 100%;
+  overflow: hidden;
   font-size: var(--text-lg);
   font-weight: 400;
-  color: var(--color-ink);
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.homescreen .home-settings {
-  width: auto;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-4);
+.strip-node .dot {
+  width: 30px;
+  height: 20px;
+  border: 2px solid var(--color-navy);
+  border-radius: 2px;
+  background: var(--color-field-ink-muted);
+  box-shadow: 0 3px 0 var(--color-navy);
+  transform: skewX(-12deg);
 }
-.home-board {
-  display: grid;
-  grid-template-columns: 1.3fr repeat(3, 1fr);
-  grid-template-rows: 1fr 1fr;
-  gap: var(--space-2);
-  min-height: 0;
+.strip-node.done .dot {
+  background: var(--checks) 0 0 / 10px 10px;
 }
-/* The hero takes the first column over both rows; the tiles fill the rest. */
-.home-tiles {
-  display: contents;
+.strip-node.next .dot {
+  background: var(--color-cash-deep);
 }
-.home-hero {
-  grid-row: 1 / 3;
+.strip-node .result {
+  margin-top: 2px;
+  font-size: var(--text-md);
+  line-height: 1;
+  text-transform: uppercase;
+}
+.strip-node.done .result {
+  font-size: var(--text-lg);
+}
+.strip-hit {
+  position: absolute;
+  inset: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.home-strip.welcome {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  min-height: 0;
-  padding: var(--space-3);
-  background: var(--color-red-deep);
-  border: 3px solid var(--color-red);
-  border-radius: var(--radius-lg);
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
 }
-.home-hero h1 {
-  margin: 0;
-  font-size: var(--text-xl);
+.home-strip.welcome .label {
+  font-size: var(--text-md);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.home-strip.welcome .name {
+  font-size: var(--text-xxl);
   font-weight: 400;
   line-height: 1;
 }
-.homescreen .home-hero p {
-  margin: 0;
+.home-strip.welcome .result {
   font-size: var(--text-sm);
-  line-height: 1.3;
 }
-.home-hero .grow {
-  flex: 1;
+
+/* The boxes: white outlines with the title sitting in the top line. */
+.home-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-5);
+  min-height: 0;
+  padding-top: var(--space-2);
 }
-.home-oval {
-  flex: 1;
-  width: 100%;
+.home-side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
   min-height: 0;
 }
-/* The frame takes the tile's space; the canvas lies on it at the same size, so
+.home-side.solo {
+  grid-template-rows: minmax(0, 1fr);
+}
+.side-row {
+  display: flex;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.box-btn {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.box-btn.grow {
+  flex: 1;
+}
+.box-btn > .box {
+  flex: 1;
+}
+.box-btn:active {
+  transform: translateY(1px);
+}
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: 0 var(--radius-lg) 0 var(--radius-lg);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+}
+.box-title,
+.box-col {
+  position: absolute;
+  top: -12px;
+  padding: 0 var(--space-1);
+  background: var(--color-bg);
+  font-size: var(--text-lg);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.box-title {
+  left: var(--space-3);
+}
+.box-col {
+  right: var(--space-3);
+}
+.box.hot {
+  border-color: var(--color-gold);
+}
+.box.hot .box-title {
+  color: var(--color-gold);
+}
+
+/* Standings as a scoring pylon: each position in a white box, you in gold. */
+.box.standings {
+  padding-top: var(--space-2);
+}
+.mini-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 3px;
+  font-size: var(--text-lg);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.mini-table td {
+  padding: 0;
+  white-space: nowrap;
+}
+.mini-table .pos {
+  width: 2em;
+  color: var(--color-navy);
+  text-align: center;
+  background: var(--color-white);
+  border-right: 6px solid var(--color-bg);
+}
+.mini-table .name {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mini-table .pts {
+  width: 3em;
+  text-align: right;
+}
+.mini-table .me {
+  color: var(--color-gold);
+  background: var(--color-navy);
+}
+.mini-table .me .pos {
+  background: var(--color-gold);
+}
+.mini-table .me .pts {
+  padding-right: var(--space-1);
+}
+
+/* Fans as shift lights: green to yellow to red, lit up to your share. */
+.box.fans {
+  padding-block: var(--space-3) var(--space-2);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fan-bar {
+  /* The share of lights on; set from the view. */
+  --pct: 0%;
+  position: relative;
+  flex: 1;
+  height: 18px;
+  background: linear-gradient(
+    90deg,
+    var(--color-clear) 0 60%,
+    var(--color-gold) 60% 80%,
+    var(--color-red) 80%
+  );
+  -webkit-mask: repeating-linear-gradient(
+    90deg,
+    black 0 calc(10% - 3px),
+    transparent calc(10% - 3px) 10%
+  );
+  mask: repeating-linear-gradient(90deg, black 0 calc(10% - 3px), transparent calc(10% - 3px) 10%);
+}
+.fan-bar i {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: calc(100% - var(--pct));
+  background: var(--color-navy);
+}
+.fan-count {
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+/* The sponsor's car beside its logo and name. */
+.box.sponsor {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.box.sponsor .home-car {
+  flex: 0.9 1 0;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+}
+.sponsor-name {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.sponsor-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+.sponsor-title .logo {
+  flex: none;
+}
+.sponsor-name b {
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 0.95;
+}
+.sponsor-name .goal {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--color-gold);
+}
+/* The frame takes the box's space; the canvas lies on it at the same size, so
    its drawing buffer can't change the layout (that squashed the art on iOS). */
 .art-frame {
   position: relative;
@@ -1475,130 +1769,124 @@ p {
   height: 100%;
   display: block;
 }
-.homescreen .home-goal b {
-  color: var(--color-flag);
-}
-.home-hero .go {
-  flex: none;
-  min-height: 52px;
-  margin-top: var(--space-1);
-  font-size: var(--text-xxl);
-  line-height: 1;
-  border: 3px solid var(--color-ink);
-}
-.home-hero .seg {
-  margin: 0;
-}
-/* Each career choice on the hero: its name on the left, the buttons beside it. */
-.home-pick {
-  display: flex;
+
+/* The driver: car number on a plate, then the stars. */
+.box.driver {
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-4);
+  --color-rule: var(--color-navy);
 }
-.home-pick .seg {
-  flex: 1;
-}
-.home-pick-label {
-  flex: none;
-  width: 6.5em;
-  font-size: var(--text-md);
+.box.driver .plate {
+  padding: 0 var(--space-2);
+  background: var(--color-gold);
+  color: var(--color-navy);
+  font-size: var(--text-lg);
   line-height: 1.1;
-  color: var(--color-ink);
+  transform: skewX(-10deg);
 }
-.home-hero .seg b {
-  font-size: var(--text-md);
-}
-.home-hero .link {
-  min-height: var(--touch-min);
-  background: none;
-  border: 0;
-  color: var(--color-ink-muted);
-  font-size: var(--text-sm);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  min-width: 0;
-  overflow: hidden;
-  padding: var(--space-3);
-  text-align: left;
-  background: var(--color-surface);
-  border: var(--ink-bold) solid var(--color-line);
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition: border-color var(--motion-fast);
-}
-.tile:hover {
-  border-color: var(--color-line-strong);
-}
-.tile:active {
-  transform: translateY(1px);
-}
-.tile .num {
-  margin-top: auto;
-  font-size: var(--text-hero);
+.stars-num {
+  font-size: var(--text-xl);
   font-weight: 400;
   line-height: 0.9;
-  white-space: nowrap;
 }
-.tile .sub {
-  font-size: var(--text-sm);
-  line-height: 1.25;
-  color: var(--color-ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.box.driver :is(.star, .star svg) {
+  width: 16px;
+  height: 16px;
 }
-.tile.car .home-car {
+
+/* No career yet: difficulty and race length where the standings go. */
+.box.setup {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: var(--space-3) var(--space-3);
+  padding-top: var(--space-4);
+}
+.pick-label {
+  font-size: var(--text-lg);
+  line-height: 1;
+  text-transform: uppercase;
+}
+.box.setup .seg {
+  margin: 0;
+}
+
+/* The buttons along the bottom lean forward: settings at the left, Race at
+   the right with a checkered tail. */
+.home-buttons {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+.home-buttons .grow {
   flex: 1;
-  width: 100%;
-  min-height: 0;
 }
-.tile.quick,
-.tile.hot {
-  border-color: var(--color-flag);
-  background: var(--color-flag-deep);
+.homescreen .btn {
+  min-height: var(--touch-min);
+  min-width: 112px;
+  padding: 0 var(--space-4);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  color: var(--color-white);
+  font-size: var(--text-lg);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transform: skewX(-10deg);
 }
-.tile.quick .num,
-.tile.hot .num {
-  color: var(--color-flag);
+.homescreen .btn:active {
+  transform: skewX(-10deg) translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--color-shadow);
 }
-/* The signed sponsor on its tile: its logo and name on its color, then the car it paints. */
-.home-sponsor {
+.homescreen .btn.icon {
+  min-width: var(--touch-min);
+  padding: 0 var(--space-3);
+}
+.homescreen .btn.icon svg {
+  width: 22px;
+  height: 22px;
+  fill: var(--color-white);
+}
+.homescreen .btn.race {
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  margin-top: var(--space-1);
+  min-width: 150px;
+  padding-left: 34px;
+  overflow: hidden;
+  background: var(--color-red);
 }
-.home-sponsor .logo {
-  flex: none;
+.homescreen .btn.race::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  background: var(--checks) 0 0 / 10px 10px;
 }
-.home-sponsor b {
-  min-width: 0;
-  font-size: var(--text-lg);
-  font-weight: 400;
-  line-height: 1;
+.homescreen .btn.race .arrow {
+  width: 10px;
+  height: 14px;
+  background: var(--color-white);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-/* The sponsor's car takes the last column, both rows. */
-.tile.car:not(.quick) {
-  grid-column: 4;
-  grid-row: 1 / 3;
-}
-/* No career yet: the hero and one tall tile (quick race). */
-.homescreen.fresh .home-board {
-  grid-template-columns: 1.4fr 1fr;
-}
-.homescreen.fresh .tile {
-  grid-row: 1 / 3;
-}
-/* Short phones (and larger text): the numbers step down so the tiles still fit. */
+/* Short phones: the strip and boxes tighten so everything still fits. */
 @media (max-height: 360px) {
-  .tile .num {
-    font-size: var(--text-xxl);
+  .home-strip {
+    min-height: 96px;
+    padding-block: 10px;
+  }
+  .strip-line {
+    top: 60px;
   }
 }
 
@@ -1881,26 +2169,15 @@ p {
   font-size: 10px;
   letter-spacing: -0.3px;
 }
-/* Big tile numbers: the pixel face's digits sit high in their box, so the coin
-   is sized to the digits and lined up with them. */
-.tile .num .coin {
-  width: 0.5em;
-  height: 0.5em;
-  margin-left: 0;
-  vertical-align: 0.03em;
-}
-
-/* Bold ink: cards and buttons on paper sit on a hard ink shadow, and press
-   down into it. Full-screen menus lie on mown infield stripes. */
-:is(.card.homescreen, .card.hub.full, .card.newcareer) {
+/* Outlined boxes and buttons sit on a hard navy shadow, and press down into
+   it. Full-screen menus lie on faint diagonal speed stripes. */
+:is(.card.hub.full, .card.newcareer) {
   background:
-    repeating-linear-gradient(90deg, var(--color-infield-stripe) 0 24px, transparent 24px 48px),
+    repeating-linear-gradient(-60deg, var(--color-field-stripe) 0 40px, transparent 40px 80px),
     var(--color-bg);
 }
 .overlay
   :is(
-    .tile,
-    .home-hero,
     .hub-panel,
     .go,
     .ghost,
@@ -1917,18 +2194,18 @@ p {
 .tour-tip,
 .overlay > .card:not(.homescreen, .full, .newcareer) {
   border: var(--ink-bold) solid var(--color-line);
-  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-paper-ink);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
 }
-.overlay :is(.tile, .go, .ghost, .seg button, .step):active:not(:disabled) {
+.overlay :is(.go, .ghost, .seg button, .step):active:not(:disabled) {
   transform: translate(var(--ink-thin), var(--ink-thin));
-  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-paper-ink);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
 }
 .overlay :is(.seg button[aria-pressed='true'], .hub-list.two li.on, .sponsor-cards li.on) {
   border-color: var(--color-line);
   background: var(--color-flag-deep);
 }
 .overlay .go {
-  color: var(--color-paper-bright);
+  color: var(--color-white);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1941,39 +2218,18 @@ p {
   font-weight: 400;
   letter-spacing: 0.06em;
 }
-.overlay :is(.tile, .hub-panel) > .eyebrow:first-child,
+.overlay .hub-panel > .eyebrow:first-child,
 .hub-panel h3.eyebrow {
   padding-bottom: var(--space-1);
   border-bottom: var(--ink-bold) solid var(--color-line);
 }
-/* The next race is the red ink stamp on its card. */
-.home-hero > .eyebrow:first-child {
-  align-self: flex-start;
-  padding: 2px var(--space-2);
-  color: var(--color-paper-bright);
-  background: var(--color-paper-accent);
-}
-/* Quick race in flag yellow, the sponsor's card a shade brighter. */
-.overlay .tile.quick {
-  background: var(--color-paper-selected);
-}
-.overlay .tile.quick .num {
-  color: var(--color-ink);
-}
-.overlay .tile.hot {
-  background: var(--color-paper-bright);
-}
-.overlay .tile:hover {
-  border-color: var(--color-line);
-}
-
 /* The race HUD keeps its dark glass, outlined in the same ink. */
 :is(.standing, .say, .pausebtn, .speedo, .pad, .meter, .pill, .tip) {
-  border: var(--ink-bold) solid var(--color-paper-ink);
-  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-paper-ink);
+  border: var(--ink-bold) solid var(--color-shadow);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
 }
 .push {
-  border-color: var(--color-paper-ink);
+  border-color: var(--color-shadow);
 }
 .lane.car {
   border-color: var(--color-danger);
@@ -1983,12 +2239,6 @@ p {
 }
 .pad:active {
   box-shadow: none;
-}
-/* Home tile labels read at a glance: a full size step up from the eyebrows elsewhere. */
-.homescreen :is(.tile, .home-hero) > .eyebrow:first-child {
-  font-size: var(--text-md);
-  letter-spacing: 0.03em;
-  line-height: 1.1;
 }
 .overlay .hub-panel h3.eyebrow {
   font-size: var(--text-sm);
@@ -2205,7 +2455,7 @@ p {
   background: var(--color-surface-sunk);
   border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
-  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-paper-ink);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
 }
 .switch i {
   position: absolute;
@@ -2249,7 +2499,7 @@ p {
   background: var(--color-surface);
   border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-lg);
-  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-paper-ink);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
 }
 .set-confirm-card h3 {
   margin: 0 0 var(--space-2);
@@ -2362,10 +2612,10 @@ p {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-red);
+  color: var(--color-flag);
 }
 .week.next .wk {
-  color: var(--color-red);
+  color: var(--color-flag);
 }
 .sched-weeks > li.off .what b {
   font-weight: 400;

@@ -1,19 +1,20 @@
 /**
- * The home screen (`#home`): the screen the game opens on. A tile board: the
- * next race (or a career to start) as the big red tile with the one main
- * button, then a tile per place to go, each showing its one number. Built from
- * `homeView` in `src/ui/home.ts`; every tap goes back to `game.ts` through
- * `HomeActions`.
+ * The home screen (`#home`): the screen the game opens on, laid out like
+ * Retro Bowl's with a racing spin. Top bar (money, title, year), the schedule
+ * strip (last race, next, the one after; opens Schedule), the standings box
+ * (opens Standings), fans, the sponsor's car (opens Deals) and the driver's
+ * stars (opens Garage), then the buttons: Settings, Garage, Record, Quick race
+ * and Race. Built from `homeView` in `src/ui/home.ts`; every tap goes back to
+ * `game.ts` through `HomeActions`.
  */
 import type { Career } from '../career/career';
 import { RACE_LENGTH_NAMES, type RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
-import { pos, type Track } from '../sim/track';
 import { activeBody, carNumber, PLAYER } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
-import { color } from '../ui/tokens';
 import { logoBadge } from './logo-view';
+import { starRow } from './hub-view';
 
 export interface HomeActions {
   race(): void;
@@ -48,7 +49,7 @@ const DIFFICULTIES: [Difficulty, string][] = [
 ];
 const LENGTHS: RaceLength[] = ['short', 'medium', 'long'];
 
-/** The track from above, like the race minimap, with a dot at the start line. */
+/** Sizes a canvas's drawing buffer to its box on screen. */
 function fit(c: HTMLCanvasElement): CanvasRenderingContext2D | null {
   const r = c.getBoundingClientRect();
   if (r.width === 0 || r.height === 0) return null;
@@ -56,40 +57,6 @@ function fit(c: HTMLCanvasElement): CanvasRenderingContext2D | null {
   c.width = Math.round(r.width * d);
   c.height = Math.round(r.height * d);
   return c.getContext('2d');
-}
-
-function drawOval(c: HTMLCanvasElement, track: Track) {
-  const g = fit(c);
-  if (!g) return;
-  const d = window.devicePixelRatio || 1;
-  const pad = track.laneWidth * track.lanes;
-  const w = track.straight + 2 * track.radius + 2 * pad;
-  const ht = 2 * track.radius + 2 * pad;
-  const u = Math.min(c.width / w, c.height / ht);
-  g.translate(c.width / 2, c.height / 2);
-  g.lineJoin = 'round';
-  const path = () => {
-    g.beginPath();
-    for (let i = 0; i <= 96; i++) {
-      const [x, y] = pos(track, (track.length * i) / 96, 0);
-      if (i === 0) g.moveTo(x * u, y * u);
-      else g.lineTo(x * u, y * u);
-    }
-    g.closePath();
-  };
-  path();
-  g.strokeStyle = color.track;
-  g.lineWidth = pad * 1.4 * u;
-  g.stroke();
-  path();
-  g.strokeStyle = color.lineStrong;
-  g.lineWidth = pad * 0.7 * u;
-  g.stroke();
-  const [x, y] = pos(track, track.straight * 0.5, 0);
-  g.fillStyle = color.flag;
-  g.beginPath();
-  g.arc(x * u, y * u, Math.max(3 * d, pad * 0.45 * u), 0, Math.PI * 2);
-  g.fill();
 }
 
 /**
@@ -137,9 +104,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       b.setAttribute('aria-pressed', String(v === current));
       seg.append(b);
     }
-    const row = h('div', 'home-pick');
-    row.append(h('span', 'home-pick-label px', label), seg);
-    return row;
+    return seg;
   }
 
   function render(
@@ -148,126 +113,213 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       tutorialDone: boolean;
       difficulty: Difficulty;
       length: RaceLength;
-      /** The quick race menu's track, drawn on the tile before a career starts. */
-      quickTrack: Track;
     },
   ) {
     const v = homeView(career, o.tutorialDone);
     const draws: (() => void)[] = [];
     observers.forEach((o) => o.disconnect());
     observers = [];
+    const hv = v.hero;
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const wrench = () => {
+      const svg = document.createElementNS(SVGNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const p = document.createElementNS(SVGNS, 'path');
+      // A spanner: open jaw top right, handle down to the bottom left.
+      p.setAttribute(
+        'd',
+        'M15.5 2a6 6 0 0 0-5.6 8.1L2.6 17.4a2 2 0 0 0 0 2.8l1.2 1.2a2 2 0 0 0 2.8 0l7.3-7.3A6 6 0 0 0 22 8.5l-3.6 3.6-3.9-1-1-3.9L17.1 3.6A6 6 0 0 0 15.5 2z',
+      );
+      svg.append(p);
+      return svg;
+    };
     const top = h(
       'header',
       'home-top',
-      h('p', 'brand px', h('i', 'checker'), 'The Chase'),
-      h('p', 'home-where', v.series ? h('b', 'px', v.series) : null, v.sub),
-      v.quickButton
-        ? button('ghost px home-settings', ['Quick race'], () => actions.open('quick'))
-        : null,
-      button('ghost px home-settings', ['Settings'], actions.settings),
+      v.money ? h('p', 'chip px', v.money) : h('span', 'chip-spacer'),
+      h('h1', 'home-title px', h('i', 'flag'), h('span', '', 'The Chase'), h('i', 'flag')),
+      v.year ? h('p', 'chip px', v.year) : h('span', 'chip-spacer'),
     );
 
-    const hero = h('section', 'home-hero');
-    const hv = v.hero;
-    if (hv.kind === 'learn') {
-      hero.append(
-        h('span', 'eyebrow', 'First time here'),
-        h('h1', 'px', 'Learn to drive'),
-        h('p', '', 'A short race teaches Gas, Brake, the draft and changing lanes.'),
-        h('div', 'grow'),
-        button('go px', ['Learn to drive'], actions.learn),
-        button('link', ['Skip it and start a career'], actions.newCareer),
-      );
-    } else if (hv.kind === 'start') {
-      hero.append(
-        h('span', 'eyebrow', 'Career'),
-        h('h1', 'px', 'Start a career'),
-        h('p', '', 'The Regional Tour, a small team and 50 Chase Cash.'),
-        h('div', 'grow'),
-        picker('Difficulty', DIFFICULTIES, o.difficulty, actions.difficulty),
-        picker(
-          'Race length',
-          LENGTHS.map((l): [RaceLength, string] => [l, RACE_LENGTH_NAMES[l]]),
-          o.length,
-          actions.length,
-        ),
-        button('go px', ['Start career'], actions.newCareer),
-      );
-    } else if (hv.kind === 'race') {
-      const oval = artFrame('home-oval', (c) => drawOval(c, hv.track), observers);
-      hero.append(
-        h('span', 'eyebrow', 'Next race'),
-        h('h1', 'px', hv.name),
-        oval.frame,
-        h('p', 'home-detail', hv.detail),
-        hv.note
-          ? h('p', 'home-goal', h('b', '', 'Deals open '), hv.note)
-          : h('p', 'home-goal', h('b', '', 'Goal '), hv.goal),
-        button('go px', ['Race'], actions.race),
-      );
-      draws.push(oval.draw);
+    // The strip: last race, next race, the one after, on a line.
+    const strip = h('section', 'home-strip');
+    if (v.strip.length) {
+      const line = h('div', 'strip-line');
+      const nodes = h('div', 'strip-nodes');
+      const doneTo = v.strip.findIndex((n) => n.state !== 'done');
+      // The red runs to the last race run and fades out toward the next.
+      const third = 100 / v.strip.length;
+      const done = doneTo < 0 ? 110 : doneTo === 0 ? 0 : doneTo * third + third / 2;
+      line.style.setProperty('--done', `${done}%`);
+      for (const n of v.strip) {
+        nodes.append(
+          h(
+            'div',
+            `strip-node ${n.state}`,
+            h('span', 'label px', n.label),
+            h('b', 'name px', n.state === 'done' ? n.name : `at ${n.name}`),
+            h('i', 'dot'),
+            h('span', 'result px', n.result ?? ''),
+          ),
+        );
+      }
+      strip.append(line, nodes);
+      const go = button('strip-hit', [], () => actions.open('schedule'));
+      go.setAttribute('aria-label', 'Schedule');
+      go.dataset.tile = 'schedule';
+      strip.append(go);
     } else {
-      hero.append(
-        h('span', 'eyebrow', 'Season over'),
-        h('h1', 'px', hv.title),
-        h('p', '', hv.line),
-        h('div', 'grow'),
-        button('go px', ['Pick your team'], () => actions.open('teams')),
+      strip.classList.add('welcome');
+      strip.append(
+        h('span', 'label px', hv.kind === 'learn' ? 'First time here' : 'Career'),
+        h('b', 'name px', hv.kind === 'learn' ? 'Learn to drive' : 'Start a career'),
+        h(
+          'span',
+          'result',
+          hv.kind === 'learn'
+            ? 'A short race teaches Gas, Brake, the draft and changing lanes.'
+            : 'The Regional Tour, a small team and 50 Chase Cash.',
+        ),
       );
     }
 
-    const grid = h('nav', 'home-tiles');
-    grid.setAttribute('aria-label', 'Menu');
-    for (const t of v.tiles) {
-      const kids: Kids = [h('span', 'eyebrow', t.label)];
-      if (t.car) {
-        // The signed sponsor: its logo and name above the car it paints.
-        const sp = PLAYER.sponsor;
-        const band = h(
-          'div',
-          'home-sponsor',
-          logoBadge(sp, 40, { round: true }),
-          h('b', 'px', sp.name),
+    const box = (cls: string, title: string, ...kids: Kids) =>
+      h('div', `box ${cls}`, h('span', 'box-title px', title), ...kids);
+
+    const mid = h('div', 'home-mid');
+    if (v.table) {
+      const t = h('table', 'mini-table');
+      for (const r of v.table.rows) {
+        const tr = h(
+          'tr',
+          r.me ? 'me' : '',
+          h('td', 'pos px', r.pos ? String(r.pos) : '-'),
+          h('td', 'name px', r.name),
+          h('td', 'pts px', String(r.points)),
         );
-        kids.push(band);
-        const car = artFrame(
-          'home-car',
-          (c) => {
-            const g = fit(c);
-            if (g)
-              drawPreview(
-                g,
-                c.width,
-                c.height,
-                sponsorLivery(PLAYER.sponsor),
-                carNumber(PLAYER.number),
-                40,
-                activeBody(),
-              );
-          },
-          observers,
-        );
-        kids.push(car.frame);
-        draws.push(car.draw);
-      } else {
-        if (t.id === 'quick' && !career) {
-          const oval = artFrame('home-car', (c) => drawOval(c, o.quickTrack), observers);
-          kids.push(oval.frame);
-          draws.push(oval.draw);
-        }
-        kids.push(h('b', 'px num', t.value));
+        t.append(tr);
       }
-      kids.push(h('span', 'sub', t.sub));
-      const art = t.car || (t.id === 'quick' && !career);
-      const cls = ['tile', t.id === 'quick' ? 'quick' : '', t.hot ? 'hot' : '', art ? 'car' : '']
-        .filter(Boolean)
-        .join(' ');
-      const tile = button(cls, kids, () => actions.open(t.id));
-      tile.dataset.tile = t.id;
-      grid.append(tile);
+      const sb = button(
+        'box-btn',
+        [box('standings', v.table.title, h('span', 'box-col px', 'Pts'), t)],
+        () => actions.open('standings'),
+      );
+      sb.dataset.tile = 'standings';
+      mid.append(sb);
+    } else {
+      mid.append(
+        box(
+          'setup',
+          'Your career',
+          h('span', 'pick-label px', 'Difficulty'),
+          picker('Difficulty', DIFFICULTIES, o.difficulty, actions.difficulty),
+          h('span', 'pick-label px', 'Length'),
+          picker(
+            'Race length',
+            LENGTHS.map((l): [RaceLength, string] => [l, RACE_LENGTH_NAMES[l]]),
+            o.length,
+            actions.length,
+          ),
+        ),
+      );
     }
+
+    const side = h('div', v.fans ? 'home-side' : 'home-side solo');
+    if (v.fans) {
+      const bar = h('div', 'fan-bar');
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', `${v.fans.pct}% fan support`);
+      // Lights come on a whole segment at a time, like a shift light.
+      bar.style.setProperty('--pct', `${Math.ceil(v.fans.pct / 10) * 10}%`);
+      bar.append(h('i', ''));
+      side.append(box('fans', `Fans ${v.fans.pct}%`, bar, h('span', 'fan-count px', v.fans.count)));
+    }
+    const sp = PLAYER.sponsor;
+    const car = artFrame(
+      'home-car',
+      (c) => {
+        const g = fit(c);
+        if (g)
+          drawPreview(
+            g,
+            c.width,
+            c.height,
+            sponsorLivery(PLAYER.sponsor),
+            carNumber(PLAYER.number),
+            40,
+            activeBody(),
+          );
+      },
+      observers,
+    );
+    draws.push(car.draw);
+    const sponsorBox = box(
+      `sponsor${v.deal?.open ? ' hot' : ''}`,
+      v.deal?.open ? 'Deals open' : 'Sponsor',
+      car.frame,
+      h(
+        'div',
+        'sponsor-name',
+        h('span', 'sponsor-title', logoBadge(sp, 24, { round: true }), h('b', 'px', sp.name)),
+        v.deal ? h('span', 'goal', v.deal.line) : null,
+      ),
+    );
+    const row = h('div', 'side-row');
+    if (career) {
+      const deals = button('box-btn grow', [sponsorBox], () => actions.open('deals'));
+      deals.dataset.tile = 'deals';
+      const drv = button(
+        'box-btn',
+        [
+          box(
+            'driver',
+            'Driver',
+            h('span', 'plate px', `#${carNumber(PLAYER.number)}`),
+            h('b', 'stars-num px', String(v.stars ?? 0)),
+            starRow(v.stars ?? 0),
+          ),
+        ],
+        () => actions.open('garage'),
+      );
+      row.append(deals, drv);
+    } else {
+      row.append(h('div', 'box-btn grow', sponsorBox));
+    }
+    side.append(row);
+    mid.append(side);
+
+    const bar = h('nav', 'home-buttons');
+    bar.setAttribute('aria-label', 'Menu');
+    const set = button('btn icon', [wrench()], actions.settings);
+    set.setAttribute('aria-label', 'Settings');
+    bar.append(set, h('span', 'grow'));
+    for (const b of v.buttons) {
+      const el = button('btn px', [b.label], () => actions.open(b.id));
+      el.dataset.tile = b.id;
+      bar.append(el);
+    }
+    const goLabel =
+      hv.kind === 'learn'
+        ? 'Learn to drive'
+        : hv.kind === 'start'
+          ? 'Start career'
+          : hv.kind === 'race'
+            ? 'Race'
+            : 'Pick your team';
+    const goAct =
+      hv.kind === 'learn'
+        ? actions.learn
+        : hv.kind === 'start'
+          ? actions.newCareer
+          : hv.kind === 'race'
+            ? actions.race
+            : () => actions.open('teams');
+    const go = button('btn race px', [goLabel, h('i', 'arrow')], goAct);
+    bar.append(go);
+
     card.classList.toggle('fresh', !career);
-    card.replaceChildren(top, h('div', 'home-board', hero, grid));
+    card.replaceChildren(top, strip, mid, bar);
     drawn = () => draws.forEach((f) => f());
   }
 
