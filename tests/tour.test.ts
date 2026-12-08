@@ -11,12 +11,12 @@ import {
 } from '../src/data/tour';
 
 describe('regional tour data', () => {
-  it('runs 11 races on 8 different tracks, rounds in order', () => {
+  it('runs 11 races on 11 different tracks, rounds in order', () => {
     const { schedule } = REGIONAL_TOUR;
     expect(schedule).toHaveLength(11);
     expect(schedule.map((r) => r.round)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     const ids = new Set(schedule.map((r) => r.trackId));
-    expect(ids.size).toBe(8);
+    expect(ids.size).toBe(11);
     for (const r of schedule) expect(TRACKS.map((t) => t.id)).toContain(raceTrack(r).id);
     const kinds = new Set(schedule.map((r) => raceTrack(r).kind));
     expect(kinds).toEqual(new Set(['short', 'intermediate', 'superspeedway']));

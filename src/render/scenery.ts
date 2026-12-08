@@ -7,8 +7,19 @@
 import type { Scenery, Track, TrackKind } from '../sim';
 import { SCENE, shade } from './palette';
 
-export type Horizon = 'hills' | 'pines' | 'mesas' | 'city' | 'water' | 'flat';
-export type Prop = 'tree' | 'hauler' | 'billboard' | 'tower';
+export type Horizon =
+  | 'hills'
+  | 'pines'
+  | 'mesas'
+  | 'city'
+  | 'water'
+  | 'flat'
+  | 'mountains'
+  | 'woods'
+  | 'palms'
+  | 'neon'
+  | 'fields';
+export type Prop = 'tree' | 'hauler' | 'billboard' | 'tower' | 'palm' | 'pond';
 
 export interface SceneSet {
   sky: { top: string; mid: string; horizon: string; haze: string };
@@ -110,15 +121,32 @@ const STANDS: Record<
 
 /** Each track's skyline and infield. Tracks not listed get the default for their kind. */
 const PLACES: Record<string, { horizon: Horizon; infield: readonly Prop[] }> = {
-  'cedar-hollow': { horizon: 'hills', infield: ['hauler', 'hauler', 'tree'] },
-  'lone-pine': { horizon: 'pines', infield: ['tree', 'billboard', 'tree'] },
-  bayshore: { horizon: 'water', infield: ['tower', 'billboard', 'hauler'] },
-  millbrook: { horizon: 'hills', infield: ['tree', 'tree', 'hauler'] },
-  'granite-falls': { horizon: 'hills', infield: ['hauler', 'billboard'] },
+  bayshore: { horizon: 'palms', infield: ['tower', 'palm', 'billboard', 'hauler'] },
+  'thunder-flats': { horizon: 'woods', infield: ['tower', 'hauler', 'billboard'] },
+  'peach-state': { horizon: 'city', infield: ['tree', 'billboard', 'hauler'] },
+  'lone-pine': { horizon: 'fields', infield: ['tree', 'billboard', 'tree'] },
+  'queen-city': { horizon: 'city', infield: ['tower', 'billboard', 'hauler'] },
+  'neon-valley': { horizon: 'neon', infield: ['billboard', 'tower', 'hauler'] },
+  'south-beach': { horizon: 'palms', infield: ['palm', 'palm', 'hauler'] },
+  'windy-city': { horizon: 'city', infield: ['hauler', 'billboard', 'tree'] },
+  'music-city': { horizon: 'hills', infield: ['billboard', 'hauler', 'tower'] },
+  'harbor-lights': { horizon: 'water', infield: ['tree', 'hauler', 'billboard'] },
   'red-mesa': { horizon: 'mesas', infield: ['billboard', 'hauler'] },
-  'harbor-lights': { horizon: 'city', infield: ['hauler', 'billboard', 'tower'] },
-  'thunder-flats': { horizon: 'flat', infield: ['tower', 'hauler', 'billboard'] },
+  palmetto: { horizon: 'pines', infield: ['tree', 'hauler', 'tree'] },
+  'first-state': { horizon: 'hills', infield: ['tower', 'hauler', 'billboard'] },
+  'tri-peaks': { horizon: 'mountains', infield: ['tree', 'tree', 'billboard'] },
+  crossroads: { horizon: 'flat', infield: ['tower', 'billboard', 'hauler'] },
+  'cedar-hollow': { horizon: 'mountains', infield: ['hauler', 'hauler', 'tree'] },
+  'blue-ridge': { horizon: 'mountains', infield: ['hauler', 'tree', 'billboard'] },
+  millbrook: { horizon: 'hills', infield: ['tree', 'tree', 'hauler'] },
+  'the-handle': { horizon: 'woods', infield: ['pond', 'tree', 'pond', 'hauler', 'tree'] },
+  'granite-falls': { horizon: 'pines', infield: ['hauler', 'billboard', 'tree'] },
 };
+
+const SURFACES = {
+  concrete: ['#a9a9a3', '#b1b1ab'],
+  dirt: ['#9b6a3f', '#a67448'],
+} as const;
 
 const KIND_PLACE: Record<TrackKind, { horizon: Horizon; infield: readonly Prop[] }> = {
   short: { horizon: 'hills', infield: ['hauler', 'tree'] },
@@ -128,8 +156,8 @@ const KIND_PLACE: Record<TrackKind, { horizon: Horizon; infield: readonly Prop[]
 
 const cache = new Map<string, SceneSet>();
 
-export function sceneFor(track: Pick<Track, 'id' | 'kind' | 'scenery'>): SceneSet {
-  const key = `${track.id}|${track.kind}|${track.scenery}`;
+export function sceneFor(track: Pick<Track, 'id' | 'kind' | 'scenery' | 'surface'>): SceneSet {
+  const key = `${track.id}|${track.kind}|${track.scenery}|${track.surface ?? ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const set: SceneSet = {
@@ -137,6 +165,12 @@ export function sceneFor(track: Pick<Track, 'id' | 'kind' | 'scenery'>): SceneSe
     ...STANDS[track.kind],
     ...(PLACES[track.id] ?? KIND_PLACE[track.kind]),
   };
+  if (track.surface && track.surface !== 'asphalt') {
+    const [a, b] = SURFACES[track.surface];
+    const f = Math.max(set.light, 0.75);
+    set.asphalt = shade(a, f);
+    set.asphaltAlt = shade(b, f);
+  }
   cache.set(key, set);
   return set;
 }
@@ -155,6 +189,14 @@ const ART = {
   boards: ['#ff8a00', '#00a6c8', '#7a3cff', '#2bb673'],
   steel: '#8d939c',
   panel: '#1b1e25',
+  mountain: '#4c6280',
+  snow: '#e8eef5',
+  sand: '#e3cf9a',
+  palm: '#2f6b3a',
+  neon: ['#ff4fa3', '#39e6ff', '#ffd23f', '#9b6bff'],
+  sunflower: '#f2c230',
+  silo: '#c9c3b5',
+  pond: '#3b7fa6',
   cloud: 'rgba(255,255,255,.75)',
   star: 'rgba(255,255,255,.7)',
 };
@@ -353,6 +395,114 @@ function skyline(g: CanvasRenderingContext2D, set: SceneSet, h: number, lift: nu
       }
       return;
     }
+    case 'mountains': {
+      for (let i = -1; i <= SPAN / 80; i++) {
+        const j = (i + 8) % 8;
+        const x = i * 80 + hash(j + 4) * 20;
+        const hgt = 34 + hash(j) * 30;
+        const half = 46 + hash(j + 2) * 16;
+        g.fillStyle = shade(ART.mountain, k);
+        g.beginPath();
+        g.moveTo(x - half, h);
+        g.lineTo(x, top - hgt);
+        g.lineTo(x + half, h);
+        g.fill();
+        g.fillStyle = shade(ART.snow, Math.max(0.55, k));
+        g.beginPath();
+        g.moveTo(x - half * 0.22, top - hgt * 0.78);
+        g.lineTo(x, top - hgt);
+        g.lineTo(x + half * 0.22, top - hgt * 0.78);
+        g.fill();
+      }
+      g.fillStyle = shade(ART.hill, k);
+      g.fillRect(0, top - 6, SPAN, h - top + 6);
+      return;
+    }
+    case 'woods': {
+      for (let row = 0; row < 2; row++) {
+        g.fillStyle = shade(row ? ART.pine : ART.hill, k * (row ? 1 : 0.85));
+        for (let i = 0; i < SPAN / 12; i++) {
+          const hgt = (row ? 22 : 30) + hash(i + row * 50) * 18;
+          const px = i * 12 + row * 6;
+          g.beginPath();
+          g.moveTo(px - 2, top + 2);
+          g.lineTo(px + 6, top - hgt);
+          g.lineTo(px + 14, top + 2);
+          g.fill();
+        }
+      }
+      return;
+    }
+    case 'palms': {
+      g.fillStyle = shade(ART.water, k);
+      g.fillRect(0, top - 6, SPAN, h - top + 6);
+      g.fillStyle = shade(ART.sand, k);
+      g.fillRect(0, top - 2, SPAN, h - top + 2);
+      for (let i = 0; i < SPAN / 70; i++) {
+        const px = i * 70 + hash(i) * 30;
+        const hgt = 26 + hash(i + 9) * 16;
+        g.strokeStyle = shade(ART.trunk, k);
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(px, top);
+        g.quadraticCurveTo(px + 4, top - hgt / 2, px + 2, top - hgt);
+        g.stroke();
+        g.fillStyle = shade(ART.palm, k);
+        for (const a of [-2.6, -2, -1.1, -0.5]) {
+          g.beginPath();
+          g.ellipse(
+            px + 2 + Math.cos(a) * 7,
+            top - hgt + Math.sin(a) * 2 + 3,
+            8,
+            2.2,
+            a + Math.PI / 2 + 1.2,
+            0,
+            Math.PI * 2,
+          );
+          g.fill();
+        }
+      }
+      return;
+    }
+    case 'neon': {
+      g.fillStyle = shade(ART.mesa, k * 0.8);
+      g.beginPath();
+      g.moveTo(-40, h);
+      for (let i = -1; i <= SPAN / 40; i++) g.lineTo(i * 40 + 20, top - 18 - hash(i + 20) * 22);
+      g.lineTo(SPAN + 40, h);
+      g.closePath();
+      g.fill();
+      for (let i = 0; i < SPAN / 46; i++) {
+        const hgt = 16 + hash(i + 7) * 40;
+        const bw = 18 + hash(i + 3) * 10;
+        const px = i * 46 + 10;
+        g.fillStyle = shade(ART.city, Math.max(0.6, k));
+        g.fillRect(px, top - hgt, bw, h - top + hgt);
+        const neon = ART.neon[i % ART.neon.length] ?? ART.window;
+        g.fillStyle = neon;
+        g.fillRect(px + 2, top - hgt + 3, bw - 4, 2);
+        for (let wy = top - hgt + 9; wy < top - 4; wy += 6)
+          for (let wx = 3; wx < bw - 4; wx += 6)
+            if (hash(i * 31 + wx * 7 + wy) > 0.6) g.fillRect(px + wx, wy, 2, 2);
+      }
+      return;
+    }
+    case 'fields': {
+      for (let i = 0; i < SPAN / 160; i++) {
+        const px = i * 160 + 40 + hash(i) * 60;
+        g.fillStyle = shade(ART.silo, k);
+        g.fillRect(px, top - 22, 10, 22);
+        g.beginPath();
+        g.arc(px + 5, top - 22, 5, Math.PI, 0);
+        g.fill();
+      }
+      g.fillStyle = shade(ART.hill, k);
+      g.fillRect(0, top - 4, SPAN, h - top + 4);
+      g.fillStyle = shade(ART.sunflower, k);
+      for (let i = 0; i < SPAN / 5; i++)
+        g.fillRect((i * 5 + hash(i) * 3) | 0, top - 5 + ((hash(i + 3) * 3) | 0), 2, 2);
+      return;
+    }
     case 'city': {
       for (let i = 0; i < SPAN / 32; i++) {
         const hgt = 20 + hash(i) * 46;
@@ -427,6 +577,36 @@ export function drawProp(
       box(X - 7 * u, Y - 13 * v, 14 * u, 7 * v, shade(col, k));
       ctx.fillStyle = shade(ART.panel, 1);
       ctx.fillRect(X - 5.5 * u, Y - 10.6 * v, 11 * u, 2.2 * v);
+      return;
+    }
+    case 'palm': {
+      ctx.strokeStyle = shade(ART.trunk, k);
+      ctx.lineWidth = Math.max(1, u * 1.2);
+      ctx.beginPath();
+      ctx.moveTo(X, Y);
+      ctx.quadraticCurveTo(X + 2 * u, Y - 8 * v, X + u, Y - 16 * v);
+      ctx.stroke();
+      ctx.fillStyle = shade(ART.palm, k);
+      for (const a of [-2.7, -2.1, -1.2, -0.5]) {
+        ctx.beginPath();
+        ctx.ellipse(
+          X + u + Math.cos(a) * 4 * u,
+          Y - 15 * v + Math.sin(a) * v,
+          5 * u,
+          1.3 * v,
+          a + 2.8,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+      return;
+    }
+    case 'pond': {
+      ctx.fillStyle = shade(ART.pond, k);
+      ctx.beginPath();
+      ctx.ellipse(X - 6 * u, Y, 14 * u, 2.2 * v, 0, 0, Math.PI * 2);
+      ctx.fill();
       return;
     }
     case 'tower': {

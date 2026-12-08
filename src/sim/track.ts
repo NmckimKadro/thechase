@@ -1,5 +1,7 @@
 /**
- * Track geometry. A stadium oval: two straights joined by two half circles.
+ * Track geometry. By default a stadium oval: two straights joined by two half
+ * circles. A track with a `shape` (shape.ts: tri-ovals, eggs, paperclips,
+ * triangles...) has its own turns instead, each with its own speed.
  * A car's position along the track is `s`, its distance along the centerline.
  * `s` keeps increasing (no wrap); `pos` wraps it for drawing.
  */
@@ -29,6 +31,18 @@ export const PUSH_BY_KIND: Record<TrackKind, number> = {
 
 /** Scenery sets the sky and lighting; the renderer owns the colors. */
 export type Scenery = 'dusk' | 'night' | 'day';
+
+import { pieces, scaleTo, type Corner, type Path } from './shape';
+export type Surface = 'asphalt' | 'concrete' | 'dirt';
+
+/** One turn of a shaped track: where it starts and ends along the lap, its tightest radius and its speed. */
+export interface Turn {
+  s0: number;
+  s1: number;
+  r: number;
+  /** Corner limit scale against the track's tightest turn (1): wider turns carry more speed. */
+  speed: number;
+}
 
 export interface Track {
   /** Stable id for saves and the menu, e.g. "cedar-hollow". */
@@ -73,6 +87,14 @@ export interface Track {
   /** Typical green-flag lap time in seconds (measured with the balance bot); sets lap counts for a race length. */
   lapSeconds: number;
   scenery: Scenery;
+  /** How much more corner speed the top lane carries than usual (progressive banking): × LINE.spread. */
+  laneSpread: number;
+  /** The track's outline: corners of a rounded polygon (shape.ts), scaled to the lap. Stadium oval when absent. */
+  shape?: readonly Corner[];
+  /** The turns, worked out from `shape` (absent on stadium ovals). */
+  turns?: readonly Turn[];
+  /** Racing surface, for the look: asphalt unless set. */
+  surface?: Surface;
 }
 
 export interface OvalSpec {
@@ -90,15 +112,65 @@ export interface OvalSpec {
   miles?: number;
   lapSeconds?: number;
   scenery?: Scenery;
+  laneSpread?: number;
+  shape?: readonly Corner[];
+  surface?: Surface;
   straight: number;
   radius: number;
   laneWidth: number;
   lanes: number;
 }
 
+/**
+ * How the turns of a shape are found and rated. An arc counts as a turn when
+ * it is tighter than `wide` × the tightest one (doglegs and the long sweep of
+ * a D-oval's frontstretch don't); arcs with only a short chute between them
+ * (under `join` × the radius) are one turn. A turn's speed grows with the log of its radius over the
+ * tightest one, up to `maxSpeed`.
+ */
+export const TURNS = {
+  wide: 3,
+  /** Arcs with less straight than this × the radius between them are one turn. */
+  join: 0.3,
+  perLog: 0.1,
+  maxSpeed: 1.06,
+  /**
+   * The bottom lane's shortcut through a turn is figured on at least this
+   * radius: on a paperclip's real radius the bottom lane would be 12% shorter
+   * than the top and nobody could pass on the outside.
+   */
+  shortcutRadius: 55,
+};
+
+export function turnsOf(path: Path): Turn[] {
+  const arcs = path.pieces.filter((p) => p.kind === 'arc');
+  const minR = Math.min(...arcs.map((a) => (a.kind === 'arc' ? a.r : Infinity)));
+  const out: Turn[] = [];
+  for (const a of arcs) {
+    if (a.kind !== 'arc' || a.r > TURNS.wide * minR) continue;
+    const last = out[out.length - 1];
+    if (last && a.s0 - last.s1 < TURNS.join * Math.min(last.r, a.r)) {
+      last.s1 = a.s0 + a.len;
+      last.r = Math.min(last.r, a.r);
+    } else out.push({ s0: a.s0, s1: a.s0 + a.len, r: a.r, speed: 1 });
+  }
+  for (const t of out) t.speed = Math.min(TURNS.maxSpeed, 1 + TURNS.perLog * Math.log(t.r / minR));
+  return out;
+}
+
 export function createOval(spec: OvalSpec): Track {
-  const length = 2 * spec.straight + 2 * Math.PI * spec.radius;
   const kind = spec.kind ?? 'intermediate';
+  const stadium = 2 * spec.straight + 2 * Math.PI * spec.radius;
+  // A shaped track keeps the lap length its straight and radius give, so its
+  // lap times stay in line with a stadium oval of the same size.
+  const length = stadium;
+  let turns: Turn[] | undefined;
+  let startLine = spec.straight / 2;
+  if (spec.shape) {
+    turns = turnsOf(pieces(scaleTo(spec.shape, length)));
+    // The line sits halfway down the frontstretch (at a tri-oval's dogleg).
+    startLine = (turns[0]?.s0 ?? 0) / 2;
+  }
   return {
     id: spec.id ?? 'oval',
     name: spec.name ?? 'Test Oval',
@@ -110,7 +182,7 @@ export function createOval(spec: OvalSpec): Track {
     laneWidth: spec.laneWidth,
     lanes: spec.lanes,
     length,
-    startLine: spec.straight / 2,
+    startLine,
     banking: spec.banking ?? 20,
     corner: spec.corner ?? 1,
     tireWear: spec.tireWear ?? 1,
@@ -120,6 +192,9 @@ export function createOval(spec: OvalSpec): Track {
     miles: spec.miles ?? 1.5,
     lapSeconds: spec.lapSeconds ?? length / 87,
     scenery: spec.scenery ?? 'dusk',
+    laneSpread: spec.laneSpread ?? 1,
+    ...(spec.shape && turns ? { shape: spec.shape, turns } : {}),
+    ...(spec.surface ? { surface: spec.surface } : {}),
   };
 }
 
@@ -136,6 +211,7 @@ export const PROTOTYPE_OVAL: Track = createOval({
 
 /** True when distance `s` is in one of the two corners. */
 export function inCorner(track: Track, s: number): boolean {
+  if (track.turns) return turnAt(track, s) !== null;
   const { straight: ls, radius: r, length: tl } = track;
   const d = ((s % tl) + tl) % tl;
   return (d >= ls && d < ls + Math.PI * r) || d >= 2 * ls + Math.PI * r;
@@ -144,9 +220,33 @@ export function inCorner(track: Track, s: number): boolean {
 /** Distance from `s` to the start of the next corner (0 inside a corner). */
 export function distanceToCorner(track: Track, s: number): number {
   if (inCorner(track, s)) return 0;
+  if (track.turns) {
+    const d = ((s % track.length) + track.length) % track.length;
+    const next = track.turns.find((t) => t.s0 > d) ?? track.turns[0];
+    return next ? (next.s0 - d + track.length) % track.length : Infinity;
+  }
   const { straight: ls, radius: r, length: tl } = track;
   const d = ((s % tl) + tl) % tl;
   return d < ls ? ls - d : 2 * ls + Math.PI * r - d;
+}
+
+/** The turn at distance `s` on a shaped track, or null (on a straight, or on a stadium oval). */
+export function turnAt(track: Track, s: number): Turn | null {
+  if (!track.turns) return null;
+  const d = ((s % track.length) + track.length) % track.length;
+  for (const t of track.turns) if (d >= t.s0 && d < t.s1) return t;
+  return null;
+}
+
+/** Corner speed scale at `s`: 1 on a stadium oval or in a shaped track's tightest turn. */
+export function turnSpeed(track: Track, s: number): number {
+  return turnAt(track, s)?.speed ?? 1;
+}
+
+/** The radius of the turn at `s` (the stadium's corner radius when it has no shape). */
+export function turnRadius(track: Track, s: number): number {
+  const t = turnAt(track, s);
+  return t ? Math.max(t.r, TURNS.shortcutRadius) : track.radius;
 }
 
 /** Lateral offset of a (fractional) lane from the centerline. */

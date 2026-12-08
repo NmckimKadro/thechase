@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TRACK_ID,
-  LONE_PINE,
+  SUNFLOWER,
   QUICK_RACE_TRACKS,
   TRACKS,
   trackById,
@@ -15,23 +15,23 @@ describe('tracks', () => {
       'short',
       'superspeedway',
     ]);
-    expect(TRACKS.length).toBe(8);
+    expect(TRACKS.length).toBe(20);
     expect(new Set(TRACKS.map((t) => t.id)).size).toBe(TRACKS.length);
     for (const t of TRACKS) expect([3, 4]).toContain(t.lanes);
-    expect(trackById(DEFAULT_TRACK_ID)).toBe(LONE_PINE);
-    expect(trackById('nope')).toBe(LONE_PINE);
+    expect(trackById(DEFAULT_TRACK_ID)).toBe(SUNFLOWER);
+    expect(trackById('nope')).toBe(SUNFLOWER);
   });
 
   it('keeps the intermediate on the prototype geometry the balance targets were set on', () => {
     for (const k of ['straight', 'radius', 'laneWidth', 'lanes', 'corner', 'tireWear'] as const) {
-      expect(LONE_PINE[k]).toBe(PROTOTYPE_OVAL[k]);
+      expect(SUNFLOWER[k]).toBe(PROTOTYPE_OVAL[k]);
     }
   });
 
   it('reads slower on a short track and faster on a superspeedway', () => {
     const [short, , ss] = TRACKS;
-    expect(toMph(88, short)).toBeLessThan(toMph(88, LONE_PINE));
-    expect(toMph(88, ss)).toBeGreaterThan(toMph(88, LONE_PINE));
+    expect(toMph(88, short)).toBeLessThan(toMph(88, SUNFLOWER));
+    expect(toMph(88, ss)).toBeGreaterThan(toMph(88, SUNFLOWER));
   });
 
   it('makes the short track brake harder than the intermediate', () => {
@@ -48,6 +48,6 @@ describe('tracks', () => {
       });
       return cornerLimit(race, playerCar(race));
     };
-    expect(limit(short)).toBeLessThan(limit(LONE_PINE));
+    expect(limit(short)).toBeLessThan(limit(SUNFLOWER));
   });
 });

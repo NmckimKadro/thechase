@@ -45,6 +45,12 @@ export interface SeasonRace {
   weekend: number;
   name: string;
   trackId: string;
+  /**
+   * A standalone: this series races somewhere other than the top series that
+   * weekend (The Handle's dirt races). Otherwise every series on a weekend
+   * shares the track.
+   */
+  standalone?: true;
 }
 
 /** A playoff: a regular season, then rounds that cut the field down to a final. */
@@ -203,17 +209,17 @@ const TEAMS: readonly Team[] = [
 ];
 
 const SCHEDULE: readonly SeasonRace[] = [
-  { round: 1, weekend: 1, name: 'Bayshore 150', trackId: 'bayshore' },
-  { round: 2, weekend: 3, name: 'Millbrook Spring Classic', trackId: 'millbrook' },
-  { round: 3, weekend: 4, name: 'Lone Pine 200', trackId: 'lone-pine' },
-  { round: 4, weekend: 6, name: 'Granite Falls 100', trackId: 'granite-falls' },
-  { round: 5, weekend: 8, name: 'Red Mesa 150', trackId: 'red-mesa' },
-  { round: 6, weekend: 10, name: 'Cedar Hollow Night Race', trackId: 'cedar-hollow' },
-  { round: 7, weekend: 11, name: 'Harbor Lights 200', trackId: 'harbor-lights' },
-  { round: 8, weekend: 13, name: 'Thunder Flats 250', trackId: 'thunder-flats' },
-  { round: 9, weekend: 15, name: 'Millbrook Harvest 100', trackId: 'millbrook' },
-  { round: 10, weekend: 17, name: 'Red Mesa Fall 150', trackId: 'red-mesa' },
-  { round: 11, weekend: 20, name: 'Lone Pine Championship 200', trackId: 'lone-pine' },
+  { round: 1, weekend: 1, name: 'Sand Coast 150', trackId: 'bayshore' },
+  { round: 2, weekend: 3, name: 'The Handle Dirt 100', trackId: 'the-handle', standalone: true },
+  { round: 3, weekend: 4, name: 'Valley of the Sun 150', trackId: 'red-mesa' },
+  { round: 4, weekend: 6, name: 'State Line Night Race', trackId: 'cedar-hollow' },
+  { round: 5, weekend: 8, name: 'Yellowhammer 200', trackId: 'thunder-flats' },
+  { round: 6, weekend: 10, name: 'Music City 150', trackId: 'music-city' },
+  { round: 7, weekend: 11, name: 'Windy City 150', trackId: 'windy-city' },
+  { round: 8, weekend: 13, name: 'Crossroads 150', trackId: 'crossroads' },
+  { round: 9, weekend: 16, name: 'Moonshine Hill 100', trackId: 'millbrook' },
+  { round: 10, weekend: 17, name: 'Granite State 125', trackId: 'granite-falls' },
+  { round: 11, weekend: 20, name: 'South Beach Championship 150', trackId: 'south-beach' },
 ];
 
 export const REGIONAL_TOUR: Series = {

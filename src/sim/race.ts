@@ -6,7 +6,7 @@
  * state; things the UI should announce come out as events, never as text.
  */
 import { createRng, nextFloat, type Rng } from './rng';
-import { inCorner, laneOffset, PROTOTYPE_OVAL, type Track } from './track';
+import { inCorner, laneOffset, PROTOTYPE_OVAL, turnRadius, turnSpeed, type Track } from './track';
 import {
   ACCEL,
   AI,
@@ -815,7 +815,12 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
 export function cornerLimit(race: RaceState, c: Car): number {
   const skill = c.isPlayer ? 0 : LINE.cornerPerStar * (c.rating - 3);
   const up = c.lane / Math.max(1, race.track.lanes - 1);
-  const limit = BASE_SPEED * (LINE.cornerLimit * race.track.corner + LINE.spread * up + skill);
+  const turn = turnSpeed(race.track, c.s);
+  const limit =
+    BASE_SPEED *
+    (LINE.cornerLimit * race.track.corner * turn +
+      LINE.spread * race.track.laneSpread * up +
+      skill);
   if (c.isPlayer) {
     const worn = Math.max(0, LINE.tireCornerBelow - race.player.tire) / LINE.tireCornerBelow;
     return limit * (1 - LINE.tireCorner * worn) * (race.config.car ?? NEUTRAL_CAR).grip;
@@ -970,7 +975,8 @@ function stepRace(race: RaceState, dt: number): void {
     c.v += clamp(target - c.v, -decel * dt, accel * dt);
     const shortcut = corner
       ? 1 -
-        (LINE.shortcut * laneShortcut(race) * laneOffset(race.track, c.lane)) / race.track.radius
+        (LINE.shortcut * laneShortcut(race) * laneOffset(race.track, c.lane)) /
+          turnRadius(race.track, c.s)
       : 1;
     c.s += c.v * shortcut * dt;
     const ld = c.laneTarget - c.lane;

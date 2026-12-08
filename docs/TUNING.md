@@ -216,6 +216,46 @@ Five more tracks for the career, each with its kind's tuning (corner, aiCorner, 
 
 Millbrook's tight turns make Rookie hard (50%), and Harbor Lights' fourth lane makes it easy (100%). Both go into the career balance pass along with short-track Pro and Legend, which should be measured with a tire-saving bot.
 
+### Twenty tracks (Dec 8)
+
+Nolan asked for tracks that parody real venues (South Beach, Windy City, Music City, his own dirt track The Handle). The eight tracks keep their ids and get new names; twelve are new. Most have their own outline (`shape`, built in `src/data/track-shapes.ts`), and the sim now reads each turn from it (`turnsOf` in `track.ts`):
+
+- An arc is a turn when it is under `TURNS.wide` (3) × the track's tightest radius, so doglegs and a D-oval's curved frontstretch stay flat out. Arcs with under `TURNS.join` (2 units) of straight between them are one turn.
+- A turn's corner limit is scaled by 1 + `perLog` (0.1) × ln(r ÷ the tightest r), at most `maxSpeed` (1.06): Pocono-style triangles and eggs get a slow turn and quicker ones.
+- The bottom lane's shortcut uses the turn's radius, at least `shortcutRadius` (55). On the paperclip's real radius the bottom lane was 12% shorter than the top, and the bot won 20% on Rookie; with the floor, 83%.
+- `laneSpread` (progressive banking, × `LINE.spread`): South Beach 1.25, the top lane carries a little more speed. At 1.0 Pro was 40%, 1.5 gave 57%, 1.25 53% (30 seeds each): the bot finds the fast lane and the AI doesn't.
+- Shaped tracks keep the lap length their `straight` and `radius` give. Sunflower (`lone-pine`) and State Line (`cedar-hollow`) have no shape, so the balance test and the 5-lap targets don't move (the 200-seed test passes unchanged).
+- Lap times (`lapSeconds`) are the bot's best lap at 20 cars × 1.035 (× 1.07 on superspeedways), the ratio the first three tracks had.
+
+Tuned after the first pass: Blue Ridge corner 0.86 → 0.9 and wear ×1.4 → ×1.3, The Handle corner 0.9 → 0.92, Moonshine Hill wear ×1.6 → ×1.4, concrete tracks back to ×1 wear (First State Pro was 3%), Palmetto ×1.3 → ×1.15, South Beach 4 lanes → 3, Great Lakes' extra draft dropped (Pro 47% → 40%). Then turns 1 and 2 of a tri-oval or D-oval (two arcs with a short chute between) counted as two turns, so `join` became 0.3 × the radius and the triangle's fillets shrank so its short chute stays a straight; Tri-Peaks then ran easy (Pro 57%), so its corner went 0.95 → 0.94 (0.9: 13%, 0.93: 13%, 0.94: 30%).
+
+`npm run balance:tracks` with all twenty (30 seeds, 20 cars from P13, about 25,000 units; before → after for the eight that existed, on the same seeds; the bot always pushes, so short-track Pro and Legend show what not saving tires costs):
+
+| Track (id) | Laps | Rookie | Pro | Legend |
+|---|---|---|---|---|
+| State Line Motor Speedway (`cedar-hollow`) | 44 | 70% → 70% | 27% → 27% | 7% → 7% |
+| Sunflower Speedway (`lone-pine`) | 25 | 87% → 87% | 30% → 30% | 20% → 20% |
+| Sand Coast International Speedway (`bayshore`) | 13 | 20% → 20% | 30% → 33% | 23% → 23% |
+| Yellowhammer Superspeedway (`thunder-flats`) | 12 | 27% → 30% | 20% → 20% | 23% → 20% |
+| Peach State Motor Speedway (`peach-state`) | 24 | 27% | 13% | 20% |
+| Queen City Motor Speedway (`queen-city`) | 25 | 87% | 23% | 23% |
+| Neon Valley Speedway (`neon-valley`) | 25 | 90% | 33% | 27% |
+| South Beach Speedway (`south-beach`) | 24 | 93% | 53% | 30% |
+| Windy City Speedway (`windy-city`) | 25 | 83% | 27% | 13% |
+| Music City Raceway (`music-city`) | 28 | 87% | 47% | 27% |
+| Great Lakes International Speedway (`harbor-lights`) | 20 | 100% → 100% | 30% → 27% | 23% → 30% |
+| Valley of the Sun Raceway (`red-mesa`) | 30 | 93% → 70% | 33% → 27% | 23% → 27% |
+| Palmetto Raceway (`palmetto`) | 28 | 90% | 37% | 17% |
+| First State Speedway (`first-state`) | 33 | 90% | 23% | 20% |
+| Tri-Peaks Raceway (`tri-peaks`) | 16 | 100% | 30% | 17% |
+| Crossroads Motor Speedway (`crossroads`) | 15 | 90% | 37% | 13% |
+| Blue Ridge Speedway (`blue-ridge`) | 49 | 83% | 7% | 3% |
+| Moonshine Hill Speedway (`millbrook`) | 50 | 57% → 83% | 13% → 3% | 3% → 0% |
+| The Handle (`the-handle`) | 52 | 80% | 13% | 0% |
+| Granite State Speedway (`granite-falls`) | 35 | 87% → 90% | 17% → 3% | 13% → 3% |
+
+Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pro run 23–53% (South Beach the high one), above the 20–30% target the 5-lap test checks at Sunflower; short tracks on Pro run 3–27% with the always-push bot. Both are for the career balance pass with a tire-saving bot.
+
 ## Race length
 
 The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's `lapSeconds` (a green-flag lap measured with the bot), at least 3.

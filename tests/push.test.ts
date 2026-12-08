@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAYSHORE, LONE_PINE } from '../src/data/tracks';
+import { SAND_COAST, SUNFLOWER } from '../src/data/tracks';
 import { createRace, step, type Car, type RaceState } from '../src/sim/race';
 import { BUMPER_GAP } from '../src/sim/tuning';
 
@@ -7,7 +7,7 @@ import { BUMPER_GAP } from '../src/sim/tuning';
  * Bump drafting: on a superspeedway a line of three AI cars nose to tail
  * outruns a lone AI car alongside. Elsewhere nobody pushes.
  */
-function lineVsLone(track: typeof BAYSHORE): { line: number; lone: number; race: RaceState } {
+function lineVsLone(track: typeof SAND_COAST): { line: number; lone: number; race: RaceState } {
   const race = createRace({
     seed: 3,
     difficulty: 'rookie',
@@ -45,12 +45,12 @@ function lineVsLone(track: typeof BAYSHORE): { line: number; lone: number; race:
 
 describe('bump drafting', () => {
   it('a line outruns a lone car on a superspeedway', () => {
-    const { line, lone, race } = lineVsLone(BAYSHORE);
+    const { line, lone, race } = lineVsLone(SAND_COAST);
     expect(line - lone).toBeGreaterThan(8);
     expect(race.cars[1]?.line).toBe(2);
   });
   it('nobody pushes on other tracks', () => {
-    const { race } = lineVsLone(LONE_PINE);
+    const { race } = lineVsLone(SUNFLOWER);
     expect(race.cars.every((c) => !c.line)).toBe(true);
   });
 });
