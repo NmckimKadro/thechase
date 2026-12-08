@@ -21,10 +21,7 @@ export function careerCard(career: Career | null): StartCard {
     return {
       label: 'Career',
       title: 'New career',
-      lines: [
-        'Start on a small team in the Regional Tour.',
-        'Race your way up to the Premier Series.',
-      ],
+      lines: ['Start on a small Regional Tour team.', 'Race your way up to Premier.'],
       action: 'Start',
     };
   }
@@ -35,10 +32,10 @@ export function careerCard(career: Career | null): StartCard {
     label: 'Career',
     title: name || 'Your career',
     lines: [
-      `${playerTeam(career).name}, ${series.name}`,
+      playerTeam(career).name,
       seasonOver(series, career.season)
-        ? `Season ${career.year} complete`
-        : `Season ${career.year}, round ${done + 1} of ${series.schedule.length}`,
+        ? `${series.name}, season ${career.year} done`
+        : `${series.name}, round ${done + 1} of ${series.schedule.length}`,
     ],
     action: 'Continue',
   };
@@ -47,6 +44,6 @@ export function careerCard(career: Career | null): StartCard {
 export const QUICK_CARD: StartCard = {
   label: 'Quick race',
   title: 'One race',
-  lines: ['Pick the track, length, field and difficulty.', 'Nothing counts toward your career.'],
+  lines: ['Any track, length and field.', 'Not part of your career.'],
   action: 'Race',
 };

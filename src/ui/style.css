@@ -15,6 +15,8 @@
   color-scheme: dark;
   /* Notches and the home indicator. Browsers give env(); the Android app's
      Capacitor shell also injects --safe-area-inset-* for older WebViews. */
+  /* The screen's real height, set by platform/viewport.ts. */
+  --app-h: 100%;
   --safe-l: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
   --safe-r: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
@@ -29,7 +31,8 @@
 html,
 body {
   margin: 0;
-  height: 100%;
+  /* --app-h is the screen's real height (platform/viewport.ts). */
+  height: var(--app-h);
   background: var(--color-bg);
   color: var(--color-ink);
   font: var(--text-md) / 1.4 var(--font-body);
@@ -99,7 +102,8 @@ p {
 
 .game {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: var(--app-h);
   overflow: hidden;
 }
 #track {
@@ -3263,7 +3267,6 @@ p {
   display: grid;
   grid-template-columns: 3fr 2fr;
   gap: var(--space-4);
-  max-height: 280px;
   align-self: center;
 }
 .start-pick {
@@ -3301,8 +3304,15 @@ p {
   line-height: 1.05;
 }
 .start-pick .line {
+  max-width: 100%;
+  overflow: hidden;
   font-size: var(--text-md);
   line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.start-pick .line:nth-last-child(2) {
+  margin-bottom: var(--space-3);
 }
 /* The card's action as a bar along its bottom: red with a checkered tail for
    Career, the field blue for Quick race. */
@@ -3313,6 +3323,7 @@ p {
   justify-content: center;
   gap: var(--space-2);
   align-self: stretch;
+  flex-shrink: 0;
   min-height: var(--touch-min);
   margin: auto calc(-1 * var(--space-4)) 0;
   padding-left: 24px;
