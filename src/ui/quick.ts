@@ -14,14 +14,6 @@ import { TRACKS } from '../data/tracks';
 import type { RaceLength } from '../data/race-length';
 import { FIELD_SIZES, type FieldSize } from '../game/settings';
 
-/** Short names for the series stepper and the All drivers row. */
-export const SERIES_SHORT: Record<string, string> = {
-  regional: 'Regional',
-  truck: 'Truck',
-  national: 'National',
-  premier: 'Premier',
-};
-
 /** The series picked, falling back to the Premier Series. */
 export function quickSeries(id: string): Series {
   return seriesById(id) ?? PREMIER_SERIES;
@@ -69,6 +61,11 @@ function pickAt<T>(list: readonly T[], i: number): T {
 export function stepSeries(id: string, dir: 1 | -1): Series {
   const i = LADDER.indexOf(quickSeries(id));
   return pickAt(LADDER, i + dir);
+}
+
+/** A track's name without "International Speedway" and the like, for the stepper. */
+export function shortTrackName(name: string): string {
+  return name.replace(/ (Motor |International )?(Speedway|Raceway|Superspeedway)$/, '');
 }
 
 /** Every track, A to Z. */

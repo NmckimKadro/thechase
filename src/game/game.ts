@@ -1199,7 +1199,6 @@ export function startGame(): void {
     series(dir) {
       setQuickSeries(stepSeries(settings.quickSeries, dir).id);
     },
-    pickSeries: setQuickSeries,
     driver(dir) {
       const series = quickSeries(settings.quickSeries);
       setQuickDriver(stepDriver(series, settings.quickDriver, dir).number);
