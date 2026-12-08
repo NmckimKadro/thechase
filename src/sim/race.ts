@@ -6,7 +6,15 @@
  * state; things the UI should announce come out as events, never as text.
  */
 import { createRng, nextFloat, type Rng } from './rng';
-import { inCorner, laneOffset, PROTOTYPE_OVAL, turnRadius, turnSpeed, type Track } from './track';
+import {
+  distanceToCorner,
+  inCorner,
+  laneOffset,
+  PROTOTYPE_OVAL,
+  turnRadius,
+  turnSpeed,
+  type Track,
+} from './track';
 import {
   ACCEL,
   AI,
@@ -30,6 +38,7 @@ import {
   DAMAGE,
   SPIN_SPEED,
   LINE,
+  CORNER_FEEL,
   TUCK_IN_INSTANT,
   TUCK_IN_RATE,
 } from './tuning';
@@ -237,6 +246,19 @@ export interface RaceState {
    * LINE.slideSeconds it slides up a lane.
    */
   loose: number;
+  /**
+   * The slide was caught: Brake went down within the difficulty's catch window
+   * after the car went loose, so it only scrubs to LINE.catchFloor of the limit.
+   * Missing in races saved before it existed (read as false).
+   */
+  looseCaught?: boolean;
+  /**
+   * Speed you braked down to for the turn ahead or the one you're in: until
+   * the turn ends it only climbs at CORNER_FEEL.cornerGain, so an early brake
+   * costs time. 0 when there's none. Being held up by traffic doesn't set it.
+   * Missing in races saved before it existed (read as 0).
+   */
+  cornerCap?: number;
   /** Clock time Push was last pressed. */
   pressedAt: number;
   launched: boolean;
@@ -755,8 +777,8 @@ export function baseSpeed(track?: Track): number {
 }
 
 /** How far over the corner limit (units/s) the player can enter before going loose. */
-export function looseMargin(track?: Track): number {
-  return LINE.margin * (track?.handling ?? 1);
+export function looseMargin(track?: Track, difficulty: Difficulty = 'pro'): number {
+  return CORNER_FEEL[difficulty].margin * (track?.handling ?? 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -991,16 +1013,52 @@ function stepRace(race: RaceState, dt: number): void {
       const limit = cornerLimit(race, c);
       if (!c.isPlayer && target > limit) target = limit;
       if (c.isPlayer) {
-        if (race.loose === 0 && c.v > limit + looseMargin(race.track) && race.phase === 'race') {
+        const feel = CORNER_FEEL[race.config.difficulty];
+        if (
+          race.loose === 0 &&
+          c.v > limit + looseMargin(race.track, race.config.difficulty) &&
+          race.phase === 'race'
+        ) {
           race.loose = dt;
+          race.looseCaught = false;
           race.events.push({ type: 'loose' });
         }
-        if (race.loose > 0 && c.v <= limit * (LINE.looseFloor + 0.01)) race.loose = 0;
-        // Loose, the car scrubs below the limit; settled, Gas holds it at the limit.
-        target = Math.min(target, race.loose > 0 ? limit * LINE.looseFloor : limit);
-        if (race.loose > 0) decel = race.brake ? PLAYER.brakeDecel : LINE.scrub;
+        // A stab of Brake soon after the car steps out catches it.
+        if (race.loose > 0 && !race.looseCaught && race.brake && race.loose <= feel.catchWindow) {
+          race.looseCaught = true;
+        }
+        const floor = race.looseCaught ? LINE.catchFloor : LINE.looseFloor;
+        if (race.loose > 0 && c.v <= limit * (floor + 0.01)) race.loose = 0;
+        if (race.loose > 0) {
+          // Loose, the car scrubs below the limit.
+          target = Math.min(target, limit * floor);
+          decel = race.brake ? PLAYER.brakeDecel : LINE.scrub;
+        } else if (c.v > limit) {
+          // Over the limit but in control: Legend lets the extra speed bleed
+          // off slowly (riding the edge); easier levels settle it at once.
+          target = Math.min(target, limit);
+          if (feel.edgeBleed > 0 && !race.brake) decel = feel.edgeBleed;
+        } else {
+          // At or under the limit Gas holds it there.
+          target = Math.min(target, limit);
+        }
       }
     } else if (c.isPlayer) race.loose = 0;
+    if (c.isPlayer) {
+      // Speed given up to the brake for a turn only comes back slowly until
+      // the turn ends (exit speed: every brake point counts).
+      const feel = CORNER_FEEL[race.config.difficulty];
+      const near = corner || distanceToCorner(race.track, c.s) < LINE.capLook;
+      if (!near || feel.cornerGain >= ACCEL) race.cornerCap = 0;
+      else if (race.brake) race.cornerCap = c.v;
+      else if (race.cornerCap) {
+        // Only the last few units/s under the limit come back slowly: a hard
+        // brake out of a box still gets most of its speed back at once.
+        race.cornerCap += feel.cornerGain * dt;
+        const floor = cornerLimit(race, c) - LINE.capBand;
+        target = Math.min(target, Math.max(race.cornerCap, c.v, floor));
+      }
+    }
     c.v += clamp(target - c.v, -decel * dt, accel * dt);
     const shortcut = corner
       ? 1 -
@@ -1326,6 +1384,7 @@ function startCaution(race: RaceState, carId: number): void {
   });
   race.caution = { order, greenAt: race.clock + CAUTION.restartSeconds, lastCountdown: 0 };
   race.loose = 0;
+  race.cornerCap = 0;
   race.player.boost = 0;
   race.push = false;
   race.brake = false;

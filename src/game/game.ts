@@ -638,6 +638,8 @@ export function startGame(): void {
     hud.draftPill.classList.toggle('on', drafting && !yellow);
     hud.draftPill.classList.toggle('yellow', !!yellow);
     hud.draftPill.textContent = yellow ? 'Caution' : drafting ? 'In the draft' : 'Draft';
+    // Legend has no draft cue (assists off): only the yellow flag shows.
+    hud.draftPill.hidden = race.config.difficulty === 'legend' && !yellow;
     for (const [b, s, st, word] of [
       [low, hud.spotLow, ls, 'low'],
       [high, hud.spotHigh, hs, 'high'],

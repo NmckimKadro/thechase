@@ -17,7 +17,7 @@ export interface CarClass {
   name: string;
   /** Every speed × this (the Premier car is 1). */
   power: number;
-  /** × LINE.margin and LINE.slideSeconds: over 1 is more forgiving. */
+  /** × the CORNER_FEEL margin and LINE.slideSeconds: over 1 is more forgiving. */
   handling: number;
   /** Shown speed at the class's base speed, as a share of the track's `mph`. */
   mph: number;

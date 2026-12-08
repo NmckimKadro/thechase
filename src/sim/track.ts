@@ -99,7 +99,7 @@ export interface Track {
    */
   power?: number;
   /**
-   * How forgiving the car is into a corner: × LINE.margin (how far over the
+   * How forgiving the car is into a corner: × CORNER_FEEL margin (how far over the
    * limit before it goes loose) and × LINE.slideSeconds. 1 when absent.
    */
   handling?: number;
