@@ -13,6 +13,7 @@ import { careerOffers, closeSeason, newCareer, raceSetup, type Career } from '..
 import { newFans } from '../src/career/fans';
 import { LADDER, seriesById } from '../src/data/ladder';
 import { migrateCareer } from '../src/game/career-save';
+import { setCarNumber } from '../src/career/career';
 import { PLAYER } from '../src/data/roster';
 import { REGIONAL_TOUR, STARTER_TEAMS, seriesDrivers, type Series } from '../src/data/tour';
 
@@ -164,6 +165,7 @@ describe('signing at season end', () => {
     expect(next.money).toBe(career.money + offer.bonus);
     expect(next.fans.rivals).toEqual([]);
     expect(next.team).toBe(offer.teamName);
+    expect(next.number).toBe(series('truck').teams.find((t) => t.id === offer.teamId)?.seat);
     expect(next.contract).toEqual({
       seriesId: 'truck',
       teamId: offer.teamId,
@@ -221,5 +223,67 @@ describe('old saves', () => {
       seasons: 1,
     });
     expect(up?.teamShops).toEqual({});
+  });
+
+  it('a version 6 save takes the real team numbers', () => {
+    const c = newCareer(5, 'pro', 'short');
+    const old = {
+      ...c,
+      version: 6,
+      season: { ...c.season, results: [{ round: 1, order: ['3', '88', '43'], led: ['3'] }] },
+      fans: { ...c.fans, rivals: [{ num: '43', races: 2 }] },
+      history: [
+        { year: 0, seriesId: 'regional', position: 2, points: 300, wins: 1, champion: '3' },
+      ],
+    } as Record<string, unknown>;
+    delete old.number;
+    const up = migrateCareer(JSON.parse(JSON.stringify(old)));
+    expect(up?.season.results[0]?.order).toEqual(['20', '88', '3']);
+    expect(up?.season.results[0]?.led).toEqual(['20']);
+    expect(up?.fans.rivals[0]?.num).toBe('3');
+    expect(up?.history[0]?.champion).toBe('20');
+    // Cousin-in-Law runs Brother-In-Law Racing's 57.
+    expect(up?.number).toBe('57');
+  });
+
+  it('a version 6 save on a replaced Truck team moves to the team that took its place', () => {
+    const c = newCareer(5, 'pro', 'short');
+    const shop = c.shop;
+    const old = {
+      ...c,
+      version: 6,
+      seriesId: 'truck',
+      season: { seriesId: 'truck', year: 1, results: [] },
+      team: 'Hat Trick Racing',
+      contract: {
+        seriesId: 'truck',
+        teamId: 'hat-trick-racing',
+        teamName: 'Hat Trick Racing',
+        seasons: 2,
+      },
+      teamShops: { 'truck/fraction-23-racing': shop, 'regional/kettle-creek': shop },
+    } as Record<string, unknown>;
+    delete old.number;
+    const up = migrateCareer(JSON.parse(JSON.stringify(old)));
+    expect(up?.contract).toEqual({
+      seriesId: 'truck',
+      teamId: 'cowlick-racing',
+      teamName: 'Cowlick Racing',
+      seasons: 2,
+    });
+    expect(up?.team).toBe('Cowlick Racing');
+    expect(Object.keys(up?.teamShops ?? {}).sort()).toEqual([
+      'regional/kettle-creek',
+      'truck/back-row-motorsports',
+    ]);
+    expect(up?.number).toBe('16');
+  });
+});
+
+describe('car numbers', () => {
+  it('starts on the team number and keeps a number picked in the Garage', () => {
+    const c = newCareer(5, 'pro', 'short');
+    expect(c.number).toBe('57');
+    expect(setCarNumber(c, '9').number).toBe('9');
   });
 });

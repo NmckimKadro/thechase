@@ -363,121 +363,110 @@ function drawDrivers(seed: number, count: number, minStars: number, maxStars: nu
 }
 
 /**
- * Team names, best team first. Each is a wink at a real team in the series
- * it's modeled on (Trucks, O'Reilly, Cup), never the real name.
+ * A team in a series: its name (a wink at a real team, never the real name),
+ * its make, the car numbers its drivers run and the number the player runs
+ * on joining. Best team first.
+ *
+ * Nolan (2026-12-08): each team runs its real team's make (Crestline for
+ * Chevy, Pioneer for Ford, Kaze for Toyota, Dash for Ram) and its real car
+ * numbers. Where the real team has one more car than the game needs, that
+ * number is the player's seat; otherwise the seat is a number the real team
+ * ran before or a free one. The real team is in each comment. 88 is the
+ * player's id in the sim, so only the player's seat can be 88.
  */
-const TRUCK_TEAMS = [
-  'LokiSport Racing',
-  'Trident Garage',
-  'Bush League Motorsports',
-  'Nephew Motorsports',
-  'Mac Hill Racing',
-  'Holstein Friesian Racing',
-  'Hat Trick Racing',
-  'Rackety Racing',
-  'Resume Brothers Racing',
-  'CR8 Motorsports',
-  'Fraction 23 Racing',
+interface TeamPlan {
+  name: string;
+  make: MakeId;
+  numbers: readonly string[];
+  seat: string;
+}
+
+const plan = (name: string, make: MakeId, numbers: string, seat: string): TeamPlan => ({
+  name,
+  make,
+  numbers: numbers.split(' '),
+  seat,
+});
+
+const TRUCK_PLAN: readonly TeamPlan[] = [
+  plan('LokiSport Racing', 'pioneer', '13 98 99 66', '88'), // ThorSport
+  plan('Trident Garage', 'kaze', '1 5 11 17', '15'), // TRICON
+  plan('Bush League Motorsports', 'crestline', '7 71 77', '70'), // Spire (was Kyle Busch Motorsports)
+  plan('Nephew Motorsports', 'crestline', '4 42 44 45', '41'), // Niece
+  plan('Mac Hill Racing', 'crestline', '18 19 91', '81'), // McAnally-Hilgemann
+  plan('Cowlick Racing', 'dash', '10 12 14 25', '16'), // Kaulig's Ram trucks
+  plan('Holstein Friesian Racing', 'kaze', '52 62', '61'), // Halmar Friesen
+  plan('Rackety Racing', 'crestline', '26 27', '28'), // Rackley W.A.R.
+  plan('Resume Brothers Racing', 'pioneer', '2 22 33', '3'), // Team Reaume
+  plan('CR8 Motorsports', 'crestline', '9 97', '8'), // CR7
+  plan('Back Row Motorsports', 'pioneer', '34 38', '36'), // Front Row
 ];
+
+const NATIONAL_PLAN: readonly TeamPlan[] = [
+  plan('Senior Motorsports', 'crestline', '1 7 8 9', '88'), // JR Motorsports
+  plan('Coach Gibb Racing', 'kaze', '19 20 54', '18'), // Joe Gibbs
+  plan('Cowlick Racing', 'crestline', '10 11 16', '13'), // Kaulig
+  plan('Childers Racing', 'crestline', '21 3', '33'), // Richard Childress
+  plan('Hen House Motorsports', 'crestline', '17', '46'), // Hendrick
+  plan('Scavenger Hunt Racing', 'kaze', '24 26', '34'), // Sam Hunt
+  plan('Big Engine Racing', 'crestline', '48', '47'), // Big Machine
+  plan('Hoss Factory Racing', 'pioneer', '41', '98'), // Haas Factory Team
+  plan('Their Motorsports', 'crestline', '2 5', '50'), // Our Motorsports (runs 02 and 5)
+  plan('Beta Prime Racing', 'crestline', '4 44 45', '43'), // Alpha Prime
+  plan('SS Yellowlight Racing', 'crestline', '14', '70'), // SS GreenLight (runs 07 and 14)
+  plan('Norseman Motorsports', 'crestline', '99', '96'), // Viking
+  plan('DMV Racing', 'crestline', '91 92 36', '90'), // DGM
+  plan('RSVP Racing', 'pioneer', '28 39', '38'), // RSS
+  plan('PM Racing', 'pioneer', '25', '15'), // AM Racing
+  plan('Jordan River Racing', 'crestline', '31 32', '23'), // Jordan Anderson
+  plan('Barrel-Cope Racing', 'crestline', '30', '40'), // Barrett-Cope
+  plan("Old's Motorsports", 'crestline', '42', '12'), // Young's
+  plan('Clemency Racing', 'crestline', '51', '52'), // Jeremy Clements
+  plan('Gas Can Racing', 'pioneer', '35 53', '55'), // Joey Gase Motorsports
+];
+
+const PREMIER_PLAN: readonly TeamPlan[] = [
+  plan("Captain's Racing", 'pioneer', '2 12 22', '29'), // Penske
+  plan('Hen House Motorsports', 'crestline', '5 9 24', '48'), // Hendrick
+  plan('Coach Gibb Racing', 'kaze', '11 19 20 54', '18'), // Joe Gibbs
+  plan('27/14 Racing', 'kaze', '23 35 45', '67'), // 23XI
+  plan('Pithouse Racing', 'crestline', '1 97 99', '88'), // Trackhouse
+  plan('Childers Racing', 'crestline', '3 8 33', '31'), // Richard Childress
+  plan('RFD Racing', 'pioneer', '6 17 60', '26'), // RFK
+  plan('Heirloom Motor Club', 'kaze', '42 43 84', '44'), // Legacy Motor Club
+  plan('Timber Brothers Racing', 'pioneer', '21', '25'), // Wood Brothers
+  plan('Back Row Motorsports', 'pioneer', '4 34 38', '36'), // Front Row
+  plan('Steeple Motorsports', 'crestline', '7 71 77', '70'), // Spire
+  plan('Cowlick Racing', 'crestline', '10 16', '13'), // Kaulig
+  plan('Hoss Factory Racing', 'pioneer', '41', '14'), // Haas Factory Team
+  plan('Kayak Motorsports', 'crestline', '47', '37'), // Hyak
+  plan('Drive Fast Motorsports', 'crestline', '78', '79'), // Live Fast
+  plan('Tire Wear Racing', 'pioneer', '51 15', '52'), // Rick Ware
+];
+
+/** The numbers drivers ran before they took their team's real numbers (old saves). */
+export const OLD_NUMBERS: Record<string, Record<string, string>> = {};
 
 /**
- * Each team runs the make its real team does (Nolan, 2026-12-08): Crestline
- * for Chevy, Pioneer for Ford, Kaze for Toyota, Dash for Ram. Same order as
- * the names.
+ * Seats the drivers on the teams, best drivers on the best teams, and gives
+ * each driver the team's number for that seat. Facility levels run from `top`
+ * for the first team down to `top - 4`.
  */
-const TRUCK_MAKES: readonly MakeId[] = [
-  'pioneer', // ThorSport
-  'kaze', // TRICON
-  'crestline', // Spire (was Kyle Busch Motorsports)
-  'crestline', // Niece
-  'crestline', // McAnally-Hilgemann
-  'kaze', // Halmar Friesen
-  'kaze', // Hattori
-  'crestline', // Rackley W.A.R.
-  'pioneer', // Reaume Brothers
-  'crestline', // CR7
-  'dash', // Ram's factory trucks have no parody name yet: this team runs Dash
-];
-
-const NATIONAL_TEAMS = [
-  'Senior Motorsports',
-  'Cowlick Racing',
-  'Scavenger Hunt Racing',
-  'Big Engine Racing',
-  'Hoss Factory Racing',
-  'Their Motorsports',
-  'Beta Prime Racing',
-  'SS Yellowlight Racing',
-  'Norseman Motorsports',
-  'DMV Racing',
-  'RSVP Racing',
-  "Old's Motorsports",
-  'Gas Can Racing',
-];
-
-const NATIONAL_MAKES: readonly MakeId[] = [
-  'crestline', // JR Motorsports
-  'crestline', // Kaulig
-  'kaze', // Sam Hunt
-  'crestline', // Big Machine
-  'pioneer', // Haas Factory Team
-  'crestline', // Our Motorsports
-  'crestline', // Alpha Prime
-  'crestline', // SS GreenLight
-  'crestline', // Viking
-  'crestline', // DGM
-  'pioneer', // RSS
-  'crestline', // Young's
-  'pioneer', // Joey Gase Motorsports
-];
-
-const PREMIER_TEAMS = [
-  "Captain's Racing",
-  'Hen House Motorsports',
-  'Coach Gibb Racing',
-  '27/14 Racing',
-  'Pithouse Racing',
-  'Childers Racing',
-  'RFD Racing',
-  'Heirloom Motor Club',
-  'Timber Brothers Racing',
-  'Back Row Motorsports',
-  'Steeple Motorsports',
-  'Drive Fast Motorsports',
-  'Tire Wear Racing',
-];
-
-const PREMIER_MAKES: readonly MakeId[] = [
-  'pioneer', // Penske
-  'crestline', // Hendrick
-  'kaze', // Joe Gibbs
-  'kaze', // 23XI
-  'crestline', // Trackhouse
-  'crestline', // Richard Childress
-  'pioneer', // RFK
-  'kaze', // Legacy Motor Club
-  'pioneer', // Wood Brothers
-  'pioneer', // Front Row
-  'crestline', // Spire
-  'crestline', // Live Fast
-  'pioneer', // Rick Ware
-];
-
-/**
- * Teams of up to three cars, best drivers on the best teams. Facility levels
- * run from `top` for the first team down to `top - 4`. `makes[i]` is team i's
- * make (the real team's make, Nolan's ask).
- */
-function drawTeams(
-  drivers: readonly Driver[],
-  names: readonly string[],
+function staff(
+  seriesId: string,
+  drawn: readonly Driver[],
+  plans: readonly TeamPlan[],
   top: number,
-  makes: readonly MakeId[],
-): Team[] {
+): { drivers: Driver[]; teams: Team[] } {
+  const seats = plans.reduce((n, p) => n + p.numbers.length, 0);
+  if (seats !== drawn.length) {
+    throw new Error(`${seriesId}: ${seats} team seats for ${drawn.length} drivers`);
+  }
+  const drivers: Driver[] = [];
   const teams: Team[] = [];
-  const perTeam = 3;
-  const count = Math.ceil(drivers.length / perTeam);
-  for (let i = 0; i < count; i++) {
+  const old: Record<string, string> = {};
+  const count = plans.length;
+  plans.forEach((p, i) => {
     const level = Math.max(1, Math.round(top - (4 * i) / Math.max(1, count - 1)));
     const fac: Facilities = {
       engine: level,
@@ -485,27 +474,35 @@ function drawTeams(
       body: Math.max(1, level - 1),
       fanZone: Math.max(1, level - ((i + 1) % 2)),
     };
+    for (const num of p.numbers) {
+      const d = drawn[drivers.length];
+      if (!d) break;
+      old[d.number] = num;
+      drivers.push({ ...d, number: num });
+    }
     teams.push({
-      id: `${names[i] ?? `team-${i}`}`
+      id: p.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, ''),
-      name: names[i] ?? `Team ${i + 1}`,
-      make: makes[i] ?? 'crestline',
+      name: p.name,
+      make: p.make,
       facilities: fac,
-      drivers: drivers.slice(i * perTeam, (i + 1) * perTeam).map((d) => d.number),
+      drivers: p.numbers,
+      seat: p.seat,
     });
-  }
-  return teams;
+  });
+  OLD_NUMBERS[seriesId] = old;
+  return { drivers, teams };
 }
 
 /** A schedule from weekends, names and tracks; rounds count up from 1. */
 const sched = (races: readonly [number, string, string][]): SeasonRace[] =>
   races.map(([weekend, name, trackId], i) => ({ round: i + 1, weekend, name, trackId }));
 
-const TRUCK_DRIVERS = drawDrivers(0x7a11, 33, 2, 4);
-const NATIONAL_DRIVERS = drawDrivers(0x9e57, 37, 2.5, 4.5);
-const PREMIER_DRIVERS = drawDrivers(0xc0de, 39, 3, 5);
+const TRUCK = staff('truck', drawDrivers(0x7a11, 33, 2, 4), TRUCK_PLAN, 7);
+const NATIONAL = staff('national', drawDrivers(0x9e57, 37, 2.5, 4.5), NATIONAL_PLAN, 8);
+const PREMIER = staff('premier', drawDrivers(0xc0de, 39, 3, 5), PREMIER_PLAN, 10);
 
 export const TRUCK_SERIES: Series = {
   id: 'truck',
@@ -514,8 +511,8 @@ export const TRUCK_SERIES: Series = {
   pay: 1.6,
   carClass: CAR_CLASSES.truck,
   fieldSize: 34,
-  drivers: TRUCK_DRIVERS,
-  teams: drawTeams(TRUCK_DRIVERS, TRUCK_TEAMS, 7, TRUCK_MAKES),
+  drivers: TRUCK.drivers,
+  teams: TRUCK.teams,
   schedule: sched([
     [1, 'Bayshore 250', 'bayshore'],
     [2, 'Red Mesa 200', 'red-mesa'],
@@ -541,8 +538,8 @@ export const NATIONAL_SERIES: Series = {
   pay: 2.4,
   carClass: CAR_CLASSES.national,
   fieldSize: 38,
-  drivers: NATIONAL_DRIVERS,
-  teams: drawTeams(NATIONAL_DRIVERS, NATIONAL_TEAMS, 8, NATIONAL_MAKES),
+  drivers: NATIONAL.drivers,
+  teams: NATIONAL.teams,
   schedule: sched([
     [1, 'Bayshore 300', 'bayshore'],
     [2, 'Red Mesa 250', 'red-mesa'],
@@ -581,8 +578,8 @@ export const PREMIER_SERIES: Series = {
     ],
   },
   fieldSize: 40,
-  drivers: PREMIER_DRIVERS,
-  teams: drawTeams(PREMIER_DRIVERS, PREMIER_TEAMS, 10, PREMIER_MAKES),
+  drivers: PREMIER.drivers,
+  teams: PREMIER.teams,
   schedule: sched([
     [1, 'Bayshore 500', 'bayshore'],
     [2, 'Red Mesa 400', 'red-mesa'],

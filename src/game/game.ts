@@ -66,6 +66,7 @@ import {
   signSponsor,
   carTeam,
   pickGoal,
+  setCarNumber,
   seriesOf,
   type Career,
   type RaceReport,
@@ -725,8 +726,15 @@ export function startGame(): void {
       showHome();
     },
     number(dir) {
-      settings.number = stepNumber(settings.number, dir, takenNumbers());
-      saveSettings(store, settings);
+      // A career's number starts as the team's and is the career's own;
+      // quick races use the one in settings.
+      if (career) {
+        career = setCarNumber(career, stepNumber(career.number, dir, takenNumbers()));
+        saveCareer(store, career);
+      } else {
+        settings.number = stepNumber(settings.number, dir, takenNumbers());
+        saveSettings(store, settings);
+      }
       applyCar();
       renderHub();
     },
@@ -923,7 +931,7 @@ export function startGame(): void {
   function applyCar() {
     setPlayerCar(
       career ? (career.sponsor ? sponsorLook(career.sponsor.sponsor) : NO_SPONSOR) : HOUSE_SPONSOR,
-      settings.number,
+      career ? career.number : settings.number,
     );
   }
   applyCar();

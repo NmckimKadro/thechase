@@ -93,11 +93,37 @@ export const PLAYER: Driver = {
 };
 
 /** AI drivers in grid order. The first nine keep the prototype's numbers and colors. */
+/**
+ * Old regional car numbers to new: drivers on tour teams took their real
+ * team's numbers (save version 7), and a few others moved out of the way.
+ */
+export const OLD_REGIONAL_NUMBERS: Readonly<Record<string, string>> = {
+  '3': '20',
+  '9': '25',
+  '14': '55',
+  '24': '2',
+  '33': '4',
+  '42': '6',
+  '11': '28',
+  '48': '18',
+  '6': '82',
+  '2': '68',
+  '5': '69',
+  '51': '10',
+  '54': '11',
+  '41': '86',
+  '43': '3',
+  '20': '24',
+  '4': '14',
+  '28': '48',
+  '10': '9',
+};
+
 export const DRIVERS: readonly Driver[] = [
   {
     first: 'Cole',
     last: 'Ashby',
-    number: '3',
+    number: '20',
     rating: 3,
     style: 'clean',
     sponsor: s('Bluecap Oil', '#1f6feb', '#f1f0ea', 'stripe'),
@@ -105,7 +131,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Rhett',
     last: 'Brannock',
-    number: '24',
+    number: '2',
     rating: 3,
     style: 'aggressive',
     sponsor: s('Goldleaf Feed', '#f2c230', '#1d2024', 'bars'),
@@ -113,7 +139,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Dani',
     last: 'Castellano',
-    number: '9',
+    number: '25',
     rating: 2.5,
     style: 'clean',
     sponsor: s('Fernway Seed', '#2bb673', '#f1f0ea', 'diamond'),
@@ -121,7 +147,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Wade',
     last: 'Delacroix',
-    number: '11',
+    number: '28',
     rating: 3,
     style: 'blocker',
     sponsor: s('Violet Hill Mattress', '#7a3cff', '#ffd23f', 'dot'),
@@ -129,7 +155,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Tess',
     last: 'Esterly',
-    number: '48',
+    number: '18',
     rating: 2.5,
     style: 'rookie',
     sponsor: s('Ember Grills', '#ff8a00', '#1d2024', 'split'),
@@ -137,7 +163,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Bo',
     last: 'Farrow',
-    number: '2',
+    number: '68',
     rating: 2.5,
     style: 'aggressive',
     sponsor: s('Whitecrest Dairy', '#e9e9e4', '#1f6feb', 'ring'),
@@ -145,7 +171,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Luke',
     last: 'Galloway',
-    number: '5',
+    number: '69',
     rating: 2.5,
     style: 'clean',
     sponsor: s('Tidewater Marine', '#00a6c8', '#f1f0ea', 'chevron'),
@@ -177,7 +203,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Ada',
     last: 'Kincaid',
-    number: '14',
+    number: '55',
     rating: 2.5,
     style: 'blocker',
     sponsor: s('Northfork Rail', '#8a1c2b', '#f1f0ea', 'split'),
@@ -185,7 +211,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Gus',
     last: 'Lowrey',
-    number: '33',
+    number: '4',
     rating: 2,
     style: 'rookie',
     sponsor: s('Sandhill Glass', '#d9c59a', '#7a4b1c', 'diamond'),
@@ -193,7 +219,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Nell',
     last: 'Mabry',
-    number: '42',
+    number: '6',
     rating: 3,
     style: 'aggressive',
     sponsor: s('Lakeshore Bank', '#0f3d7a', '#7fd3ff', 'ring'),
@@ -201,7 +227,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Otis',
     last: 'Nettles',
-    number: '6',
+    number: '82',
     rating: 2.5,
     style: 'clean',
     sponsor: s('Redtail Roofing', '#b8322b', '#1d2024', 'chevron'),
@@ -241,7 +267,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Mae',
     last: 'Tolliver',
-    number: '41',
+    number: '86',
     rating: 3,
     style: 'aggressive',
     sponsor: s('Prairie Hardware', '#4c7a2f', '#f1f0ea', 'diamond'),
@@ -249,7 +275,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Abe',
     last: 'Underhill',
-    number: '43',
+    number: '3',
     rating: 2,
     style: 'clean',
     sponsor: s('Blackwater Coffee', '#1d2024', '#e8332a', 'chevron'),
@@ -265,7 +291,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Kit',
     last: 'Whitfield',
-    number: '51',
+    number: '10',
     rating: 2.5,
     style: 'blocker',
     sponsor: s('Harvest Moon Pies', '#f08a5d', '#3b3d70', 'dot'),
@@ -273,7 +299,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Zed',
     last: 'Ziegler',
-    number: '54',
+    number: '11',
     rating: 1.5,
     style: 'rookie',
     sponsor: s('Voltline Batteries', '#d4f03c', '#1d2024', 'bars'),
@@ -289,7 +315,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Jo',
     last: 'Boone',
-    number: '4',
+    number: '14',
     rating: 3,
     style: 'clean',
     sponsor: s('Hollow Creek Jerky', '#7a3b1c', '#f2c230', 'split'),
@@ -305,7 +331,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Cy',
     last: 'Dunlap',
-    number: '10',
+    number: '9',
     rating: 2.5,
     style: 'blocker',
     sponsor: s('Riverbend Pharmacy', '#2bb6a3', '#f1f0ea', 'ring'),
@@ -337,7 +363,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Ned',
     last: 'Holloway',
-    number: '20',
+    number: '24',
     rating: 2,
     style: 'blocker',
     sponsor: s('Orchard Cider', '#6fbf3a', '#8a1c2b', 'bars'),
@@ -369,7 +395,7 @@ export const DRIVERS: readonly Driver[] = [
   {
     first: 'Lem',
     last: 'Larkin',
-    number: '28',
+    number: '48',
     rating: 2.5,
     style: 'blocker',
     sponsor: s('Thunderhead Tents', '#3b3d70', '#ff8a00', 'chevron'),

@@ -58,7 +58,14 @@ import {
   type Shop,
 } from './facilities';
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
-import { teamBoard, teamMake, teamOffers, type Contract, type TeamRow } from './contracts';
+import {
+  teamBoard,
+  teamMake,
+  teamOffers,
+  teamSeat,
+  type Contract,
+  type TeamRow,
+} from './contracts';
 import type { MakeId } from '../data/makes';
 import {
   addResult,
@@ -83,7 +90,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 6;
+export const CAREER_VERSION = 7;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -147,6 +154,11 @@ export interface Career {
   face: number;
   /** The team the player drives for: the starter team, then each team signed with. */
   team: string;
+  /**
+   * The car number shown for the player (save version 7): the team's seat
+   * number on signing (`teamSeat`), and the player can change it in the Garage.
+   */
+  number: string;
   /** The deal with that team (save version 5). */
   contract: Contract;
   /**
@@ -173,6 +185,11 @@ export function careerSponsorOffers(career: Career): SponsorDeal[] {
     appeal(career.fans, stars) + fanZoneBoost,
     seriesOf(career).pay,
   );
+}
+
+/** Change the car number (the Garage's picker). */
+export function setCarNumber(career: Career, number: string): Career {
+  return { ...career, number };
 }
 
 /** Pick the sponsor goal for the coming races. */
@@ -225,6 +242,7 @@ export function newCareer(
     name: { first: who.name.first.trim(), last: who.name.last.trim() },
     face: who.face,
     team: team.name,
+    number: team.seat,
     contract: { seriesId: series.id, teamId: team.id, teamName: team.name, seasons: 1 },
     teamShops: {},
   };
@@ -540,6 +558,10 @@ export function closeSeason(
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
       team: contract.teamName,
+      // A new team means its number; staying keeps the one the player runs.
+      number: leaving
+        ? (teamSeat(contract.seriesId, contract.teamId) ?? career.number)
+        : career.number,
       contract,
       teamShops,
       hires: 0,

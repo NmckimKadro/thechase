@@ -28,6 +28,11 @@ export interface Team {
   facilities: Facilities;
   /** Car numbers of the team's drivers. */
   drivers: readonly string[];
+  /**
+   * The number the player runs on this team: the real team's car number that
+   * no AI driver takes (Nolan, 2026-12-08). Never one of `drivers`.
+   */
+  seat: string;
 }
 
 export interface SeasonRace {
@@ -85,6 +90,8 @@ export interface StarterTeam {
   name: string;
   make: MakeId;
   facilities: Facilities;
+  /** The player's car number on this team. */
+  seat: string;
   /** One line on the New career screen. */
   pitch: string;
 }
@@ -99,6 +106,7 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
     name: 'Cousin-in-Law Motorsports',
     make: 'crestline',
     facilities: f(3, 3, 2, 2),
+    seat: '57', // Brother-In-Law Racing
     pitch: 'A bit of everything',
   },
   {
@@ -106,6 +114,7 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
     name: 'Van Halt Motorsports',
     make: 'crestline',
     facilities: f(4, 2, 2, 2),
+    seat: '35', // Greg Van Alst
     pitch: 'Strong engine, the rest needs work',
   },
   {
@@ -113,6 +122,7 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
     name: 'Kitchen Racing',
     make: 'kaze',
     facilities: f(2, 2, 3, 3),
+    seat: '74', // a guess
     pitch: 'Tough cars and a loyal crowd',
   },
 ];
@@ -124,34 +134,39 @@ const TEAMS: readonly Team[] = [
     make: 'crestline',
     facilities: f(3, 3, 2, 2),
     drivers: [PLAYER.number],
+    seat: '57',
   },
   {
     id: 'ashby-motorsports',
     name: 'Venturetti Motorsports',
     make: 'kaze',
     facilities: f(7, 6, 6, 5),
-    drivers: ['3', '9', '14'],
+    drivers: ['20', '25', '55'], // Venturini's numbers
+    seat: '70',
   },
   {
     id: 'redline-works',
     name: 'Rev Up Racing',
     make: 'crestline',
     facilities: f(6, 6, 5, 4),
-    drivers: ['24', '33', '42'],
+    drivers: ['2', '4', '6'], // Rev Racing
+    seat: '33',
   },
   {
     id: 'bayou-speed',
     name: 'Peak Racing Group',
     make: 'crestline',
     facilities: f(5, 6, 5, 5),
-    drivers: ['11', '48', '6'],
+    drivers: ['28', '18', '82'], // Pinnacle Racing Group
+    seat: '30',
   },
   {
     id: 'northstar-racing',
     name: 'Kimball Racing',
     make: 'pioneer',
     facilities: f(5, 5, 5, 4),
-    drivers: ['2', '5', '19'],
+    drivers: ['68', '69', '19'], // Kimmel Racing
+    seat: '67',
   },
   {
     id: 'hollis-brothers',
@@ -159,6 +174,7 @@ const TEAMS: readonly Team[] = [
     make: 'crestline',
     facilities: f(4, 5, 4, 3),
     drivers: ['17', '21', '27'],
+    seat: '71',
   },
   {
     id: 'tri-county',
@@ -166,20 +182,23 @@ const TEAMS: readonly Team[] = [
     make: 'pioneer',
     facilities: f(4, 4, 4, 4),
     drivers: ['7', '31', '38'],
+    seat: '73',
   },
   {
     id: 'switchback',
     name: 'Country Clubb Racing',
     make: 'pioneer',
     facilities: f(3, 4, 3, 3),
-    drivers: ['41', '43', '47'],
+    drivers: ['86', '3', '47'], // Clubb Racing (86 and 03)
+    seat: '40',
   },
   {
     id: 'prairie-fire',
     name: 'Slow Track Racing',
     make: 'pioneer',
     facilities: f(3, 3, 3, 3),
-    drivers: ['51', '54'],
+    drivers: ['10', '11'], // Fast Track Racing
+    seat: '50',
   },
 ];
 

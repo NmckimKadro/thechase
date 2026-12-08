@@ -30,8 +30,8 @@ describe('season and points', () => {
     expect(nextRace(REGIONAL_TOUR, season)?.round).toBe(1);
     for (let r = 0; r < 11; r++) {
       expect(champion(REGIONAL_TOUR, season)).toBeNull();
-      // The player wins the odd rounds, #3 the even ones.
-      const order = r % 2 === 0 ? nums : ['3', ...nums.filter((n) => n !== '3')];
+      // The player wins the odd rounds, #20 the even ones.
+      const order = r % 2 === 0 ? nums : ['20', ...nums.filter((n) => n !== '20')];
       season = addResult(REGIONAL_TOUR, season, order, [order[0] ?? '']);
     }
     expect(seasonOver(REGIONAL_TOUR, season)).toBe(true);
@@ -40,7 +40,7 @@ describe('season and points', () => {
     const champ = champion(REGIONAL_TOUR, season);
     expect(champ?.num).toBe(PLAYER.number);
     expect(champ?.wins).toBe(6);
-    expect(pointsPosition(season, '3')).toBe(2);
+    expect(pointsPosition(season, '20')).toBe(2);
     const table = standings(season);
     expect(table).toHaveLength(24);
     expect(table[0]?.points).toBe(6 * 41 + 5 * 35);

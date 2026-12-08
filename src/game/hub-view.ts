@@ -88,7 +88,7 @@ import {
   seriesFor,
   weekRows,
 } from '../ui/schedule';
-import type { TeamRow } from '../career/contracts';
+import { teamSeat, type TeamRow } from '../career/contracts';
 import { careerBoard, chiefOf, seriesOf } from '../career/career';
 import { seriesById } from '../data/ladder';
 import { seasonFor } from '../career/schedule';
@@ -673,7 +673,13 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'li',
         'you',
-        h('span', 'plate px', carNumber(PLAYER.number)),
+        h(
+          'span',
+          'plate px',
+          row.state === 'yours' || row.state === 'resign'
+            ? carNumber(PLAYER.number)
+            : (teamSeat(row.seriesId, row.teamId) ?? carNumber(PLAYER.number)),
+        ),
         h('b', '', 'You'),
         h('span', 'stars-num px', seat),
       ),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { driverIn, LADDER, nextSeries, seriesById, seriesTrack } from '../src/data/ladder';
-import { raceTrack, seriesDrivers, teamOf } from '../src/data/tour';
+import { raceTrack, REGIONAL_TOUR, seriesDrivers, STARTER_TEAMS, teamOf } from '../src/data/tour';
+import { PREMIER_SERIES, TRUCK_SERIES } from '../src/data/series';
 import { PLAYER } from '../src/data/roster';
 import { trackById } from '../src/data/tracks';
 
@@ -31,13 +32,38 @@ describe('the career ladder', () => {
     }
   });
 
+  it("gives each team its real team's car numbers, and the player a free seat on it", () => {
+    for (const s of LADDER) {
+      const nums = s.drivers.map((d) => d.number);
+      expect(new Set(nums).size).toBe(nums.length);
+      expect(nums).not.toContain(PLAYER.number);
+      for (const t of s.teams) {
+        for (const n of t.drivers) {
+          if (n !== PLAYER.number) expect(nums).toContain(n);
+        }
+        expect(t.seat).toMatch(/^\d{1,2}$/);
+        expect(nums).not.toContain(t.seat);
+      }
+    }
+    for (const t of STARTER_TEAMS) {
+      expect(REGIONAL_TOUR.drivers.map((d) => d.number)).not.toContain(t.seat);
+    }
+    const penske = PREMIER_SERIES.teams.find((t) => t.name === "Captain's Racing");
+    expect(penske?.drivers).toEqual(['2', '12', '22']);
+    expect(seriesDrivers(PREMIER_SERIES)).toHaveLength(PREMIER_SERIES.drivers.length);
+    expect(seriesDrivers(TRUCK_SERIES)).toHaveLength(TRUCK_SERIES.drivers.length);
+  });
+
   it('never repeats a driver or sponsor name across the ladder', () => {
     const all = LADDER.flatMap((s) => s.drivers);
     expect(all.length).toBeGreaterThanOrEqual(120);
     const names = all.map((d) => `${d.first} ${d.last}`);
     expect(new Set(names).size).toBe(names.length);
-    const teams = LADDER.flatMap((s) => s.teams.map((t) => t.name));
-    expect(new Set(teams).size).toBe(teams.length);
+    // A team can run in more than one series, like real teams, but only once in each.
+    for (const s of LADDER) {
+      const teams = s.teams.map((t) => t.id);
+      expect(new Set(teams).size).toBe(teams.length);
+    }
     // Rookies are the weakest drivers in their own series (stars rise with the series).
     for (const s of LADDER) {
       const low = Math.min(...s.drivers.map((d) => d.rating));
