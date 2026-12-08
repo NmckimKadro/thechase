@@ -8,7 +8,7 @@
  * `game.ts` through `HomeActions`.
  */
 import type { Career } from '../career/career';
-import { RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { RACE_LENGTH_NAMES, type RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
 import { activeBody, carNumber, PLAYER } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
@@ -217,7 +217,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
           h('span', 'pick-label px', 'Length'),
           picker(
             'Race length',
-            LENGTHS.map((l): [RaceLength, string] => [l, `${RACE_MINUTES[l]} min`]),
+            LENGTHS.map((l): [RaceLength, string] => [l, RACE_LENGTH_NAMES[l]]),
             o.length,
             actions.length,
           ),

@@ -38,9 +38,7 @@ describe('career hub', () => {
     const setup = raceSetup(c);
     if (!setup) throw new Error('no race');
     const v = nextRaceView(c, setup);
-    expect(v.detail).toMatch(
-      /^(Short track|Intermediate|Superspeedway), [\d.]+ mi\. \d+ laps, about 10 minutes\.$/,
-    );
+    expect(v.detail).toMatch(/^(Short track|Intermediate|Superspeedway), [\d.]+ mi\. \d+ laps\.$/);
     expect(v.grid).toMatch(/^You start \d+(st|nd|rd|th) of 24\.$/);
     expect(v.tip).toBeNull();
     expect(v.rivals).toBeNull();

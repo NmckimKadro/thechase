@@ -25,7 +25,7 @@ import { goalText, sponsorOffers, type SponsorDeal } from '../career/sponsor';
 import { driverByNumber, PLAYER } from '../data/roster';
 import { driverIn } from '../data/ladder';
 import type { Series } from '../data/tour';
-import { lapsFor, RACE_MINUTES } from '../data/race-length';
+import { lapsFor } from '../data/race-length';
 import { money } from '../data/purse';
 
 export type HubTab = 'race' | 'standings' | 'schedule' | 'garage' | 'deals' | 'record' | 'teams';
@@ -100,7 +100,7 @@ export function hubHeader(career: Career): { title: string; sub: string } {
 export interface NextRaceView {
   name: string;
   track: string;
-  /** "Short track, 0.5 mi. 44 laps, about 5 minutes." */
+  /** "Short track, 0.5 mi. 44 laps." */
   detail: string;
   grid: string;
   goal: string;
@@ -116,7 +116,7 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
   return {
     name: setup.round.name,
     track: t.name,
-    detail: `${KIND_WORDS[t.kind]}, ${t.miles} mi. ${laps} laps, about ${RACE_MINUTES[career.length]} minutes.`,
+    detail: `${KIND_WORDS[t.kind]}, ${t.miles} mi. ${laps} laps.`,
     grid: `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}.`,
     goal: goalText(setup.goal),
     bonus: `${money(setup.goal.bonus)} bonus from ${career.sponsor.sponsor.name}`,
