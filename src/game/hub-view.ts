@@ -22,20 +22,16 @@ import {
 import { money } from '../data/purse';
 import { backButton, screenFoot, screenTop } from './screen-frame';
 import { RACE_LENGTH_NAMES, type RaceLength } from '../data/race-length';
-import { activeBody, carNumber, chosenNumber, PLAYER, type Sponsor } from '../data/roster';
+import { activeBody, carNumber, PLAYER, type Sponsor } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { color } from '../ui/tokens';
 import { logoBadge, nameInk } from './logo-view';
 import { faceArt } from './face-view';
 import { fullName } from '../career/identity';
 
-/** The garage's line about the car: who paints it, and when the picked number is taken. */
-function carLine(): string {
-  const taken =
-    carNumber(PLAYER.number) === chosenNumber()
-      ? ''
-      : ` Another driver runs ${chosenNumber()} in this series, so you run ${PLAYER.number}.`;
-  return `${PLAYER.sponsor.name} paints the car.${taken}`;
+/** The garage's line about the car: who paints it and where the number comes from. */
+function carLine(career: Career): string {
+  return `${PLAYER.sponsor.name} paints the car. You run the ${carNumber(PLAYER.number)} for ${career.contract.teamName}. When you sign with a new team, you pick one of its numbers.`;
 }
 
 /** The car in a sponsor's paint, seen from behind and a little to the side. */
@@ -91,7 +87,7 @@ import {
   seriesFor,
   weekRows,
 } from '../ui/schedule';
-import { teamSeat, type TeamRow } from '../career/contracts';
+import { teamNumbers, teamSeat, type TeamRow } from '../career/contracts';
 import { careerBoard, chiefOf, seriesOf } from '../career/career';
 import { seriesById } from '../data/ladder';
 import { seasonFor } from '../career/schedule';
@@ -118,7 +114,6 @@ export interface HubActions {
   newCareer(): void;
   upgrade(key: FacilityKey): void;
   /** Step the car number up or down. */
-  number(dir: 1 | -1): void;
   sign(deal: SponsorDeal): void;
   /** Pick Easy, Regular or Hard for the sponsor goal. */
   pickGoal(level: GoalLevel): void;
@@ -128,7 +123,8 @@ export interface HubActions {
   /** Pay for a fresh list of crew chiefs. */
   refreshHires(): void;
   /** Start next season: stay put (null), re-sign, or sign with a team from `careerOffers`. */
-  nextSeason(pick: TeamRow | null): void;
+  /** Close the season, signing `pick` (null stays put) with car `number` (one of the team's). */
+  nextSeason(pick: TeamRow | null, number?: string | null): void;
   /** Open another career screen. */
   open(tab: HubTab): void;
 }
@@ -396,14 +392,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               'div',
               'hub-car',
               carArt(PLAYER.sponsor, 96, 60, carNumber(PLAYER.number)),
-              h('p', 'hub-line', carLine()),
-              h(
-                'div',
-                'stepper',
-                button('step px', '-', () => actions.number(-1)),
-                h('b', 'px car-num', carNumber(PLAYER.number)),
-                button('step px', '+', () => actions.number(1)),
-              ),
+              h('p', 'hub-line', carLine(career)),
             ),
             h(
               'div',
@@ -705,36 +694,68 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     );
   }
 
+  /** The number picked on the team board for the picked team (`teamNumbers`). */
+  let pickedNum = '';
+
+  /** The number you'd run on a team: yours if you're on it, else the one picked. */
+  function yourNumber(row: TeamRow): string {
+    if (row.state === 'yours' || row.state === 'resign') return carNumber(PLAYER.number);
+    const nums = teamNumbers(row.seriesId, row.teamId);
+    return nums.includes(pickedNum) ? pickedNum : (teamSeat(row.seriesId, row.teamId) ?? '');
+  }
+
   /** The team's drivers, and your seat with them. */
-  function teamLineup(row: TeamRow): HTMLElement {
+  function teamLineup(career: Career, row: TeamRow): HTMLElement {
     const series = seriesById(row.seriesId);
     const list = h('ul', 'team-lineup');
+    const mine = yourNumber(row);
+    const seat = teamSeat(row.seriesId, row.teamId) ?? '';
+    const joining = row.state !== 'yours' && row.state !== 'resign';
     for (const d of series ? lineupRows(series, row.lineup) : []) {
       const drv = series?.drivers.find((x) => x.number === d.num);
-      const plate = h('span', 'plate px', d.num);
+      // The teammate whose number you'd take runs the team's seat number.
+      const shown = joining
+        ? d.num === mine
+          ? seat
+          : d.num
+        : row.seriesId === career.seriesId
+          ? carNumber(d.num)
+          : d.num;
+      const plate = h('span', 'plate px', shown);
       if (drv) {
         plate.style.background = drv.sponsor.primary;
         plate.style.color = nameInk(drv.sponsor, color.ink, color.inkOnAccent);
       }
       list.append(h('li', '', plate, h('b', '', d.name), h('span', 'stars-num px', `${d.stars}★`)));
     }
-    const seat = row.state === 'yours' || row.state === 'resign' ? 'Your seat' : 'Open seat';
     list.append(
       h(
         'li',
         'you',
-        h(
-          'span',
-          'plate px',
-          row.state === 'yours' || row.state === 'resign'
-            ? carNumber(PLAYER.number)
-            : (teamSeat(row.seriesId, row.teamId) ?? carNumber(PLAYER.number)),
-        ),
+        h('span', 'plate px', mine),
         h('b', '', 'You'),
-        h('span', 'stars-num px', seat),
+        h('span', 'stars-num px', joining ? 'Open seat' : 'Your seat'),
       ),
     );
     return list;
+  }
+
+  /** Pick your number: one of the team's (a teammate on it moves to the seat number). */
+  function numberPick(row: TeamRow): HTMLElement | null {
+    if (row.state !== 'wants') return null;
+    const mine = yourNumber(row);
+    const wrap = h('div', 'num-pick');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', 'Pick your number');
+    for (const n of teamNumbers(row.seriesId, row.teamId)) {
+      const b = button(n === mine ? 'num on px' : 'num px', n, () => {
+        pickedNum = n;
+        actions.open('teams');
+      });
+      b.setAttribute('aria-pressed', String(n === mine));
+      wrap.append(b);
+    }
+    return h('div', 'num-choice', h('h3', 'eyebrow', 'Pick your number'), wrap);
   }
 
   function teamsTab(career: Career): HTMLElement[] {
@@ -755,6 +776,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ) as HTMLButtonElement;
         b.setAttribute('aria-pressed', String(r === pick));
         b.addEventListener('click', () => {
+          if (picked !== rowKey(r)) pickedNum = '';
           picked = rowKey(r);
           actions.open('teams');
         });
@@ -769,10 +791,16 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h('div', 'team-head', makeBadge(pick.make, 26), h('p', 'px team-name', pick.teamName)),
       h('div', 'team-meta', starRow(pick.stars), h('span', 'make-name px', MAKES[pick.make].name)),
       teamFacts(career, pick),
-      teamLineup(pick),
+      teamLineup(career, pick),
+      numberPick(pick),
       h('p', 'hub-line', teamDealLine(pick)),
       label
-        ? button('go px', label, () => actions.nextSeason(pick.state === 'yours' ? null : pick))
+        ? button('go px', label, () =>
+            actions.nextSeason(
+              pick.state === 'yours' ? null : pick,
+              pick.state === 'wants' ? yourNumber(pick) : null,
+            ),
+          )
         : null,
     );
     return [h('div', 'hub-cols team-cols', h('section', 'hub-panel', list), detail)];
@@ -930,7 +958,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               'li',
               [r.me ? 'me' : '', r.pos === 1 ? 'lead' : ''].join(' ').trim(),
               cell(String(r.pos), 'n px'),
-              cell(carNumber(r.num), 'num px'),
+              cell(series.id === career.seriesId ? carNumber(r.num) : r.num, 'num px'),
               h('span', 'name', r.name),
               r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
               cell(String(r.points), 'pts px'),
@@ -964,7 +992,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
                 'li',
                 [r.me ? 'me' : '', r.pos === 1 ? 'lead' : ''].join(' ').trim(),
                 cell(String(r.pos), 'n px'),
-                cell(carNumber(r.num), 'num px'),
+                cell(series.id === career.seriesId ? carNumber(r.num) : r.num, 'num px'),
                 h('span', 'name', r.name),
                 r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
                 cell(String(r.points), 'pts px'),

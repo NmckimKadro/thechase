@@ -32,7 +32,6 @@ import {
   STAR_PAR,
   HOUSE_SPONSOR,
   NO_SPONSOR,
-  takenNumbers,
 } from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
 import { lapsFor, type RaceLength } from '../data/race-length';
@@ -66,7 +65,6 @@ import {
   signSponsor,
   carTeam,
   pickGoal,
-  setCarNumber,
   seriesOf,
   type Career,
   type RaceReport,
@@ -82,7 +80,7 @@ import { createNewCareerView } from './new-career-view';
 import { createTourView } from './tour-view';
 import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
-import { stepNumber } from '../data/car-number';
+import { teamSeat } from '../career/contracts';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
 import {
@@ -725,19 +723,6 @@ export function startGame(): void {
       hubCard.hidden = true;
       showHome();
     },
-    number(dir) {
-      // A career's number starts as the team's and is the career's own;
-      // quick races use the one in settings.
-      if (career) {
-        career = setCarNumber(career, stepNumber(career.number, dir, takenNumbers()));
-        saveCareer(store, career);
-      } else {
-        settings.number = stepNumber(settings.number, dir, takenNumbers());
-        saveSettings(store, settings);
-      }
-      applyCar();
-      renderHub();
-    },
     newCareer() {
       hubCard.hidden = true;
       openNewCareer();
@@ -801,9 +786,9 @@ export function startGame(): void {
       hub.setTab(tab);
       renderHub();
     },
-    nextSeason(pick) {
+    nextSeason(pick, number) {
       if (!career) return;
-      const closed = closeSeason(career, pick);
+      const closed = closeSeason(career, pick, number);
       career = closed.career;
       saveCareer(store, career);
       const r = closed.report;
@@ -817,9 +802,9 @@ export function startGame(): void {
       const moved = pick?.state === 'wants';
       const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
       const start = moved
-        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}, ${money(pick.bonus)} signing bonus.`
+        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}${pick.salary > 0 ? ` at ${money(pick.salary)} a season` : ''}${pick.bonus > 0 ? `, ${money(pick.bonus)} signing bonus` : ''}, and you run the ${career.number}.`
         : pick?.state === 'resign'
-          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}. ${money(pick.bonus)} bonus. Season ${career.year} begins.`
+          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}${pick.salary > 0 ? ` at ${money(pick.salary)} a season` : ''}${pick.bonus > 0 ? `, ${money(pick.bonus)} bonus` : ''}. Season ${career.year} begins.`
           : `Season ${career.year} begins.`;
       const losses =
         lost.length > 0
@@ -932,6 +917,7 @@ export function startGame(): void {
     setPlayerCar(
       career ? (career.sponsor ? sponsorLook(career.sponsor.sponsor) : NO_SPONSOR) : HOUSE_SPONSOR,
       career ? career.number : settings.number,
+      career ? teamSeat(career.contract.seriesId, career.contract.teamId) : null,
     );
   }
   applyCar();
