@@ -60,7 +60,6 @@ import {
   staffLine,
   dealLine,
   driverLine,
-  footNav,
   HUB_TABS,
   nameOf,
   nextRaceView,
@@ -858,6 +857,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   /** A new series or pick: the lists start from the top (or the picked week) again. */
   let schedMoved = { weeks: false, detail: false };
 
+  /** Schedule's series buttons, drawn with the screen and shown in the bottom row. */
+  let schedPick: HTMLElement | null = null;
+
   function scheduleTab(career: Career): Node[] {
     const series = seriesFor(schedSeries || career.seriesId, career);
     schedSeries = series.id;
@@ -865,7 +867,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       schedRound = defaultRound(career, series);
     const redraw = () => actions.open('schedule');
 
-    const pick = h('div', 'seg sched-series');
+    const pick = h('div', 'seg sched-series foot-series');
     pick.setAttribute('role', 'group');
     pick.setAttribute('aria-label', 'Series');
     for (const c of seriesChoices(career)) {
@@ -1003,10 +1005,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         }
       }
     }
-    return [
-      pick,
-      h('div', 'hub-cols sched-cols', h('section', 'hub-panel sched-list', weeks), detail),
-    ];
+    // The series buttons sit in the bottom row, as on Standings.
+    schedPick = pick;
+    return [h('div', 'hub-cols sched-cols', h('section', 'hub-panel sched-list', weeks), detail)];
   }
 
   /** The screen last drawn, so a redraw of the same screen keeps its scroll. */
@@ -1080,13 +1081,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         back,
         ...(tab === 'standings'
           ? standingsFoot(career)
-          : [
-              h(
-                'nav',
-                'foot-nav',
-                ...footNav(tab).map((n) => button('ghost px', n.label, () => actions.open(n.id))),
-              ),
-            ]),
+          : tab === 'schedule' && schedPick
+            ? [schedPick]
+            : [h('span', 'foot-gap')]),
         go,
       ),
     );

@@ -14,6 +14,7 @@ import { activeBody, carNumber, PLAYER } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
 import { logoBadge } from './logo-view';
+import { wrenchIcon } from './screen-frame';
 import { starRow } from './hub-view';
 import { makeBadge } from '../ui/make-badge';
 import { shortName } from '../ui/teams';
@@ -122,20 +123,6 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     observers.forEach((o) => o.disconnect());
     observers = [];
     const hv = v.hero;
-    const SVGNS = 'http://www.w3.org/2000/svg';
-    const wrench = () => {
-      const svg = document.createElementNS(SVGNS, 'svg');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('aria-hidden', 'true');
-      const p = document.createElementNS(SVGNS, 'path');
-      // A spanner: open jaw top right, handle down to the bottom left.
-      p.setAttribute(
-        'd',
-        'M15.5 2a6 6 0 0 0-5.6 8.1L2.6 17.4a2 2 0 0 0 0 2.8l1.2 1.2a2 2 0 0 0 2.8 0l7.3-7.3A6 6 0 0 0 22 8.5l-3.6 3.6-3.9-1-1-3.9L17.1 3.6A6 6 0 0 0 15.5 2z',
-      );
-      svg.append(p);
-      return svg;
-    };
     const top = h(
       'header',
       'home-top',
@@ -303,7 +290,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
 
     const bar = h('nav', 'home-buttons');
     bar.setAttribute('aria-label', 'Menu');
-    const set = button('btn icon', [wrench()], actions.settings);
+    const set = button('btn icon', [wrenchIcon()], actions.settings);
     set.setAttribute('aria-label', 'Settings');
     bar.append(set, h('span', 'grow'));
     for (const b of v.buttons) {

@@ -63,27 +63,6 @@ export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'sponsor', label: 'Pick your sponsor' },
 ];
 
-/** The screens the bottom row links to, in this order, with short labels. */
-const FOOT_NAV: readonly { id: HubTab; label: string }[] = [
-  { id: 'standings', label: 'Standings' },
-  { id: 'schedule', label: 'Schedule' },
-  { id: 'garage', label: 'Garage' },
-  { id: 'office', label: 'Office' },
-  { id: 'deals', label: 'Deals' },
-  { id: 'record', label: 'Record' },
-];
-
-/**
- * The bottom row's links on a screen: the other main screens, so you can move
- * between them without going home. Staff hires counts as the Front office.
- * Pick your team and Pick your sponsor are steps you finish, so they get none.
- */
-export function footNav(tab: HubTab): { id: HubTab; label: string }[] {
-  if (tab === 'teams' || tab === 'sponsor') return [];
-  const here = tab === 'staff' ? 'office' : tab;
-  return FOOT_NAV.filter((n) => n.id !== here);
-}
-
 const KIND_WORDS = {
   short: 'Short track',
   intermediate: 'Intermediate',

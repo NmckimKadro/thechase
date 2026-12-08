@@ -853,21 +853,8 @@ p {
   border-bottom: 3px solid currentColor;
   transform: rotate(45deg);
 }
-/* Links to the other screens fill the row; the screen's action ends it. */
-.foot-nav {
+.foot-gap {
   flex: 1;
-  min-width: 0;
-  display: flex;
-  gap: var(--space-2);
-}
-.card .foot-nav button {
-  flex: 1 1 0;
-  min-width: 0;
-  width: auto;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-2);
-  font-size: var(--text-lg);
-  white-space: nowrap;
 }
 /* Standings: the series as buttons along the bottom (like Retro Bowl's
    conferences), the picked one dark like Schedule's, then a
@@ -2939,7 +2926,7 @@ p {
   font-weight: 400;
 }
 
-/* Schedule: the shared calendar for any series (the switcher on top), the
+/* Schedule: the shared calendar for any series (the switcher in the bottom row), the
    weekends on the left, the picked race's result or the points on the right.
    Both columns scroll inside their cards. */
 .hub-body:has(.sched-cols) {
@@ -3146,6 +3133,104 @@ p {
 .goal-pay {
   font-family: var(--font-display);
   font-size: var(--text-lg);
+}
+
+/* The start screen: the first thing the game shows. The title, then two big
+   cards, Career and Quick race, like Retro Bowl's save screen with two choices. */
+.overlay:has(> #start:not([hidden])) {
+  background: var(--color-bg);
+}
+.card.homescreen.startscreen {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: var(--space-4);
+}
+.startscreen .screen-top .btn.icon {
+  justify-self: end;
+}
+.startscreen .home-title {
+  font-size: var(--text-xxl);
+}
+.start-picks {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: var(--space-4);
+  max-height: 280px;
+  align-self: center;
+}
+.start-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  color: var(--color-white);
+  background: var(--color-surface);
+  border: var(--ink-bold) solid var(--color-line);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  cursor: pointer;
+}
+.start-pick:active {
+  transform: translate(var(--ink-thin), var(--ink-thin));
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
+}
+.start-pick .eyebrow {
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-flag);
+}
+.start-pick b {
+  font-family: var(--font-display);
+  font-size: var(--text-xxl);
+  font-weight: 400;
+  line-height: 1.05;
+}
+.start-pick .line {
+  font-size: var(--text-md);
+  line-height: 1.25;
+}
+/* The card's action as a bar along its bottom: red with a checkered tail for
+   Career, the field blue for Quick race. */
+.start-pick .go-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  align-self: stretch;
+  min-height: var(--touch-min);
+  margin: auto calc(-1 * var(--space-4)) 0;
+  padding-left: 24px;
+  border-top: var(--ink-bold) solid var(--color-line);
+  font-size: var(--text-xl);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--color-bg);
+}
+.start-pick.career .go-bar {
+  background: var(--color-red);
+}
+.start-pick .go-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  background: var(--checks) 0 0 / 10px 10px;
+}
+.start-pick .go-bar .arrow {
+  width: 10px;
+  height: 14px;
+  background: var(--color-white);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 /* Team board: pick one of the team's numbers when you sign. */
