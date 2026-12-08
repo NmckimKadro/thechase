@@ -326,19 +326,23 @@ export const MOONSHINE_HILL = track({
   shape: egg(120, 50, 60, 0.95),
 });
 
-/** Nolan's local dirt track: a lopsided egg, turns 1 and 2 wider than 3 and 4, a pond in the infield. */
+/**
+ * Nolan's local dirt track: a lopsided egg, turns 1 and 2 wider than 3 and 4, a
+ * pond in the infield. Raced at Darlington's size (Nolan's ask), so it runs as
+ * an intermediate: at 0.33 miles a weak car was out of tires halfway through.
+ */
 export const THE_HANDLE = track({
-  ...SHORT,
+  ...MID,
   id: 'the-handle',
   name: 'The Handle',
-  miles: 0.33,
-  lapSeconds: 5.8,
-  straight: 90,
-  radius: 48,
+  miles: 1.37,
+  lapSeconds: 10.2,
+  straight: 180,
+  radius: 85,
   banking: 10,
-  corner: 0.92,
-  tireWear: 1.5,
-  mph: 88,
+  // Dirt: a little harder on tires than a paved intermediate, easier than a short track.
+  tireWear: 1.15,
+  mph: 142,
   scenery: 'dusk',
   surface: 'dirt',
   shape: egg(95, 64, 44, 0.9),
