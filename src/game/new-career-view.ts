@@ -16,7 +16,7 @@ import {
   type Identity,
 } from '../career/identity';
 import { DRIVER } from '../career/driver';
-import { carNumber, HOUSE_SPONSOR, PLAYER } from '../data/roster';
+import { HOUSE_SPONSOR } from '../data/roster';
 import { REGIONAL_TOUR, STARTER_TEAMS } from '../data/tour';
 import { faceArt, paintFace } from './face-view';
 
@@ -198,7 +198,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       age: DRIVER.startAge,
       teamName: team.name,
       seriesName: REGIONAL_TOUR.name,
-      number: carNumber(PLAYER.number),
+      number: team.seat,
       sponsor: '',
       opener: REGIONAL_TOUR.schedule[0]?.name ?? 'season opener',
     });

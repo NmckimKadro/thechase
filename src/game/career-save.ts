@@ -5,8 +5,9 @@
  */
 import { CAREER_VERSION, newTotals, type Career } from '../career/career';
 import { seriesById } from '../data/ladder';
-import { PLAYER } from '../data/roster';
-import { NATIONAL_SERIES, PREMIER_SERIES, TRUCK_SERIES } from '../data/series';
+import { OLD_REGIONAL_NUMBERS, PLAYER } from '../data/roster';
+import { OLD_NUMBERS } from '../data/series';
+import { teamSeat } from '../career/contracts';
 import { PLAYER_TEAM_ID, STARTER_TEAMS } from '../data/tour';
 import type { KeyValueStore } from './settings';
 
@@ -53,6 +54,70 @@ const OLD_SERIES_TEAMS = [
   'Tall Pines Motorsports',
 ];
 
+/**
+ * The Truck, National and Premier teams in save versions 5 and 6, best first.
+ * Version 7 gave every team its real team's car numbers, which added teams
+ * and replaced two Truck teams (`RENAMED_7`).
+ */
+const V5_TEAMS: readonly (readonly string[])[] = [
+  [
+    'LokiSport Racing',
+    'Trident Garage',
+    'Bush League Motorsports',
+    'Nephew Motorsports',
+    'Mac Hill Racing',
+    'Holstein Friesian Racing',
+    'Hat Trick Racing',
+    'Rackety Racing',
+    'Resume Brothers Racing',
+    'CR8 Motorsports',
+    'Fraction 23 Racing',
+  ],
+  [
+    'Senior Motorsports',
+    'Cowlick Racing',
+    'Scavenger Hunt Racing',
+    'Big Engine Racing',
+    'Hoss Factory Racing',
+    'Their Motorsports',
+    'Beta Prime Racing',
+    'SS Yellowlight Racing',
+    'Norseman Motorsports',
+    'DMV Racing',
+    'RSVP Racing',
+    "Old's Motorsports",
+    'Gas Can Racing',
+  ],
+  [
+    "Captain's Racing",
+    'Hen House Motorsports',
+    'Coach Gibb Racing',
+    '27/14 Racing',
+    'Pithouse Racing',
+    'Childers Racing',
+    'RFD Racing',
+    'Heirloom Motor Club',
+    'Timber Brothers Racing',
+    'Back Row Motorsports',
+    'Steeple Motorsports',
+    'Drive Fast Motorsports',
+    'Tire Wear Racing',
+  ],
+];
+
+/** A team's id from its name, as series.ts makes it. */
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** Truck teams replaced in save version 7. */
+const RENAMED_7: Record<string, string> = {
+  'Hat Trick Racing': 'Cowlick Racing',
+  'Fraction 23 Racing': 'Back Row Motorsports',
+};
+
 /** Old team names to the names that replaced them in save version 5. */
 const RENAMED: Record<string, string> = {
   'Kettle Creek Racing': 'Cousin-in-Law Motorsports',
@@ -68,12 +133,11 @@ const RENAMED: Record<string, string> = {
   'Prairie Fire Racing': 'Slow Track Racing',
   ...Object.fromEntries(
     OLD_SERIES_TEAMS.map((old, i) => {
-      const ladder = [TRUCK_SERIES, NATIONAL_SERIES, PREMIER_SERIES];
-      const sizes = ladder.map((s) => s.teams.length);
+      const sizes = V5_TEAMS.map((names) => names.length);
       let k = i;
       let s = 0;
       while (s < sizes.length - 1 && k >= (sizes[s] ?? 0)) k -= sizes[s++] ?? 0;
-      return [old, ladder[s]?.teams[k]?.name ?? old];
+      return [old, V5_TEAMS[s]?.[k] ?? old];
     }),
   ),
 };
@@ -135,15 +199,19 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     const name = typeof old.team === 'string' ? (RENAMED[old.team] ?? old.team) : '';
     const seriesId = typeof old.seriesId === 'string' ? old.seriesId : 'regional';
     const series = seriesById(seriesId);
+    // Teams version 7 replaced are looked up by their new name; the id stays
+    // the version 5 one until the step to 7 renames it.
+    const look = RENAMED_7[name] ?? name;
     const team =
-      STARTER_TEAMS.find((t) => t.name === name) ?? series?.teams.find((t) => t.name === name);
+      STARTER_TEAMS.find((t) => t.name === name) ?? series?.teams.find((t) => t.name === look);
+    const id = team && look !== name ? slug(name) : team?.id;
     return {
       ...old,
-      team: team?.name ?? name,
+      team: name,
       contract: {
         seriesId,
-        teamId: team?.id ?? PLAYER_TEAM_ID,
-        teamName: team?.name ?? name,
+        teamId: id ?? PLAYER_TEAM_ID,
+        teamName: name,
         seasons: 1,
       },
       teamShops: {},
@@ -165,6 +233,69 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
         ? { ...rest, bonus: Math.max(1, num(sponsor.bonus) + num(perRace)), level: 0.3 }
         : null,
       goalPick: 'regular',
+    };
+  },
+  // 6 → 7: every team runs its real team's car numbers. Car numbers in the
+  // season's results, rivals and past champions move to the new ones, two
+  // Truck teams that were replaced become the teams that took their place, and
+  // the player runs the team's number.
+  6: (old) => {
+    const obj = (v: unknown) =>
+      v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+    const mapFor = (seriesId: unknown): Readonly<Record<string, string>> =>
+      seriesId === 'regional' ? OLD_REGIONAL_NUMBERS : (OLD_NUMBERS[String(seriesId)] ?? {});
+    const remap = (seriesId: unknown) => {
+      const m = mapFor(seriesId);
+      return (n: unknown) => (typeof n === 'string' ? (m[n] ?? n) : n);
+    };
+    const list = (v: unknown, f: (n: unknown) => unknown) => (Array.isArray(v) ? v.map(f) : v);
+    const season = obj(old.season);
+    const inSeason = remap(season?.seriesId ?? old.seriesId);
+    const fans = obj(old.fans);
+    const inSeries = remap(old.seriesId);
+    const contract = obj(old.contract);
+    const oldTeam = typeof contract?.teamName === 'string' ? contract.teamName : '';
+    const teamName = RENAMED_7[oldTeam] ?? oldTeam;
+    const teamId = RENAMED_7[oldTeam] ? slug(teamName) : contract?.teamId;
+    const shops = obj(old.teamShops) ?? {};
+    const teamShops = Object.fromEntries(
+      Object.entries(shops).map(([key, shop]) => {
+        const [series, id] = key.split('/');
+        const renamed = Object.keys(RENAMED_7).find((n) => slug(n) === id);
+        return [renamed ? `${series}/${slug(RENAMED_7[renamed] ?? renamed)}` : key, shop];
+      }),
+    );
+    return {
+      ...old,
+      season: season
+        ? {
+            ...season,
+            results: list(season.results, (r) => {
+              const res = obj(r);
+              return res
+                ? { ...res, order: list(res.order, inSeason), led: list(res.led, inSeason) }
+                : r;
+            }),
+          }
+        : old.season,
+      fans: fans
+        ? {
+            ...fans,
+            rivals: list(fans.rivals, (r) => {
+              const rival = obj(r);
+              return rival ? { ...rival, num: inSeries(rival.num) } : r;
+            }),
+          }
+        : old.fans,
+      history: list(old.history, (h) => {
+        const past = obj(h);
+        return past ? { ...past, champion: remap(past.seriesId)(past.champion) } : h;
+      }),
+      team: RENAMED_7[String(old.team)] ?? old.team,
+      contract: contract ? { ...contract, teamId, teamName } : old.contract,
+      teamShops,
+      number:
+        teamSeat(String(contract?.seriesId ?? old.seriesId), String(teamId ?? '')) ?? PLAYER.number,
     };
   },
 };
@@ -239,6 +370,7 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     typeof d.name.last === 'string' &&
     num(d.face) &&
     typeof d.team === 'string' &&
+    typeof d.number === 'string' &&
     obj(d.contract) &&
     typeof d.contract.teamId === 'string' &&
     typeof d.contract.seriesId === 'string' &&

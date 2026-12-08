@@ -128,7 +128,7 @@ export function teamStars(series: Series, facilities: Facilities): number {
   const ratings = fieldTeams(series).map(teamRating);
   const lo = Math.min(...ratings);
   const hi = Math.max(...ratings);
-  const r = teamRating({ id: '', name: '', make: 'crestline', drivers: [], facilities });
+  const r = teamRating({ id: '', name: '', make: 'crestline', drivers: [], seat: '', facilities });
   const t = hi > lo ? (r - lo) / (hi - lo) : 1;
   const lowest = CONTRACTS.minStars + 0.5;
   return Math.max(CONTRACTS.minStars, Math.min(5, half(lowest + (5 - lowest) * t)));
@@ -226,6 +226,17 @@ export function teamMake(seriesId: string, teamId: string): MakeId {
     STARTER_TEAMS.find((x) => x.id === teamId) ??
     LADDER.flatMap((s) => s.teams).find((x) => x.id === teamId);
   return t?.make ?? 'crestline';
+}
+
+/**
+ * The car number the player runs on a team (`Team.seat`, the real team's
+ * number no AI driver takes), or null for an unknown team.
+ */
+export function teamSeat(seriesId: string, teamId: string): string | null {
+  const series = LADDER.find((s) => s.id === seriesId);
+  const t =
+    series?.teams.find((x) => x.id === teamId) ?? STARTER_TEAMS.find((x) => x.id === teamId);
+  return t?.seat ?? null;
 }
 
 /** The starter teams are only in the regional tour, and only as the player's own team. */

@@ -9,8 +9,11 @@ import type { Track } from '../sim/track';
 import type { KeyValueStore } from './settings';
 
 export const SAVED_RACE_KEY = 'thechase.race.v1';
-/** 2: the race carries its setup and input log. */
-const VERSION = 2;
+/**
+ * 2: the race carries its setup and input log. 3: cars run their real teams'
+ * numbers, so a race saved with the old numbers is dropped.
+ */
+const VERSION = 3;
 
 interface SavedRace {
   version: number;
