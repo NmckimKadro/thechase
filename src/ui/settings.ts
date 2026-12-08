@@ -15,7 +15,7 @@ export const DIFFICULTY_CHOICES: readonly { id: Difficulty; label: string; about
   {
     id: 'legend',
     label: 'Legend',
-    about: 'Drivers block and hold grudges, tires fall off, and a big hit ends your race.',
+    about: 'Drivers block and hold grudges, and a big hit ends your race.',
   },
 ];
 

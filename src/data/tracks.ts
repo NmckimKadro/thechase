@@ -11,20 +11,19 @@
 import { createOval, type OvalSpec, type Track } from '../sim';
 import { dOval, egg, oval, quadOval, rectangle, triangle, triOval } from './track-shapes';
 
-/** Short tracks: tight, slow corners where the brake point is your edge, and heavy tire wear. */
+/** Short tracks: tight, slow corners where the brake point is your edge. */
 const SHORT = {
   kind: 'short',
   laneWidth: 8,
   lanes: 3,
   corner: 0.92,
-  tireWear: 1.3,
   aiCorner: 0.98,
 } as const;
 /** Intermediates: the middle of everything. */
-const MID = { kind: 'intermediate', laneWidth: 9, lanes: 3, corner: 1, tireWear: 1 } as const;
+const MID = { kind: 'intermediate', laneWidth: 9, lanes: 3, corner: 1 } as const;
 /**
  * Superspeedways: flat out all the way around (corners never bind), everyone
- * has nearly the same top speed, tires barely wear. The draft decides it.
+ * has nearly the same top speed. The draft decides it.
  */
 const SUPER = {
   kind: 'superspeedway',
@@ -32,7 +31,6 @@ const SUPER = {
   lanes: 4,
   corner: 1.1,
   topSpeed: 1.015,
-  tireWear: 0.2,
 } as const;
 
 const track = (spec: OvalSpec): Track => createOval(spec);
@@ -223,7 +221,6 @@ export const PALMETTO = track({
   straight: 180,
   radius: 85,
   banking: 24,
-  tireWear: 1.15,
   mph: 166,
   scenery: 'dusk',
   shape: egg(170, 70, 95, 0.88),
@@ -310,7 +307,7 @@ export const BLUE_RIDGE = track({
   shape: oval(150, 34),
 });
 
-/** North Wilkesboro: old-school, worn-out asphalt. Tires go away fastest here. */
+/** North Wilkesboro: old-school, worn-out asphalt. */
 export const MOONSHINE_HILL = track({
   ...SHORT,
   id: 'millbrook',
@@ -320,7 +317,6 @@ export const MOONSHINE_HILL = track({
   straight: 95,
   radius: 50,
   banking: 14,
-  tireWear: 1.4,
   mph: 114,
   scenery: 'dusk',
   shape: egg(120, 50, 60, 0.95),
@@ -340,8 +336,6 @@ export const THE_HANDLE = track({
   straight: 180,
   radius: 85,
   banking: 10,
-  // Dirt: a little harder on tires than a paved intermediate, easier than a short track.
-  tireWear: 1.15,
   mph: 142,
   scenery: 'dusk',
   surface: 'dirt',

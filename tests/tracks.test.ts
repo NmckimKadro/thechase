@@ -23,7 +23,7 @@ describe('tracks', () => {
   });
 
   it('keeps the intermediate on the prototype geometry the balance targets were set on', () => {
-    for (const k of ['straight', 'radius', 'laneWidth', 'lanes', 'corner', 'tireWear'] as const) {
+    for (const k of ['straight', 'radius', 'laneWidth', 'lanes', 'corner'] as const) {
       expect(SUNFLOWER[k]).toBe(PROTOTYPE_OVAL[k]);
     }
   });

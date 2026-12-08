@@ -89,8 +89,6 @@ export interface RaceConfig {
 export interface CarSetup {
   /** Top speed on Gas (engine shop). */
   speed: number;
-  /** Tire wear (chassis shop): under 1 wears slower. */
-  tireWear: number;
   /** Draft bonus (chassis shop). */
   draft: number;
   /** Damage taken (body shop, racecraft): under 1 takes less. */
@@ -103,7 +101,6 @@ export interface CarSetup {
 
 export const NEUTRAL_CAR: CarSetup = {
   speed: 1,
-  tireWear: 1,
   draft: 1,
   damage: 1,
   grip: 1,
@@ -114,7 +111,6 @@ export const NEUTRAL_CAR: CarSetup = {
 export function combineSetups(a: CarSetup, b: CarSetup): CarSetup {
   return {
     speed: a.speed * b.speed,
-    tireWear: a.tireWear * b.tireWear,
     draft: a.draft * b.draft,
     damage: a.damage * b.damage,
     grip: a.grip * b.grip,
@@ -168,8 +164,6 @@ export interface Car {
 }
 
 export interface PlayerState {
-  /** Tire life, 0 to 100. */
-  tire: number;
   /** Seconds left of the launch boost. */
   boost: number;
   /** Pushing on the bumper of the car ahead this step. */
@@ -416,7 +410,7 @@ export function createRace(config: RaceConfig): RaceState {
     clock: 0,
     cars,
     playerIndex: config.playerSlot,
-    player: { tire: 100, boost: 0, bumping: false, damage: 0, out: false },
+    player: { boost: 0, bumping: false, damage: 0, out: false },
     push: false,
     brake: false,
     loose: 0,
@@ -794,7 +788,6 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
     }
     p.v *= PLAYER.contactSpeed;
     other.v *= PLAYER.contactOtherSpeed;
-    race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
     p.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
     race.stats.hits.push(other.id);
@@ -821,10 +814,7 @@ export function cornerLimit(race: RaceState, c: Car): number {
     (LINE.cornerLimit * race.track.corner * turn +
       LINE.spread * race.track.laneSpread * up +
       skill);
-  if (c.isPlayer) {
-    const worn = Math.max(0, LINE.tireCornerBelow - race.player.tire) / LINE.tireCornerBelow;
-    return limit * (1 - LINE.tireCorner * worn) * (race.config.car ?? NEUTRAL_CAR).grip;
-  }
+  if (c.isPlayer) return limit * (race.config.car ?? NEUTRAL_CAR).grip;
   // Rookie AI drivers don't carry quite as much speed through the corners.
   const rookie = race.config.difficulty === 'rookie' ? AI.rookieCorner : 1;
   return limit * race.track.aiCorner * rookie;
@@ -923,11 +913,10 @@ function stepRace(race: RaceState, dt: number): void {
     let decel = BRAKE;
     if (c.isPlayer) {
       // Gas (race.push) held: full speed. Let go and the car coasts down.
-      const grip = gripFor(race);
       const car = race.config.car ?? NEUTRAL_CAR;
       target =
         BASE_SPEED *
-        (race.push ? Math.min(grip * PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
+        (race.push ? Math.min(PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
       if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft;
       if (race.track.push > 0) target *= pushFor(race, c);
@@ -1158,27 +1147,6 @@ function stepRace(race: RaceState, dt: number): void {
     }
   }
 
-  // Tires.
-  if (!rookie) {
-    // The low line through a corner is quick but works the tires hardest.
-    const corner = inCorner(race.track, P.s);
-    const sliding = race.loose > 0 ? LINE.slideWear : 0;
-    const lineWear = corner
-      ? 1 + sliding + LINE.lowWear * (1 - P.lane / Math.max(1, race.track.lanes - 1))
-      : 1;
-    const wear =
-      (race.push && !race.brake ? PLAYER.tireWearPush : PLAYER.tireWearCruise) *
-      (race.config.difficulty === 'legend' ? PLAYER.legendWear : 1);
-    // No pit stops: tires have to last the whole race, so wear is spread
-    // over the race's length (the rates are set for a 5-lap run).
-    const distance = race.config.laps * race.track.length;
-    const length = Math.min(1, PLAYER.tireWearDistance / distance);
-    const carWear = (race.config.car ?? NEUTRAL_CAR).tireWear;
-    player.tire = Math.max(
-      0,
-      player.tire - wear * lineWear * length * race.track.tireWear * carWear * dt,
-    );
-  }
   if (player.boost > 0) player.boost -= dt;
   if (P.spin > 0) P.spin -= dt;
 
@@ -1397,21 +1365,6 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
   addDamage(race, DAMAGE.dumpBase + closing * DAMAGE.dumpPerSpeed);
 }
 
-/**
- * The player's grip from tire life: 1 on Rookie (no wear). On Legend it also
- * falls off a cliff below `PLAYER.falloffBelow`% tires.
- */
-export function gripFor(race: RaceState): number {
-  const d = race.config.difficulty;
-  if (d === 'rookie') return 1;
-  const tire = race.player.tire;
-  let grip = PLAYER.gripBase + (PLAYER.gripFromTires * tire) / 100;
-  if (d === 'legend' && tire < PLAYER.falloffBelow) {
-    grip -= (PLAYER.falloff * (PLAYER.falloffBelow - tire)) / PLAYER.falloffBelow;
-  }
-  return grip;
-}
-
 /** Legend: a car you made contact with holds a grudge for a while. */
 function holdGrudge(race: RaceState, c: Car): void {
   if (race.config.difficulty !== 'legend' || c.isPlayer) return;
@@ -1421,13 +1374,12 @@ function holdGrudge(race: RaceState, c: Car): void {
 
 /**
  * Too fast in the top lane: there's no lane left to slide into, so the car
- * scrapes the wall. It loses speed and tire, wobbles, and takes damage (none
+ * scrapes the wall. It loses speed, wobbles, and takes damage (none
  * on Rookie, which has no damage effect).
  */
 function hitWall(race: RaceState, P: Car): void {
   P.v *= DAMAGE.wallSpeed;
   P.spin = Math.max(P.spin, DAMAGE.wallSpinSeconds);
-  race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
   race.loose = 0;
   race.stats.contacts++;
   race.events.push({ type: 'wall' });
@@ -1454,7 +1406,6 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
   if (other && race.config.difficulty !== 'rookie') {
     P.v *= PLAYER.contactSpeed;
     other.v *= PLAYER.contactOtherSpeed;
-    race.player.tire = Math.max(0, race.player.tire - PLAYER.contactTireLoss);
     P.spin = PLAYER.contactSpinSeconds;
     race.stats.contacts++;
     race.stats.hits.push(other.id);

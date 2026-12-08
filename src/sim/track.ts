@@ -70,8 +70,6 @@ export interface Track {
   banking: number;
   /** Corner speed limit as a share of the standard limit: under 1 means more braking (short tracks). */
   corner: number;
-  /** Tire wear multiplier: rough, slow-corner tracks wear more. */
-  tireWear: number;
   /**
    * Top speed without the draft, as a share of base speed, for every car
    * (superspeedways: everyone is flat out at the same speed, so the draft decides).
@@ -105,7 +103,6 @@ export interface OvalSpec {
   push?: number;
   banking?: number;
   corner?: number;
-  tireWear?: number;
   topSpeed?: number;
   aiCorner?: number;
   mph?: number;
@@ -185,7 +182,6 @@ export function createOval(spec: OvalSpec): Track {
     startLine,
     banking: spec.banking ?? 20,
     corner: spec.corner ?? 1,
-    tireWear: spec.tireWear ?? 1,
     topSpeed: spec.topSpeed ?? 9,
     aiCorner: spec.aiCorner ?? 1,
     mph: spec.mph ?? 172,

@@ -26,7 +26,7 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 |---|---|---|
 | **Starting grid** | No qualifying. The game sets the grid from ratings (see below) | You see your starting spot and why before the race |
 | **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
-| **Green-flag runs** | Work through traffic and manage your tires | Prototype mechanics, longer runs |
+| **Green-flag runs** | Work through traffic and hit your brake points | Prototype mechanics, longer runs |
 | **Cautions and restarts** | Incidents bring out the yellow; the caution laps are skipped and the field restarts double file like the start, odd spots inside and even spots outside | Pro and up |
 | **Final laps** | Draft, bump and nail your corners to the win | The prototype's whole scenario |
 
@@ -40,7 +40,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 **Damage.** Contact hurts the car's aero, and the more you bump and bang, the more damage builds up and the slower you get for the rest of that race. On Legend, enough damage ends your race. Every car is fully repaired after every race, whatever happened.
 
-**No pit stops.** Tires wear across the whole race and there is no fuel to manage. Running the bottom of the corners and sliding wear them fastest, so line choice is how you save tires.
+**No pit stops, no tire wear, no fuel** (Nolan, 2026-12-08: tire wear was more confusing than fun). Damage stays: contact slows the car for the rest of the race.
 
 **Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
 
@@ -51,9 +51,9 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | Input | Action |
 |---|---|
 | **Low / High** (left thumb, or ← →) | Move down or up a groove. Each track has 3 or 4 lanes |
-| **Gas** (hold, right thumb, or Space) | Full speed. Let go and the car coasts down. Wears tires on Pro and up |
+| **Gas** (hold, right thumb, or Space) | Full speed. Let go and the car coasts down |
 | **Brake** (hold, right thumb, or Shift / S) | Slows the car hard. Use it before a corner, or to drop back out of a box |
-| **Corners** | Each lane has a corner speed limit: the bottom is shortest but slowest to carry speed and hardest on tires, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there |
+| **Corners** | Each lane has a corner speed limit: the bottom is shortest but carries the least speed, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there |
 | **Draft** (automatic) | Sit behind a car in its lane for a little extra speed. It's strong on superspeedways (pack racing) and weak on short tracks, where the field strings out. No slingshot |
 | **Launch** | Hold Gas as the green flag drops for a jump |
 
@@ -65,7 +65,6 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 | | Rookie | Pro | Legend |
 |---|---|---|---|
-| Tire wear | Off | On | Aggressive, with falloff late in a run |
 | Bad lane change | Spotter blocks it | Contact | Contact, possible spin or DNF |
 | AI | Slower, moves over under pressure | Races hard, yields slowly | Blocks, holds grudges |
 | Damage | Cosmetic | Lighter: hurts aero and costs speed | Heavier: hurts aero, costs more speed, can end your race |
@@ -105,7 +104,6 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Intermediate | Same, at intermediates | Finishes at intermediates |
   | Superspeedway | Same, at superspeedways | Finishes at superspeedways |
   | Drafting | More speed from the draft | Laps spent drafting and passes made from the draft |
-  | Tire saving | Tires wear slower | Finishing runs with tire life left |
   | Racecraft | Less speed lost in contact, quicker tuck-in after a pass | Clean passes |
   | Restarts | Wider window for a perfect launch | Positions gained on restarts |
 
@@ -114,7 +112,7 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Facility | Retro Bowl equivalent | What it does |
   |---|---|---|
   | Engine shop | Training facilities | Top speed |
-  | Chassis shop | Training facilities | Grip, tire wear and draft strength |
+  | Chassis shop | Training facilities | Handling (corner speed) and draft strength |
   | Body shop | Rehab facilities | Contact does less damage, so you lose less speed |
   | Fan zone | Stadium | More fans, prize money and sponsor offers |
 
@@ -124,15 +122,15 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
 - **Sponsors:** each sponsor has a goal, such as a top 10, leading a lap, or no contact. Hitting it pays a bonus.
 - **Fans / Rep:** wins and clean racing grow your fans. Wrecking people costs rep and creates **rivals**.
 - **Rivals:** AI drivers you've wrecked race you harder and won't give you room.
-- **Crew chief:** hired and fired like Retro Bowl's coordinators. Each crew chief has a star rating, a specialty (a track type, drafting, tire saving or racecraft) and a salary paid from your winnings. A good one does three things: a small car speed bonus from better setups (bigger with more stars), a boost to your driver rating in their specialty while they're on your team, and faster rating growth in that specialty. They also give race tips. Between seasons you can fire yours and hire from a short list of available crew chiefs.
+- **Crew chief:** hired and fired like Retro Bowl's coordinators. Each crew chief has a star rating, a specialty (a track type, drafting or racecraft) and a salary paid from your winnings. A good one does three things: a small car speed bonus from better setups (bigger with more stars), a boost to your driver rating in their specialty while they're on your team, and faster rating growth in that specialty. They also give race tips. Between seasons you can fire yours and hire from a short list of available crew chiefs.
 
 ## Tracks
 
-Each track is defined by data: length, corner radius, banking, lane count, tire wear, draft strength and scenery.
+Each track is defined by data: length, corner radius, banking, lane count, draft strength and scenery.
 
 | Type | Example (fictional) | Racing style |
 |---|---|---|
-| Short track, ~0.5 mi | Riverbend Speedway | Bumping, tires, few drafts |
+| Short track, ~0.5 mi | Riverbend Speedway | Bumping, brake points, few drafts |
 | Intermediate, ~1.5 mi | Prairie Motor Speedway | Balanced, lane choice matters |
 | Superspeedway, ~2.5 mi | Gulf Coast Superspeedway | Huge pack, draft-heavy |
 | Road course (later) | — | Needs braking zones and a new control layer |

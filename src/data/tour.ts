@@ -12,7 +12,7 @@ import type { Track } from '../sim';
 export interface Facilities {
   /** Top speed. */
   engine: number;
-  /** Grip, tire wear and draft. */
+  /** Handling (corner speed) and draft. */
   chassis: number;
   /** Contact does less damage. */
   body: number;

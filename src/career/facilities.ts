@@ -21,8 +21,8 @@ export const UPGRADE_COST = [0, 0, 20, 30, 45, 65, 90, 120, 160, 210, 270];
 export const FACILITY = {
   /** Engine shop: top speed on Gas. */
   speed: 0.0015,
-  /** Chassis shop: tire wear, less per level up. */
-  tireWear: 0.04,
+  /** Chassis shop: corner speed (handling). */
+  grip: 0.002,
   /** Chassis shop: draft bonus. */
   draft: 0.03,
   /** Body shop: damage taken, less per level up. */
@@ -53,10 +53,9 @@ export function carSetup(f: Facilities): CarSetup {
   const d = (level: number) => level - NEUTRAL_LEVEL;
   return {
     speed: 1 + FACILITY.speed * d(f.engine),
-    tireWear: 1 - FACILITY.tireWear * d(f.chassis),
     draft: 1 + FACILITY.draft * d(f.chassis),
     damage: 1 - FACILITY.damage * d(f.body),
-    grip: 1,
+    grip: 1 + FACILITY.grip * d(f.chassis),
     launch: 1,
   };
 }

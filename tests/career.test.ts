@@ -159,6 +159,25 @@ describe('career', () => {
     expect(premier?.teams.find((t) => t.id === 'childers-racing')?.name).toBe('Grandchild Racing');
   });
 
+  it('drops the tire saving rating from version 8 saves', () => {
+    const c = newCareer(1, 'pro', 'short');
+    const old = {
+      ...c,
+      version: 8,
+      driver: {
+        ...c.driver,
+        ratings: { ...c.driver.ratings, tireSaving: 2 },
+        progress: { ...c.driver.progress, tireSaving: 0.5 },
+      },
+      chief: { ...c.chief, specialty: 'tireSaving' },
+    };
+    const up = migrateCareer(old);
+    expect(up?.version).toBe(CAREER_VERSION);
+    expect(up?.driver.ratings).not.toHaveProperty('tireSaving');
+    expect(up?.driver.progress).not.toHaveProperty('tireSaving');
+    expect(up?.chief?.specialty).toBe('racecraft');
+  });
+
   it('refuses a save it does not understand', () => {
     const store = memoryStore();
     expect(loadCareer(store)).toBeNull();

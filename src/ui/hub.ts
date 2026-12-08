@@ -74,14 +74,13 @@ export const RATING_LABELS: Record<RatingKey, string> = {
   intermediate: 'Intermediates',
   superspeedway: 'Superspeedways',
   drafting: 'Drafting',
-  tireSaving: 'Tire saving',
   racecraft: 'Racecraft',
   restarts: 'Restarts',
 };
 
 export const FACILITY_LABELS: Record<FacilityKey, { name: string; does: string }> = {
   engine: { name: 'Engine shop', does: 'Top speed' },
-  chassis: { name: 'Chassis shop', does: 'Tire wear and draft' },
+  chassis: { name: 'Chassis shop', does: 'Handling and draft' },
   body: { name: 'Body shop', does: 'Contact damage' },
   fanZone: { name: 'Fan zone', does: 'Fans and prize money' },
 };
@@ -417,7 +416,7 @@ export function sponsorSize(deal: SponsorDeal): string {
   return 'Small sponsor';
 }
 
-/** What a crew chief is best at: "Tire saving". */
+/** What a crew chief is best at: "Drafting". */
 export function chiefSpecialty(chief: CrewChief): string {
   return RATING_LABELS[chief.specialty];
 }

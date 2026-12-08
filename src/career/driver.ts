@@ -8,14 +8,13 @@ import { NEUTRAL_CAR, type CarSetup, type RaceState, type TrackKind } from '../s
 import { playerCar, position } from '../sim';
 
 export type RatingKey =
-  'short' | 'intermediate' | 'superspeedway' | 'drafting' | 'tireSaving' | 'racecraft' | 'restarts';
+  'short' | 'intermediate' | 'superspeedway' | 'drafting' | 'racecraft' | 'restarts';
 
 export const RATING_KEYS: readonly RatingKey[] = [
   'short',
   'intermediate',
   'superspeedway',
   'drafting',
-  'tireSaving',
   'racecraft',
   'restarts',
 ];
@@ -42,8 +41,6 @@ export const DRIVER = {
   grip: 0.003,
   /** Per star: draft bonus. */
   draft: 0.04,
-  /** Per star: tire wear, less per star up. */
-  tireWear: 0.05,
   /** Per star: damage taken (racecraft), less per star up. */
   damage: 0.05,
   /** Per star: launch window at the start and restarts. */
@@ -53,9 +50,6 @@ export const DRIVER = {
   /** Drafting progress per minute in the draft, and the most per race. */
   draftPerMinute: 0.2,
   draftMax: 0.5,
-  /** Tire saving: finish with at least this much tire left (not on Rookie). */
-  tireLeft: 35,
-  tireProgress: 0.3,
   /** Racecraft: per pass, the most per race, per contact taken off, the floor. */
   perPass: 0.04,
   passMax: 0.4,
@@ -78,7 +72,6 @@ const all = (n: number): Ratings => ({
   intermediate: n,
   superspeedway: n,
   drafting: n,
-  tireSaving: n,
   racecraft: n,
   restarts: n,
 });
@@ -110,7 +103,6 @@ export function driverSetup(r: Ratings, kind: TrackKind): CarSetup {
     ...NEUTRAL_CAR,
     grip: 1 + DRIVER.grip * d(r[kind]),
     draft: 1 + DRIVER.draft * d(r.drafting),
-    tireWear: 1 - DRIVER.tireWear * d(r.tireSaving),
     damage: 1 - DRIVER.damage * d(r.racecraft),
     launch: 1 + DRIVER.launch * d(r.restarts),
   };
@@ -169,13 +161,6 @@ export function raceGrowth(race: RaceState): RaceGrowth {
     ),
     restarts: Math.min(DRIVER.restartMax, st.restartGains * DRIVER.perRestartGain),
   };
-  if (
-    race.config.difficulty !== 'rookie' &&
-    !race.player.out &&
-    race.player.tire >= DRIVER.tireLeft
-  ) {
-    gains.tireSaving = DRIVER.tireProgress;
-  }
   return { position: pos, gains };
 }
 

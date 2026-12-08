@@ -76,7 +76,6 @@ async function hurt(p) {
   await p.evaluate(() => {
     const r = chaseDev.race();
     r.player.damage = 58;
-    r.player.tire = 22;
   });
   await wait(p, 400);
 }

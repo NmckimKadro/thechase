@@ -89,18 +89,6 @@ describe('corners: gas, brake and the line', () => {
     expect(playerCar(braked).s).toBeGreaterThan(playerCar(hot).s);
   });
 
-  it('the bottom lane wears the tires faster through a corner', () => {
-    const low = approach(0, 0);
-    const high = approach(0, 2);
-    for (const r of [low, high]) {
-      const P = playerCar(r);
-      P.v = cornerLimit(r, P) - 2;
-      setPush(r, true);
-      for (let f = 0; f < 60; f++) step(r);
-    }
-    expect(low.player.tire).toBeLessThan(high.player.tire);
-  });
-
   it('letting off the gas coasts down; it does not hold speed', () => {
     const race = approach(400);
     const P = playerCar(race);

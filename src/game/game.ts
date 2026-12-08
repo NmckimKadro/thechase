@@ -156,9 +156,6 @@ export function startGame(): void {
     carMeter: el('car-meter'),
     carLabel: el('car-label'),
     carFill: el('car-fill'),
-    tireMeter: el('tire-meter'),
-    tireLabel: el('tire-label'),
-    tireFill: el('tire-fill'),
     draftPill: el('draft-pill'),
     spotLow: el('spot-low'),
     spotHigh: el('spot-high'),
@@ -449,7 +446,7 @@ export function startGame(): void {
           : 'Held position';
     const extra =
       race.config.difficulty !== 'rookie'
-        ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%, tires left ${Math.round(race.player.tire)}%.`
+        ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%%.`
         : '';
     const st = race.stats;
     const pay = earningsFor(pos, race.cars.length, st.lapsLed);
@@ -556,7 +553,6 @@ export function startGame(): void {
     spotWas = [ls, hs];
     const call = callLow && callLow !== 'Clear' ? callLow : (callHigh ?? callLow);
     if (call && live) audio.say(call);
-    const tire = race.player.tire;
     const drafting = P.drafting && live;
     const sp = speedoReading(race);
     const key = [
@@ -565,7 +561,6 @@ export function startGame(): void {
       Math.round(P.v * 4),
       sp.state,
       sp.markMph,
-      Math.round(tire),
       Math.round(race.player.damage),
       drafting,
       ls,
@@ -587,18 +582,13 @@ export function startGame(): void {
     if (sp.mark !== null) hud.speedoMark.style.left = `${sp.mark * 100}%`;
     hud.speedo.dataset.state = sp.state;
     hud.speedoLabel.textContent = sp.label;
-    // Rookie damage is cosmetic and there's no tire wear, so there's nothing to watch.
+    // Rookie damage is cosmetic, so there's nothing to watch.
     const health = 100 - race.player.damage;
     hud.carMeter.hidden = race.config.difficulty === 'rookie';
     hud.carLabel.textContent = `Car ${Math.round(health)}%`;
     hud.carFill.style.width = `${health}%`;
     hud.carFill.style.backgroundColor =
       health > 70 ? good() : health > 35 ? color.caution : color.danger;
-    hud.tireMeter.hidden = race.config.difficulty === 'rookie';
-    hud.tireLabel.textContent = `Tires ${Math.round(tire)}%`;
-    hud.tireFill.style.width = `${tire}%`;
-    hud.tireFill.style.backgroundColor =
-      tire > 55 ? good() : tire > 25 ? color.caution : color.danger;
     // Under yellow the pill carries the flag instead of the draft.
     const yellow = race.caution;
     hud.draftPill.classList.toggle('on', drafting && !yellow);
@@ -689,7 +679,7 @@ export function startGame(): void {
    * picks Resume (or Restart, or Quit).
    */
   function resumeSaved() {
-    // A career race keeps its series' version of the track (draft, tire wear).
+    // A career race keeps its series' version of the track (draft).
     const next = career ? raceSetup(career) : null;
     const saved = loadSavedRace(store, (id) =>
       next && next.track.id === id ? next.track : TRACKS_AZ.find((t) => t.id === id),
@@ -1347,10 +1337,10 @@ export function startGame(): void {
     push.hidden = settings.controls === 'brake';
     setPushHeld(false);
     setBrakeHeld(false);
-    // Car and tire meters sit over the right-hand cluster: the pedals, or the
+    // The car meter sits over the right-hand cluster: the pedals, or the
     // lanes when left-handed (the board fills the top left).
     const meters = root.querySelector(settings.leftHanded ? '.cluster.left' : '.cluster.right');
-    meters?.prepend(el('car-meter'), el('tire-meter'));
+    meters?.prepend(el('car-meter'));
     root.classList.toggle('calm', settings.reducedMotion);
     root.classList.toggle('cb', settings.colorBlind);
     root.classList.toggle('large-text', settings.largeText);
@@ -1490,7 +1480,7 @@ export function startGame(): void {
         finishNow(pos?: number, out = false) {
           finish(pos ?? position(race, playerCar(race)), out);
         },
-        /** The race on track, to set up damage, tires and the like for a check. */
+        /** The race on track, to set up damage and the like for a check. */
         race: () => race,
       },
     });

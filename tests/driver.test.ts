@@ -23,7 +23,6 @@ describe('driver ratings', () => {
     const star = driverSetup(newDriver(5).ratings, 'short');
     expect(star.grip).toBeGreaterThan(1);
     expect(star.draft).toBeGreaterThan(1);
-    expect(star.tireWear).toBeLessThan(1);
     expect(star.damage).toBeLessThan(1);
     expect(star.launch).toBeGreaterThan(1);
   });
@@ -62,7 +61,7 @@ describe('driver ratings', () => {
     expect(bad.age).toBe(35);
     expect(bad.progress.short).toBeCloseTo(-DRIVER.badSeasonProgress);
     // Age 35: the best rating drops half a star.
-    expect(RATING_KEYS.reduce((a, k) => a + bad.ratings[k], 0)).toBe(7 * 3 - 0.5);
+    expect(RATING_KEYS.reduce((a, k) => a + bad.ratings[k], 0)).toBe(6 * 3 - 0.5);
     const good = endSeason(newDriver(3, 25), 3, 24);
     expect(good.ratings).toEqual(newDriver(3).ratings);
     expect(good.progress.short).toBe(0);
