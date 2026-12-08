@@ -4,10 +4,11 @@ import { runBotRace } from '../src/sim';
 import {
   chiefMarket,
   costsLine,
-  hubHeader,
+  footNav,
   nameOf,
   nextRaceView,
   offSeason,
+  pickedSeason,
   ratingRows,
   shopLine,
   shopRows,
@@ -16,6 +17,7 @@ import {
   standingsSummary,
 } from '../src/ui/hub';
 import { PLAYER } from '../src/data/roster';
+import { LADDER } from '../src/data/ladder';
 
 function afterOneRace(): Career {
   const career = newCareer(11, 'pro', 'short');
@@ -26,13 +28,6 @@ function afterOneRace(): Career {
 }
 
 describe('career hub', () => {
-  it('heads with the series, the round and the bank', () => {
-    const c = newCareer(1, 'pro', 'short');
-    const head = hubHeader(c);
-    expect(head.title).toBe('Regional Stock Car Tour, season 1');
-    expect(head.sub).toBe('Round 1 of 11. 50 CC in the bank.');
-  });
-
   it('describes the next race in plain words', () => {
     const c = newCareer(1, 'pro', 'medium');
     const setup = raceSetup(c);
@@ -51,7 +46,6 @@ describe('career hub', () => {
     const me = rows.find((r) => r.me);
     expect(me?.name).toBe('You');
     expect(me?.points).toBeGreaterThan(0);
-    expect(hubHeader(c).sub).toMatch(/^Round 2 of 11, \d+(st|nd|rd|th) in points\./);
   }, 30_000);
 
   it('lists the whole field with points behind, wins, top 5s and top 10s', () => {
@@ -117,4 +111,31 @@ describe('career hub', () => {
     expect(nameOf(PLAYER.number)).toBe('You');
     expect(nameOf('nope')).toBe('#nope');
   });
+});
+
+describe('standings by series and week', () => {
+  it('links the other main screens from the bottom row', () => {
+    expect(footNav('standings').map((n) => n.id)).toEqual([
+      'schedule',
+      'garage',
+      'office',
+      'deals',
+      'record',
+    ]);
+    expect(footNav('staff').map((n) => n.id)).not.toContain('office');
+    expect(footNav('teams')).toEqual([]);
+  });
+
+  it('looks back a week and across to another series', () => {
+    const c = afterOneRace();
+    expect(pickedSeason(c, { round: 0 }).season.results).toHaveLength(0);
+    expect(standingsRows(c, Infinity, { round: 0 }).every((r) => r.points === 0)).toBe(true);
+    const premier = LADDER[LADDER.length - 1];
+    if (!premier) throw new Error('no ladder');
+    const other = pickedSeason(c, { series: premier });
+    expect(other.mine).toBe(false);
+    const rows = standingsRows(c, Infinity, { series: premier });
+    expect(rows.some((r) => r.me)).toBe(false);
+    expect(standingsSummary(c, { series: premier })[0]?.label).toBe('Leader');
+  }, 30_000);
 });

@@ -109,7 +109,7 @@ describe('new career identity', () => {
   });
 
   it('points every tour tip at something the screens draw', () => {
-    const src = ['home-view.ts', 'hub-view.ts']
+    const src = ['home-view.ts', 'hub-view.ts', 'screen-frame.ts']
       .map((f) => readFileSync(resolve(import.meta.dirname, '../src/game', f), 'utf8'))
       .join('\n');
     for (const step of CAREER_TOUR) {

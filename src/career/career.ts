@@ -266,9 +266,10 @@ export function playerTeam(career: Career): TeamTag {
  * The team of a car in the career's series (the player's own team for the
  * player), or null for a car with no team.
  */
-export function carTeam(career: Career, num: string): TeamTag | null {
-  if (num === PLAYER.number) return playerTeam(career);
-  const t = teamOf(seriesOf(career), num);
+export function carTeam(career: Career, num: string, series?: Series): TeamTag | null {
+  const own = seriesOf(career);
+  if (num === PLAYER.number && (!series || series.id === own.id)) return playerTeam(career);
+  const t = teamOf(series ?? own, num);
   return t ? { name: t.name, make: t.make } : null;
 }
 

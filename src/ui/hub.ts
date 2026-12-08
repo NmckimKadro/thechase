@@ -30,7 +30,8 @@ import {
   upgradeCost,
   type FacilityKey,
 } from '../career/facilities';
-import { playoffPicture, pointsPosition, seasonOver, standings } from '../career/season';
+import { playoffPicture, pointsPosition, standings, type Season } from '../career/season';
+import { seasonFor } from '../career/schedule';
 import { goalText, type SponsorDeal } from '../career/sponsor';
 import { driverByNumber, PLAYER } from '../data/roster';
 import { driverIn } from '../data/ladder';
@@ -61,6 +62,27 @@ export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'teams', label: 'Pick your team' },
   { id: 'sponsor', label: 'Pick your sponsor' },
 ];
+
+/** The screens the bottom row links to, in this order, with short labels. */
+const FOOT_NAV: readonly { id: HubTab; label: string }[] = [
+  { id: 'standings', label: 'Standings' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'garage', label: 'Garage' },
+  { id: 'office', label: 'Office' },
+  { id: 'deals', label: 'Deals' },
+  { id: 'record', label: 'Record' },
+];
+
+/**
+ * The bottom row's links on a screen: the other main screens, so you can move
+ * between them without going home. Staff hires counts as the Front office.
+ * Pick your team and Pick your sponsor are steps you finish, so they get none.
+ */
+export function footNav(tab: HubTab): { id: HubTab; label: string }[] {
+  if (tab === 'teams' || tab === 'sponsor') return [];
+  const here = tab === 'staff' ? 'office' : tab;
+  return FOOT_NAV.filter((n) => n.id !== here);
+}
 
 const KIND_WORDS = {
   short: 'Short track',
@@ -100,29 +122,6 @@ export function nameOf(num: string, series?: Series): string {
   if (num === PLAYER.number) return 'You';
   const d = series ? driverIn(series, num) : driverByNumber(num);
   return d ? `${d.first[0] ?? ''}. ${d.last}` : `#${num}`;
-}
-
-/** The line across the top of the hub. */
-export function hubHeader(career: Career): { title: string; sub: string } {
-  const series = seriesOf(career);
-  const done = career.season.results.length;
-  const total = series.schedule.length;
-  const pts = pointsPosition(career.season, PLAYER.number);
-  const round = seasonOver(series, career.season)
-    ? 'Season complete'
-    : `Round ${done + 1} of ${total}`;
-  const picture = playoffPicture(series, career.season);
-  const inPlayoffs = picture?.stage === 'round' ? picture.alive.indexOf(PLAYER.number) + 1 : 0;
-  const standing =
-    inPlayoffs > 0
-      ? `, ${ordinal(inPlayoffs)} in the playoffs`
-      : pts > 0
-        ? `, ${ordinal(pts)} in points`
-        : '';
-  return {
-    title: `${series.name}, season ${career.year}`,
-    sub: `${round}${standing}. ${money(career.money)} in the bank.`,
-  };
 }
 
 export interface NextRaceView {
@@ -176,32 +175,65 @@ export interface StandingRow {
 }
 
 /**
+ * Which table the Standings screen shows: a series (the player's by default)
+ * and how many of its races to count (all run so far by default), so you can
+ * look back week by week.
+ */
+export interface StandingsPick {
+  series?: Series;
+  round?: number;
+}
+
+/** The season a pick reads: yours, or the simulated one, cut to `round` races. */
+export function pickedSeason(
+  career: Career,
+  pick: StandingsPick = {},
+): {
+  series: Series;
+  season: Season;
+  mine: boolean;
+  /** Races run in that series so far, before the cut. */
+  run: number;
+} {
+  const own = seriesOf(career);
+  const series = pick.series ?? own;
+  const mine = series.id === own.id;
+  const full = mine ? career.season : seasonFor(career, series);
+  const run = full.results.length;
+  const round = Math.max(0, Math.min(run, pick.round ?? run));
+  const season = round === run ? full : { ...full, results: full.results.slice(0, round) };
+  return { series, season, mine, run };
+}
+
+/**
  * The table, the whole field by default (`top` cuts it to the top rows, plus
  * the player if they're further back). During a playoff round, the drivers
  * still in it with their round points. Before the first race, the field at zero.
  */
-export function standingsRows(career: Career, top = Infinity): StandingRow[] {
-  const series = seriesOf(career);
-  const picture = playoffPicture(series, career.season);
-  const table = standings(career.season);
+export function standingsRows(
+  career: Career,
+  top = Infinity,
+  pick: StandingsPick = {},
+): StandingRow[] {
+  const { series, season: seasonNow, mine } = pickedSeason(career, pick);
+  const picture = playoffPicture(series, seasonNow);
+  const table = standings(seasonNow);
   const season = new Map(table.map((s) => [s.num, s]));
   const row = (num: string, pos: number | null, points: number, lead: number) => {
     const s = season.get(num);
+    const me = mine && num === PLAYER.number;
     return {
       pos,
       num,
-      name: tableName(career, num, series),
-      stars:
-        num === PLAYER.number
-          ? overall(career.driver.ratings)
-          : (driverIn(series, num)?.rating ?? 0),
+      name: me ? shortName(career.name) : nameOf(num, series),
+      stars: me ? overall(career.driver.ratings) : (driverIn(series, num)?.rating ?? 0),
       points,
       behind: lead - points,
       wins: s?.wins ?? 0,
       top5: s?.top5 ?? 0,
       top10: s?.top10 ?? 0,
-      me: num === PLAYER.number,
-      team: carTeam(career, num),
+      me,
+      team: carTeam(career, num, series),
     };
   };
   let rows: StandingRow[];
@@ -211,7 +243,8 @@ export function standingsRows(career: Career, top = Infinity): StandingRow[] {
     rows = picture.table.map((r, i) => row(r.num, i + 1, r.points, lead));
     cutAt = picture.advance;
   } else if (table.length === 0) {
-    const field = [PLAYER.number, ...seriesDrivers(series).map((d) => d.number)];
+    const others = seriesDrivers(series).map((d) => d.number);
+    const field = mine ? [PLAYER.number, ...others] : others;
     rows = field.slice(0, series.fieldSize).map((num) => row(num, null, 0, 0));
   } else {
     const lead = table[0]?.points ?? 0;
@@ -225,14 +258,47 @@ export function standingsRows(career: Career, top = Infinity): StandingRow[] {
   return shown;
 }
 
-/** The four numbers over the standings: your place, the gap, the leader, races left. */
-export function standingsSummary(career: Career): { label: string; value: string; sub: string }[] {
-  const series = seriesOf(career);
-  const rows = standingsRows(career);
-  const me = rows.find((r) => r.me);
+/**
+ * The four numbers over the standings. Your series: your place, the gap, the
+ * leader, races left. Another series: the leader, second, most wins, races left.
+ */
+export function standingsSummary(
+  career: Career,
+  pick: StandingsPick = {},
+): { label: string; value: string; sub: string }[] {
+  const { series, season, mine } = pickedSeason(career, pick);
+  const rows = standingsRows(career, Infinity, pick);
   const leader = rows[0];
-  const left = Math.max(0, series.schedule.length - career.season.results.length);
-  const raced = career.season.results.length > 0;
+  const raced = season.results.length > 0;
+  const left = {
+    label: 'Races left',
+    value: String(Math.max(0, series.schedule.length - season.results.length)),
+    sub: `of ${series.schedule.length}`,
+  };
+  const lead = {
+    label: 'Leader',
+    value: raced && leader ? String(leader.points) : '-',
+    sub: raced && leader ? leader.name : 'Nobody yet',
+  };
+  if (!mine) {
+    const second = rows[1];
+    const most = [...rows].sort((a, b) => b.wins - a.wins)[0];
+    return [
+      lead,
+      {
+        label: 'Second',
+        value: raced && second ? (second.behind === 0 ? 'Tied' : `-${second.behind}`) : '-',
+        sub: raced && second ? second.name : 'Nobody yet',
+      },
+      {
+        label: 'Most wins',
+        value: raced && most && most.wins > 0 ? String(most.wins) : '-',
+        sub: raced && most && most.wins > 0 ? most.name : 'Nobody yet',
+      },
+      left,
+    ];
+  }
+  const me = rows.find((r) => r.me);
   return [
     {
       label: 'Your spot',
@@ -244,12 +310,8 @@ export function standingsSummary(career: Career): { label: string; value: string
       value: raced && me ? (me.behind === 0 ? 'Lead' : String(me.behind)) : '-',
       sub: raced && me && me.behind === 0 ? 'You lead it' : 'points to the leader',
     },
-    {
-      label: 'Leader',
-      value: raced && leader ? String(leader.points) : '-',
-      sub: raced && leader ? leader.name : 'Nobody yet',
-    },
-    { label: 'Races left', value: String(left), sub: `of ${series.schedule.length}` },
+    lead,
+    left,
   ];
 }
 
