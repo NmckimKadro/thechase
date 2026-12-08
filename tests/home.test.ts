@@ -38,7 +38,7 @@ describe('home screen', () => {
     const v = homeView(newCareer(1, 'pro', 'short'), true);
     expect(v.series).toBe('Regional Stock Car Tour');
     expect(v.sub).toBe('Season 1 · Round 1 of 11');
-    expect(v.year).toBe('Y1');
+    expect(v.year).toBe('Year 1');
     expect(v.money).toBe('50 CC');
     expect(v.hero.kind).toBe('race');
     expect(v.buttons.map((b) => b.id)).toEqual(['garage', 'office', 'record']);

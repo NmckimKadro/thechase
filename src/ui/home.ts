@@ -14,6 +14,7 @@ import { PLAYER } from '../data/roster';
 import type { Track } from '../sim/track';
 import { goalText } from '../career/sponsor';
 import { FANS } from '../career/fans';
+import { seriesTrack } from '../data/ladder';
 import { nextSetup, offSeason, standingsRows, type HubTab } from './hub';
 
 const KIND_WORDS = {
@@ -59,6 +60,8 @@ export interface StandingLine {
   pos: number | null;
   name: string;
   points: number;
+  /** Star rating: the pylon shows it before the first race, when every car has 0 points. */
+  stars: number;
   me: boolean;
   team: TeamTag | null;
 }
@@ -66,6 +69,8 @@ export interface StandingLine {
 /** The box under the strip: the top of the table, then the cars around you. */
 export interface HomeTable {
   title: string;
+  /** What the right column shows: points, or stars before the first race (the favorites). */
+  col: 'points' | 'stars';
   rows: StandingLine[];
 }
 
@@ -81,7 +86,7 @@ export interface HomeView {
   sub: string;
   /** Chase Cash in the top bar, or null before a career. */
   money: string | null;
-  /** "Y1" in the top bar. */
+  /** "Year 1" in the top bar. */
   year: string | null;
   /** Your team, in the top bar; null before a career. */
   team: TeamTag | null;
@@ -90,8 +95,10 @@ export interface HomeView {
   hero: HomeHero;
   strip: StripNode[];
   table: HomeTable | null;
-  /** Fan support, 0 to 100, and the head count under it. */
+  /** Fan support, 0 to 100, and the head count beside it ("1.1K fans"). */
   fans: { pct: number; count: string } | null;
+  /** The driver's face, for the driver box. */
+  face: number | null;
   /** The driver's overall stars. */
   stars: number | null;
   /**
@@ -159,6 +166,7 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       strip: [],
       table: null,
       fans: null,
+      face: null,
       stars: null,
       deal: null,
       buttons: FRESH_BUTTONS,
@@ -190,7 +198,7 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
             : null
         : state === 'next' && setup
           ? `${KIND_SHORT[setup.track.kind]} · start P${setup.gridSpot}`
-          : null,
+          : KIND_SHORT[seriesTrack(series, race).kind],
     };
   });
 
@@ -198,28 +206,37 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
     pos: done > 0 ? r.pos : null,
     name: r.name,
     points: r.points,
+    stars: r.stars,
     me: r.me,
     team: r.team,
   }));
+  // Before the first race every car has 0 points: show the favorites by stars instead.
+  const preseason = done === 0;
+  if (preseason) rows.sort((a, b) => b.stars - a.stars || Number(b.me) - Number(a.me));
   const head = {
     series: series.name,
     sub: over
       ? `Season ${career.year} complete`
       : `Season ${career.year} · Round ${done + 1} of ${total}`,
     money: money(career.money),
-    year: `Y${career.year}`,
+    year: `Year ${career.year}`,
     team: playerTeam(career),
     needSponsor: !career.sponsor && !over,
     strip,
-    table: { title: series.name.replace(/ Series$/, ''), rows: tableRows(rows) },
-    fans: { pct: fanPercent(career.fans.fans), count: shortCount(career.fans.fans) },
+    table: {
+      title: series.name.replace(/ Series$/, ''),
+      col: preseason ? ('stars' as const) : ('points' as const),
+      rows: tableRows(rows),
+    },
+    fans: { pct: fanPercent(career.fans.fans), count: `${shortCount(career.fans.fans)} fans` },
+    face: career.face,
     stars: overall(career.driver.ratings),
     deal: {
       line: !career.sponsor
         ? 'Sign a sponsor'
         : setup
           ? `${goalText(setup.goal)} +${money(setup.goal.bonus)}`
-          : `${money(career.sponsor.bonus)} for a Regular goal`,
+          : `Regular goal pays ${money(career.sponsor.bonus)}`,
       open: open || !career.sponsor,
     },
     buttons: CAREER_BUTTONS,

@@ -1893,12 +1893,15 @@ p {
 .home-strip.welcome .result {
   font-size: var(--text-sm);
 }
+.home-strip.summary .result {
+  font-size: var(--text-lg);
+}
 
 /* The boxes: white outlines with the title sitting in the top line. */
 .home-mid {
   display: grid;
   /* The pylon gets the wider half: driver and team names read in full. */
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-5);
   min-height: 0;
   padding-top: var(--space-2);
@@ -1980,7 +1983,7 @@ p {
 .mini-table {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 0 3px;
+  border-spacing: 0 2px;
   font-size: var(--text-lg);
   line-height: 1.05;
   text-transform: uppercase;
@@ -2012,6 +2015,25 @@ p {
 }
 .mini-table .me .pos {
   background: var(--color-gold);
+}
+/* Where the pylon skips places: a dashed rule over the row. */
+.mini-table .skip td {
+  padding-top: 4px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--color-field-ink-muted) 0 6px,
+    transparent 6px 10px
+  );
+  background-size: 100% 2px;
+  background-repeat: no-repeat;
+}
+.mini-table .skip td.pos {
+  background-color: var(--color-white);
+  background-clip: content-box;
+  background-image: none;
+}
+.mini-table .me.skip td.pos {
+  background-color: var(--color-gold);
 }
 
 /* Fans as shift lights: green to yellow to red, lit up to your share. */
@@ -2107,13 +2129,26 @@ p {
   display: block;
 }
 
-/* The driver: car number on a plate, then the stars. */
+/* The driver: the face beside the car number on a plate and the stars. */
 .box.driver {
+  flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-3) var(--space-3);
+  padding: var(--space-4) var(--space-2) var(--space-3);
   --color-rule: var(--color-navy);
+}
+.box.driver .home-face {
+  flex: none;
+  border: var(--ink-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-field-sunk);
+}
+.driver-id {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
 }
 .box.driver .plate {
   padding: 0 var(--space-2);
@@ -2129,8 +2164,8 @@ p {
   line-height: 0.9;
 }
 .box.driver :is(.star, .star svg) {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 /* No career yet: difficulty and race length where the standings go. */
@@ -2180,6 +2215,10 @@ p {
 .homescreen .btn:active {
   transform: skewX(-10deg) translate(2px, 2px);
   box-shadow: 2px 2px 0 var(--color-shadow);
+}
+.homescreen .btn.fill {
+  flex: 1;
+  min-width: 0;
 }
 .homescreen .btn.icon {
   min-width: var(--touch-min);
