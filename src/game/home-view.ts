@@ -137,7 +137,9 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       b.setAttribute('aria-pressed', String(v === current));
       seg.append(b);
     }
-    return seg;
+    const row = h('div', 'home-pick');
+    row.append(h('span', 'home-pick-label px', label), seg);
+    return row;
   }
 
   function render(
