@@ -5,12 +5,13 @@
  * you learn each turn's speed yourself. Pure, so it can be tested.
  */
 import {
+  baseSpeed,
   cornerLimit,
   distanceToCorner,
   inCorner,
+  looseMargin,
   playerCar,
   toMph,
-  tuning,
   type RaceState,
 } from '../sim';
 
@@ -29,7 +30,7 @@ export interface SpeedoReading {
 }
 
 /**
- * The dial runs from DIAL_MIN to DIAL_MAX × base speed: the band where racing
+ * The dial runs from DIAL_MIN to DIAL_MAX × the class's base speed: the band where racing
  * happens (Gas plus a full draft fits), so a few mph over the mark shows.
  */
 export const DIAL_MIN = 0.55;
@@ -41,7 +42,7 @@ export function speedoReading(race: RaceState): SpeedoReading {
   const P = playerCar(race);
   const { track } = race;
   const dial = (v: number) =>
-    Math.min(1, Math.max(0, (v / tuning.BASE_SPEED - DIAL_MIN) / (DIAL_MAX - DIAL_MIN)));
+    Math.min(1, Math.max(0, (v / baseSpeed(track) - DIAL_MIN) / (DIAL_MAX - DIAL_MIN)));
   const mph = Math.round(toMph(P.v, track));
   const fill = dial(P.v);
   const turn = inCorner(track, P.s);
@@ -55,7 +56,7 @@ export function speedoReading(race: RaceState): SpeedoReading {
   const state: SpeedoState =
     P.v <= limit + 0.25
       ? 'ok'
-      : P.v <= limit + tuning.CORNER_FEEL[race.config.difficulty].margin
+      : P.v <= limit + looseMargin(track, race.config.difficulty)
         ? 'near'
         : 'over';
   const label = state === 'ok' ? `Turn: ${markMph} max` : turn ? 'Too fast' : 'Brake for the turn';

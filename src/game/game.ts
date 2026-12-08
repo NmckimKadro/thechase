@@ -327,7 +327,7 @@ export function startGame(): void {
       seed,
       difficulty,
       fieldSize: ai.length + 1,
-      laps: lapsFor(track, raceLength),
+      laps: lapsFor(classTrack(track, series.carClass), raceLength),
       track: classTrack(track, series.carClass),
       playerSlot: order.indexOf(0),
       aiNumbers: aiInOrder.map((d) => d.number),
@@ -1316,7 +1316,7 @@ export function startGame(): void {
       length: raceLength,
       field: fieldSize,
       difficulty,
-      laps: lapsFor(track, raceLength),
+      laps: lapsFor(classTrack(track, series.carClass), raceLength),
       start: race.playerIndex + 1,
       learn: !settings.tutorialDone,
     });

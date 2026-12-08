@@ -93,6 +93,16 @@ export interface Track {
   turns?: readonly Turn[];
   /** Racing surface, for the look: asphalt unless set. */
   surface?: Surface;
+  /**
+   * The car class's power (data/car-class.ts): every speed in the race is
+   * × this, so lower series run slower laps. 1 (the Premier car) when absent.
+   */
+  power?: number;
+  /**
+   * How forgiving the car is into a corner: × CORNER_FEEL margin (how far over the
+   * limit before it goes loose) and × LINE.slideSeconds. 1 when absent.
+   */
+  handling?: number;
 }
 
 export interface OvalSpec {
