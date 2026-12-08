@@ -20,6 +20,7 @@ import {
 } from '../src/game/career-save';
 import { runBotRace } from '../src/sim';
 import { PLAYER } from '../src/data/roster';
+import { seriesById } from '../src/data/ladder';
 
 function memoryStore() {
   const data = new Map<string, string>();
@@ -132,6 +133,30 @@ describe('career', () => {
     expect(up?.sponsor?.bonus).toBe(5);
     expect(up?.sponsor?.level).toBe(0.3);
     expect(up?.goalPick).toBe('regular');
+  });
+
+  it('shows renamed teams by their new names and keeps their ids', () => {
+    const c = newCareer(3, 'pro', 'short');
+    const old = {
+      ...c,
+      team: '27/14 Racing',
+      contract: {
+        ...c.contract,
+        seriesId: 'premier',
+        teamId: '27-14-racing',
+        teamName: '27/14 Racing',
+      },
+    };
+    const up = migrateCareer(JSON.parse(JSON.stringify(old)));
+    expect(up?.team).toBe('7/11 Racing');
+    expect(up?.contract.teamName).toBe('7/11 Racing');
+    expect(up?.contract.teamId).toBe('27-14-racing');
+    const premier = seriesById('premier');
+    expect(premier?.teams.find((t) => t.id === '27-14-racing')?.name).toBe('7/11 Racing');
+    expect(premier?.teams.find((t) => t.id === 'coach-gibb-racing')?.name).toBe(
+      'Average Joe Racing',
+    );
+    expect(premier?.teams.find((t) => t.id === 'childers-racing')?.name).toBe('Grandchild Racing');
   });
 
   it('refuses a save it does not understand', () => {

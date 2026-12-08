@@ -118,6 +118,16 @@ const RENAMED_7: Record<string, string> = {
   'Fraction 23 Racing': 'Back Row Motorsports',
 };
 
+/**
+ * Teams renamed after save version 8, old name to new. Their ids stay the old
+ * names' slugs, so only the names a save shows change (`renameTeams`).
+ */
+const RENAMED_9: Record<string, string> = {
+  'Coach Gibb Racing': 'Average Joe Racing',
+  'Childers Racing': 'Grandchild Racing',
+  '27/14 Racing': '7/11 Racing',
+};
+
 /** Old team names to the names that replaced them in save version 5. */
 const RENAMED: Record<string, string> = {
   'Kettle Creek Racing': 'Cousin-in-Law Motorsports',
@@ -201,7 +211,7 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     const series = seriesById(seriesId);
     // Teams version 7 replaced are looked up by their new name; the id stays
     // the version 5 one until the step to 7 renames it.
-    const look = RENAMED_7[name] ?? name;
+    const look = RENAMED_9[name] ?? RENAMED_7[name] ?? name;
     const team =
       STARTER_TEAMS.find((t) => t.name === name) ?? series?.teams.find((t) => t.name === look);
     const id = team && look !== name ? slug(name) : team?.id;
@@ -341,7 +351,19 @@ export function migrateCareer(raw: unknown): Career | null {
     data.version = version;
   }
   if (version !== CAREER_VERSION) return null;
-  return isCareer(data) ? data : null;
+  return isCareer(data) ? renameTeams(data) : null;
+}
+
+/** A career with its team's current name, for teams renamed since it was saved. */
+function renameTeams(career: Career): Career {
+  const name = (n: string) => RENAMED_9[n] ?? n;
+  const teamName = career.contract.teamName;
+  if (name(career.team) === career.team && name(teamName) === teamName) return career;
+  return {
+    ...career,
+    team: name(career.team),
+    contract: { ...career.contract, teamName: name(teamName) },
+  };
 }
 
 function isCareer(d: Record<string, unknown>): d is Career & Record<string, unknown> {
