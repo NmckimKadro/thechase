@@ -15,6 +15,8 @@
   color-scheme: dark;
   /* Notches and the home indicator. Browsers give env(); the Android app's
      Capacitor shell also injects --safe-area-inset-* for older WebViews. */
+  /* The screen's real height, set by platform/viewport.ts. */
+  --app-h: 100%;
   --safe-l: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
   --safe-r: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
@@ -30,7 +32,7 @@ html,
 body {
   margin: 0;
   /* --app-h is the screen's real height (platform/viewport.ts). */
-  height: var(--app-h, 100%);
+  height: var(--app-h);
   background: var(--color-bg);
   color: var(--color-ink);
   font: var(--text-md) / 1.4 var(--font-body);
@@ -101,7 +103,7 @@ p {
 .game {
   position: fixed;
   inset: 0 0 auto;
-  height: var(--app-h, 100%);
+  height: var(--app-h);
   overflow: hidden;
 }
 #track {
