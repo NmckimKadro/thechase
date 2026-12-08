@@ -47,6 +47,16 @@ const SCREENS = [
     HUB_TABS.map((t) => ({ name: `hub-${t}-${s}`, save: s, go: `chaseDev.hub('${t}')`, pages: true })),
   ),
   { name: 'hub-teams-seasonover', save: 'seasonover', go: "chaseDev.hub('teams')", pages: true },
+  // States a plain open misses: a hired chief (paid, on Staff and the Front office).
+  ...['mid', 'veteran'].flatMap((s) => [
+    { name: `hub-staff-hired-${s}`, save: s, go: "chaseDev.hub('staff')", act: "document.querySelector('#hub .hire:not([disabled])')?.click()" },
+    {
+      name: `hub-office-hired-${s}`,
+      save: s,
+      go: "chaseDev.hub('staff')",
+      act: "document.querySelector('#hub .hire:not([disabled])')?.click(); chaseDev.hub('office')",
+    },
+  ]),
   { name: 'race-hud', save: 'mid', race: true },
   { name: 'race-hud-veteran', save: 'veteran', race: true },
   { name: 'race-paused', save: 'mid', race: true, pause: true },
@@ -115,6 +125,8 @@ function audit(safe) {
     if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 2) add('scroll', el, `scrolls ${el.scrollHeight - el.clientHeight}px down`);
     if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2) add('scroll', el, `scrolls ${el.scrollWidth - el.clientWidth}px across`);
     // 2. Clipped content (hidden overflow or ellipsis).
+    // A half star's fill is cut on purpose.
+    if (el.classList.contains('part')) continue;
     const clipX = /(hidden|clip)/.test(cs.overflowX);
     const clipY = /(hidden|clip)/.test(cs.overflowY);
     if (clipX && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0) add('clipped', el, `${el.scrollWidth - el.clientWidth}px cut off across${cs.textOverflow === 'ellipsis' ? ' (ellipsis)' : ''}`);
@@ -259,19 +271,40 @@ async function shoot(p, phone, file, results, name) {
   results.push({ screen: name, file: `${file}.png`, issues });
 }
 
-/** The screen's own controls in the bottom row, besides back and Race. */
+/** The screen's own controls in the bottom row, besides back and Race: their names. */
 async function pageButtons(p) {
   return p.evaluate(() => {
     const foot = [...document.querySelectorAll('.screen-foot, .seg')].filter((f) => !f.closest('[hidden]') && f.getBoundingClientRect().height > 0);
-    const bs = foot.flatMap((f) => [...f.querySelectorAll('button')]);
-    return [...new Set(bs)]
-      .filter((b) => !b.disabled && !b.classList.contains('back-arrow') && !b.classList.contains('go') && !b.classList.contains('hub-go'))
-      .map((b) => {
-        b.dataset.fitPage = Math.random().toString(36).slice(2);
-        return { id: b.dataset.fitPage, text: (b.innerText || b.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ') };
-      });
+    const skip = (b) => b.disabled || b.closest('.foot-week') || ['back-arrow', 'go', 'hub-go', 'step'].some((c) => b.classList.contains(c));
+    const names = foot.flatMap((f) => [...f.querySelectorAll('button')]).filter((b) => !skip(b)).map((b) => (b.getAttribute('aria-label') || b.innerText || '').trim().replace(/\s+/g, ' '));
+    return [...new Set(names)];
   });
 }
+
+/** Clicks the visible bottom-row button with this name (found again after each redraw). */
+async function clickNamed(p, name) {
+  return p.evaluate((name) => {
+    const b = [...document.querySelectorAll('.screen-foot button, .seg button')].find(
+      (b) => !b.closest('[hidden]') && b.getBoundingClientRect().height > 0 && (b.getAttribute('aria-label') || b.innerText || '').trim().replace(/\s+/g, ' ') === name,
+    );
+    if (!b || b.disabled) return false;
+    b.click();
+    return true;
+  }, name);
+}
+
+/** Steps a bottom-row pager (Standings' races, Schedule's weeks, Record's pages) one way. */
+async function step(p, dir) {
+  return p.evaluate((dir) => {
+    const w = [...document.querySelectorAll('.foot-week')].find((f) => !f.closest('[hidden]') && f.getBoundingClientRect().height > 0);
+    const b = w?.querySelectorAll('button')[dir < 0 ? 0 : 1];
+    if (!b || b.disabled) return false;
+    b.click();
+    return true;
+  }, dir);
+}
+
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20);
 
 const browser = await chromium.launch();
 const results = [];
@@ -314,6 +347,10 @@ for (const [phoneName, phone] of Object.entries(PHONES)) {
       } else {
         await p.evaluate(sc.go);
         await p.waitForTimeout(300);
+        if (sc.act) {
+          await p.evaluate(sc.act);
+          await p.waitForTimeout(300);
+        }
         await shoot(p, phone, base, results, name);
         if (sc.steps) {
           // New career: welcome → form → news, by the main button.
@@ -334,14 +371,19 @@ for (const [phoneName, phone] of Object.entries(PHONES)) {
           }
         }
         if (sc.pages) {
-          const buttons = await pageButtons(p);
-          let k = 0;
-          for (const b of buttons) {
-            const el = await p.$(`[data-fit-page="${b.id}"]`);
-            if (!el || !(await el.isVisible())) continue;
-            await el.click().catch(() => {});
-            k++;
-            await shoot(p, phone, `${base}-p${k}`, results, `${name} → ${b.text}`);
+          // Every page button, then its pager each way to the end (at most 4 steps).
+          const walk = async (tag) => {
+            for (const dir of [1, -1]) {
+              for (let i = 1; i <= 4 && (await step(p, dir)); i++) {
+                await shoot(p, phone, `${base}-${tag}${dir > 0 ? 'n' : 'b'}${i}`, results, `${name} ${tag} ${dir > 0 ? '>' : '<'}${i}`);
+              }
+            }
+          };
+          await walk('');
+          for (const b of await pageButtons(p)) {
+            if (!(await clickNamed(p, b))) continue;
+            await shoot(p, phone, `${base}-${slug(b)}`, results, `${name} → ${b}`);
+            await walk(`${slug(b)}-`);
           }
         }
       }
