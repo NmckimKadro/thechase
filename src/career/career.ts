@@ -91,7 +91,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 7;
+export const CAREER_VERSION = 8;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -240,7 +240,13 @@ export function newCareer(
     face: who.face,
     team: team.name,
     number: team.seat,
-    contract: { seriesId: series.id, teamId: team.id, teamName: team.name, seasons: 1 },
+    contract: {
+      seriesId: series.id,
+      teamId: team.id,
+      teamName: team.name,
+      seasons: 1,
+      salary: 0,
+    },
     teamShops: {},
   };
 }
@@ -541,6 +547,7 @@ export function closeSeason(
         teamId: sign.teamId,
         teamName: sign.teamName,
         seasons: sign.seasons,
+        salary: sign.salary,
       }
     : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
   return {
@@ -551,7 +558,8 @@ export function closeSeason(
       season: newSeason(moved ?? series, year),
       driver,
       shop,
-      money: career.money + (sign?.bonus ?? 0),
+      // A signing bonus on signing, and the salary at the start of each season of the deal.
+      money: career.money + (sign?.bonus ?? 0) + contract.salary,
       sponsor,
       // Rivals are car numbers in this series; a new series starts clean.
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,

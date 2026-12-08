@@ -47,12 +47,20 @@ export function tierLine(r: TeamRow): string {
 }
 
 /** What the deal is, or why there's none. */
+/** A deal's pay: a salary each season, or just the seat at the bottom of the ladder. */
+export function payLine(salary: number, bonus: number): string {
+  if (salary <= 0 && bonus <= 0)
+    return 'a seat in the car and no pay. Teams here don’t pay drivers.';
+  const sal = `${money(salary)} a season`;
+  return bonus > 0 ? `${sal}, plus a ${money(bonus)} signing bonus.` : `${sal}.`;
+}
+
 export function dealLine(r: TeamRow): string {
   const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
   if (r.state === 'wants')
-    return `${yrs(r.seasons)}, and they pay you a ${money(r.bonus)} signing bonus. Their shop comes with the seat.`;
+    return `${yrs(r.seasons)}, ${payLine(r.salary, r.bonus)} Their shop comes with the seat.`;
   if (r.state === 'resign')
-    return `Your contract is up. They'll keep you for ${yrs(r.seasons)} and pay you a ${money(r.bonus)} bonus to re-sign.`;
+    return `Your contract is up. They'll keep you for ${yrs(r.seasons)}, ${payLine(r.salary, r.bonus)}`;
   if (r.state === 'yours') return `You're under contract: ${r.reason}.`;
   return `${r.reason}.`;
 }

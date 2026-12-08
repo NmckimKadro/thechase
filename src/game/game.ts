@@ -802,9 +802,9 @@ export function startGame(): void {
       const moved = pick?.state === 'wants';
       const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
       const start = moved
-        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}, ${money(pick.bonus)} signing bonus, and you run the ${career.number}.`
+        ? `Welcome to ${pick.teamName} in the ${pick.seriesName}: ${yrs(pick.seasons)}${pick.salary > 0 ? ` at ${money(pick.salary)} a season` : ''}${pick.bonus > 0 ? `, ${money(pick.bonus)} signing bonus` : ''}, and you run the ${career.number}.`
         : pick?.state === 'resign'
-          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}. ${money(pick.bonus)} bonus. Season ${career.year} begins.`
+          ? `You re-signed with ${pick.teamName} for ${yrs(pick.seasons)}${pick.salary > 0 ? ` at ${money(pick.salary)} a season` : ''}${pick.bonus > 0 ? `, ${money(pick.bonus)} bonus` : ''}. Season ${career.year} begins.`
           : `Season ${career.year} begins.`;
       const losses =
         lost.length > 0

@@ -60,7 +60,13 @@ export const CONTRACTS = {
     midfield: [1, 2],
     backmarker: [1, 2],
   } as Record<TeamTier, readonly [number, number]>,
-  /** Signing bonus per team star, times the series' pay; half to re-sign. */
+  /**
+   * Salary each contract season per team star, times the series' pay (Nolan,
+   * 2026-12-08: bottom teams only offer a seat, the rewards grow as you climb).
+   * The regional tour pays no salary.
+   */
+  salaryPerStar: 6,
+  /** Signing bonus per team star, times the series' pay; half to re-sign. None in the regional tour. */
   bonusPerStar: 4,
   /** Mid-contract, a team needs this many more stars than yours to buy you out. */
   buyoutStars: 1,
@@ -72,6 +78,8 @@ export interface Contract {
   teamId: string;
   teamName: string;
   seasons: number;
+  /** Paid at the start of each season of the deal (save version 8). */
+  salary: number;
 }
 
 /** A row on the team board. */
@@ -96,6 +104,9 @@ export interface TeamRow {
   reason: string;
   /** Contract offered (when `resign` or `wants`). */
   seasons: number;
+  /** Salary each season of the offered deal. */
+  salary: number;
+  /** Paid once on signing. */
   bonus: number;
 }
 
@@ -213,9 +224,17 @@ function offerSeasons(seed: number, year: number, key: string, tier: TeamTier): 
   return a + Math.floor(nextFloat(rng) * (b - a + 1));
 }
 
-function bonusFor(series: Series, stars: number, resign: boolean): number {
+/** A signing bonus: none in the regional tour, half to re-sign. */
+export function bonusFor(series: Series, stars: number, resign: boolean): number {
+  if (series.id === 'regional') return 0;
   const full = Math.round(CONTRACTS.bonusPerStar * stars * series.pay);
   return resign ? Math.round(full / 2) : full;
+}
+
+/** A team's salary each season: none in the regional tour, more for better teams and series. */
+export function salaryFor(series: Series, stars: number): number {
+  if (series.id === 'regional') return 0;
+  return Math.round(CONTRACTS.salaryPerStar * stars * series.pay);
 }
 
 /** The make a team runs: any series' team, or a starter team. */
@@ -322,12 +341,14 @@ export function teamBoard(
         state: 'locked',
         reason: '',
         seasons: 0,
+        salary: 0,
         bonus: 0,
       };
       if (mine) {
         if (contractUp) {
           row.state = 'resign';
           row.seasons = offerSeasons(seed, year, `${series.id}/${t.id}`, tier);
+          row.salary = salaryFor(series, stars);
           row.bonus = bonusFor(series, stars, true);
         } else {
           row.state = 'yours';
@@ -347,6 +368,7 @@ export function teamBoard(
       else {
         row.state = 'wants';
         row.seasons = offerSeasons(seed, year, `${series.id}/${t.id}`, tier);
+        row.salary = salaryFor(series, stars);
         row.bonus = bonusFor(series, stars, false);
       }
       return row;

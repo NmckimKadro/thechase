@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONTRACTS,
+  salaryFor,
   teamBoard,
   teamNumbers,
   teamOffers,
@@ -52,6 +53,7 @@ const rookieDeal: Contract = {
   teamId: starter.id,
   teamName: starter.name,
   seasons: 1,
+  salary: 0,
 };
 
 const series = (id: string) => {
@@ -102,7 +104,13 @@ describe('team board', () => {
     const truck = series('truck');
     const mid = truck.teams[5];
     if (!mid) throw new Error('no team');
-    const deal: Contract = { seriesId: 'truck', teamId: mid.id, teamName: mid.name, seasons: 1 };
+    const deal: Contract = {
+      seriesId: 'truck',
+      teamId: mid.id,
+      teamName: mid.name,
+      seasons: 1,
+      salary: 0,
+    };
     const rows = teamBoard(rec(truck, 1, 3.5), deal, mid.facilities, 1, 5);
     expect(
       rows.some((r) => r.seriesId === 'premier' && r.stars >= 4.5 && r.state === 'wants'),
@@ -136,13 +144,22 @@ describe('team board', () => {
     expect(a).toEqual(b);
   });
 
-  it('offers carry a contract length and a signing bonus', () => {
+  it('offers carry a contract length and a salary that grows up the ladder', () => {
     const rows = teamBoard(rec(REGIONAL_TOUR, 1, 2.5), rookieDeal, starter.facilities, 1, 2);
-    for (const r of teamOffers(rows)) {
+    const offers = teamOffers(rows);
+    expect(offers.length).toBeGreaterThan(0);
+    for (const r of offers) {
       expect(r.seasons).toBeGreaterThanOrEqual(1);
       expect(r.seasons).toBeLessThanOrEqual(3);
-      expect(r.bonus).toBeGreaterThan(0);
+      // The regional tour only offers a seat; series above pay a salary.
+      if (r.seriesId === 'regional') expect(r.salary + r.bonus).toBe(0);
+      else {
+        expect(r.salary).toBeGreaterThan(0);
+        expect(r.bonus).toBeGreaterThan(0);
+      }
     }
+    expect(salaryFor(series('premier'), 3)).toBeGreaterThan(salaryFor(series('truck'), 3));
+    expect(salaryFor(series('truck'), 5)).toBeGreaterThan(salaryFor(series('truck'), 2));
   });
 });
 
@@ -169,7 +186,7 @@ describe('signing at season end', () => {
     expect(next.seriesId).toBe('truck');
     expect(next.season.seriesId).toBe('truck');
     expect(next.shop.facilities).toEqual(offer.facilities);
-    expect(next.money).toBe(career.money + offer.bonus);
+    expect(next.money).toBe(career.money + offer.bonus + offer.salary);
     expect(next.fans.rivals).toEqual([]);
     expect(next.team).toBe(offer.teamName);
     expect(next.number).toBe(series('truck').teams.find((t) => t.id === offer.teamId)?.seat);
@@ -178,6 +195,7 @@ describe('signing at season end', () => {
       teamId: offer.teamId,
       teamName: offer.teamName,
       seasons: offer.seasons,
+      salary: offer.salary,
     });
     expect(next.teamShops[`regional/${starter.id}`]?.facilities.engine).toBe(6);
     const setup = raceSetup(next);
@@ -204,10 +222,17 @@ describe('signing at season end', () => {
     expect(stay.seriesId).toBe('regional');
     expect(stay.contract.teamId).toBe(starter.id);
     expect(stay.contract.seasons).toBeGreaterThanOrEqual(1);
-    expect(stay.money).toBeGreaterThan(career.money);
+    // Regional teams pay nothing: re-signing there is just the seat.
+    expect(stay.money).toBe(career.money);
     const held = closeSeason({ ...career, contract: { ...career.contract, seasons: 3 } }).career;
     expect(held.contract.seasons).toBe(2);
     expect(held.money).toBe(career.money);
+    // A Truck deal pays its salary again at the start of each season it runs.
+    const paid = closeSeason({
+      ...career,
+      contract: { ...career.contract, seasons: 3, salary: 40 },
+    }).career;
+    expect(paid.money).toBe(career.money + 40);
   });
 });
 
@@ -228,6 +253,7 @@ describe('old saves', () => {
       teamId: truck.teams[2]?.id,
       teamName: truck.teams[2]?.name,
       seasons: 1,
+      salary: 0,
     });
     expect(up?.teamShops).toEqual({});
   });
@@ -277,6 +303,7 @@ describe('old saves', () => {
       teamId: 'cowlick-racing',
       teamName: 'Cowlick Racing',
       seasons: 2,
+      salary: 0,
     });
     expect(up?.team).toBe('Cowlick Racing');
     expect(Object.keys(up?.teamShops ?? {}).sort()).toEqual([
