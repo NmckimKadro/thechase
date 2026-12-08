@@ -10,7 +10,7 @@ import type { Difficulty, Track } from '../sim';
 import type { Driver } from '../data/roster';
 import type { Series } from '../data/tour';
 import type { RaceLength } from '../data/race-length';
-import { LADDER } from '../data/ladder';
+import type { MakeId } from '../data/makes';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { at, worldFor } from '../render/world';
 import { makeBadge } from '../ui/make-badge';
@@ -20,14 +20,18 @@ import {
   DIFFICULTY_WORDS,
   KIND_WORDS,
   LENGTH_WORDS,
-  SERIES_SHORT,
   TRACKS_AZ,
   driverTeam,
   fieldWords,
   quickDrivers,
+  shortTrackName,
 } from '../ui/quick';
 
 const SVG = 'http://www.w3.org/2000/svg';
+/** All drivers: three rows of three teams a page, so names and cars fit a phone. */
+const PER_PAGE = 9;
+/** Cars a cell holds (a regional tour's independents split into cells of four). */
+const PER_CELL = 4;
 
 export interface QuickState {
   series: Series;
@@ -45,7 +49,6 @@ export interface QuickState {
 
 export interface QuickCallbacks {
   series(dir: 1 | -1): void;
-  pickSeries(id: string): void;
   driver(dir: 1 | -1): void;
   pickDriver(num: string): void;
   track(dir: 1 | -1): void;
@@ -81,12 +84,18 @@ function stepper(
   prev: () => void,
   next: () => void,
   cls = '',
+  eyebrow: string | null = null,
 ): HTMLElement {
   return h(
     'div',
     `qr-stepper ${cls}`,
     arrow(-1, `Previous ${label}`, prev),
-    h('span', 'qr-value px', value),
+    h(
+      'span',
+      'qr-value px',
+      eyebrow ? h('small', 'qr-label', eyebrow) : null,
+      h('span', 'qr-text', value),
+    ),
     arrow(1, `Next ${label}`, next),
   );
 }
@@ -173,24 +182,27 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
   const allBtn = find<HTMLButtonElement>('#btn-all-drivers');
   const back = find<HTMLButtonElement>('#btn-menu-back');
   const title = find<HTMLElement>('.home-title span');
-  const footSeries = find<HTMLElement>('.qr-foot-series');
+  const footPage = find<HTMLElement>('.qr-foot-page');
   let picking = false;
+  /** The grid's page, and how many it has. */
+  let page = 0;
+  let pages = 1;
   let last: QuickState | null = null;
 
   function setPicking(on: boolean) {
     picking = on;
+    // Open on the page with your driver.
+    if (on && last) {
+      const st = last;
+      const at = cells(st).findIndex((c) => c.cars.includes(st.driver));
+      page = Math.max(0, Math.floor(at / PER_PAGE));
+    }
     card.classList.toggle('picking', on);
     title.textContent = on ? 'Pick a driver' : 'Quick race';
     if (last) render(last);
   }
   allBtn.addEventListener('click', () => setPicking(true));
   back.addEventListener('click', () => (picking ? setPicking(false) : cb.back()));
-  for (const s of LADDER) {
-    const b = h('button', 'px', SERIES_SHORT[s.id] ?? s.name);
-    b.dataset.series = s.id;
-    b.addEventListener('click', () => cb.pickSeries(s.id));
-    footSeries.append(b);
-  }
 
   function driverPanel(st: QuickState): HTMLElement {
     const d = st.driver;
@@ -209,10 +221,11 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
         'div',
         'qr-hero',
         arrow(-1, 'Previous driver', () => cb.driver(-1), true),
-        carCanvas(d, st.series.carClass.id, 220, 100),
+        carCanvas(d, st.series.carClass.id, 190, 84),
         arrow(1, 'Next driver', () => cb.driver(1), true),
       ),
-      h('p', 'qr-name', numberPlate(d), h('span', 'px', `${d.first} ${d.last}`), starRow(d.rating)),
+      h('p', 'qr-name', numberPlate(d), h('span', 'px', `${d.first} ${d.last}`)),
+      starRow(d.rating),
       h(
         'p',
         'qr-team',
@@ -228,7 +241,7 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
       h(
         'section',
         'hub-panel qr-opt',
-        h('h3', 'eyebrow', label),
+        h('small', 'qr-label', label),
         stepper(
           label.toLowerCase(),
           value,
@@ -258,31 +271,39 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
       'hub-panel qr-panel qr-track',
       stepper(
         'track',
-        t.name,
+        shortTrackName(t.name),
         () => cb.track(-1),
         () => cb.track(1),
         'qr-tname',
       ),
       trackMap(t),
-      h('p', 'qr-facts', `${KIND_WORDS[t.kind]} · ${t.miles} mi · ${t.banking}° banking`),
+      h('p', 'qr-facts', `${KIND_WORDS[t.kind]} · ${t.miles} mi`),
       h('p', 'qr-line', line),
       h('p', 'qr-count px', n > 0 ? `${n} of ${TRACKS_AZ.length}` : ''),
     );
   }
 
-  function grid(st: QuickState): HTMLElement {
-    const wrap = h('div', 'qr-teams');
+  /** Team cells for the grid: each team, then anyone without one, four cars a cell. */
+  function cells(st: QuickState) {
     const list = quickDrivers(st.series);
-    const teams = st.series.teams
-      .map((t) => ({ team: t, cars: list.filter((d) => t.drivers.includes(d.number)) }))
-      .filter((r) => r.cars.length > 0);
-    const loose = list.filter((d) => !teams.some((r) => r.cars.includes(d)));
-    const rows = [
-      ...teams.map((r) => ({ name: r.team.name, make: r.team.make, cars: r.cars })),
-      ...(loose.length ? [{ name: 'Independents', make: null, cars: loose }] : []),
-    ];
-    wrap.classList.toggle('dense', rows.length > 16);
-    for (const r of rows) {
+    const out: { name: string; make: MakeId | null; cars: Driver[] }[] = [];
+    for (const t of st.series.teams) {
+      const cars = list.filter((d) => t.drivers.includes(d.number));
+      if (cars.length) out.push({ name: t.name, make: t.make, cars });
+    }
+    const loose = list.filter((d) => !out.some((c) => c.cars.includes(d)));
+    for (let i = 0; i < loose.length; i += PER_CELL) {
+      out.push({ name: 'Independent', make: null, cars: loose.slice(i, i + PER_CELL) });
+    }
+    return out;
+  }
+
+  function grid(st: QuickState): HTMLElement {
+    const all = cells(st);
+    pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+    page = Math.min(page, pages - 1);
+    const wrap = h('div', 'qr-teams');
+    for (const r of all.slice(page * PER_PAGE, (page + 1) * PER_PAGE)) {
       const cars = h('div', 'qr-cars');
       for (const d of r.cars) {
         const b = h('button', `qr-pick${d === st.driver ? ' on' : ''}`, numberPlate(d));
@@ -298,7 +319,7 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
       wrap.append(
         h(
           'div',
-          r.make ? 'qr-teamcell' : 'qr-teamcell wide',
+          'qr-teamcell',
           h('p', 'qr-tn', r.make ? makeBadge(r.make, 12) : null, h('span', '', r.name)),
           cars,
         ),
@@ -307,14 +328,30 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
     return wrap;
   }
 
+  /** The page stepper in the bottom row while picking. */
+  function pager(st: QuickState) {
+    footPage.replaceChildren(
+      arrow(-1, 'Previous page', () => turn(-1)),
+      h(
+        'span',
+        'qr-value px',
+        h('small', 'qr-label', st.series.name),
+        h('span', 'qr-text', `Page ${page + 1} of ${pages}`),
+      ),
+      arrow(1, 'Next page', () => turn(1)),
+    );
+  }
+  function turn(dir: 1 | -1) {
+    page = (page + dir + pages) % pages;
+    if (last) render(last);
+  }
+
   function render(st: QuickState) {
     last = st;
     body.replaceChildren(
       picking ? grid(st) : h('div', 'qr-cols', driverPanel(st), optionsColumn(st), trackPanel(st)),
     );
-    footSeries.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-      b.setAttribute('aria-pressed', String(b.dataset.series === st.series.id));
-    });
+    if (picking) pager(st);
   }
 
   return {

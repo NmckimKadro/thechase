@@ -13,6 +13,7 @@ import {
   quickFieldCount,
   quickRoster,
   quickSeries,
+  shortTrackName,
   stepDriver,
   stepSeries,
   stepTrack,
@@ -63,5 +64,11 @@ describe('quick race picks', () => {
   it('paints every Premier car in its number scheme', () => {
     for (const d of PREMIER_SERIES.drivers) expect(d.sponsor).toBe(PREMIER_PAINT[d.number]);
     expect(PREMIER_PAINT['22']?.primary).toBe('#f6c915');
+  });
+
+  it('shortens track names for the stepper', () => {
+    expect(shortTrackName('Sand Coast International Speedway')).toBe('Sand Coast');
+    expect(shortTrackName('Queen City Motor Speedway')).toBe('Queen City');
+    expect(shortTrackName('The Handle')).toBe('The Handle');
   });
 });
