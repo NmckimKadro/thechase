@@ -966,6 +966,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       boardFoot.push(sign);
     }
 
+    const deal = h('p', 'hub-line', teamDealLine(pick));
     const detail = h(
       'section',
       'hub-panel team-detail',
@@ -980,9 +981,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'div',
         'team-split',
-        h('div', '', teamFacts(career, pick), h('p', 'hub-line', teamDealLine(pick))),
+        h('div', '', teamFacts(career, pick), pick.state === 'wants' && deal),
         h('div', '', teamLineup(career, pick), numberPick(pick)),
       ),
+      // Without the number pick the deal runs under both columns, not down a narrow one.
+      pick.state !== 'wants' && deal,
     );
     return [h('div', 'hub-cols team-cols', h('section', 'hub-panel', list), detail)];
   }

@@ -28,6 +28,72 @@ export const PHONES = {
 
 const save = (name) => (existsSync(`${SAVES}/${name}.json`) ? readFileSync(`${SAVES}/${name}.json`, 'utf8') : null);
 
+/** Clicks the visible button whose text matches. */
+async function tap(p, sel, text) {
+  for (const b of await p.$$(sel)) {
+    if (!(await b.isVisible()) || !(await b.isEnabled())) continue;
+    const t = ((await b.innerText()) || (await b.getAttribute('aria-label')) || '').trim();
+    if (!text || text.test(t)) {
+      await b.click();
+      await p.waitForTimeout(300);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Acts: [name, run] steps run after a screen opens, each followed by a picture. */
+const NEW_CAREER_LONG = [
+  [
+    'form',
+    async (p) => {
+      await tap(p, '#newcareer button.go', /continue/i);
+      const inputs = await p.$$('#newcareer input');
+      await inputs[0].fill('Maximilianoxyz');
+      await inputs[1].fill('Wolfeschlegelx');
+      await tap(p, '#newcareer .nc-teams button', /Cousin/);
+      await p.evaluate(() => document.activeElement?.blur());
+    },
+  ],
+  ['news', (p) => tap(p, '#newcareer button.go', /continue/i)],
+];
+const TOUR = Array.from({ length: 10 }, (_, i) => [
+  `tip${i + 1}`,
+  async (p) => {
+    if (i === 0) {
+      await tap(p, '#settings button', /show me/i);
+      return;
+    }
+    if (await tap(p, '.tour-tip button.go', /ok/i)) return;
+    // A tap step: tap what the ring marks.
+    const r = await p.evaluate(() => {
+      const s = document.querySelector('.tour-spot');
+      const b = s && !s.hidden ? s.getBoundingClientRect() : null;
+      return b && { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    });
+    if (r) await p.mouse.click(r.x, r.y);
+    await p.waitForTimeout(400);
+  },
+]);
+const TEAM_SIGN = [
+  ['p2', (p) => tap(p, '#hub .screen-foot button', /(more|earlier) teams/i)],
+  ['wants', (p) => tap(p, '#hub .team-row', /wants you/i)],
+  [
+    'number',
+    async (p) => {
+      const nums = await p.$$('#hub .num-pick button');
+      if (nums[1]) await nums[1].click();
+      await p.waitForTimeout(300);
+    },
+  ],
+];
+const SETTINGS_PAGES = [
+  ['legend', (p) => tap(p, '#settings .seg button', /legend/i)],
+  ['sound', (p) => tap(p, '#settings button', /sound and display/i)],
+  ['career', (p) => tap(p, '#settings button', /^career$/i)],
+  ['restart', (p) => tap(p, '#settings button', /^restart$/i)],
+];
+
 /** Screens: a save to load, and steps run in the page to reach the screen. */
 const HUB_TABS = ['race', 'standings', 'schedule', 'garage', 'office', 'staff', 'deals', 'record'];
 const SCREENS = [
@@ -47,6 +113,14 @@ const SCREENS = [
     HUB_TABS.map((t) => ({ name: `hub-${t}-${s}`, save: s, go: `chaseDev.hub('${t}')`, pages: true })),
   ),
   { name: 'hub-teams-seasonover', save: 'seasonover', go: "chaseDev.hub('teams')", pages: true },
+  // Every step of the start, new career, sponsor, team board and settings screens.
+  { name: 'newcareer-long', save: null, go: 'chaseDev.newCareer()', acts: NEW_CAREER_LONG },
+  { name: 'tour', save: 'new', go: 'chaseDev.settings()', acts: TOUR },
+  { name: 'sponsor-veteran', save: 'veteran', go: "chaseDev.hub('sponsor')" },
+  { name: 'teams-sign', save: 'seasonover', go: "chaseDev.hub('teams')", acts: TEAM_SIGN },
+  { name: 'settings-pages-fresh', save: null, go: 'chaseDev.settings()', acts: SETTINGS_PAGES },
+  { name: 'settings-pages-mid', save: 'mid', go: 'chaseDev.settings()', acts: SETTINGS_PAGES },
+  { name: 'settings-pages-veteran', save: 'veteran', go: 'chaseDev.settings()', acts: SETTINGS_PAGES },
   { name: 'race-hud', save: 'mid', race: true },
   { name: 'race-hud-veteran', save: 'veteran', race: true },
   { name: 'race-paused', save: 'mid', race: true, pause: true },
@@ -317,21 +391,22 @@ for (const [phoneName, phone] of Object.entries(PHONES)) {
         await shoot(p, phone, base, results, name);
         if (sc.steps) {
           // New career: welcome → form → news, by the main button.
-          for (let i = 1; i <= 3; i++) {
-            const b = await p.$('#newcareer button.go:not([disabled])');
-            if (!b) break;
-            if (i === 1) {
-              await b.click();
-            } else {
+          // (Random driver fills the form, so Continue works on it.)
+          for (let i = 1; i <= 2; i++) {
+            if (i === 2) {
               const random = await p.$('#newcareer button:has-text("Random")');
               if (random) await random.click();
-              const go = await p.$('#newcareer button.go:not([disabled])');
-              if (!go) break;
-              await go.click();
             }
+            const go = await p.$('#newcareer button.go:not([disabled])');
+            if (!go) break;
+            await go.click();
             await p.waitForTimeout(400);
             await shoot(p, phone, `${base}-${i}`, results, `${name} step ${i}`);
           }
+        }
+        for (const [act, run] of sc.acts ?? []) {
+          await run(p);
+          await shoot(p, phone, `${base}-${act}`, results, `${name} → ${act}`);
         }
         if (sc.pages) {
           const buttons = await pageButtons(p);

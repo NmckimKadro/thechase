@@ -871,6 +871,7 @@ export function startGame(): void {
     },
   });
   function openNewCareer() {
+    startCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
     hubCard.hidden = true;
@@ -984,6 +985,7 @@ export function startGame(): void {
     hub.render(career, difficulty, raceLength);
   }
   function openHub() {
+    startCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;

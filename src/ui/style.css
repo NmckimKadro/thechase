@@ -2101,6 +2101,8 @@ p {
 .nc-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  /* Both panels as tall as the taller one, the pair centered in the room. */
+  align-content: center;
   gap: var(--space-3);
 }
 .nc-who {
@@ -2142,8 +2144,13 @@ p {
   margin: 0;
 }
 .card .nc-teams button {
+  /* Name and pitch from the top, the same in every card. */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-1);
   text-align: left;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-2);
 }
 .nc-teams b {
   font-size: var(--text-md);
@@ -2155,10 +2162,13 @@ p {
   align-items: center;
   gap: var(--space-2);
 }
+/* Under the portrait: the arrows either side of the face number. */
 .nc-face-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
+  width: 100%;
 }
 .nc-face-row .step {
   display: grid;
@@ -2190,6 +2200,11 @@ p {
   display: flex;
   gap: var(--space-4);
   align-items: flex-start;
+  padding: var(--space-4);
+}
+/* The headline holds a long team and driver name: two lines at most. */
+.nc-news h1 {
+  font-size: var(--text-xl);
 }
 .nc-news .eyebrow {
   color: var(--color-ink-muted);
@@ -2205,6 +2220,8 @@ p {
   position: fixed;
   inset: 0;
   z-index: 50;
+  /* Not for layout: tour-view.ts reads it to keep the tip clear of the notch and home bar. */
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   pointer-events: none;
 }
 .tour[hidden] {
@@ -2873,9 +2890,14 @@ p {
 .set-career .seg {
   margin-bottom: var(--space-1);
 }
+/* Each page's two panels stand the same height. */
+#settings .hub-cols {
+  align-items: stretch;
+}
 .set-career {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
   align-items: center;
   column-gap: var(--space-3);
 }
@@ -3460,7 +3482,7 @@ p {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: var(--space-2);
   width: 100%;
 }
 .qr-car {
