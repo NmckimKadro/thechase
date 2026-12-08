@@ -86,46 +86,7 @@
             </h2>
             <span class="chip-spacer"></span>
           </header>
-          <div class="hub-body">
-            <div class="hub-cols quick-cols">
-              <section class="hub-panel">
-                <h3 class="eyebrow">Track</h3>
-                <p class="px team-name" id="menu-title">Sunflower Speedway</p>
-                <p class="hub-line" id="menu-sub">26 laps. Ten cars, you start P7.</p>
-                <div class="seg three" role="group" aria-label="Track">
-                  <button data-kind="short" aria-pressed="false"></button>
-                  <button data-kind="intermediate" aria-pressed="true"></button>
-                  <button data-kind="superspeedway" aria-pressed="false"></button>
-                </div>
-                <div class="seg three compact" role="group" aria-label="Race length">
-                  <button data-length="short" aria-pressed="true"><b class="px">Short</b></button>
-                  <button data-length="medium" aria-pressed="false">
-                    <b class="px">Medium</b>
-                  </button>
-                  <button data-length="long" aria-pressed="false"><b class="px">Long</b></button>
-                </div>
-                <div class="seg three compact" role="group" aria-label="Field size">
-                  <button data-field="10" aria-pressed="true"><b class="px">10 cars</b></button>
-                  <button data-field="20" aria-pressed="false"><b class="px">20 cars</b></button>
-                  <button data-field="40" aria-pressed="false"><b class="px">40 cars</b></button>
-                </div>
-              </section>
-              <section class="hub-panel">
-                <h3 class="eyebrow">Difficulty</h3>
-                <div class="seg quick-difficulty" role="group" aria-label="Difficulty">
-                  <button data-difficulty="rookie" aria-pressed="true">
-                    <b class="px">Rookie</b><span>No tire wear, and no wrecks.</span>
-                  </button>
-                  <button data-difficulty="pro" aria-pressed="false">
-                    <b class="px">Pro</b><span>Tires wear, and contact hurts.</span>
-                  </button>
-                  <button data-difficulty="legend" aria-pressed="false">
-                    <b class="px">Legend</b><span>Blocks, grudges, and wrecks end races.</span>
-                  </button>
-                </div>
-              </section>
-            </div>
-          </div>
+          <div class="quick-body"></div>
           <footer class="screen-foot">
             <button
               class="ghost back-arrow hub-home"
@@ -137,6 +98,8 @@
                 <path d="M2 12 11 3.5V9h11v6H11v5.5z"></path>
               </svg>
             </button>
+            <button class="ghost px qr-all" id="btn-all-drivers">All drivers</button>
+            <div class="seg qr-foot-series" role="group" aria-label="Series"></div>
             <span class="foot-gap"></span>
             <button class="go px hub-go" id="btn-go">Roll to green</button>
           </footer>

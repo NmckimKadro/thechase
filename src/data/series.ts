@@ -11,6 +11,7 @@ import { createRng, nextFloat, type DriverStyle, type Rng } from '../sim';
 import { CAR_CLASSES } from './car-class';
 import { DRIVERS, PLAYER, type Driver, type Sponsor, type SponsorMark } from './roster';
 import type { MakeId } from './makes';
+import { PREMIER_PAINT } from './paint';
 import type { Facilities, SeasonRace, Series, Team } from './tour';
 
 // ---------------------------------------------------------------------------
@@ -466,6 +467,7 @@ function staff(
   drawn: readonly Driver[],
   plans: readonly TeamPlan[],
   top: number,
+  paint: Readonly<Record<string, Sponsor>> = {},
 ): { drivers: Driver[]; teams: Team[] } {
   const seats = plans.reduce((n, p) => n + p.numbers.length, 0);
   if (seats !== drawn.length) {
@@ -487,7 +489,7 @@ function staff(
       const d = drawn[drivers.length];
       if (!d) break;
       old[d.number] = num;
-      drivers.push({ ...d, number: num });
+      drivers.push({ ...d, number: num, sponsor: paint[num] ?? d.sponsor });
     }
     teams.push({
       id:
@@ -519,7 +521,7 @@ const sched = (races: readonly (readonly [number, string, string, true?])[]): Se
 
 const TRUCK = staff('truck', drawDrivers(0x7a11, 33, 2, 4), TRUCK_PLAN, 7);
 const NATIONAL = staff('national', drawDrivers(0x9e57, 37, 2.5, 4.5), NATIONAL_PLAN, 8);
-const PREMIER = staff('premier', drawDrivers(0xc0de, 39, 3, 5), PREMIER_PLAN, 10);
+const PREMIER = staff('premier', drawDrivers(0xc0de, 39, 3, 5), PREMIER_PLAN, 10, PREMIER_PAINT);
 
 export const TRUCK_SERIES: Series = {
   id: 'truck',

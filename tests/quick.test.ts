@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error('missing');
+  return v;
+}
+import { LADDER } from '../src/data/ladder';
+import { PREMIER_SERIES } from '../src/data/series';
+import { PREMIER_PAINT } from '../src/data/paint';
+import {
+  quickDriver,
+  quickDrivers,
+  quickFieldCount,
+  quickRoster,
+  quickSeries,
+  stepDriver,
+  stepSeries,
+  stepTrack,
+  TRACKS_AZ,
+} from '../src/ui/quick';
+
+describe('quick race picks', () => {
+  it('lists the tracks A to Z and steps round both ways', () => {
+    const names = TRACKS_AZ.map((t) => t.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    const first = must(TRACKS_AZ[0]);
+    const last = must(TRACKS_AZ[TRACKS_AZ.length - 1]);
+    expect(stepTrack(first.id, -1)).toBe(last);
+    expect(stepTrack(last.id, 1)).toBe(first);
+  });
+
+  it('steps through the four series and wraps', () => {
+    expect(stepSeries('premier', 1).id).toBe(must(LADDER[0]).id);
+    expect(stepSeries('regional', -1).id).toBe('premier');
+    expect(quickSeries('nope').id).toBe('premier');
+  });
+
+  it('every series offers its drivers, each number once, wrapping round', () => {
+    for (const s of LADDER) {
+      const list = quickDrivers(s);
+      expect(list.length).toBeGreaterThan(20);
+      expect(new Set(list.map((d) => d.number)).size).toBe(list.length);
+      expect(stepDriver(s, must(list[list.length - 1]).number, 1)).toBe(list[0]);
+    }
+  });
+
+  it('falls back to the first driver for a number the series lacks', () => {
+    expect(quickDriver(PREMIER_SERIES, '0')).toBe(quickDrivers(PREMIER_SERIES)[0]);
+  });
+
+  it('fills the field with the rest of the series, never you', () => {
+    for (const s of LADDER) {
+      for (const size of [10, 20, 40] as const) {
+        const me = must(quickDrivers(s)[3]);
+        const ai = quickRoster(s, me.number, size);
+        expect(ai).not.toContain(me);
+        expect(ai.length + 1).toBe(quickFieldCount(s, size));
+        expect(ai.length + 1).toBeLessThanOrEqual(size);
+      }
+    }
+  });
+
+  it('paints every Premier car in its number scheme', () => {
+    for (const d of PREMIER_SERIES.drivers) expect(d.sponsor).toBe(PREMIER_PAINT[d.number]);
+    expect(PREMIER_PAINT['22']?.primary).toBe('#f6c915');
+  });
+});

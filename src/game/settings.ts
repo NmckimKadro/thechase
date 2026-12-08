@@ -33,6 +33,10 @@ export interface Settings {
   tutorialDone: boolean;
   /** The player's car number (the sponsor paints the rest of the car). */
   number: string;
+  /** Quick race: the series picked (an id from src/data/ladder.ts). */
+  quickSeries: string;
+  /** Quick race: the car number of the driver picked in that series. */
+  quickDriver: string;
 }
 
 export const SETTINGS_KEY = 'thechase.settings.v1';
@@ -57,6 +61,8 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     haptics: true,
     tutorialDone: false,
     number: DEFAULT_NUMBER,
+    quickSeries: 'premier',
+    quickDriver: '22',
   };
 }
 
@@ -81,6 +87,12 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
   }
   out.number = readCarNumber(r.number, r.paint);
   if (typeof r.trackId === 'string' && /^[a-z0-9-]{1,40}$/.test(r.trackId)) out.trackId = r.trackId;
+  if (typeof r.quickSeries === 'string' && /^[a-z]{1,20}$/.test(r.quickSeries)) {
+    out.quickSeries = r.quickSeries;
+  }
+  if (typeof r.quickDriver === 'string' && /^\d{1,2}$/.test(r.quickDriver)) {
+    out.quickDriver = r.quickDriver;
+  }
   for (const key of [
     'leftHanded',
     'reducedMotion',
