@@ -63,6 +63,7 @@ import {
   setRaceOptions,
   signSponsor,
   carTeam,
+  pickGoal,
   seriesOf,
   type Career,
   type RaceReport,
@@ -744,6 +745,12 @@ export function startGame(): void {
       career = signSponsor(career, deal);
       saveCareer(store, career);
       applyCar();
+      renderHub();
+    },
+    pickGoal(level) {
+      if (!career) return;
+      career = pickGoal(career, level);
+      saveCareer(store, career);
       renderHub();
     },
     pickSponsor(deal) {

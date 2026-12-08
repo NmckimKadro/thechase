@@ -68,14 +68,15 @@ import {
 } from './season';
 import {
   goalMet,
-  raceGoal,
+  raceGoals,
   sponsorOffers,
   sponsorPay,
+  type GoalLevel,
   type SponsorDeal,
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 5;
+export const CAREER_VERSION = 6;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -125,6 +126,8 @@ export interface Career {
    * one, and a deal that runs out ends at the close of its last season.
    */
   sponsor: SponsorDeal | null;
+  /** The sponsor goal picked on Deals for the coming races (save version 6). */
+  goalPick: GoalLevel;
   fans: FanState;
   history: SeasonSummary[];
   totals: CareerTotals;
@@ -145,8 +148,8 @@ export interface Career {
 
 const NO_DEAL: SponsorDeal = {
   sponsor: { name: '', primary: '', secondary: '', mark: 'dot' },
-  perRace: 0,
   bonus: 0,
+  level: 0,
   seasons: 0,
 };
 
@@ -160,6 +163,11 @@ export function careerSponsorOffers(career: Career): SponsorDeal[] {
     appeal(career.fans, stars) + fanZoneBoost,
     seriesOf(career).pay,
   );
+}
+
+/** Pick the sponsor goal for the coming races. */
+export function pickGoal(career: Career, level: GoalLevel): Career {
+  return { ...career, goalPick: level };
 }
 
 /** Sign a sponsor deal (it replaces the one before). */
@@ -200,6 +208,7 @@ export function newCareer(
     money: CAREER.startMoney,
     chief: null,
     sponsor: null,
+    goalPick: 'regular',
     fans: newFans(),
     history: [],
     totals: newTotals(),
@@ -242,7 +251,10 @@ export interface RaceSetup {
   round: SeasonRace;
   track: Track;
   config: RaceConfig;
+  /** The picked goal (one of `goals`). */
   goal: SponsorGoal;
+  /** The Easy, Regular and Hard goals for this race. */
+  goals: Record<GoalLevel, SponsorGoal>;
   /** The player's grid spot, from 1. */
   gridSpot: number;
 }
@@ -297,11 +309,10 @@ export function raceSetup(career: Career): RaceSetup | null {
     car,
     rivals: rivalNumbers(career.fans),
   };
-  // No sponsor, no bonus: the goal still shows what a sponsor would ask.
-  const deal = career.sponsor ?? { ...NO_DEAL };
-  const goal = raceGoal(deal, career.seed ^ career.year, round.round, gridSpot, config.fieldSize);
-  if (!career.sponsor) goal.bonus = 0;
-  return { round, track, config, goal, gridSpot };
+  // No sponsor, no pay: the goals still show what a sponsor would ask.
+  const goals = raceGoals(career.sponsor ?? NO_DEAL, gridSpot, config.fieldSize);
+  if (!career.sponsor) for (const g of Object.values(goals)) g.bonus = 0;
+  return { round, track, config, goal: goals[career.goalPick], goals, gridSpot };
 }
 
 /** What a finished race did, for the results and hub screens. */
@@ -345,14 +356,8 @@ export function finishRace(
     st.lapsLed,
     series.pay * purseScale(career.shop.facilities),
   ).total;
-  const outcome = {
-    position: pos,
-    lapsLed: st.lapsLed,
-    contacts: st.contacts,
-    passes: st.passes,
-    out: race.player.out,
-  };
-  const sponsor = career.sponsor ? sponsorPay(career.sponsor, goal, outcome) : 0;
+  const outcome = { position: pos, out: race.player.out };
+  const sponsor = career.sponsor ? sponsorPay(goal, outcome) : 0;
   const salary = career.chief ? Math.round(career.chief.salary / series.schedule.length) : 0;
   const bills = shopBills(career.shop.facilities, series.pay);
   const growth = raceGrowth(race);
