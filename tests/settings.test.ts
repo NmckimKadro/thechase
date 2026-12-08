@@ -89,8 +89,8 @@ describe('settings screen', () => {
     expect(after?.config.difficulty).toBe('legend');
     expect(after?.config.laps).toBeGreaterThan(before?.config.laps ?? Infinity);
     expect(setRaceOptions(c, { length: 'medium' }).difficulty).toBe('rookie');
-    expect(lengthLine(c, 'long')).toMatch(/^Next race: \d+ laps at .+, about 15 minutes\.$/);
-    expect(lengthLine(null, 'medium')).toContain('10 minutes');
+    expect(lengthLine(c, 'long')).toMatch(/^Next race: \d+ laps at .+\.$/);
+    expect(lengthLine(null, 'medium')).toContain('Medium races');
     expect(difficultyAbout('legend')).toContain('ends your race');
   });
 

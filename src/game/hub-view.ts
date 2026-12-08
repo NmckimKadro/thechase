@@ -11,7 +11,7 @@ import type { FacilityKey } from '../career/facilities';
 import { champion, seasonOver, seasonRank, standings } from '../career/season';
 import { sponsorLook, type SponsorDeal } from '../career/sponsor';
 import { money } from '../data/purse';
-import { RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { RACE_LENGTH_NAMES, type RaceLength } from '../data/race-length';
 import { activeBody, carNumber, chosenNumber, PLAYER, type Sponsor } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { color } from '../ui/tokens';
@@ -221,7 +221,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'p',
         '',
-        `You start in the Regional Tour with a small team, ${money(CAREER.startMoney)} and a lot to learn. Races are ${DIFFICULTY_WORDS[difficulty]}, about ${RACE_MINUTES[length]} minutes each; change them in Settings.`,
+        `You start in the Regional Tour with a small team, ${money(CAREER.startMoney)} and a lot to learn. Difficulty is ${DIFFICULTY_WORDS[difficulty]} and races are ${RACE_LENGTH_NAMES[length]}; change them in Settings.`,
       ),
       h(
         'div',

@@ -9,6 +9,13 @@ export type RaceLength = 'short' | 'medium' | 'long';
 
 export const RACE_LENGTHS: readonly RaceLength[] = ['short', 'medium', 'long'];
 
+/** What the game calls each length. The minutes stay behind the scenes. */
+export const RACE_LENGTH_NAMES: Record<RaceLength, string> = {
+  short: 'Short',
+  medium: 'Medium',
+  long: 'Long',
+};
+
 export const RACE_MINUTES: Record<RaceLength, number> = { short: 5, medium: 10, long: 15 };
 
 export function lapsFor(track: Track, length: RaceLength): number {

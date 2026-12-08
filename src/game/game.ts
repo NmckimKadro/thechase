@@ -34,7 +34,7 @@ import {
   takenNumbers,
 } from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
-import { lapsFor, RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { lapsFor, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
@@ -1100,7 +1100,7 @@ export function startGame(): void {
       return;
     }
     el('menu-sub').textContent =
-      `${lapsFor(track, raceLength)} laps, about ${RACE_MINUTES[raceLength]} minutes. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
+      `${lapsFor(track, raceLength)} laps. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
   }
   const KIND_WORDS = {
     short: 'Short track',

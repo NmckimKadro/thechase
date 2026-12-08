@@ -6,7 +6,7 @@
  * `HomeActions`.
  */
 import type { Career } from '../career/career';
-import { RACE_MINUTES, type RaceLength } from '../data/race-length';
+import { RACE_LENGTH_NAMES, type RaceLength } from '../data/race-length';
 import type { Difficulty } from '../sim';
 import { pos, type Track } from '../sim/track';
 import { activeBody, carNumber, PLAYER } from '../data/roster';
@@ -185,7 +185,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
         picker('Difficulty', DIFFICULTIES, o.difficulty, actions.difficulty),
         picker(
           'Race length',
-          LENGTHS.map((l): [RaceLength, string] => [l, `${RACE_MINUTES[l]} min`]),
+          LENGTHS.map((l): [RaceLength, string] => [l, RACE_LENGTH_NAMES[l]]),
           o.length,
           actions.length,
         ),
