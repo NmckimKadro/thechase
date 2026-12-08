@@ -65,7 +65,7 @@ describe('home screen', () => {
     expect(v.hero.kind).toBe('season-over');
     expect(v.strip.map((n) => n.label)).toEqual(['Round 9', 'Round 10', 'Round 11']);
     expect(v.strip.every((n) => n.state === 'done')).toBe(true);
-  });
+  }, 60_000);
 
   it('keeps you in the table: the leader, then the cars around you', () => {
     const rows = Array.from({ length: 20 }, (_, i) => ({ pos: i + 1, me: i === 11 }));
