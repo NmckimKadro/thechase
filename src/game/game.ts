@@ -57,6 +57,8 @@ import { advance, createFixedStep } from './loop';
 import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
   closeSeason,
+  hireChief,
+  refreshHires,
   finishRace,
   newCareer,
   raceSetup,
@@ -775,7 +777,15 @@ export function startGame(): void {
     },
     hire(chief) {
       if (!career) return;
-      career = { ...career, chief };
+      career = hireChief(career, chief);
+      saveCareer(store, career);
+      renderHub();
+    },
+    refreshHires() {
+      if (!career) return;
+      const next = refreshHires(career);
+      if (!next) return;
+      career = next;
       saveCareer(store, career);
       renderHub();
     },
@@ -809,7 +819,7 @@ export function startGame(): void {
           : moved
             ? ''
             : ' Nothing wore down over the winter.';
-      hub.setNotice(`${start}${losses} Sign deals and hire a crew chief before the first race.`);
+      hub.setNotice(`${start}${losses} Sign your sponsor deals before the first race.`);
       // A sponsor deal that ran out: pick the next one right after the team.
       hub.setTab(career.sponsor ? 'race' : 'sponsor');
       renderHub();

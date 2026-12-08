@@ -1,12 +1,13 @@
 /**
  * The career screens home's tiles open: the next race (or the season wrap-up),
- * standings, schedule, garage, deals and record. Each is a full screen with a Home button
+ * standings, schedule, garage, front office (shops and staff), staff hires, deals and record. Each is a full screen with a Home button
  * top left and no tab strip: home is where you pick a screen. Builds plain DOM
  * from the pure views in `src/ui/hub.ts`; every change goes back to the game
  * through `HubActions`, which owns the career.
  */
 import { CAREER, type Career } from '../career/career';
-import type { CrewChief } from '../career/crew-chief';
+import { chiefLook, CREW_CHIEF, type CrewChief } from '../career/crew-chief';
+import { FACE } from '../render/palette';
 import type { FacilityKey } from '../career/facilities';
 import { champion, seasonOver, seasonRank, standings } from '../career/season';
 import {
@@ -55,9 +56,11 @@ function carArt(sponsor: Sponsor, w: number, ht: number, num: string): HTMLCanva
 }
 import type { Difficulty } from '../sim';
 import {
-  chiefLine,
+  chiefPrice,
   chiefSpecialty,
   chiefMarket,
+  hiresLine,
+  staffLine,
   dealLine,
   driverLine,
   HUB_TABS,
@@ -86,7 +89,7 @@ import {
   weekRows,
 } from '../ui/schedule';
 import type { TeamRow } from '../career/contracts';
-import { careerBoard, seriesOf } from '../career/career';
+import { careerBoard, chiefOf, seriesOf } from '../career/career';
 import { seriesById } from '../data/ladder';
 import { seasonFor } from '../career/schedule';
 import { makeBadge } from '../ui/make-badge';
@@ -119,6 +122,8 @@ export interface HubActions {
   /** Sign a sponsor on the Pick your sponsor screen (the step after the team). */
   pickSponsor(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
+  /** Pay for a fresh list of crew chiefs. */
+  refreshHires(): void;
   /** Start next season: stay put (null), re-sign, or sign with a team from `careerOffers`. */
   nextSeason(pick: TeamRow | null): void;
   /** Open another career screen. */
@@ -209,18 +214,6 @@ export function starRow(value: number, boosted = value): HTMLElement {
       star.append(f);
     }
     row.append(star);
-  }
-  return row;
-}
-
-/** Half-star pips: ten of them for five stars. */
-function stars(value: number, boosted = value): HTMLElement {
-  const row = h('span', 'pips');
-  row.setAttribute('aria-label', `${value} stars`);
-  for (let i = 1; i <= 10; i++) {
-    const on = i <= value * 2;
-    const boost = !on && i <= boosted * 2;
-    row.append(h('i', on ? 'on' : boost ? 'boost' : ''));
   }
   return row;
 }
@@ -332,30 +325,6 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   }
 
   function garageTab(career: Career): Node[] {
-    const shops = h('ul', 'hub-list');
-    for (const s of shopRows(career)) {
-      shops.append(
-        h(
-          'li',
-          '',
-          h(
-            'div',
-            'what',
-            h('b', '', s.name),
-            h('small', '', `${s.does}. Level ${s.level} of 10.`),
-          ),
-          stars(s.level / 2),
-          s.max
-            ? h('span', 'tag', 'Top level')
-            : button(
-                'ghost buy px',
-                `Upgrade ${money(s.cost ?? 0)}`,
-                () => actions.upgrade(s.key),
-                !s.canBuy,
-              ),
-        ),
-      );
-    }
     const ratings = h('ul', 'hub-list ratings');
     for (const r of ratingRows(career)) {
       const bar = h('span', 'progress', h('i', ''));
@@ -370,11 +339,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         'div',
         'hub-cols',
         tagged(
-          'shops',
+          'car',
           panel(
-            career.team ? `${career.team} shops` : 'Shops',
-            h('p', 'hub-line', shopLine(career)),
-            shops,
+            'Your car',
             h(
               'div',
               'hub-car',
@@ -387,6 +354,12 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
                 h('b', 'px car-num', carNumber(PLAYER.number)),
                 button('step px', '+', () => actions.number(1)),
               ),
+            ),
+            h(
+              'div',
+              'garage-office',
+              h('p', 'hub-line', 'The shops and your crew chief are in the Front office.'),
+              button('ghost px', 'Front office', () => actions.open('office')),
             ),
           ),
         ),
@@ -433,7 +406,6 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   function dealsTab(career: Career): Node[] {
     const open = offSeason(career);
     let sponsor: Node[];
-    let chief: Node[];
     if (open) {
       // The signed deal is one of the cards, marked, so it isn't shown twice.
       const offers = h('ul', 'sponsor-cards');
@@ -465,47 +437,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         goalPicker(career),
         offers,
       ].filter((n): n is HTMLElement => n !== null);
-      // The price sits on the button, like Retro Bowl's staff hires.
-      const hireButton = (c: CrewChief) => {
-        const b = h(
-          'button',
-          'ghost buy hire px',
-          h('b', '', money(c.salary)),
-          h('small', '', 'a season'),
-        ) as HTMLButtonElement;
-        b.setAttribute('aria-label', `Hire ${c.name} for ${money(c.salary)} a season`);
-        b.addEventListener('click', () => actions.hire(c));
-        return b;
-      };
-      const market = h('ul', 'hub-list two');
-      for (const c of chiefMarket(career)) {
-        const current = career.chief?.id === c.id;
-        market.append(
-          h(
-            'li',
-            current ? 'on' : '',
-            h(
-              'div',
-              'what',
-              h('b', '', c.name),
-              h('small', 'chief-meta', starRow(c.stars), chiefSpecialty(c)),
-            ),
-            current ? h('span', 'tag px', 'Hired') : hireButton(c),
-          ),
-        );
-      }
-      chief = [
-        career.chief
-          ? null
-          : h('p', 'hub-line', 'A crew chief speeds up your progress and adds a little pace.'),
-        market,
-      ].filter((n): n is HTMLElement => n !== null);
     } else if (!career.sponsor) {
       sponsor = [
         h('p', 'hub-line', 'No sponsor yet.'),
         button('go px', 'Pick your sponsor', () => actions.open('sponsor')),
       ];
-      chief = [h('p', 'hub-line', career.chief ? career.chief.name : 'None this season.')];
     } else {
       const sp = sponsorLook(career.sponsor.sponsor);
       const setup = nextSetup(career);
@@ -530,29 +466,132 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ),
         ...(picker ? [picker] : []),
       ];
-      chief = career.chief
-        ? [
-            h('p', 'hub-big px', career.chief.name),
+    }
+    return [
+      h('div', 'deals-wide', panel('Sponsor', ...sponsor)),
+      open ? null : h('p', 'hub-line', 'Sponsors sign before the first race of a season.'),
+    ].filter((n): n is HTMLElement => n !== null);
+  }
+
+  /** A staff card: role band, portrait, name, stars and specialty, then a price or tag. */
+  function staffCard(c: CrewChief, opts: { mine: boolean; foot: HTMLElement | null }): HTMLElement {
+    const suit = opts.mine
+      ? { primary: PLAYER.sponsor.primary, secondary: PLAYER.sponsor.secondary }
+      : FACE.crew;
+    const look = chiefLook(c);
+    return h(
+      'div',
+      opts.mine ? 'staff-card mine' : 'staff-card',
+      h('span', 'staff-role px', 'Crew chief'),
+      faceArt(look.face, suit, 64, 'face-art staff-face', {
+        chief: true,
+        cap: look.cap,
+        older: look.older,
+      }),
+      h('b', 'staff-name px', c.name),
+      starRow(c.stars),
+      h('small', '', chiefSpecialty(c)),
+      opts.foot,
+    );
+  }
+
+  function officeTab(career: Career): Node[] {
+    const bars = h('ul', 'office-bars');
+    for (const s of shopRows(career)) {
+      const meter = h('span', 'segs');
+      meter.setAttribute('role', 'img');
+      meter.setAttribute('aria-label', `Level ${s.level} of 10`);
+      for (let i = 1; i <= 10; i++) meter.append(h('i', i <= s.level ? 'on' : ''));
+      const buy = s.max
+        ? h('span', 'tag px', 'Top')
+        : button('ghost buy px', money(s.cost ?? 0), () => actions.upgrade(s.key), !s.canBuy);
+      if (!s.max) buy.setAttribute('aria-label', `Upgrade ${s.name} for ${money(s.cost ?? 0)}`);
+      bars.append(
+        h(
+          'li',
+          '',
+          h('div', 'what', h('b', 'px', s.name), h('small', '', s.does)),
+          meter,
+          h('b', 'lvl px', String(s.level)),
+          buy,
+        ),
+      );
+    }
+    const chief = chiefOf(career);
+    return [
+      h(
+        'div',
+        'hub-cols office-cols',
+        tagged(
+          'shops',
+          panel(
+            career.team ? `${career.team} shops` : 'Shops',
+            bars,
+            h('p', 'hub-line', shopLine(career)),
+          ),
+        ),
+        tagged(
+          'staff',
+          panel(
+            'Staff',
             h(
-              'p',
-              'hub-line chief-meta',
-              starRow(career.chief.stars),
-              `${chiefLine(career.chief)}.`,
+              'div',
+              'staff-one',
+              staffCard(chief, { mine: true, foot: h('span', 'tag', chiefPrice(chief)) }),
+              h(
+                'div',
+                'staff-side',
+                h('p', 'hub-line', staffLine(chief)),
+                button('go px', 'Staff hires', () => actions.open('staff')),
+              ),
             ),
-          ]
-        : [h('p', 'hub-line', 'None this season.')];
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /** Staff hires' header button: a new list for a little Chase Cash. */
+  function refreshButton(career: Career): HTMLElement {
+    return button(
+      'ghost px hub-go refresh',
+      `Refresh hires ${money(CREW_CHIEF.refreshCost)}`,
+      actions.refreshHires,
+      career.money < CREW_CHIEF.refreshCost,
+    );
+  }
+
+  function staffTab(career: Career): Node[] {
+    const chief = chiefOf(career);
+    const list = h('div', 'staff-list');
+    for (const c of chiefMarket(career)) {
+      const hired = c.id === chief.id;
+      let foot: HTMLElement;
+      if (hired) foot = h('span', 'tag px', 'Hired');
+      else {
+        foot = h(
+          'button',
+          'ghost buy hire px',
+          h('b', '', money(c.salary)),
+          h('small', '', 'a season'),
+        );
+        foot.setAttribute('aria-label', `Hire ${c.name} for ${money(c.salary)} a season`);
+        foot.addEventListener('click', () => actions.hire(c));
+      }
+      list.append(staffCard(c, { mine: hired, foot }));
     }
     return [
       h(
         'div',
-        'hub-cols',
-        panel('Sponsor', ...sponsor),
-        panel(career.chief || !open ? 'Crew chief' : 'Crew chief: none yet', ...chief),
+        'staff-cols',
+        panel(
+          'Current',
+          staffCard(chief, { mine: true, foot: h('span', 'tag', chiefPrice(chief)) }),
+          h('p', 'hub-line', hiresLine(career)),
+        ),
+        panel('Available', list),
       ),
-      open
-        ? null
-        : h('p', 'hub-line', 'Sponsors and crew chiefs sign before the first race of a season.'),
-    ].filter((n): n is HTMLElement => n !== null);
+    ];
   }
 
   function recordTab(career: Career): Node[] {
@@ -917,13 +956,17 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
             ? scheduleTab(career)
             : tab === 'garage'
               ? garageTab(career)
-              : tab === 'deals'
-                ? dealsTab(career)
-                : tab === 'teams'
-                  ? teamsTab(career)
-                  : tab === 'sponsor'
-                    ? sponsorTab(career)
-                    : recordTab(career)),
+              : tab === 'office'
+                ? officeTab(career)
+                : tab === 'staff'
+                  ? staffTab(career)
+                  : tab === 'deals'
+                    ? dealsTab(career)
+                    : tab === 'teams'
+                      ? teamsTab(career)
+                      : tab === 'sponsor'
+                        ? sponsorTab(career)
+                        : recordTab(career)),
     );
     const title =
       tab === 'race'
@@ -933,15 +976,23 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         : (HUB_TABS.find((t) => t.id === tab)?.label ?? '');
     // The next-race screen keeps its big action; the others are just Home.
     const go =
-      tab !== 'race'
-        ? null
-        : over
-          ? button('go px hub-go', 'Pick your team', () => actions.open('teams'))
-          : career.sponsor
-            ? button('go px hub-go', 'Race', actions.race)
-            : button('go px hub-go', 'Pick your sponsor', () => actions.open('sponsor'));
-    const homeBtn = button('ghost px hub-home', '', actions.back);
-    homeBtn.append(h('i', 'chev'), 'Home');
+      tab === 'staff'
+        ? refreshButton(career)
+        : tab !== 'race'
+          ? null
+          : over
+            ? button('go px hub-go', 'Pick your team', () => actions.open('teams'))
+            : career.sponsor
+              ? button('go px hub-go', 'Race', actions.race)
+              : button('go px hub-go', 'Pick your sponsor', () => actions.open('sponsor'));
+    // Staff hires goes back to the Front office, like a sub-page.
+    const sub = tab === 'staff';
+    const homeBtn = button(
+      'ghost px hub-home',
+      '',
+      sub ? () => actions.open('office') : actions.back,
+    );
+    homeBtn.append(h('i', 'chev'), sub ? 'Office' : 'Home');
     card.append(
       h(
         'div',

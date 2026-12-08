@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   boostedRatings,
+  chiefLook,
+  CREW_CHIEF,
+  starterChief,
   chiefGrowth,
   chiefSetup,
   chiefTip,
@@ -62,5 +65,32 @@ describe('crew chiefs', () => {
         expect(tip.length).toBeLessThan(90);
       }
     }
+  });
+});
+
+describe('starter chief and staff hires', () => {
+  it('every career starts with a free half-star chief', async () => {
+    const { newCareer, chiefOf } = await import('../src/career/career');
+    const c = newCareer(7, 'pro', 'short');
+    expect(c.chief?.stars).toBe(0.5);
+    expect(c.chief?.salary).toBe(0);
+    // Old saves without one get the same starter.
+    expect(chiefOf({ ...c, chief: null })).toEqual(starterChief(7));
+  });
+
+  it('refresh draws a new list and costs Chase Cash', async () => {
+    const { newCareer, refreshHires } = await import('../src/career/career');
+    const { chiefMarket } = await import('../src/ui/hub');
+    const c = { ...newCareer(7, 'pro', 'short'), money: 10 };
+    const r = refreshHires(c);
+    expect(r?.money).toBe(10 - CREW_CHIEF.refreshCost);
+    expect(chiefMarket(r ?? c).map((x) => x.name)).not.toEqual(chiefMarket(c).map((x) => x.name));
+    expect(refreshHires({ ...c, money: 0 })).toBeNull();
+  });
+
+  it('chief portraits are stable per name', () => {
+    const a = starterChief(3);
+    expect(chiefLook(a)).toEqual(chiefLook({ ...a }));
+    expect(chiefLook(a).face).toBeGreaterThanOrEqual(0);
   });
 });

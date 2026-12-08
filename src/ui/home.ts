@@ -141,6 +141,7 @@ const KIND_SHORT = { short: 'Short', intermediate: 'Intermediate', superspeedway
 const FRESH_BUTTONS: HomeButton[] = [{ id: 'quick', label: 'Quick race' }];
 const CAREER_BUTTONS: HomeButton[] = [
   { id: 'garage', label: 'Garage' },
+  { id: 'office', label: 'Office' },
   { id: 'record', label: 'Record' },
   { id: 'quick', label: 'Quick race' },
 ];

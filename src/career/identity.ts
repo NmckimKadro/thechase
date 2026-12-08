@@ -24,6 +24,10 @@ export interface FaceLook {
   hairColor: number;
   /** 0 none, 1 mustache, 2 beard. */
   beard: number;
+  /** 0 straight, 1 raised, 2 set (determined). */
+  brow: number;
+  /** 0 smile, 1 big grin, 2 smirk. */
+  mouth: number;
 }
 
 export const SKIN_TONES = 6;
@@ -37,7 +41,14 @@ export function faceLook(n: number): FaceLook {
   const hair = Math.floor(i / SKIN_TONES) % HAIR_STYLES;
   const hairColor = (i * 5 + Math.floor(i / 12)) % HAIR_COLORS;
   const b = (i * 7) % 8;
-  return { skin, hair, hairColor, beard: b === 1 ? 1 : b === 4 ? 2 : 0 };
+  return {
+    skin,
+    hair,
+    hairColor,
+    beard: b === 1 ? 1 : b === 4 ? 2 : 0,
+    brow: (i * 5 + 1) % 3,
+    mouth: Math.floor(i / 2) % 3,
+  };
 }
 
 /** The face before and after n, wrapping round. */
