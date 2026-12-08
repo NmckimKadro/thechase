@@ -257,6 +257,89 @@ p {
   font-size: var(--text-lg);
 }
 
+/* Lap times (Nolan's pick, 2026-12-08): Last and Best top right, under the
+   minimap (drawn on the canvas, at most about 71 px tall and 107 px wide). */
+.laptimes {
+  position: absolute;
+  top: calc(var(--safe-t) + 80px);
+  right: calc(var(--safe-r) + 8px);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  min-width: 107px;
+  background: var(--color-glass);
+  border: var(--ink-thin) solid var(--color-line);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+.laptimes div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.laptimes dt {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+}
+.laptimes dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.1;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.laptimes #lap-best {
+  color: var(--color-flag);
+}
+:is(.laptimes dd, .lapflash)[data-state='best'] {
+  --lap-tone: var(--color-clear);
+}
+:is(.laptimes dd, .lapflash)[data-state='slower'] {
+  --lap-tone: var(--color-danger);
+}
+/* Color-blind: blue for a new best, as for the spotter's clear. */
+.game.cb :is(.laptimes dd, .lapflash)[data-state='best'] {
+  --lap-tone: var(--color-draft);
+}
+.laptimes #lap-last[data-state] {
+  color: var(--lap-tone, var(--color-ink));
+}
+
+/* The lap time banner: a few seconds at the line, under the callout. */
+.lapflash {
+  position: absolute;
+  left: calc(var(--hud-band-l) + var(--hud-band-w) / 2);
+  top: calc(var(--safe-t) + 58px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(var(--hud-band-w) - 2 * var(--space-3));
+  padding: var(--space-1) var(--space-4);
+  text-align: center;
+  background: var(--color-glass);
+  border: var(--ink-bold) solid var(--lap-tone, var(--color-line));
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+.lapflash[hidden] {
+  display: none;
+}
+.lapflash small {
+  display: block;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+}
+.lapflash p {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.1;
+  color: var(--lap-tone, var(--color-ink));
+  font-variant-numeric: tabular-nums;
+}
+
 /* Pause: top right, just left of the minimap (drawn on the canvas inside the
    safe area, about 110 px wide). */
 .pausebtn {

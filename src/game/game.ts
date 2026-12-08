@@ -54,6 +54,7 @@ import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
 import { speedoReading } from '../ui/speedo';
+import { LAP_BANNER_SECONDS, lapBanner, lapBox } from '../ui/lap-times';
 import {
   createTutorial,
   currentStep,
@@ -160,6 +161,12 @@ export function startGame(): void {
     draftPill: el('draft-pill'),
     spotLow: el('spot-low'),
     spotHigh: el('spot-high'),
+    lapLast: el('lap-last'),
+    lapBest: el('lap-best'),
+    lapFlash: el('lapflash'),
+    lapFlashTitle: el('lapflash-title'),
+    lapFlashTime: el('lapflash-time'),
+    lapFlashNote: el('lapflash-note'),
   };
 
   // Career races show each car's make on the board; quick races don't.
@@ -188,6 +195,10 @@ export function startGame(): void {
   let prevLane = new Float64Array(race.cars.length);
   let sayTimer = 0;
   let hudKey = '';
+  /** Lap times: the race and timed lap last shown, and the banner's time left. */
+  let lapRace: RaceState | null = null;
+  let lapSeen = -1;
+  let lapFlashTimer = 0;
   /** The tutorial in progress, or null for a normal race. */
   let tutorial: Tutorial | null = null;
   const tip = el('tip');
@@ -543,7 +554,36 @@ export function startGame(): void {
     return settings.colorBlind ? color.draft : color.clear;
   }
 
+  /** The Last / Best box, and the banner when a new lap is timed. */
+  function updateLapTimes() {
+    const st = race.stats;
+    if (race !== lapRace) {
+      // A new race, or a saved one loaded: no banner for a lap already run.
+      lapRace = race;
+      lapSeen = -1;
+      hud.lapFlash.hidden = true;
+      lapFlashTimer = 0;
+    }
+    if (st.lastLapNo === lapSeen) return;
+    const fresh = lapSeen !== -1;
+    lapSeen = st.lastLapNo;
+    const box = lapBox(st);
+    hud.lapLast.textContent = box.last;
+    hud.lapLast.dataset.state = box.state;
+    hud.lapBest.textContent = box.best;
+    const banner = fresh ? lapBanner(st) : null;
+    // The lessons have the top middle to themselves.
+    if (!banner || (tutorial && currentStep(tutorial) !== 'go')) return;
+    hud.lapFlashTitle.textContent = banner.title;
+    hud.lapFlashTime.textContent = banner.time;
+    hud.lapFlashNote.textContent = banner.note;
+    hud.lapFlash.dataset.state = banner.state;
+    hud.lapFlash.hidden = false;
+    lapFlashTimer = LAP_BANNER_SECONDS;
+  }
+
   function updateHud() {
+    updateLapTimes();
     const P = playerCar(race);
     const lap = currentLap(race);
     // The board's place for you: it holds an order a moment while cars swap.
@@ -1548,6 +1588,7 @@ export function startGame(): void {
       audio.engine(me.v / tuning.BASE_SPEED, race.push, packLevel(gaps));
     } else audio.idle();
     if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
+    if (lapFlashTimer > 0 && (lapFlashTimer -= elapsed) <= 0) hud.lapFlash.hidden = true;
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
     board.update(race);
     updateHud();

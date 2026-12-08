@@ -32,6 +32,11 @@
 
       <div class="say px" id="say" aria-live="polite"></div>
 
+      <div class="lapflash" id="lapflash" aria-live="polite" hidden>
+        <small id="lapflash-title">Lap 1</small>
+        <p class="px"><b id="lapflash-time">--.--</b> <span id="lapflash-note"></span></p>
+      </div>
+
       <div class="tip" id="tip" aria-live="polite" hidden>
         <small class="tip-step" id="tip-step"></small>
         <b class="px" id="tip-title"></b>
@@ -40,6 +45,17 @@
       </div>
 
       <button class="pausebtn" id="btn-pause" aria-label="Pause" hidden><i></i><i></i></button>
+
+      <dl class="laptimes" id="laptimes" aria-label="Lap times">
+        <div>
+          <dt>Last</dt>
+          <dd class="px" id="lap-last">--.--</dd>
+        </div>
+        <div>
+          <dt>Best</dt>
+          <dd class="px" id="lap-best">--.--</dd>
+        </div>
+      </dl>
 
       <div class="speedo" id="speedo" aria-hidden="true">
         <p class="read"><b class="px" id="hud-mph">0</b><span>mph</span></p>

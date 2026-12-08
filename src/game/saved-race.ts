@@ -112,6 +112,8 @@ export function loadSavedRace(
         draftSeconds: r.stats.draftSeconds ?? 0,
         restartGains: r.stats.restartGains ?? 0,
         restartFrom: r.stats.restartFrom ?? -1,
+        lastLap: r.stats.lastLap ?? 0,
+        lastLapNo: r.stats.lastLapNo ?? 0,
       },
       events: [],
       push: false,
