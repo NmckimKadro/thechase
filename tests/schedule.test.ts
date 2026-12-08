@@ -13,7 +13,7 @@ import { addResult, champion } from '../src/career/season';
 import { LADDER, seriesById } from '../src/data/ladder';
 import { PLAYER } from '../src/data/roster';
 import { REGIONAL_TOUR, seriesDrivers } from '../src/data/tour';
-import { pageOf, raceDetail, topRows, weekRows } from '../src/ui/schedule';
+import { pageOf, placeName, raceDetail, topRows, weekRows } from '../src/ui/schedule';
 
 const PREMIER = seriesById('premier');
 const TRUCK = seriesById('truck');
@@ -129,6 +129,13 @@ describe('schedule screen', () => {
     expect(topRows(front, 6).map((r) => r.pos)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
+  it("names an off weekend's track by its place", () => {
+    expect(placeName('Sand Coast International Speedway')).toBe('Sand Coast');
+    expect(placeName('Peach State Motor Speedway')).toBe('Peach State');
+    expect(placeName('Tri-Peaks Raceway')).toBe('Tri-Peaks');
+    expect(placeName('The Handle')).toBe('The Handle');
+  });
+
   it('lists all 20 weekends, with the off ones', () => {
     const c = afterRounds(2);
     const rows = weekRows(c, REGIONAL_TOUR);
@@ -138,7 +145,7 @@ describe('schedule screen', () => {
     expect(rows[1]).toMatchObject({
       state: 'off',
       name: 'Off weekend',
-      track: 'The others race at Peach State Motor Speedway',
+      track: 'The others race at Peach State',
     });
     expect(rows[3]).toMatchObject({ state: 'next', round: 3 });
     const premier = weekRows(c, PREMIER);

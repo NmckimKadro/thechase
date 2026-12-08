@@ -26,6 +26,8 @@ function h(tag: string, cls: string, ...kids: Kids): HTMLElement {
 /** Room between the ring and what it marks, and between the ring and the tip. */
 const PAD = 6;
 const GAP = 12;
+/** The narrowest the tip gets to fit beside what it marks. */
+const MIN_TIP = 220;
 
 export function createTourView(root: HTMLElement, host: TourHost) {
   const spot = h('div', 'tour-spot');
@@ -103,6 +105,14 @@ export function createTourView(root: HTMLElement, host: TourHost) {
       const r = el?.getBoundingClientRect();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      // The safe area (the notch and the home bar), from the layer's padding.
+      const cs = getComputedStyle(layer);
+      const safe = {
+        l: parseFloat(cs.paddingLeft) || 0,
+        r: parseFloat(cs.paddingRight) || 0,
+        t: parseFloat(cs.paddingTop) || 0,
+        b: parseFloat(cs.paddingBottom) || 0,
+      };
       const key = r
         ? `${step}:${r.left}:${r.top}:${r.width}:${r.height}:${vw}:${vh}`
         : `${step}:${vw}:${vh}`;
@@ -122,23 +132,37 @@ export function createTourView(root: HTMLElement, host: TourHost) {
             height: `${r.height + PAD * 2}px`,
           });
           // Beside the mark on the side with more room; above or below if neither side has it.
-          const tw = tip.offsetWidth;
+          tip.style.width = '';
+          let tw = tip.offsetWidth;
+          const room = {
+            left: r.left - GAP - PAD - safe.l,
+            right: vw - r.right - GAP - PAD - safe.r,
+          };
+          // A side a little short of room still takes a narrower tip.
+          const side = Math.max(room.left, room.right);
+          if (side < tw + 8 && side >= MIN_TIP + 8) {
+            tip.style.width = `${Math.floor(side - 8)}px`;
+            tw = tip.offsetWidth;
+          }
           const th = tip.offsetHeight;
-          const room = { left: r.left - GAP - PAD, right: vw - r.right - GAP - PAD };
           let x: number;
           let y: number;
-          if (Math.max(room.left, room.right) >= tw + 8) {
+          if (side >= tw + 8) {
             x = room.right >= room.left ? r.right + PAD + GAP : r.left - PAD - GAP - tw;
             y = r.top + r.height / 2 - th / 2;
           } else {
             x = r.left + r.width / 2 - tw / 2;
-            y = r.bottom + PAD + GAP + th <= vh - 8 ? r.bottom + PAD + GAP : r.top - PAD - GAP - th;
+            y =
+              r.bottom + PAD + GAP + th <= vh - safe.b - 8
+                ? r.bottom + PAD + GAP
+                : r.top - PAD - GAP - th;
           }
-          tip.style.left = `${Math.round(Math.min(vw - tw - 8, Math.max(8, x)))}px`;
-          tip.style.top = `${Math.round(Math.min(vh - th - 8, Math.max(8, y)))}px`;
+          tip.style.left = `${Math.round(Math.min(vw - safe.r - tw - 8, Math.max(safe.l + 8, x)))}px`;
+          tip.style.top = `${Math.round(Math.min(vh - safe.b - th - 8, Math.max(safe.t + 8, y)))}px`;
         } else {
           spot.hidden = true;
           shade.hidden = false;
+          tip.style.width = '';
           tip.style.left = `${Math.round((vw - tip.offsetWidth) / 2)}px`;
           tip.style.top = `${Math.round((vh - tip.offsetHeight) / 2)}px`;
         }

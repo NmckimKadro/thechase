@@ -109,6 +109,8 @@ export interface NextRaceView {
   /** "Short track, 0.5 mi. 44 laps." */
   detail: string;
   grid: string;
+  /** The same facts as labels and values, for the Next race screen. */
+  facts: { label: string; value: string }[];
   goal: string;
   bonus: string;
   tip: string | null;
@@ -124,6 +126,12 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
     track: t.name,
     detail: `${KIND_WORDS[t.kind]}, ${t.miles} mi. ${laps} laps.`,
     grid: `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}.`,
+    facts: [
+      { label: 'Track', value: KIND_WORDS[t.kind] },
+      { label: 'Length', value: `${t.miles} mi` },
+      { label: 'Laps', value: String(laps) },
+      { label: 'You start', value: `${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}` },
+    ],
     goal: goalText(setup.goal),
     bonus: career.sponsor
       ? `${money(setup.goal.bonus)} bonus from ${career.sponsor.sponsor.name}`
@@ -257,7 +265,7 @@ export function standingsSummary(
   const lead = {
     label: 'Leader',
     value: raced && leader ? String(leader.points) : '-',
-    sub: raced && leader ? leader.name : 'Nobody yet',
+    sub: raced && leader ? leader.name : 'None yet',
   };
   if (!mine) {
     const second = rows[1];
@@ -267,12 +275,12 @@ export function standingsSummary(
       {
         label: 'Second',
         value: raced && second ? (second.behind === 0 ? 'Tied' : `-${second.behind}`) : '-',
-        sub: raced && second ? second.name : 'Nobody yet',
+        sub: raced && second ? second.name : 'None yet',
       },
       {
         label: 'Most wins',
         value: raced && most && most.wins > 0 ? String(most.wins) : '-',
-        sub: raced && most && most.wins > 0 ? most.name : 'Nobody yet',
+        sub: raced && most && most.wins > 0 ? most.name : 'None yet',
       },
       left,
     ];
@@ -357,6 +365,15 @@ export function ratingRows(career: Career): RatingRow[] {
 
 export function driverLine(career: Career): string {
   return `Age ${career.driver.age}. ${overall(career.driver.ratings)} stars overall. ${career.fans.fans.toLocaleString('en-US')} fans, rep ${career.fans.rep}.`;
+}
+
+/** The garage's facts about the driver, each a label and a value. */
+export function driverFacts(career: Career): { label: string; value: string }[] {
+  return [
+    { label: 'Age', value: String(career.driver.age) },
+    { label: 'Fans', value: career.fans.fans.toLocaleString('en-US') },
+    { label: 'Rep', value: String(career.fans.rep) },
+  ];
 }
 
 /** Hiring, signing and buying happen before the first race of a season. */
