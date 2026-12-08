@@ -96,9 +96,6 @@ p {
 .home-strip {
   text-shadow: none;
 }
-.nc-top h2 {
-  text-shadow: var(--ink-bold) var(--ink-bold) 0 var(--color-shadow);
-}
 
 .game {
   position: fixed;
@@ -794,6 +791,7 @@ p {
   max-width: 720px;
 }
 .overlay:has(> #hub.full:not([hidden])),
+.overlay:has(> #menu:not([hidden])),
 .overlay:has(> #settings:not([hidden])) {
   background: var(--color-bg);
 }
@@ -932,7 +930,7 @@ p {
   margin: 0 0 var(--space-2);
   padding: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 .trophies li {
@@ -1007,11 +1005,6 @@ p {
 }
 .hub-panel h3:first-child {
   margin-top: 0;
-}
-.card .hub-big {
-  margin: 0;
-  font-size: var(--text-xl);
-  color: var(--color-ink);
 }
 .card .hub-line {
   margin: 0 0 var(--space-1);
@@ -1107,10 +1100,6 @@ p {
   font-size: var(--text-lg);
   color: var(--color-flag);
 }
-.hub-list.ratings li {
-  min-height: 32px;
-  grid-template-columns: minmax(0, 1fr) auto 4em;
-}
 .hub-list .what b {
   display: block;
   font-size: var(--text-sm);
@@ -1205,32 +1194,51 @@ p {
   background: var(--color-clear);
 }
 #hub[hidden],
+#menu[hidden],
 #settings[hidden] {
   display: none;
 }
 
-/* Garage tab: the car in its sponsor's paint, and its number. */
+/* Garage: you and your car on the left, the seven star ratings on the right. */
+.garage-cols {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: stretch;
+}
+.garage-cols > .hub-panel:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.garage-cols .hub-panel > .eyebrow {
+  margin-bottom: 0;
+}
 .hub-car {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-.hub-car .hub-line {
-  margin: 0;
-}
-.car-num {
-  min-width: 2.2ch;
-  text-align: center;
-  font-size: var(--text-xxl);
-  font-weight: 400;
-  line-height: 1;
-}
-.stepper {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+:is(.hub-car, .hub-driver) .hub-line {
+  margin: 0;
+}
+.card .garage-office {
+  margin-top: auto;
+  min-height: var(--touch-min);
+  font-size: var(--text-lg);
+}
+.hub-list.ratings li {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 5em;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 4px 0;
+}
+.hub-list.ratings li:last-child {
+  border-bottom: 0;
+}
+.hub-list.ratings b {
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 .step {
   width: var(--touch-min);
@@ -1246,27 +1254,6 @@ p {
   display: block;
 }
 
-/* Garage: a pointer to the Front office under the car. */
-.garage-office {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-rule);
-}
-.garage-office .hub-line {
-  flex: 1;
-  margin: 0;
-}
-.garage-office .ghost {
-  flex: none;
-  width: auto;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-4);
-  font-size: var(--text-lg);
-}
-
 /* Front office: the team's shops as ten-segment bars, like Retro Bowl's
    facilities, and the crew chief's card beside them. */
 .office-cols {
@@ -1279,15 +1266,15 @@ p {
 }
 .office-bars {
   list-style: none;
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 2px;
 }
 .office-bars li {
   display: grid;
-  grid-template-columns: 7.5em minmax(0, 1fr) 1.6em 4.6em;
+  grid-template-columns: 8.5em minmax(0, 1fr) 1.6em 4.6em;
   align-items: center;
   gap: var(--space-2);
 }
@@ -1453,78 +1440,6 @@ p {
   width: auto;
 }
 
-/* Deals: a card per sponsor offer, its logo and name on its own color over the
-   car it would paint. The signed one in flag yellow. */
-.sponsor-cards {
-  list-style: none;
-  margin: 0 0 var(--space-2);
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.sponsor-cards li {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-bottom: var(--space-2);
-  overflow: hidden;
-  background: var(--color-surface-sunk);
-  border: var(--ink-bold) solid var(--color-line);
-  border-radius: var(--radius-md);
-}
-.sponsor-cards li.on {
-  background: var(--color-flag-deep);
-  border-color: var(--color-flag);
-}
-.sponsor-cards .band {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-min);
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 3px solid var(--color-surface-sunk);
-}
-.sponsor-cards .band .logo {
-  flex: none;
-}
-.sponsor-cards .band b {
-  min-width: 0;
-  font-size: var(--text-md);
-  font-weight: 400;
-  line-height: 1;
-}
-.sponsor-cards .car-art {
-  align-self: center;
-}
-.sponsor-cards small {
-  padding: 0 var(--space-2);
-  font-size: var(--text-xs);
-  line-height: 1.35;
-  color: var(--color-ink-muted);
-}
-.sponsor-cards .buy,
-.sponsor-cards .tag {
-  margin: auto var(--space-2) 0;
-  width: auto;
-  min-height: var(--touch-min);
-  font-size: var(--text-md);
-}
-.sponsor-cards .tag {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-lg);
-  color: var(--color-flag);
-}
-/* During a season: the signed sponsor and its car. */
-.sponsor-signed {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-}
 .card .sponsor-name {
   display: flex;
   align-items: center;
@@ -1579,9 +1494,6 @@ p {
   --text-md: var(--text-large-md);
 }
 /* A little wider with larger text, so the menu still fits a phone without scrolling. */
-.game.large-text #menu {
-  max-width: 640px;
-}
 
 /* The ?fps readout for performance checks on a phone. */
 .fps {
@@ -2120,7 +2032,7 @@ p {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 /* Short phones: the strip and boxes tighten so everything still fits. */
-@media (max-height: 360px) {
+@media (max-height: 420px) {
   .home-strip {
     min-height: 96px;
     padding-block: 10px;
@@ -2139,47 +2051,26 @@ p {
   position: absolute;
   inset: 0;
   max-width: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: safe center;
+  display: grid;
+  grid-template-columns: minmax(0, 1080px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-content: center;
   gap: var(--space-3);
-  overflow: auto;
   padding: calc(var(--space-3) + var(--safe-t)) calc(var(--space-4) + var(--safe-r))
     calc(var(--space-3) + var(--safe-b)) calc(var(--space-4) + var(--safe-l));
   background: var(--color-bg);
   border: 0;
   border-radius: 0;
 }
-.card.newcareer > * {
+.card.newcareer > :nth-child(2) {
+  min-height: 0;
   width: 100%;
   max-width: 880px;
   margin-inline: auto;
 }
-.nc-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: var(--touch-min);
-}
-.nc-top h2 {
-  margin: 0;
-  font-size: var(--text-xxl);
-  line-height: 1;
-}
-.nc-top .hub-home {
-  flex: none;
-  width: auto;
-  min-height: var(--touch-min);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) 0 var(--space-3);
-  font-size: var(--text-xl);
-  background: var(--color-surface);
-}
 .nc-welcome,
 .nc-news {
-  margin-block: auto;
+  align-self: center;
   padding: var(--space-5);
   background: var(--color-surface);
   border: 3px solid var(--color-red);
@@ -2287,9 +2178,6 @@ p {
   border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-md);
 }
-.nc-actions {
-  grid-template-columns: 1fr 2fr;
-}
 .go:disabled {
   opacity: 0.4;
   cursor: default;
@@ -2383,14 +2271,15 @@ p {
   display: none;
 }
 
-/* The Chase Cash coin, in place of "CC" after a number: a touch smaller than
-   the text, centered on the digits' height. */
+/* The Chase Cash coin, in place of "CC" after a number: about the digits'
+   height, its middle on theirs, so number and coin read as one line. */
 .coin {
   display: inline-block;
-  width: 0.9em;
-  height: 0.9em;
+  width: 0.8em;
+  height: 0.8em;
   margin-left: 0.2em;
-  vertical-align: -0.1em;
+  vertical-align: -0.12em;
+  text-shadow: none;
 }
 .coin svg {
   display: block;
@@ -2423,7 +2312,6 @@ p {
     .ghost,
     .seg button,
     .step,
-    .sponsor-cards li,
     .hub-list.two li,
     .hub-body .stats div,
     .face-art,
@@ -2440,7 +2328,7 @@ p {
   transform: translate(var(--ink-thin), var(--ink-thin));
   box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
 }
-.overlay :is(.seg button[aria-pressed='true'], .hub-list.two li.on, .sponsor-cards li.on) {
+.overlay :is(.seg button[aria-pressed='true'], .hub-list.two li.on) {
   border-color: var(--color-line);
   background: var(--color-flag-deep);
 }
@@ -2484,64 +2372,183 @@ p {
   font-size: var(--text-sm);
 }
 
-/* Standings: the whole field scrolls under a header that stays put. */
-.standing-tiles {
+/* Standings, like Retro Bowl's league table: the numbers as one short strip,
+   then the whole field in a box. The header stays put and only the rows
+   scroll; up and down buttons on the box's edge move a page at a time. */
+.stand-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
   margin: 0;
 }
-.hub-table.full li {
-  grid-template-columns: 2.2em 2.6em minmax(5.5em, 1fr) 82px repeat(5, 4em);
+.stand-strip div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 2px var(--space-2);
+  background: var(--color-surface);
+  border: var(--ink-thin) solid var(--color-line);
+  box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
 }
-.hub-table.full li > :nth-child(n + 5) {
+.stand-strip dt {
+  flex: none;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+.stand-strip dd {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.2;
+  color: var(--color-flag);
+}
+.stand-strip small {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-muted);
+}
+.hub-body:has(.stand-box) {
+  overflow: hidden;
+}
+.stand-box {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+.stand-box > .hub-line {
+  grid-column: 1 / -1;
+}
+.stand-table {
+  grid-row: -2;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stand-rows {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+.stand-rows > li {
+  scroll-snap-align: start;
+}
+.stand-rows::-webkit-scrollbar {
+  display: none;
+}
+.stand-row {
+  display: grid;
+  grid-template-columns: 2em 2.4em minmax(6em, 1fr) 82px repeat(5, 3.6em);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 23px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-rule);
+  font-size: var(--text-sm);
+}
+.stand-row > :nth-child(n + 5) {
   text-align: right;
 }
-.hub-table.full li.head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  min-height: 28px;
+.stand-row.head {
+  min-height: 22px;
+  white-space: nowrap;
   font-family: var(--font-label);
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
-  background: var(--color-surface);
   border-bottom: var(--ink-bold) solid var(--color-line);
 }
-.hub-table.full li.lead .pts {
+.stand-row:not(.head) > .px {
+  font-size: var(--text-md);
+}
+.stand-row.lead .pts {
   color: var(--color-flag);
 }
-.hub-table.full li:not(.head) > .px {
-  font-size: var(--text-md);
+.stand-row.cut {
+  border-bottom: 2px solid var(--color-flag);
+}
+.stand-row.me {
+  color: var(--color-flag);
+  background: var(--color-flag-deep);
+  text-shadow: 1px 0 0 currentColor;
+}
+/* Name and team on one line, the team small after the name. */
+.stand-row .name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.stand-row .name b {
+  flex: none;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.stand-row .team-tag {
+  align-self: center;
+}
+.stand-rail {
+  grid-row: -2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-1) 0;
+  pointer-events: none;
+}
+/* A small pixel triangle; faint when there's nothing more that way. */
+.stand-more {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  opacity: 0.25;
+}
+.stand-more.up {
+  border-bottom: 7px solid var(--color-ink);
+}
+.stand-more.down {
+  border-top: 7px solid var(--color-ink);
+}
+.stand-more.on {
+  opacity: 1;
 }
 
 /* Pick your team: the team board (every team in reach, best first) and the picked team. */
-.hub-body:has(.team-cols) {
-  overflow: hidden;
-}
-/* The board scrolls inside its card; the picked team and its Sign button stay in view. */
+/* The team board: a page of teams on the left (series and pages in the bottom
+   row, with Sign), the picked team on the right. Nothing scrolls. */
 .team-cols {
-  flex: 1;
-  min-height: 0;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: stretch;
 }
-.team-cols > .hub-panel:first-child {
-  min-height: 0;
-  overflow-y: auto;
-}
-.team-board h3.eyebrow {
-  margin: var(--space-2) var(--space-1) var(--space-1);
-}
-.team-board h3.eyebrow:first-child {
-  margin-top: 0;
+.team-board {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .team-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 8.5em;
-  align-items: center;
-  gap: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
   width: 100%;
   min-height: var(--touch-min);
-  padding: 0 var(--space-2);
+  padding: 2px var(--space-2);
   border: 2px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
@@ -2550,6 +2557,12 @@ p {
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
+}
+.team-row-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 .team-row b {
   overflow: hidden;
@@ -2560,6 +2573,7 @@ p {
 .team-row small {
   font-size: var(--text-xs);
   text-align: right;
+  white-space: nowrap;
   color: var(--color-ink-muted);
 }
 .team-row small.wants {
@@ -2579,19 +2593,37 @@ p {
   background: var(--color-flag-deep);
   box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-line);
 }
+.team-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+.team-split > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tier-name {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  color: var(--color-ink-muted);
+}
+.card .num-label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
 .team-detail {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-height: 0;
-  overflow-y: auto;
 }
-.team-detail .go {
-  flex: none;
-  margin-top: auto;
-}
-.team-detail .hub-line {
+.card .team-detail .hub-line {
   margin: 0;
+  font-size: var(--text-xs);
 }
 .card .team-name {
   margin: 0;
@@ -2632,42 +2664,9 @@ p {
   text-transform: uppercase;
   color: var(--color-flag);
 }
-.team-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1);
-  margin: 0;
-}
-.team-facts div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  background: var(--color-navy);
-  box-shadow: 3px 3px 0 var(--color-shadow);
-}
-.team-facts dt {
-  font-family: var(--font-label);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  color: var(--color-ink-muted);
-}
-.team-facts dd {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  line-height: 1.1;
-  color: var(--color-flag);
-}
-.team-facts dd small {
-  font-size: var(--text-sm);
-  color: var(--color-ink-muted);
-}
 .team-lineup {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px var(--space-3);
+  gap: 3px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2708,20 +2707,6 @@ p {
   color: var(--color-flag);
 }
 
-/* Standings: the team under each driver. */
-.hub-table.full li .name {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  line-height: 1.15;
-}
-.hub-table.full li .name b {
-  overflow: hidden;
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .team-tag {
   display: flex;
   align-items: center;
@@ -2753,47 +2738,113 @@ p {
   opacity: 0.8;
 }
 
-/* Pick your sponsor: three wide cards, car beside the numbers. */
-.sponsor-cards.pick li {
+/* Sponsor offers (Pick your sponsor, and Deals before a season): three cards
+   side by side, each its band, the car beside size and length, then what the
+   goals pay and the Sign button. Every fact is a label and value on one
+   baseline, the value right-aligned. */
+.offer-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: 124px minmax(0, 1fr);
-  column-gap: var(--space-2);
-  align-items: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
 }
-.sponsor-cards.pick .band,
-.sponsor-cards.pick .go {
-  grid-column: 1 / 3;
+.offer-cards .offer {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  overflow: hidden;
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
 }
-.sponsor-cards.pick .go {
-  justify-self: stretch;
-  width: auto;
-  margin: var(--space-1) var(--space-2) 0;
-  min-height: var(--touch-min);
+.offer-cards .offer.on {
+  border-color: var(--color-flag);
 }
-.deal-stats {
-  display: grid;
-  gap: 2px;
-  margin: 0 var(--space-2) 0 0;
-}
-.deal-stats div {
+.offer-cards .band {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--ink-bold) solid var(--color-line);
+}
+.offer-cards .band b {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* On the sponsor's own color: no navy drop, which blurs dark names. */
+  text-shadow: none;
+}
+.offer-mid {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+.offer-mid .car-art {
+  flex: none;
+}
+.offer-mid .facts {
+  flex: 1;
+}
+.facts {
+  min-width: 0;
+  margin: 0;
+  display: grid;
+}
+.offer > .facts {
+  padding: 0 var(--space-2);
+}
+.facts div {
+  display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  padding: 2px 0;
   border-bottom: 2px dashed var(--color-line);
 }
-.deal-stats dt {
+.facts div:last-child {
+  border-bottom: 0;
+}
+.facts dt {
   white-space: nowrap;
   font-family: var(--font-label);
   font-size: var(--text-xs);
   text-transform: uppercase;
   color: var(--color-ink-muted);
 }
-.deal-stats dd {
+.facts dd {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-lg);
+  line-height: 1.1;
+  text-align: right;
+  white-space: nowrap;
   color: var(--color-flag);
+}
+.offer-cards .offer :is(.go, .ghost, .tag) {
+  width: auto;
+  margin: auto var(--space-2) 0;
+  min-height: var(--touch-min);
+}
+.offer .tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-lg);
+  color: var(--color-flag);
+}
+.card .lead-line {
+  margin: 0;
 }
 
 /* Race board: a small make badge before each name. */
@@ -2818,8 +2869,70 @@ p {
 .set-career .seg {
   margin-bottom: var(--space-1);
 }
-.set-actions {
-  margin-top: var(--space-2);
+.set-career {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.set-career > :is(.eyebrow, .hub-line) {
+  grid-column: 1 / -1;
+}
+.card .set-career .set-label {
+  margin: 0;
+}
+.set-career .seg {
+  margin: var(--space-1) 0;
+}
+.card .set-career .set-about {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+/* Help and career: what each action does on the left, its button on the right. */
+.set-more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--ink-thin) solid var(--color-rule);
+}
+.set-more:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.set-more .what {
+  flex: 1;
+  min-width: 0;
+}
+.set-more b {
+  display: block;
+  font-weight: 600;
+}
+.set-more small {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.card .set-more button {
+  flex: none;
+  width: auto;
+  min-width: 112px;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+}
+/* Settings' pages, in the bottom row. */
+.screen-foot .foot-pages {
+  flex: none;
+  display: flex;
+  margin: 0;
+}
+.card .foot-pages button {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  font-size: var(--text-lg);
+  text-align: center;
+  white-space: nowrap;
 }
 .overlay .ghost.danger {
   color: var(--color-danger);
@@ -2929,39 +3042,20 @@ p {
 /* Schedule: the shared calendar for any series (the switcher in the bottom row), the
    weekends on the left, the picked race's result or the points on the right.
    Both columns scroll inside their cards. */
-.hub-body:has(.sched-cols) {
-  overflow: hidden;
-}
-.seg.sched-series {
-  flex: none;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
-  margin: 0;
-}
-.seg.sched-series button {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  text-align: center;
-}
-.seg.sched-series span {
-  font-size: var(--text-xs);
-  white-space: nowrap;
+/* Your own series is marked with a gold bar under its name. */
+.card .foot-series button.mine {
+  text-decoration: underline var(--color-flag) 3px;
+  text-underline-offset: 4px;
 }
 .sched-cols {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
 }
 .sched-list,
 .sched-detail {
   position: relative;
   min-height: 0;
-  overflow-y: auto;
 }
 .sched-list {
   padding: var(--space-1) var(--space-2);
@@ -3023,9 +3117,12 @@ p {
   font-size: var(--text-xs);
   color: var(--color-ink-muted);
 }
-.sched-weeks small.win {
-  color: var(--color-ink);
-  text-align: right;
+.sched-weeks .fin {
+  font-size: var(--text-lg);
+  font-weight: 400;
+}
+.sched-weeks .fin.won {
+  color: var(--color-flag);
 }
 .sched-weeks small.next {
   font-weight: 700;
@@ -3045,9 +3142,6 @@ p {
   background: var(--color-flag-deep);
   box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-line);
 }
-.sched-detail .seg {
-  margin-bottom: var(--space-2);
-}
 .sched-detail .hub-line {
   margin: 0 0 var(--space-1);
 }
@@ -3058,7 +3152,7 @@ p {
   margin-bottom: 2px;
 }
 .sched-table li {
-  grid-template-columns: 2em 2.6em minmax(0, 1fr) auto 2.6em 2.6em;
+  grid-template-columns: 2em 2.6em minmax(0, 1fr) 2.6em 2.6em;
   min-height: 28px;
 }
 .sched-table .name {
@@ -3085,10 +3179,6 @@ p {
   .sched-detail .team-name {
     font-size: var(--text-lg);
   }
-  .sched-detail .seg button {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
 }
 
 /* Deals: the sponsor goal for the next race, Easy, Regular or Hard. */
@@ -3096,7 +3186,25 @@ p {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
-  margin-block: var(--space-2) var(--space-4);
+  margin-block: var(--space-2) var(--space-1);
+}
+.deals-cols {
+  align-items: stretch;
+}
+.card .deal-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+.deal-name .logo {
+  flex: none;
+}
+.deals-cols .offer-mid {
+  padding: 0;
+  margin-bottom: var(--space-2);
 }
 .goal-pick .goal {
   display: flex;
@@ -3239,20 +3347,19 @@ p {
 }
 .num-pick {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 3px;
 }
 .num-pick .num {
-  min-width: var(--touch-min);
+  flex: none;
+  width: var(--touch-min);
   min-height: var(--touch-min);
-  padding: 0 var(--space-2);
+  padding: 0;
   font-family: var(--font-display);
   font-size: var(--text-xl);
   line-height: 1;
   color: var(--color-ink);
   background: var(--color-surface-sunk);
   border: var(--ink-bold) solid var(--color-line);
-  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
   cursor: pointer;
 }
 .num-pick .num.on {
@@ -3266,4 +3373,74 @@ p {
 .num-pick .num,
 .num-pick .num.on {
   text-shadow: none;
+}
+
+/* Quick race: the track, length and field on the left, difficulty on the right. */
+.quick-cols {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: stretch;
+}
+.quick-cols .seg.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.quick-cols [data-kind] {
+  padding: var(--space-1);
+}
+.quick-cols [data-kind] b {
+  font-size: var(--text-lg);
+}
+.quick-cols [data-kind] span {
+  font-size: var(--text-xs);
+}
+.quick-cols .hub-panel {
+  display: flex;
+  flex-direction: column;
+}
+.card .quick-cols .team-name {
+  margin-bottom: 2px;
+}
+.quick-cols .seg {
+  margin: var(--space-2) 0 0;
+}
+.quick-cols .hub-line {
+  margin: 0;
+}
+.seg.quick-difficulty {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+  margin: 0;
+}
+.card .quick-difficulty button {
+  padding: var(--space-1) var(--space-3);
+}
+.quick-difficulty span {
+  font-size: var(--text-xs);
+}
+
+/* Phones in landscape: a tighter frame, so every screen's panels fit without
+   scrolling (Standings is the one list that scrolls). */
+@media (max-height: 460px) {
+  :is(.card.hub.full, .card.newcareer) {
+    gap: var(--space-2);
+    padding-top: calc(var(--space-2) + var(--safe-t));
+    padding-bottom: calc(var(--space-2) + var(--safe-b));
+  }
+  .hub-panel {
+    padding: var(--space-2) var(--space-3);
+  }
+  .card .hub-panel > :last-child {
+    margin-bottom: 0;
+  }
+  .overlay .hub-panel h3.eyebrow {
+    margin-bottom: 6px;
+  }
+  .home-title {
+    font-size: var(--text-xl);
+  }
+  .sched-table li {
+    min-height: 24px;
+  }
+  .hub-body .stats dd {
+    font-size: var(--text-xl);
+  }
 }

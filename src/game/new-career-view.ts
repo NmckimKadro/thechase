@@ -19,6 +19,7 @@ import { DRIVER } from '../career/driver';
 import { HOUSE_SPONSOR } from '../data/roster';
 import { REGIONAL_TOUR, STARTER_TEAMS } from '../data/tour';
 import { faceArt, paintFace } from './face-view';
+import { backButton, screenFoot, screenTop } from './screen-frame';
 
 export interface NewCareerActions {
   /** Back to home, nothing started. */
@@ -57,18 +58,24 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
 
   const suit = HOUSE_SPONSOR;
 
-  function top(title: string, back: (() => void) | null): HTMLElement {
-    return h(
-      'header',
-      'nc-top',
-      back ? button('ghost px hub-home', [h('i', 'chev'), 'Back'], back) : null,
-      h('h2', 'px', title),
+  /** The shared frame: title on top, the back arrow and this step's buttons along the bottom. */
+  function frame(
+    title: string,
+    body: HTMLElement,
+    back: () => void,
+    where: string,
+    ...foot: HTMLElement[]
+  ) {
+    card.replaceChildren(
+      screenTop(title, null, null),
+      body,
+      screenFoot(backButton(where, back), h('span', 'foot-gap'), ...foot),
     );
   }
 
   function welcome() {
-    card.replaceChildren(
-      top('New career', actions.back),
+    frame(
+      'New career',
       h(
         'section',
         'nc-welcome',
@@ -76,7 +83,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
         h(
           'p',
           '',
-          'You are about to start your first season as a stock car driver, in the Regional Tour with a small team and a tight budget: 50 Chase Cash (CC).',
+          'You are about to start your first season as a stock car driver, in the Regional Tour with a small team and a tight budget: 50 CC of Chase Cash.',
         ),
         h(
           'p',
@@ -85,6 +92,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
         ),
         button('go px', ['Continue'], setup),
       ),
+      actions.back,
+      'home',
     );
     focusFirst();
   }
@@ -150,7 +159,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
     };
     markTeam();
 
-    const random = button('ghost px', ['Random driver'], () => {
+    const random = button('ghost px hub-go', ['Random driver'], () => {
       rolls++;
       const seed = (Date.now() ^ Math.imul(rolls, 0x9e3779b9)) >>> 0;
       who = randomIdentity(seed);
@@ -160,13 +169,13 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       showFace();
       markTeam();
     });
-    const go = button('go px', ['Continue'], () => {
+    const go = button('go px hub-go', ['Continue'], () => {
       if (nameReady(who.name)) news();
     });
     go.disabled = !nameReady(who.name);
 
-    card.replaceChildren(
-      top('New career', welcome),
+    frame(
+      'New career',
       h(
         'div',
         'nc-body',
@@ -186,7 +195,10 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
           faceNo,
         ),
       ),
-      h('div', 'row nc-actions', random, go),
+      welcome,
+      'the welcome',
+      random,
+      go,
     );
     first.input.focus({ preventScroll: true });
   }
@@ -202,8 +214,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       sponsor: '',
       opener: REGIONAL_TOUR.schedule[0]?.name ?? 'season opener',
     });
-    card.replaceChildren(
-      top('News', null),
+    frame(
+      'News',
       h(
         'section',
         'nc-news',
@@ -215,12 +227,9 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
           ...story.map((p) => h('p', '', p)),
         ),
       ),
-      h(
-        'div',
-        'row nc-actions',
-        button('ghost px', ['Back'], setup),
-        button('go px', ['Find a sponsor'], () => actions.done(who)),
-      ),
+      setup,
+      'your driver',
+      button('go px hub-go', ['Find a sponsor'], () => actions.done(who)),
     );
     focusFirst();
   }

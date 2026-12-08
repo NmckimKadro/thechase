@@ -9,11 +9,11 @@ import {
   simulateRace,
   WEEKENDS,
 } from '../src/career/schedule';
-import { addResult } from '../src/career/season';
+import { addResult, champion } from '../src/career/season';
 import { LADDER, seriesById } from '../src/data/ladder';
 import { PLAYER } from '../src/data/roster';
 import { REGIONAL_TOUR, seriesDrivers } from '../src/data/tour';
-import { pointsView, raceDetail, weekRows } from '../src/ui/schedule';
+import { pageOf, raceDetail, topRows, weekRows } from '../src/ui/schedule';
 
 const PREMIER = seriesById('premier');
 const TRUCK = seriesById('truck');
@@ -110,11 +110,25 @@ describe('the season across series', () => {
   it('once the player’s season is over, every series is over', () => {
     const c = afterRounds(11);
     for (const s of LADDER) expect(seasonFor(c, s).results).toHaveLength(s.schedule.length);
-    expect(pointsView(c, PREMIER).line).toMatch(/^Champion: #\d+ /);
+    expect(champion(PREMIER, seasonFor(c, PREMIER))).not.toBeNull();
   });
 });
 
 describe('schedule screen', () => {
+  it('pages the weekends five at a time', () => {
+    expect(pageOf(1)).toBe(0);
+    expect(pageOf(5)).toBe(0);
+    expect(pageOf(6)).toBe(1);
+    expect(pageOf(20)).toBe(3);
+  });
+
+  it('a short result table always shows your finish', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ pos: i + 1, me: i === 13 }));
+    expect(topRows(rows, 6).map((r) => r.pos)).toEqual([1, 2, 3, 4, 5, 14]);
+    const front = rows.map((r) => ({ ...r, me: r.pos === 2 }));
+    expect(topRows(front, 6).map((r) => r.pos)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it('lists all 20 weekends, with the off ones', () => {
     const c = afterRounds(2);
     const rows = weekRows(c, REGIONAL_TOUR);

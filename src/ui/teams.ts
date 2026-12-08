@@ -73,6 +73,16 @@ export function signLabel(r: TeamRow): string | null {
   return null;
 }
 
+/** The Sign button's word in the bottom row; the team's name is right above it. */
+export function signWord(r: TeamRow): string {
+  if (r.state === 'wants') return 'Sign';
+  if (r.state === 'resign') return 'Re-sign';
+  return 'Stay';
+}
+
+/** Teams on one page of the team board. */
+export const TEAMS_PER_PAGE = 5;
+
 /** "Venturetti Motorsports" → "Venturetti" for buttons. */
 export function shortName(name: string): string {
   const words = name.split(' ');

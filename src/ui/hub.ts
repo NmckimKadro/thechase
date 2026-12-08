@@ -82,7 +82,7 @@ export const RATING_LABELS: Record<RatingKey, string> = {
 export const FACILITY_LABELS: Record<FacilityKey, { name: string; does: string }> = {
   engine: { name: 'Engine shop', does: 'Top speed' },
   chassis: { name: 'Chassis shop', does: 'Tire wear and draft' },
-  body: { name: 'Body shop', does: 'Less damage from contact' },
+  body: { name: 'Body shop', does: 'Contact damage' },
   fanZone: { name: 'Fan zone', does: 'Fans and prize money' },
 };
 
@@ -322,9 +322,8 @@ export function shopRows(career: Career): ShopRow[] {
 /** The garage's line about the shops: what they cost to run, and that they wear. */
 export function shopLine(career: Career): string {
   const bills = shopBills(career.shop.facilities, seriesOf(career).pay);
-  const wear = 'Shops lose a level now and then unless you keep upgrading them.';
-  if (bills === 0) return `Shops up to level 5 cost nothing to run. ${wear}`;
-  return `Running the shops costs ${money(bills)} a race. Levels above 5 cost more. ${wear}`;
+  if (bills === 0) return 'Free to run up to level 5. Shops slip without upgrades.';
+  return `Costs ${money(bills)} a race to run. Shops slip without upgrades.`;
 }
 
 /** Under the prize on a career race's results: what came out of it. */
@@ -383,13 +382,6 @@ export function staffLine(chief: CrewChief): string {
   if (boost > 0)
     return `+${boost} ${boost === 1 ? 'star' : 'stars'} in ${what}, faster progress in it and a little pace.`;
   return `Faster progress in ${what} and a little pace.`;
-}
-
-/** Under the current chief on Staff hires. */
-export function hiresLine(career: Career): string {
-  return chiefOf(career).salary > 0
-    ? 'Leaves when you hire someone new.'
-    : 'Free until you hire a crew chief.';
 }
 
 export function sponsorMarket(career: Career): SponsorDeal[] {
