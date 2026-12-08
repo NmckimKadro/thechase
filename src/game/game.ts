@@ -1391,6 +1391,7 @@ export function startGame(): void {
     length: (l) => careerOptions({ length: l }),
     controls(c) {
       settings.controls = c;
+      settings.controlsPicked = true;
       saveSettings(store, settings);
       applySettings();
       settingsView.render(settingsState());

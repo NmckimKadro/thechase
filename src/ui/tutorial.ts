@@ -143,7 +143,7 @@ export function tutorialTip(
       return {
         title: 'Brake for the turn',
         body: brakeOnly
-          ? 'Brake until the speed bar is under the white mark, then let go.'
+          ? 'Tap Brake to lift, hold it to brake. Get the speed bar under the white mark.'
           : 'Brake until the speed bar is under the white mark, then back to Gas.',
       };
     case 'lanes':

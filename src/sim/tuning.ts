@@ -60,9 +60,18 @@ export const CAUTION = {
 export const PLAYER = {
   /** Gas held (`race.push`; the button was called Push before Phase 1): × BASE. */
   push: 1.06,
-  /** Brake held: slows toward 0.6 × BASE at 30 units/s². */
+  /**
+   * Brake held: slows toward 0.6 × BASE. It builds up (Nolan, Dec 8): for the
+   * first `liftSeconds` it's only a lift at `liftDecel` units/s² (× `draftLift`
+   * in the draft), then it ramps to `brakeDecel` over `rampSeconds`. A tap
+   * scrubs a little speed, a hold brakes hard, and quick taps feather.
+   */
   brake: 0.6,
-  brakeDecel: 30,
+  brakeDecel: 42,
+  liftDecel: 12,
+  liftSeconds: 0.15,
+  rampSeconds: 0.2,
+  draftLift: 0.5,
   /** Gas off: the car coasts toward 0.7 × BASE, losing 8 units/s each second. */
   coast: 0.7,
   coastDecel: 8,
@@ -151,12 +160,12 @@ export const LINE = {
   cornerLimit: 1.0,
   spread: 0.02,
   /** Entering (or dropping a lane in) a corner more than this many units/s over the limit makes the car loose. */
-  margin: 1.5,
+  margin: 2.5,
   /** Loose, the car scrubs at `scrub` units/s² down to looseFloor × the limit. */
-  scrub: 22,
+  scrub: 15,
   looseFloor: 0.95,
   /** Seconds loose before the car slides up a lane. */
-  slideSeconds: 0.3,
+  slideSeconds: 0.45,
   /** AI corner speed per star of rating away from 3 stars. */
   cornerPerStar: 0.006,
 } as const;

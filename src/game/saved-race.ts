@@ -116,6 +116,7 @@ export function loadSavedRace(
       events: [],
       push: false,
       brake: false,
+      brakeTime: 0,
     };
   } catch {
     return null;

@@ -72,21 +72,36 @@ describe('corners: gas, brake and the line', () => {
     expect(race.player.damage).toBeGreaterThan(0);
     expect(race.stats.contacts).toBeGreaterThan(0);
     // And it costs time against braking for the turn.
-    const braked = approach(5 + 35, race0Lanes() - 1);
-    runThroughTurn(braked, 30);
-    const hot = approach(5 + 35, race0Lanes() - 1);
+    const braked = approach(5 + 55, race0Lanes() - 1);
+    runThroughTurn(braked, 50);
+    const hot = approach(5 + 55, race0Lanes() - 1);
     runThroughTurn(hot, null);
     expect(playerCar(braked).s).toBeGreaterThan(playerCar(hot).s);
   });
 
   it('brake before the turn and the car holds the bottom, and comes out ahead', () => {
-    const hot = approach(40);
+    const hot = approach(60);
     runThroughTurn(hot, null);
-    const braked = approach(40);
-    const events = runThroughTurn(braked, 30);
+    const braked = approach(60);
+    const events = runThroughTurn(braked, 50);
     expect(events.some((e) => e.type === 'loose')).toBe(false);
     expect(playerCar(braked).laneTarget).toBe(0);
     expect(playerCar(braked).s).toBeGreaterThan(playerCar(hot).s);
+  });
+
+  it('loose, a stab of Brake saves it before the car slides up', () => {
+    const race = approach(5);
+    const P = playerCar(race);
+    setPush(race, true);
+    const events: RaceEvent[] = [];
+    for (let f = 0; f < 240; f++) {
+      setBrake(race, race.loose > 0);
+      step(race);
+      events.push(...drainEvents(race));
+    }
+    expect(events.some((e) => e.type === 'loose')).toBe(true);
+    expect(events.some((e) => e.type === 'slid-up')).toBe(false);
+    expect(P.laneTarget).toBe(0);
   });
 
   it('letting off the gas coasts down; it does not hold speed', () => {
