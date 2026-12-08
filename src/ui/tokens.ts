@@ -36,31 +36,32 @@ export const color = {
   cashInk: '#0f3d1d',
   track: '#0c0e10',
 
-  // Paper: the menus and career screens ("bold ink paddock"). Cream cards with
-  // black ink outlines and hard shadows on infield green, like the car art.
-  // style.css swaps these in for the surface, ink and line colors above inside
-  // menus, so most rules don't need to know which scheme they're in.
-  /** Infield grass behind full-screen menus, and its mowing stripes. */
-  infield: '#2d5a3a',
-  infieldStripe: 'rgba(0, 0, 0, 0.07)',
-  paper: '#f4ecd6',
-  paperBright: '#fff8e6',
-  paperSunk: '#e9dfc4',
-  /** Hairlines and empty pips on paper. */
-  paperRule: '#d3c6a5',
-  /** The ink: text on paper, every outline and every hard shadow. */
-  paperInk: '#141414',
-  paperInkMuted: '#5a5244',
-  /** Highlights on paper (flag yellow can't be read on cream). */
-  paperAccent: '#b8321d',
-  /** Selected cards and buttons on paper. */
-  paperSelected: '#ffe27a',
-  paperClear: '#1f7a3a',
-  paperCaution: '#8a5a00',
-  paperDanger: '#b8321d',
-  /** Text straight on the infield (headings above the cards). */
-  chalk: '#fff8e6',
-  chalkMuted: '#d9e6d5',
+  /** Ink outlines on the race HUD (and the car art's ink). */
+  outline: '#141414',
+
+  // The menus and career screens ("racing spin"): Retro Bowl blue with white
+  // outlines and navy hard shadows, the yellow schedule strip, checkered flags
+  // and the red Race button. style.css swaps these in for the surface, ink and
+  // line colors above inside menus, so most rules don't need to know which
+  // scheme they're in.
+  /** The blue field behind every menu; panels are the same blue, outlined. */
+  field: '#2659d9',
+  /** Faint diagonal speed stripes on the field. */
+  fieldStripe: 'rgba(255, 255, 255, 0.05)',
+  /** Wells inside panels. */
+  fieldSunk: '#1d4bc0',
+  /** Text and outlines on the field. */
+  fieldInk: '#ffffff',
+  fieldInkMuted: '#dce6ff',
+  /** Hard shadows, selected buttons, empty pips and the dark checks. */
+  navy: '#14204a',
+  /** You, and highlights on blue. */
+  gold: '#ffe14a',
+  fieldClear: '#a6f5b8',
+  fieldDanger: '#ffdcd7',
+  /** The schedule strip, with navy ink on it. */
+  strip: '#d9d41a',
+  white: '#ffffff',
 } as const;
 
 export const font = {

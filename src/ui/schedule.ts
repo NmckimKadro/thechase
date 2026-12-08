@@ -201,19 +201,3 @@ export function defaultSeries(career: Career): Series {
 export function seriesFor(id: string, career: Career): Series {
   return seriesById(id) ?? seriesOf(career);
 }
-
-/** The home tile's number and line. */
-export function scheduleTile(career: Career): { value: string; sub: string } {
-  const now = currentWeekend(career);
-  if (now > WEEKENDS) return { value: 'Done', sub: 'Every result, all four series' };
-  const others = LADDER.filter((s) => s.id !== career.seriesId && raceOn(s, now)).map(seriesShort);
-  return {
-    value: `Wk ${now}`,
-    sub:
-      others.length === LADDER.length - 1
-        ? 'All four series race'
-        : others.length === 0
-          ? 'Only your series races'
-          : `${others.join(' and ')} race too`,
-  };
-}
