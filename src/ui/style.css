@@ -3174,3 +3174,11 @@ p {
   color: var(--color-navy);
   background: var(--color-gold);
 }
+
+/* Number plates and number buttons: no drop. On a light plate the navy echo
+   reads as a second, offset number. */
+.plate,
+.num-pick .num,
+.num-pick .num.on {
+  text-shadow: none;
+}
