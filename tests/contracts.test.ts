@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CONTRACTS,
   teamBoard,
+  teamNumbers,
   teamOffers,
   teamStars,
   tierFor,
@@ -13,8 +14,14 @@ import { careerOffers, closeSeason, newCareer, raceSetup, type Career } from '..
 import { newFans } from '../src/career/fans';
 import { LADDER, seriesById } from '../src/data/ladder';
 import { migrateCareer } from '../src/game/career-save';
-import { setCarNumber } from '../src/career/career';
-import { PLAYER } from '../src/data/roster';
+import {
+  carNumber,
+  DRIVERS,
+  HOUSE_SPONSOR,
+  PLAYER,
+  setActiveRoster,
+  setPlayerCar,
+} from '../src/data/roster';
 import { REGIONAL_TOUR, STARTER_TEAMS, seriesDrivers, type Series } from '../src/data/tour';
 
 function seasonAt(series: Series, pos: number) {
@@ -281,9 +288,36 @@ describe('old saves', () => {
 });
 
 describe('car numbers', () => {
-  it('starts on the team number and keeps a number picked in the Garage', () => {
+  it("starts on the team's number and picks one of the new team's numbers on a move", () => {
     const c = newCareer(5, 'pro', 'short');
     expect(c.number).toBe('57');
-    expect(setCarNumber(c, '9').number).toBe('9');
+    const career = careerAt(1, 2.5);
+    const offer = careerOffers(career).find((o) => o.state === 'wants' && o.seriesId === 'truck');
+    if (!offer) throw new Error('no truck offer');
+    const team = series('truck').teams.find((t) => t.id === offer.teamId);
+    const theirs = team?.drivers[0] ?? '';
+    expect(teamNumbers('truck', offer.teamId)).toContain(theirs);
+    expect(teamNumbers('truck', offer.teamId)).toContain(team?.seat);
+    expect(closeSeason(career, offer, theirs).career.number).toBe(theirs);
+    // A number the team doesn't run falls back to its seat number.
+    expect(closeSeason(career, offer, '0').career.number).toBe(team?.seat);
+    // Staying keeps your number.
+    expect(closeSeason({ ...career, number: '57' }).career.number).toBe('57');
+  });
+
+  it("shows the teammate whose number you took on the team's seat number", () => {
+    const truck = series('truck');
+    const team = truck.teams[0];
+    const theirs = team?.drivers[0] ?? '';
+    setActiveRoster(truck.drivers, 'truck');
+    setPlayerCar(HOUSE_SPONSOR, theirs, team?.seat ?? null);
+    expect(carNumber(PLAYER.number)).toBe(theirs);
+    expect(carNumber(theirs)).toBe(team?.seat);
+    expect(carNumber(team?.drivers[1] ?? '')).toBe(team?.drivers[1]);
+    // Quick races: a number another driver runs falls back to 88.
+    setActiveRoster(DRIVERS);
+    setPlayerCar(HOUSE_SPONSOR, '20');
+    expect(carNumber(PLAYER.number)).toBe(PLAYER.number);
+    setPlayerCar(HOUSE_SPONSOR, '88');
   });
 });

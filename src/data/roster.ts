@@ -491,31 +491,40 @@ export function driverByNumber(num: string): Driver | undefined {
   return active.find((d) => d.number === num);
 }
 
-/** The number the player picked for the car. */
+/** The number the player runs. */
 let chosen = DEFAULT_NUMBER;
+/**
+ * In a career, the number the teammate whose number the player took runs
+ * instead (the team's seat number), or null.
+ */
+let swap: string | null = null;
 
-/** Puts the player in the sponsor's paint, with the number they picked. */
-export function setPlayerCar(sponsor: Sponsor, number: string): void {
+/**
+ * Puts the player in the sponsor's paint with their number. In a career the
+ * player picks one of the team's numbers on signing (Nolan, 2026-12-08); if a
+ * teammate runs it, `seat` is the number that teammate shows instead.
+ */
+export function setPlayerCar(sponsor: Sponsor, number: string, seat: string | null = null): void {
   PLAYER.sponsor = sponsor;
   chosen = number;
+  swap = seat && seat !== number ? seat : null;
 }
 
-/** The number the player picked, whether or not it shows in this series. */
-export function chosenNumber(): string {
-  return chosen;
-}
-
-/** Car numbers other drivers run in the active roster: the number picker skips them. */
+/** Car numbers other drivers run in the active roster. */
 export function takenNumbers(): Set<string> {
   return new Set(active.map((d) => d.number));
 }
 
 /**
- * The number to show for a car. The player's car keeps `PLAYER.number` as its
- * id in the sim and the career, and shows the number the player picked, unless a driver
- * in this series already runs that number.
+ * The number to show for a car in the active series. The player's car keeps
+ * `PLAYER.number` as its id in the sim and the career and shows the player's
+ * number. In a career, the teammate whose number the player took shows the
+ * team's seat number. Elsewhere (quick races) a picked number another driver
+ * runs falls back to 88.
  */
 export function carNumber(num: string): string {
-  if (num !== PLAYER.number) return num;
-  return active.some((d) => d.number === chosen) ? PLAYER.number : chosen;
+  const taken = active.some((d) => d.number === chosen);
+  if (num === PLAYER.number) return taken && !swap ? PLAYER.number : chosen;
+  if (swap && num === chosen) return swap;
+  return num;
 }

@@ -61,6 +61,7 @@ import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans'
 import {
   teamBoard,
   teamMake,
+  teamNumbers,
   teamOffers,
   teamSeat,
   type Contract,
@@ -155,8 +156,9 @@ export interface Career {
   /** The team the player drives for: the starter team, then each team signed with. */
   team: string;
   /**
-   * The car number shown for the player (save version 7): the team's seat
-   * number on signing (`teamSeat`), and the player can change it in the Garage.
+   * The car number shown for the player (save version 7): one of the team's
+   * numbers, picked on signing (`teamNumbers`); the team's seat number to
+   * start. A teammate who runs it shows the seat number (`carNumber`).
    */
   number: string;
   /** The deal with that team (save version 5). */
@@ -185,11 +187,6 @@ export function careerSponsorOffers(career: Career): SponsorDeal[] {
     appeal(career.fans, stars) + fanZoneBoost,
     seriesOf(career).pay,
   );
-}
-
-/** Change the car number (the Garage's picker). */
-export function setCarNumber(career: Career, number: string): Career {
-  return { ...career, number };
 }
 
 /** Pick the sponsor goal for the coming races. */
@@ -495,6 +492,7 @@ export interface SeasonReport {
 export function closeSeason(
   career: Career,
   pick: TeamRow | null = null,
+  number: string | null = null,
 ): { career: Career; report: SeasonReport } {
   const series = seriesOf(career);
   if (!seasonOver(series, career.season)) throw new Error('the season is not over');
@@ -559,9 +557,12 @@ export function closeSeason(
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
       team: contract.teamName,
-      // A new team means its number; staying keeps the one the player runs.
+      // A new team means one of its numbers, picked on signing (its seat
+      // number if none is); staying keeps the one the player runs.
       number: leaving
-        ? (teamSeat(contract.seriesId, contract.teamId) ?? career.number)
+        ? number && teamNumbers(contract.seriesId, contract.teamId).includes(number)
+          ? number
+          : (teamSeat(contract.seriesId, contract.teamId) ?? career.number)
         : career.number,
       contract,
       teamShops,

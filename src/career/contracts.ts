@@ -239,6 +239,19 @@ export function teamSeat(seriesId: string, teamId: string): string | null {
   return t?.seat ?? null;
 }
 
+/**
+ * The numbers the player can pick on joining a team: the team's car numbers
+ * (a teammate who runs the one picked takes the seat number) and its seat.
+ */
+export function teamNumbers(seriesId: string, teamId: string): string[] {
+  const series = LADDER.find((s) => s.id === seriesId);
+  const t =
+    series?.teams.find((x) => x.id === teamId) ?? STARTER_TEAMS.find((x) => x.id === teamId);
+  if (!t) return [];
+  const own = 'drivers' in t ? t.drivers.filter((n) => n !== PLAYER.number) : [];
+  return [...own, t.seat].sort((a, b) => Number(a) - Number(b));
+}
+
 /** The starter teams are only in the regional tour, and only as the player's own team. */
 function currentTeamFacilities(contract: Contract, series: Series): Facilities | null {
   const t = series.teams.find((x) => x.id === contract.teamId);

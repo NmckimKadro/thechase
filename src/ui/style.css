@@ -3147,3 +3147,30 @@ p {
   font-family: var(--font-display);
   font-size: var(--text-lg);
 }
+
+/* Team board: pick one of the team's numbers when you sign. */
+.num-choice .eyebrow {
+  margin: var(--space-2) 0 var(--space-1);
+}
+.num-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.num-pick .num {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1;
+  color: var(--color-ink);
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  cursor: pointer;
+}
+.num-pick .num.on {
+  color: var(--color-navy);
+  background: var(--color-gold);
+}
