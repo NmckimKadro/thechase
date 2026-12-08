@@ -5,11 +5,14 @@
  */
 import { shortName } from '../career/identity';
 import {
+  carTeam,
+  careerSponsorOffers,
   raceSetup,
   seriesOf,
   type Career,
   type RaceReport,
   type RaceSetup,
+  type TeamTag,
 } from '../career/career';
 import { boostedRatings, chiefTip, crewChiefMarket, type CrewChief } from '../career/crew-chief';
 import { overall, RATING_KEYS, type RatingKey } from '../career/driver';
@@ -20,16 +23,16 @@ import {
   upgradeCost,
   type FacilityKey,
 } from '../career/facilities';
-import { appeal } from '../career/fans';
 import { playoffPicture, pointsPosition, seasonOver, standings } from '../career/season';
-import { goalText, sponsorOffers, type SponsorDeal } from '../career/sponsor';
+import { goalText, type SponsorDeal } from '../career/sponsor';
 import { driverByNumber, PLAYER } from '../data/roster';
 import { driverIn } from '../data/ladder';
-import type { Series } from '../data/tour';
+import { seriesDrivers, type Series } from '../data/tour';
 import { lapsFor } from '../data/race-length';
 import { money } from '../data/purse';
 
-export type HubTab = 'race' | 'standings' | 'schedule' | 'garage' | 'deals' | 'record' | 'teams';
+export type HubTab =
+  'race' | 'standings' | 'schedule' | 'garage' | 'deals' | 'record' | 'teams' | 'sponsor';
 export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'race', label: 'Next race' },
   { id: 'standings', label: 'Standings' },
@@ -38,6 +41,7 @@ export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'deals', label: 'Deals' },
   { id: 'record', label: 'Record' },
   { id: 'teams', label: 'Pick your team' },
+  { id: 'sponsor', label: 'Pick your sponsor' },
 ];
 
 const KIND_WORDS = {
@@ -125,7 +129,9 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
     detail: `${KIND_WORDS[t.kind]}, ${t.miles} mi. ${laps} laps.`,
     grid: `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}.`,
     goal: goalText(setup.goal),
-    bonus: `${money(setup.goal.bonus)} bonus from ${career.sponsor.sponsor.name}`,
+    bonus: career.sponsor
+      ? `${money(setup.goal.bonus)} bonus from ${career.sponsor.sponsor.name}`
+      : 'No sponsor yet: sign one to earn a bonus.',
     tip: career.chief ? chiefTip(career.chief, t.kind) : null,
     rivals: rivals.length > 0 ? `Rivals: ${rivals.join(', ')}. They won't give you room.` : null,
   };
@@ -145,6 +151,8 @@ export interface StandingRow {
   top5: number;
   top10: number;
   me: boolean;
+  /** The driver's team, or null for a car without one. */
+  team: TeamTag | null;
   /** The last row that goes on (into the playoffs, or to the next round). */
   cut?: boolean;
 }
@@ -175,6 +183,7 @@ export function standingsRows(career: Career, top = Infinity): StandingRow[] {
       top5: s?.top5 ?? 0,
       top10: s?.top10 ?? 0,
       me: num === PLAYER.number,
+      team: carTeam(career, num),
     };
   };
   let rows: StandingRow[];
@@ -184,7 +193,7 @@ export function standingsRows(career: Career, top = Infinity): StandingRow[] {
     rows = picture.table.map((r, i) => row(r.num, i + 1, r.points, lead));
     cutAt = picture.advance;
   } else if (table.length === 0) {
-    const field = [PLAYER.number, ...series.drivers.map((d) => d.number)];
+    const field = [PLAYER.number, ...seriesDrivers(series).map((d) => d.number)];
     rows = field.slice(0, series.fieldSize).map((num) => row(num, null, 0, 0));
   } else {
     const lead = table[0]?.points ?? 0;
@@ -304,14 +313,7 @@ export function chiefMarket(career: Career): CrewChief[] {
 }
 
 export function sponsorMarket(career: Career): SponsorDeal[] {
-  const stars = overall(career.driver.ratings);
-  const fanZoneBoost = (career.shop.facilities.fanZone - 1) * 0.02;
-  return sponsorOffers(
-    career.seed,
-    career.year,
-    appeal(career.fans, stars) + fanZoneBoost,
-    seriesOf(career).pay,
-  );
+  return careerSponsorOffers(career);
 }
 
 export function dealLine(deal: SponsorDeal): string {

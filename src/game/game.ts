@@ -31,6 +31,7 @@ import {
   STAR_PACE,
   STAR_PAR,
   HOUSE_SPONSOR,
+  NO_SPONSOR,
   takenNumbers,
 } from '../data/roster';
 import { trackById, TRACKS } from '../data/tracks';
@@ -60,6 +61,8 @@ import {
   newCareer,
   raceSetup,
   setRaceOptions,
+  signSponsor,
+  carTeam,
   seriesOf,
   type Career,
   type RaceReport,
@@ -142,7 +145,10 @@ export function startGame(): void {
     spotHigh: el('spot-high'),
   };
 
-  const board = createBoard(el('board'));
+  // Career races show each car's make on the board; quick races don't.
+  const board = createBoard(el('board'), (num) =>
+    career && careerGoal ? (carTeam(career, num)?.make ?? null) : null,
+  );
   const store = deviceStore();
   const settings: Settings = loadSettings(
     store,
@@ -735,9 +741,29 @@ export function startGame(): void {
     },
     sign(deal) {
       if (!career) return;
-      career = { ...career, sponsor: deal };
+      career = signSponsor(career, deal);
       saveCareer(store, career);
       applyCar();
+      renderHub();
+    },
+    pickSponsor(deal) {
+      if (!career) return;
+      career = signSponsor(career, deal);
+      saveCareer(store, career);
+      applyCar();
+      if (tourNext) {
+        // A new career: home, then the guided tour.
+        tourNext = false;
+        hub.setTab('race');
+        showHome();
+        tour.start();
+        return;
+      }
+      const yrs = deal.seasons === 1 ? '1 season' : `${deal.seasons} seasons`;
+      hub.setNotice(
+        `${deal.sponsor.name} signed for ${yrs}. They paint your car from this race on.`,
+      );
+      hub.setTab('race');
       renderHub();
     },
     hire(chief) {
@@ -777,10 +803,13 @@ export function startGame(): void {
             ? ''
             : ' Nothing wore down over the winter.';
       hub.setNotice(`${start}${losses} Sign deals and hire a crew chief before the first race.`);
-      hub.setTab('race');
+      // A sponsor deal that ran out: pick the next one right after the team.
+      hub.setTab(career.sponsor ? 'race' : 'sponsor');
       renderHub();
     },
   });
+  /** The guided tour starts once a new career's sponsor is signed. */
+  let tourNext = false;
   function startCareer(who: Identity) {
     const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
     career = newCareer(seed, difficulty, raceLength, who);
@@ -792,9 +821,10 @@ export function startGame(): void {
     back: showHome,
     done(who) {
       startCareer(who);
-      hub.setTab('race');
-      showHome();
-      tour.start();
+      // Step 2 of the signing: a sponsor, then home and the tour.
+      tourNext = true;
+      hub.setTab('sponsor');
+      openHub();
     },
   });
   function openNewCareer() {
@@ -874,7 +904,10 @@ export function startGame(): void {
 
   /** The sponsor paints the player's car: the signed one, or the house sponsor before a career. */
   function applyCar() {
-    setPlayerCar(career ? sponsorLook(career.sponsor.sponsor) : HOUSE_SPONSOR, settings.number);
+    setPlayerCar(
+      career ? (career.sponsor ? sponsorLook(career.sponsor.sponsor) : NO_SPONSOR) : HOUSE_SPONSOR,
+      settings.number,
+    );
   }
   applyCar();
   function renderHub() {

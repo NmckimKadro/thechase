@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { finishRace, newCareer, raceSetup, type Career } from '../src/career/career';
+import {
+  careerSponsorOffers,
+  finishRace,
+  newCareer,
+  raceSetup,
+  signSponsor,
+  type Career,
+} from '../src/career/career';
 import { runBotRace } from '../src/sim';
 import { fanPercent, homeView, shortCount, shortMoney, tableRows } from '../src/ui/home';
 
 function afterRaces(n: number): Career {
   let c = newCareer(7, 'pro', 'short');
+  const deal = careerSponsorOffers(c)[0];
+  if (!deal) throw new Error('no offer');
+  c = signSponsor(c, deal);
   for (let i = 0; i < n; i++) {
     const setup = raceSetup(c);
     if (!setup) throw new Error('no race');
@@ -41,6 +51,11 @@ describe('home screen', () => {
     expect(v.table?.rows.some((r) => r.me)).toBe(true);
     expect(v.table?.rows.every((r) => r.pos === null)).toBe(true);
     if (v.hero.kind === 'race') expect(v.hero.note).not.toBeNull();
+    // A new career has no sponsor: the main button picks one first.
+    expect(v.needSponsor).toBe(true);
+    // Your team leads the top bar, and every row on the pylon has a team.
+    expect(v.team?.name).toBe('Cousin-in-Law Motorsports');
+    expect(v.table?.rows.every((r) => r.team !== null)).toBe(true);
   });
 
   it('shows the last finish, the points table and the goal after a few races', () => {
@@ -55,6 +70,7 @@ describe('home screen', () => {
     expect(rows[0]?.pos).toBe(1);
     expect(rows.filter((r) => r.me)).toHaveLength(1);
     expect(v.deal?.open).toBe(false);
+    expect(v.needSponsor).toBe(false);
     expect(v.deal?.line).toMatch(/\+\d+ CC$/);
     expect(v.stars).toBeGreaterThan(0);
     if (v.hero.kind === 'race') expect(v.hero.note).toBeNull();

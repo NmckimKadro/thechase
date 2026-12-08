@@ -58,7 +58,7 @@ export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'deals',
     target: null,
-    text: 'Deals and crew chiefs open before the first race of each season only. Sign the sponsor you like, and hire a chief if you can pay one.',
+    text: 'Before the first race of each season you can switch sponsors here, and hire a crew chief if you can pay one.',
     next: 'ok',
   },
   {

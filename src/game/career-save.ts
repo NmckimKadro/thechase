@@ -208,7 +208,7 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     num(driver.age) &&
     obj(shop) &&
     obj(shop.facilities) &&
-    obj(d.sponsor) &&
+    (obj(d.sponsor) || d.sponsor === null) &&
     obj(fans) &&
     Array.isArray(fans.rivals) &&
     Array.isArray(d.history) &&

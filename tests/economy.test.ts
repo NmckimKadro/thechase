@@ -11,6 +11,8 @@ import {
   closeSeason,
   finishRace,
   newCareer,
+  careerSponsorOffers,
+  signSponsor,
   raceSetup,
   seriesOf,
   type Career,
@@ -64,6 +66,11 @@ function runCareer(seed: number): SeasonLine[] {
   for (let s = 0; s < SEASONS; s++) {
     let income = 0;
     let spent = 0;
+    // The bot signs the best paying sponsor whenever it has none.
+    if (!career.sponsor) {
+      const best = [...careerSponsorOffers(career)].sort((a, b) => b.perRace - a.perRace)[0];
+      if (best) career = signSponsor(career, best);
+    }
     for (;;) {
       const setup = raceSetup(career);
       if (!setup) break;

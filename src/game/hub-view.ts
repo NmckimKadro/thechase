@@ -78,14 +78,22 @@ import {
 } from '../ui/schedule';
 import type { TeamRow } from '../career/contracts';
 import { careerBoard, seriesOf } from '../career/career';
+import { seriesById } from '../data/ladder';
+import { seasonFor } from '../career/schedule';
+import { makeBadge } from '../ui/make-badge';
+import { MAKES } from '../data/makes';
 import {
   boardGroups,
   dealLine as teamDealLine,
   firstPick,
+  lineupRows,
   offersLine,
+  ordinal,
   rowKey,
   rowTag,
+  shopLevel,
   signLabel,
+  teamRecord,
   tierLine,
 } from '../ui/teams';
 
@@ -97,6 +105,8 @@ export interface HubActions {
   /** Step the car number up or down. */
   number(dir: 1 | -1): void;
   sign(deal: SponsorDeal): void;
+  /** Sign a sponsor on the Pick your sponsor screen (the step after the team). */
+  pickSponsor(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
   /** Start next season: stay put (null), re-sign, or sign with a team from `careerOffers`. */
   nextSeason(pick: TeamRow | null): void;
@@ -286,7 +296,14 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           [r.me ? 'me' : '', r.cut ? 'cut' : '', r.pos === 1 ? 'lead' : ''].join(' ').trim(),
           h('span', 'n px', r.pos === null ? '-' : String(r.pos)),
           h('span', 'num px', carNumber(r.num)),
-          h('span', 'name', r.name),
+          h(
+            'span',
+            'name',
+            h('b', '', r.name),
+            r.team
+              ? h('small', 'team-tag', makeBadge(r.team.make, 12), h('span', '', r.team.name))
+              : null,
+          ),
           r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
           h('span', 'pts px', String(r.points)),
           h('span', 'px', r.pos === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`),
@@ -387,7 +404,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       // The signed deal is one of the cards, marked, so it isn't shown twice.
       const offers = h('ul', 'sponsor-cards');
       for (const d of sponsorMarket(career)) {
-        const current = d.sponsor.name === career.sponsor.sponsor.name;
+        const current = d.sponsor.name === career.sponsor?.sponsor.name;
         offers.append(
           h(
             'li',
@@ -437,6 +454,12 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           : h('p', 'hub-line', 'A crew chief speeds up your progress and adds a little pace.'),
         market,
       ].filter((n): n is HTMLElement => n !== null);
+    } else if (!career.sponsor) {
+      sponsor = [
+        h('p', 'hub-line', 'No sponsor yet.'),
+        button('go px', 'Pick your sponsor', () => actions.open('sponsor')),
+      ];
+      chief = [h('p', 'hub-line', career.chief ? career.chief.name : 'None this season.')];
     } else {
       const sp = sponsorLook(career.sponsor.sponsor);
       sponsor = [
@@ -523,19 +546,44 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   /** The team board picked row, by `rowKey`. */
   let picked = '';
 
-  function facilityBars(row: TeamRow): HTMLElement {
-    const list = h('ul', 'team-shop');
-    const f = row.facilities;
-    for (const [label, v] of [
-      ['Engine', f.engine],
-      ['Chassis', f.chassis],
-      ['Body', f.body],
-      ['Fan zone', f.fanZone],
-    ] as const) {
-      const bar = h('span', 'progress', h('i', ''));
-      (bar.firstElementChild as HTMLElement).style.width = `${v * 10}%`;
-      list.append(h('li', '', h('span', '', label), bar, h('b', 'px', String(v))));
+  /** The picked team's facts: last season's points finish, wins and shop level. */
+  function teamFacts(career: Career, row: TeamRow): HTMLElement {
+    const series = seriesById(row.seriesId);
+    const rec = series ? teamRecord(seasonFor(career, series), row.lineup) : null;
+    const fact = (label: string, value: string, unit = '') =>
+      h('div', '', h('dt', '', label), h('dd', 'px', value, unit ? h('small', '', unit) : null));
+    return h(
+      'dl',
+      'team-facts',
+      fact('Points', rec?.best ? ordinal(rec.best) : '-'),
+      fact('Wins', String(rec?.wins ?? 0)),
+      fact('Shop', String(shopLevel(row)), '/10'),
+    );
+  }
+
+  /** The team's drivers, and your seat with them. */
+  function teamLineup(row: TeamRow): HTMLElement {
+    const series = seriesById(row.seriesId);
+    const list = h('ul', 'team-lineup');
+    for (const d of series ? lineupRows(series, row.lineup) : []) {
+      const drv = series?.drivers.find((x) => x.number === d.num);
+      const plate = h('span', 'plate px', d.num);
+      if (drv) {
+        plate.style.background = drv.sponsor.primary;
+        plate.style.color = nameInk(drv.sponsor, color.ink, color.inkOnAccent);
+      }
+      list.append(h('li', '', plate, h('b', '', d.name), h('span', 'stars-num px', `${d.stars}★`)));
     }
+    const seat = row.state === 'yours' || row.state === 'resign' ? 'Your seat' : 'Open seat';
+    list.append(
+      h(
+        'li',
+        'you',
+        h('span', 'plate px', carNumber(PLAYER.number)),
+        h('b', '', 'You'),
+        h('span', 'stars-num px', seat),
+      ),
+    );
     return list;
   }
 
@@ -551,7 +599,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         const b = h(
           'button',
           `team-row${r === pick ? ' on' : ''}${tag.kind === 'locked' ? ' off' : ''}`,
-          h('b', '', r.teamName),
+          h('b', '', makeBadge(r.make, 14), h('span', '', r.teamName)),
           starRow(r.stars),
           h('small', tag.kind, tag.text),
         ) as HTMLButtonElement;
@@ -568,15 +616,56 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       'section',
       'hub-panel team-detail',
       h('h3', 'eyebrow', tierLine(pick)),
-      h('p', 'px team-name', pick.teamName),
-      starRow(pick.stars),
-      facilityBars(pick),
+      h('div', 'team-head', makeBadge(pick.make, 26), h('p', 'px team-name', pick.teamName)),
+      h('div', 'team-meta', starRow(pick.stars), h('span', 'make-name px', MAKES[pick.make].name)),
+      teamFacts(career, pick),
+      teamLineup(pick),
       h('p', 'hub-line', teamDealLine(pick)),
       label
         ? button('go px', label, () => actions.nextSeason(pick.state === 'yours' ? null : pick))
         : null,
     );
     return [h('div', 'hub-cols team-cols', h('section', 'hub-panel', list), detail)];
+  }
+
+  /**
+   * Pick your sponsor: the step after the team, when a career starts and
+   * whenever a deal runs out. Three offers, each car in its paint.
+   */
+  function sponsorTab(career: Career): Node[] {
+    const offers = h('ul', 'sponsor-cards pick');
+    for (const d of sponsorMarket(career)) {
+      const stat = (label: string, value: Node | string) =>
+        h('div', '', h('dt', '', label), h('dd', 'px', value));
+      const yrs = d.seasons === 1 ? '1 season' : `${d.seasons} seasons`;
+      offers.append(
+        h(
+          'li',
+          '',
+          sponsorBand(d.sponsor),
+          carArt(d.sponsor, 118, 70, carNumber(PLAYER.number)),
+          h(
+            'dl',
+            'deal-stats',
+            stat('Per race', money(d.perRace)),
+            stat('Bonus', money(d.bonus)),
+            stat('Deal', yrs),
+          ),
+          button('go px', `Sign ${d.sponsor.name.split(' ')[0] ?? ''}`, () =>
+            actions.pickSponsor(d),
+          ),
+        ),
+      );
+    }
+    return [
+      h(
+        'section',
+        'hub-panel',
+        h('h3', 'eyebrow', 'Three sponsors want your car'),
+        h('p', 'hub-line', 'Your sponsor paints the car and pays every race.'),
+        offers,
+      ),
+    ];
   }
 
   /** Schedule: the series shown, the round picked, and race result or points. */
@@ -772,7 +861,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
                 ? dealsTab(career)
                 : tab === 'teams'
                   ? teamsTab(career)
-                  : recordTab(career)),
+                  : tab === 'sponsor'
+                    ? sponsorTab(career)
+                    : recordTab(career)),
     );
     const title =
       tab === 'race'
@@ -786,7 +877,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ? null
         : over
           ? button('go px hub-go', 'Pick your team', () => actions.open('teams'))
-          : button('go px hub-go', 'Race', actions.race);
+          : career.sponsor
+            ? button('go px hub-go', 'Race', actions.race)
+            : button('go px hub-go', 'Pick your sponsor', () => actions.open('sponsor'));
     const homeBtn = button('ghost px hub-home', '', actions.back);
     homeBtn.append(h('i', 'chev'), 'Home');
     card.append(

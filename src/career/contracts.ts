@@ -10,6 +10,7 @@
  * levels you paid for stay with the team you leave (`Career.teamShops`).
  */
 import { LADDER, nextSeries } from '../data/ladder';
+import type { MakeId } from '../data/makes';
 import { PLAYER } from '../data/roster';
 import { STARTER_TEAMS, teamRating, type Facilities, type Series, type Team } from '../data/tour';
 import { createRng, nextFloat } from '../sim';
@@ -79,11 +80,14 @@ export interface TeamRow {
   seriesName: string;
   teamId: string;
   teamName: string;
+  make: MakeId;
   facilities: Facilities;
   stars: number;
   tier: TeamTier;
   /** AI drivers on the team (the player is extra). */
   teammates: number;
+  /** Their car numbers. */
+  lineup: readonly string[];
   /**
    * `yours`: your team, still under contract. `resign`: your team, contract
    * up. `wants`: an offer. `locked`: not this year; `reason` says why.
@@ -124,7 +128,7 @@ export function teamStars(series: Series, facilities: Facilities): number {
   const ratings = fieldTeams(series).map(teamRating);
   const lo = Math.min(...ratings);
   const hi = Math.max(...ratings);
-  const r = teamRating({ id: '', name: '', drivers: [], facilities });
+  const r = teamRating({ id: '', name: '', make: 'crestline', drivers: [], facilities });
   const t = hi > lo ? (r - lo) / (hi - lo) : 1;
   const lowest = CONTRACTS.minStars + 0.5;
   return Math.max(CONTRACTS.minStars, Math.min(5, half(lowest + (5 - lowest) * t)));
@@ -214,6 +218,16 @@ function bonusFor(series: Series, stars: number, resign: boolean): number {
   return resign ? Math.round(full / 2) : full;
 }
 
+/** The make a team runs: any series' team, or a starter team. */
+export function teamMake(seriesId: string, teamId: string): MakeId {
+  const series = LADDER.find((s) => s.id === seriesId);
+  const t =
+    series?.teams.find((x) => x.id === teamId) ??
+    STARTER_TEAMS.find((x) => x.id === teamId) ??
+    LADDER.flatMap((s) => s.teams).find((x) => x.id === teamId);
+  return t?.make ?? 'crestline';
+}
+
 /** The starter teams are only in the regional tour, and only as the player's own team. */
 function currentTeamFacilities(contract: Contract, series: Series): Facilities | null {
   const t = series.teams.find((x) => x.id === contract.teamId);
@@ -243,19 +257,26 @@ export function teamBoard(
   // Your series and the one above always; a series further up only when a team there wants you.
   const ladder = LADDER.slice(seriesIndex(here)).reverse();
   for (const series of ladder) {
-    const teams: { id: string; name: string; facilities: Facilities; teammates: number }[] =
-      fieldTeams(series).map((t) => ({
-        id: t.id,
-        name: t.name,
-        facilities: t.facilities,
-        teammates: t.drivers.filter((d) => d !== PLAYER.number).length,
-      }));
+    const teams: {
+      id: string;
+      name: string;
+      make: MakeId;
+      facilities: Facilities;
+      lineup: string[];
+    }[] = fieldTeams(series).map((t) => ({
+      id: t.id,
+      name: t.name,
+      make: t.make,
+      facilities: t.facilities,
+      lineup: t.drivers.filter((d) => d !== PLAYER.number),
+    }));
     if (series === here && !teams.some((t) => t.id === contract.teamId)) {
       teams.push({
         id: contract.teamId,
         name: contract.teamName,
+        make: teamMake(contract.seriesId, contract.teamId),
         facilities: yourShop,
-        teammates: 0,
+        lineup: [],
       });
     }
     const list = teams.map((t) => {
@@ -268,10 +289,12 @@ export function teamBoard(
         seriesName: series.name,
         teamId: t.id,
         teamName: t.name,
+        make: t.make,
         facilities: { ...facilities },
         stars,
         tier,
-        teammates: t.teammates,
+        teammates: t.lineup.length,
+        lineup: t.lineup,
         state: 'locked',
         reason: '',
         seasons: 0,

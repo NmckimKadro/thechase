@@ -4,6 +4,8 @@
  * behind, with gaps in seconds; near the front it shows the top five. Rows
  * slide when cars swap places.
  */
+import type { MakeId } from '../data/makes';
+import { makeBadge } from './make-badge';
 import { carNumber, driverByNumber } from '../data/roster';
 import { playerCar, runningOrder, type Car, type RaceState } from '../sim';
 
@@ -74,7 +76,14 @@ export interface Board {
   update(race: RaceState): void;
 }
 
-export function createBoard(list: HTMLElement): Board {
+/**
+ * The running order board. `makeOf` gives a car's make for its badge (null
+ * for none): the career passes each car's team make.
+ */
+export function createBoard(
+  list: HTMLElement,
+  makeOf: (num: string) => MakeId | null = () => null,
+): Board {
   const rowsById = new Map<number, HTMLElement>();
   const prevTop = new Map<number, number>();
   let lastKey = '';
@@ -97,7 +106,9 @@ export function createBoard(list: HTMLElement): Board {
     num.textContent = carNumber(car.num);
     const name = document.createElement('span');
     name.className = 'b-name';
-    name.textContent = car.isPlayer ? 'You' : (d?.last ?? `Car ${car.num}`);
+    const make = makeOf(car.num);
+    if (make) name.append(makeBadge(make, 10));
+    name.append(car.isPlayer ? 'You' : (d?.last ?? `Car ${car.num}`));
     const gap = document.createElement('span');
     gap.className = 'b-gap px';
     el.append(pos, chip, num, name, gap);

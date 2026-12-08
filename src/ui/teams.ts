@@ -3,7 +3,9 @@
  * each row, the contract line and the sign button. `hub-view.ts` draws it.
  */
 import { TIER_NAMES, type TeamRow } from '../career/contracts';
+import { standings, type Season } from '../career/season';
 import { money } from '../data/purse';
+import type { Series } from '../data/tour';
 
 export interface BoardGroup {
   seriesId: string;
@@ -92,4 +94,46 @@ export function offersLine(rows: readonly TeamRow[]): string {
   return n > 0
     ? `Your contract is up. ${n} ${n === 1 ? 'team wants' : 'teams want'} you.`
     : 'Your contract is up. Your team wants you back.';
+}
+
+/** What a team did last season: its best points finish and its wins. */
+export interface TeamRecord {
+  /** The best points finish among its drivers, or null if none ran. */
+  best: number | null;
+  wins: number;
+}
+
+export function teamRecord(season: Season, lineup: readonly string[]): TeamRecord {
+  const table = standings(season);
+  let best: number | null = null;
+  let wins = 0;
+  table.forEach((s, i) => {
+    if (!lineup.includes(s.num)) return;
+    if (best === null) best = i + 1;
+    wins += s.wins;
+  });
+  return { best, wins };
+}
+
+/** A team's shop as one number: the average level, to one decimal. */
+export function shopLevel(row: TeamRow): number {
+  const { engine, chassis, body, fanZone } = row.facilities;
+  return Math.round(((engine + chassis + body + fanZone) / 4) * 10) / 10;
+}
+
+/** A team's drivers for the board: number, short name, stars. */
+export function lineupRows(
+  series: Series,
+  lineup: readonly string[],
+): { num: string; name: string; stars: number }[] {
+  return lineup.flatMap((num) => {
+    const d = series.drivers.find((x) => x.number === num);
+    return d ? [{ num, name: `${d.first[0] ?? ''}. ${d.last}`, stars: d.rating }] : [];
+  });
+}
+
+/** "1st", "2nd", "11th". */
+export function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${s}`;
 }

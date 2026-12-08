@@ -4,6 +4,7 @@
  */
 import { CAR_CLASSES, type CarClass } from './car-class';
 import { DRIVERS, PLAYER, type Driver } from './roster';
+import type { MakeId } from './makes';
 import { trackById } from './tracks';
 import type { Track } from '../sim';
 
@@ -22,6 +23,8 @@ export interface Facilities {
 export interface Team {
   id: string;
   name: string;
+  /** The make the team runs (data/makes.ts). */
+  make: MakeId;
   facilities: Facilities;
   /** Car numbers of the team's drivers. */
   drivers: readonly string[];
@@ -80,6 +83,7 @@ export const PLAYER_TEAM_ID = 'kettle-creek';
 export interface StarterTeam {
   id: string;
   name: string;
+  make: MakeId;
   facilities: Facilities;
   /** One line on the New career screen. */
   pitch: string;
@@ -93,18 +97,21 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
   {
     id: PLAYER_TEAM_ID,
     name: 'Cousin-in-Law Motorsports',
+    make: 'crestline',
     facilities: f(3, 3, 2, 2),
     pitch: 'A bit of everything',
   },
   {
     id: 'low-gap',
     name: 'Van Halt Motorsports',
+    make: 'crestline',
     facilities: f(4, 2, 2, 2),
     pitch: 'Strong engine, the rest needs work',
   },
   {
     id: 'cardinal-hill',
     name: 'Kitchen Racing',
+    make: 'kaze',
     facilities: f(2, 2, 3, 3),
     pitch: 'Tough cars and a loyal crowd',
   },
@@ -114,54 +121,63 @@ const TEAMS: readonly Team[] = [
   {
     id: 'kettle-creek',
     name: 'Cousin-in-Law Motorsports',
+    make: 'crestline',
     facilities: f(3, 3, 2, 2),
     drivers: [PLAYER.number],
   },
   {
     id: 'ashby-motorsports',
     name: 'Venturetti Motorsports',
+    make: 'kaze',
     facilities: f(7, 6, 6, 5),
     drivers: ['3', '9', '14'],
   },
   {
     id: 'redline-works',
     name: 'Rev Up Racing',
+    make: 'crestline',
     facilities: f(6, 6, 5, 4),
     drivers: ['24', '33', '42'],
   },
   {
     id: 'bayou-speed',
     name: 'Peak Racing Group',
+    make: 'crestline',
     facilities: f(5, 6, 5, 5),
     drivers: ['11', '48', '6'],
   },
   {
     id: 'northstar-racing',
     name: 'Kimball Racing',
+    make: 'pioneer',
     facilities: f(5, 5, 5, 4),
     drivers: ['2', '5', '19'],
   },
   {
     id: 'hollis-brothers',
     name: 'Turbo Motorsports',
+    make: 'crestline',
     facilities: f(4, 5, 4, 3),
     drivers: ['17', '21', '27'],
   },
   {
     id: 'tri-county',
     name: 'Mulligan Racing',
+    make: 'pioneer',
     facilities: f(4, 4, 4, 4),
     drivers: ['7', '31', '38'],
   },
   {
     id: 'switchback',
     name: 'Country Clubb Racing',
+    make: 'pioneer',
     facilities: f(3, 4, 3, 3),
     drivers: ['41', '43', '47'],
   },
   {
     id: 'prairie-fire',
     name: 'Slow Track Racing',
+    make: 'pioneer',
     facilities: f(3, 3, 3, 3),
     drivers: ['51', '54'],
   },
