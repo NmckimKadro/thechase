@@ -251,8 +251,17 @@ Tuned after the first pass: Blue Ridge corner 0.86 → 0.9 and wear ×1.4 → ×
 | Crossroads Motor Speedway (`crossroads`) | 15 | 90% | 37% | 13% |
 | Blue Ridge Speedway (`blue-ridge`) | 49 | 83% | 7% | 3% |
 | Moonshine Hill Speedway (`millbrook`) | 50 | 57% → 83% | 13% → 3% | 3% → 0% |
-| The Handle (`the-handle`) | 52 | 80% | 13% | 0% |
+| The Handle (`the-handle`), before it grew | 52 | 80% | 13% | 0% |
+| The Handle (`the-handle`), Darlington size | 28 | 93% | 30% | 13% |
 | Granite State Speedway (`granite-falls`) | 35 | 87% → 90% | 17% → 3% | 13% → 3% |
+
+The Handle grew to Darlington's size (Dec 8, Nolan's ask): 0.33 → 1.37 miles (`straight` 180, `radius` 85, the same lopsided egg), so it runs as an intermediate with dirt's tire wear ×1.15 (×1.5 before, the short tracks' ×1.3 base). Size alone didn't help: wear is spread over the race's distance, so a bigger short track wore tires the same. With a new career's car (1.5 stars, the starter shop) in a 20-car tour field, Medium race, 30 seeds:
+
+| The Handle, weak career car | Pro, always pushing | Pro, saving tires | Legend, always pushing | Legend, saving tires |
+|---|---|---|---|---|
+| Before (0.33 mi short track) | 0% wins, avg P20.5, 0% tires left | 3%, P8.1, 25% | 0%, P22.7, 0% | 0%, P11.4, 15% |
+| Darlington size, ×1.15 wear | 20%, P7.1, 8% | 23%, P5.8, 21% | 10%, P14.9, 1% | 10%, P11.7, 9% |
+| Darlington size, ×1.25 wear (not taken) | 10%, P9.1, 2% | 30%, P7.6, 13% | 3%, P18.9, 0% | 20%, P12.8, 3% |
 
 Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pro run 23–53% (South Beach the high one), above the 20–30% target the 5-lap test checks at Sunflower; short tracks on Pro run 3–27% with the always-push bot. Both are for the career balance pass with a tire-saving bot.
 
