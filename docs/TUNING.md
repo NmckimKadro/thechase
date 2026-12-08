@@ -500,29 +500,32 @@ The old unseeded harness still works: `node tools/sim-harness.js prototype/index
 
 ## Car classes
 
-`CAR_CLASSES` in `src/data/car-class.ts`. Each series races its own class. `classTrack` scales the track for the class. The sim's speeds stay the same, so lap times and race lengths match across classes, and only the mph shown changes.
+`CAR_CLASSES` in `src/data/car-class.ts`. Each series races its own class, and `classTrack` sets the track up for it. Nolan (Dec 8): lower series cars have less power and are easier to drive, and the Premier car is faster by a good margin. So the classes climb a ladder:
 
-| Class | Series | mph shown | Draft | Tire wear (removed Dec 8) |
-|---|---|---|---|---|
-| Stock car | Regional tour | ×1 | ×1 | ×1 |
-| Pickup | Truck Series | ×0.94 | ×1.35 | ×0.9 |
-| Stock car | National Series | ×1.03 | ×1.05 | ×1 |
-| Premier stock car | Premier Series | ×1.08 | ×0.95 | ×1.15 |
+| Class | Series | Power | Handling | mph shown | Draft |
+|---|---|---|---|---|---|
+| Stock car | Regional tour | ×0.84 | ×2 | ×0.91 | ×1 |
+| Pickup | Truck Series | ×0.90 | ×1.6 | ×0.97 | ×1.35 |
+| Stock car | National Series | ×0.95 | ×1.3 | ×1.03 | ×1.05 |
+| Premier stock car | Premier Series | ×1 | ×1 | ×1.08 | ×0.95 |
 
-`npm run balance:classes`: 40 races per cell, 20 cars from P13, about 25 intermediate laps, neutral car and the regional roster's AI. Win % and average finish:
+- **Power** (`Track.power`, `baseSpeed` in race.ts): every speed in the race is BASE_SPEED × power, for every car, and acceleration (`ACCEL`) scales with it too. The brakes are the same in every class, so a slower car stops sooner and the brake point is easier to hit. The Premier car is the reference (power 1), so the balance tests, which run without a class, are unchanged.
+- **Handling** (`Track.handling`, `looseMargin`): × `LINE.margin` (how far over a turn's speed you can enter before the car goes loose: 5 units/s on the regional car against 2.5 on the Premier car) and × `LINE.slideSeconds` (how long a loose car hangs on before it slides up). The AI never goes loose, so this only forgives the player's mistakes; the bot brakes perfectly and doesn't feel it.
+- **Lap times:** `classTrack` divides the track's `lapSeconds` by power, so a race length still takes the same minutes (fewer, slower laps). Measured with the bot at Sunflower (`tests/car-class.test.ts`, `CLASS_LAPS=1`): best laps 12.80 s regional, 12.03 s Truck, 11.45 s National, 10.93 s Premier, so the Premier car laps about 17% quicker. Lap times and lap records from before this change don't compare across series.
+- **mph shown:** `toMph` reads speed against the class's base speed, × the class's `mph` (power × 1.08), so the Premier car shows what it did before and the regional car about 16% less.
 
-| Class | Pro Cedar Hollow | Pro Lone Pine | Pro Bayshore | Legend Cedar Hollow | Legend Lone Pine | Legend Bayshore |
+Tried and dropped: a corner grip bonus for the lower classes (×1.025 on the corner limit for the regional car) made the corners nearly flat out and let the bot run away (Pro at Lone Pine 27% → 77% with grip alone).
+
+`npm run balance:classes`, 30 races per cell (seeds 9000+), 20 cars from P13, about 25 intermediate laps, neutral car. Win % and average finish, before → after the ladder (Premier is unchanged):
+
+| Class | Pro State Line | Pro Sunflower | Pro Sand Coast | Legend State Line | Legend Sunflower | Legend Sand Coast |
 |---|---|---|---|---|---|---|
-| Stock | 20%, P7.5 | 35%, P3.1 | 28%, P5.1 | 5%, P14.1 | 20%, P5.5 | 33%, P4.8 |
-| Truck | 13%, P6.3 | 45%, P2.7 | 23%, P7.4 | 3%, P11.3 | 35%, P3.8 | 18%, P7.8 |
-| National | 5%, P9.3 | 23%, P3.7 | 23%, P5.2 | 8%, P14.3 | 20%, P5.6 | 20%, P5.3 |
-| Premier | 3%, P12.2 | 18%, P4.6 | 35%, P4.5 | 3%, P16.9 | 18%, P10.1 | 18%, P5.0 |
+| Stock | 17% P4.6 → 30% P3.7 | 20% P3.6 → 20% P2.7 | 13% P4.6 → 37% P4.3 | 13% P5.1 → 23% P4.0 | 13% P4.4 → 17% P4.3 | 27% P4.6 → 27% P4.4 |
+| Truck | 7% P5.5 → 30% P3.9 | 27% P2.9 → 33% P3.4 | 27% P6.3 → 10% P7.3 | 20% P6.1 → 27% P4.5 | 20% P4.0 → 10% P4.7 | 20% P6.7 → 23% P7.2 |
+| National | 17% P4.6 → 23% P4.1 | 20% P3.5 → 23% P2.2 | 23% P4.8 → 23% P5.0 | 13% P6.3 → 20% P5.2 | 17% P4.6 → 10% P4.6 | 40% P3.6 → 37% P4.3 |
+| Premier | 20% P4.4 | 27% P2.6 | 23% P5.4 | 3% P5.9 | 10% P4.6 | 37% P3.8 |
 
-At 40 races a cell, ±7 points is noise. The clear effects:
-- The truck draft helps a car coming from the back at the intermediate (Pro 35% → 45%) and makes the superspeedway pack harder to escape.
-- Premier tire wear makes short tracks hard (Pro 20% → 3%).
-
-These are meant as feel differences between series, not targets. In a career, each series' AI ratings and the player's shop set the real difficulty. The per-series targets come with the Phase 4 bot career run.
+At 30 races a cell, ±8 points is noise. Averaged over the three tracks, regional Pro goes from 17% to 29% wins (P4.3 → P3.6), Truck 20% → 24%, National 20% → 23%; Legend moves less (regional 18% → 22%). Slower cars change lanes and close gaps over less road (lane change rate, draft range and the dump speed are the same in every class), so even a perfect driver gains a little in the lower series. That's in the direction Nolan asked for, and a human gains more from the handling. In a career, each series' AI ratings and the player's shop still set most of the difficulty.
 
 ## Team contracts
 
