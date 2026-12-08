@@ -390,3 +390,30 @@ export const DEFAULT_TRACK_ID = 'lone-pine';
 export function trackById(id: string): Track {
   return TRACKS.find((t) => t.id === id) ?? SUNFLOWER;
 }
+
+/**
+ * Where each track is: the real town of the venue it's a nod to (Nolan's ask,
+ * 2026-12-08), shown under each race on home's schedule strip. Places only,
+ * never a real track's name. The Handle has none yet.
+ */
+export const TRACK_TOWNS: Readonly<Record<string, string>> = {
+  bayshore: 'Daytona Beach, FL',
+  'thunder-flats': 'Talladega, AL',
+  'peach-state': 'Atlanta, GA',
+  'lone-pine': 'Kansas City, KS',
+  'queen-city': 'Charlotte, NC',
+  'neon-valley': 'Las Vegas, NV',
+  'south-beach': 'Homestead, FL',
+  'windy-city': 'Joliet, IL',
+  'music-city': 'Nashville, TN',
+  'harbor-lights': 'Brooklyn, MI',
+  'red-mesa': 'Phoenix, AZ',
+  palmetto: 'Darlington, SC',
+  'first-state': 'Dover, DE',
+  'tri-peaks': 'Long Pond, PA',
+  crossroads: 'Indianapolis, IN',
+  'cedar-hollow': 'Bristol, TN',
+  'blue-ridge': 'Martinsville, VA',
+  millbrook: 'North Wilkesboro, NC',
+  'granite-falls': 'Loudon, NH',
+};

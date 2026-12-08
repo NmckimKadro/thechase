@@ -38,7 +38,7 @@ describe('home screen', () => {
     const v = homeView(newCareer(1, 'pro', 'short'), true);
     expect(v.series).toBe('Regional Stock Car Tour');
     expect(v.sub).toBe('Season 1 · Round 1 of 11');
-    expect(v.year).toBe('Y1');
+    expect(v.year).toBe('Year 1');
     expect(v.money).toBe('50 CC');
     expect(v.hero.kind).toBe('race');
     expect(v.buttons.map((b) => b.id)).toEqual(['garage', 'office', 'record']);
@@ -46,6 +46,9 @@ describe('home screen', () => {
     expect(v.strip.map((n) => n.state)).toEqual(['next', 'later', 'later']);
     expect(v.strip[0]?.label).toBe('Round 1');
     expect(v.strip[0]?.result).toMatch(/start P\d+$/);
+    // Each race still to run says where the track is.
+    expect(v.strip[0]?.result).toMatch(/^[A-Z][\w .]+, [A-Z]{2} · start P\d+$/);
+    expect(v.strip[1]?.result).toMatch(/, [A-Z]{2}$|^(Short|Intermediate|Superspeedway)$/);
     // Before the first race the market is open, and the sponsor box says so.
     expect(v.deal).toEqual({ line: 'Sign a sponsor', open: true });
     expect(v.table?.rows.some((r) => r.me)).toBe(true);
@@ -119,5 +122,15 @@ describe('home screen', () => {
     expect(shortMoney(14_500)).toBe('15K CC');
     expect(shortMoney(2_000_000)).toBe('2M CC');
     expect(shortCount(990)).toBe('990');
+  });
+});
+
+describe('track towns', () => {
+  it('places every track but The Handle', async () => {
+    const { TRACKS, TRACK_TOWNS } = await import('../src/data/tracks');
+    for (const t of TRACKS) {
+      if (t.id === 'the-handle') continue;
+      expect(TRACK_TOWNS[t.id], t.id).toMatch(/^[A-Z][\w .]+, [A-Z]{2}$/);
+    }
   });
 });

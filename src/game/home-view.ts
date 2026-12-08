@@ -14,6 +14,7 @@ import { activeBody, carNumber, PLAYER } from '../data/roster';
 import { drawPreview, sponsorLivery } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
 import { logoBadge } from './logo-view';
+import { faceArt } from './face-view';
 import { wrenchIcon } from './screen-frame';
 import { starRow } from './hub-view';
 import { makeBadge } from '../ui/make-badge';
@@ -149,7 +150,19 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
 
     // The strip: last race, next race, the one after, on a line.
     const strip = h('section', 'home-strip');
-    if (v.strip.length) {
+    if (hv.kind === 'season-over') {
+      // The season's done: how it went and who wants you, in place of the rounds.
+      strip.classList.add('welcome', 'summary');
+      strip.append(
+        h('span', 'label px', `Season ${hv.nextYear - 1} complete`),
+        h('b', 'name px', hv.title),
+        h('span', 'result', hv.line),
+      );
+      const go = button('strip-hit', [], () => actions.open('schedule'));
+      go.setAttribute('aria-label', 'Schedule');
+      go.dataset.tile = 'schedule';
+      strip.append(go);
+    } else if (v.strip.length) {
       const line = h('div', 'strip-line');
       const nodes = h('div', 'strip-nodes');
       const doneTo = v.strip.findIndex((n) => n.state !== 'done');
@@ -195,10 +208,15 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     const mid = h('div', 'home-mid');
     if (v.table) {
       const t = h('table', 'mini-table');
+      const stars = v.table.col === 'stars';
+      let prev: number | null = null;
       for (const r of v.table.rows) {
+        // A dashed rule where the pylon skips places (the leader, then the cars around you).
+        const skip = r.pos !== null && prev !== null && r.pos > prev + 1;
+        prev = r.pos;
         const tr = h(
           'tr',
-          r.me ? 'me' : '',
+          [r.me ? 'me' : '', skip ? 'skip' : ''].join(' ').trim(),
           h('td', 'pos px', r.pos ? String(r.pos) : '-'),
           h('td', 'make', r.team ? makeBadge(r.team.make, 14) : ''),
           // A pylon shows last names; the team follows when the row has room for it.
@@ -208,7 +226,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
             h('span', '', r.name.replace(/^\S+\. /, '')),
             r.team ? h('small', 'team', shortName(r.team.name)) : null,
           ),
-          h('td', 'pts px', String(r.points)),
+          h('td', 'pts px', stars ? r.stars.toFixed(1) : String(r.points)),
         );
         t.append(tr);
       }
@@ -231,7 +249,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       }
       const sb = button(
         'box-btn',
-        [box('standings', v.table.title, h('span', 'box-col px', 'Pts'), t)],
+        [box('standings', v.table.title, h('span', 'box-col px', stars ? 'Stars' : 'Pts'), t)],
         () => actions.open('standings'),
       );
       sb.dataset.tile = 'standings';
@@ -300,8 +318,13 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
           box(
             'driver',
             'Driver',
-            h('span', 'plate px', `#${carNumber(PLAYER.number)}`),
-            starRow(v.stars ?? 0),
+            faceArt(v.face ?? 0, PLAYER.sponsor, 42, 'face-art home-face'),
+            h(
+              'span',
+              'driver-id',
+              h('span', 'plate px', `#${carNumber(PLAYER.number)}`),
+              starRow(v.stars ?? 0),
+            ),
           ),
         ],
         () => actions.open('garage'),
@@ -317,9 +340,11 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
     bar.setAttribute('aria-label', 'Menu');
     const set = button('btn icon', [wrenchIcon()], actions.settings);
     set.setAttribute('aria-label', 'Settings');
-    bar.append(set, h('span', 'grow'));
+    bar.append(set);
+    // The menu buttons share the row out, so no gap opens beside Settings.
+    if (!v.buttons.length) bar.append(h('span', 'grow'));
     for (const b of v.buttons) {
-      const el = button('btn px', [b.label], () => actions.open(b.id));
+      const el = button('btn px fill', [b.label], () => actions.open(b.id));
       el.dataset.tile = b.id;
       bar.append(el);
     }
