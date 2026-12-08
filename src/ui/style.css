@@ -1000,7 +1000,8 @@ p {
 }
 .hub-table li.me {
   color: var(--color-flag);
-  background: var(--color-flag-deep);
+  /* Pixel faces have one weight: a one-pixel echo makes your row bold. */
+  text-shadow: 1px 0 0 currentColor;
 }
 .hub-table .n,
 .hub-table .num,
@@ -1671,13 +1672,11 @@ p {
 }
 .mini-table .me {
   color: var(--color-gold);
-  background: var(--color-navy);
+  /* Pixel faces have one weight: a one-pixel echo makes your row bold. */
+  text-shadow: 1px 0 0 currentColor;
 }
 .mini-table .me .pos {
   background: var(--color-gold);
-}
-.mini-table .me .pts {
-  padding-right: var(--space-1);
 }
 
 /* Fans as shift lights: green to yellow to red, lit up to your share. */

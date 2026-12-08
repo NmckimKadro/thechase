@@ -3,6 +3,7 @@
  * career alone. Pure, so it's tested without a page; `src/game/hub-view.ts`
  * turns it into buttons and rows.
  */
+import { shortName } from '../career/identity';
 import {
   raceSetup,
   seriesOf,
@@ -68,6 +69,11 @@ const ordinal = (n: number) => {
 };
 
 /** A driver's display name by car number: "You" for the player. */
+/** A name for a results or standings table: yours as "N. Reed", like everyone else's. */
+export function tableName(career: Career, num: string, series?: Series): string {
+  return num === PLAYER.number ? shortName(career.name) : nameOf(num, series);
+}
+
 export function nameOf(num: string, series?: Series): string {
   if (num === PLAYER.number) return 'You';
   const d = series ? driverIn(series, num) : driverByNumber(num);
@@ -158,7 +164,7 @@ export function standingsRows(career: Career, top = Infinity): StandingRow[] {
     return {
       pos,
       num,
-      name: nameOf(num, series),
+      name: tableName(career, num, series),
       stars:
         num === PLAYER.number
           ? overall(career.driver.ratings)
