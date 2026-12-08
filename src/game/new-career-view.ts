@@ -199,7 +199,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       teamName: team.name,
       seriesName: REGIONAL_TOUR.name,
       number: carNumber(PLAYER.number),
-      sponsor: HOUSE_SPONSOR.name,
+      sponsor: '',
       opener: REGIONAL_TOUR.schedule[0]?.name ?? 'season opener',
     });
     card.replaceChildren(
@@ -219,7 +219,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
         'div',
         'row nc-actions',
         button('ghost px', ['Back'], setup),
-        button('go px', ['Continue'], () => actions.done(who)),
+        button('go px', ['Find a sponsor'], () => actions.done(who)),
       ),
     );
     focusFirst();

@@ -15,6 +15,8 @@ import { drawPreview, sponsorLivery } from '../render/cars';
 import { homeView, type HomeTileId } from '../ui/home';
 import { logoBadge } from './logo-view';
 import { starRow } from './hub-view';
+import { makeBadge } from '../ui/make-badge';
+import { shortName } from '../ui/teams';
 
 export interface HomeActions {
   race(): void;
@@ -138,7 +140,16 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       'header',
       'home-top',
       v.money ? h('p', 'chip px', v.money) : h('span', 'chip-spacer'),
-      h('h1', 'home-title px', h('i', 'flag'), h('span', '', 'The Chase'), h('i', 'flag')),
+      v.team
+        ? h(
+            'h1',
+            'home-title team px',
+            h('i', 'flag'),
+            makeBadge(v.team.make, 26),
+            h('span', '', v.team.name),
+            h('i', 'flag'),
+          )
+        : h('h1', 'home-title px', h('i', 'flag'), h('span', '', 'The Chase'), h('i', 'flag')),
       v.year ? h('p', 'chip px', v.year) : h('span', 'chip-spacer'),
     );
 
@@ -195,7 +206,8 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
           'tr',
           r.me ? 'me' : '',
           h('td', 'pos px', r.pos ? String(r.pos) : '-'),
-          h('td', 'name px', r.name),
+          h('td', 'make', r.team ? makeBadge(r.team.make, 14) : ''),
+          h('td', 'name px', r.name, r.team ? h('small', 'team', shortName(r.team.name)) : null),
           h('td', 'pts px', String(r.points)),
         );
         t.append(tr);
@@ -299,16 +311,18 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       el.dataset.tile = b.id;
       bar.append(el);
     }
-    const goLabel =
-      hv.kind === 'learn'
+    const goLabel = v.needSponsor
+      ? 'Pick your sponsor'
+      : hv.kind === 'learn'
         ? 'Learn to drive'
         : hv.kind === 'start'
           ? 'Start career'
           : hv.kind === 'race'
             ? 'Race'
             : 'Pick your team';
-    const goAct =
-      hv.kind === 'learn'
+    const goAct = v.needSponsor
+      ? () => actions.open('sponsor')
+      : hv.kind === 'learn'
         ? actions.learn
         : hv.kind === 'start'
           ? actions.newCareer

@@ -50,9 +50,9 @@ describe('sponsor logos', () => {
 });
 
 describe('the sponsor paints the car', () => {
-  it('starts a career with the house sponsor and paints the car from the signed deal', () => {
+  it('starts a career with no sponsor and paints the car from the signed deal', () => {
     const c = newCareer(3, 'pro', 'short');
-    expect(c.sponsor.sponsor.name).toBe(HOUSE_SPONSOR.name);
+    expect(c.sponsor).toBeNull();
     const honey = SPONSOR_POOL.find((s) => s.name === 'Wildflower Honey');
     if (!honey) throw new Error('missing');
     setPlayerCar(honey, '77');

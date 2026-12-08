@@ -10,6 +10,7 @@
 import { createRng, nextFloat, type DriverStyle, type Rng } from '../sim';
 import { CAR_CLASSES } from './car-class';
 import { DRIVERS, PLAYER, type Driver, type Sponsor, type SponsorMark } from './roster';
+import type { MakeId } from './makes';
 import type { Facilities, SeasonRace, Series, Team } from './tour';
 
 // ---------------------------------------------------------------------------
@@ -413,9 +414,15 @@ const PREMIER_TEAMS = [
 
 /**
  * Teams of up to three cars, best drivers on the best teams. Facility levels
- * run from `top` for the first team down to `top - 4`.
+ * run from `top` for the first team down to `top - 4`. Makes go round `makes`,
+ * so each make has teams at the front and the back.
  */
-function drawTeams(drivers: readonly Driver[], names: readonly string[], top: number): Team[] {
+function drawTeams(
+  drivers: readonly Driver[],
+  names: readonly string[],
+  top: number,
+  makes: readonly MakeId[],
+): Team[] {
   const teams: Team[] = [];
   const perTeam = 3;
   const count = Math.ceil(drivers.length / perTeam);
@@ -433,6 +440,7 @@ function drawTeams(drivers: readonly Driver[], names: readonly string[], top: nu
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, ''),
       name: names[i] ?? `Team ${i + 1}`,
+      make: makes[i % makes.length] ?? 'crestline',
       facilities: fac,
       drivers: drivers.slice(i * perTeam, (i + 1) * perTeam).map((d) => d.number),
     });
@@ -456,7 +464,7 @@ export const TRUCK_SERIES: Series = {
   carClass: CAR_CLASSES.truck,
   fieldSize: 34,
   drivers: TRUCK_DRIVERS,
-  teams: drawTeams(TRUCK_DRIVERS, TRUCK_TEAMS, 7),
+  teams: drawTeams(TRUCK_DRIVERS, TRUCK_TEAMS, 7, ['dash', 'kaze', 'crestline', 'pioneer', 'dash']),
   schedule: sched([
     [1, 'Bayshore 250', 'bayshore'],
     [2, 'Red Mesa 200', 'red-mesa'],
@@ -483,7 +491,13 @@ export const NATIONAL_SERIES: Series = {
   carClass: CAR_CLASSES.national,
   fieldSize: 38,
   drivers: NATIONAL_DRIVERS,
-  teams: drawTeams(NATIONAL_DRIVERS, NATIONAL_TEAMS, 8),
+  teams: drawTeams(NATIONAL_DRIVERS, NATIONAL_TEAMS, 8, [
+    'crestline',
+    'pioneer',
+    'kaze',
+    'crestline',
+    'dash',
+  ]),
   schedule: sched([
     [1, 'Bayshore 300', 'bayshore'],
     [2, 'Red Mesa 250', 'red-mesa'],
@@ -523,7 +537,14 @@ export const PREMIER_SERIES: Series = {
   },
   fieldSize: 40,
   drivers: PREMIER_DRIVERS,
-  teams: drawTeams(PREMIER_DRIVERS, PREMIER_TEAMS, 10),
+  teams: drawTeams(PREMIER_DRIVERS, PREMIER_TEAMS, 10, [
+    'kaze',
+    'crestline',
+    'pioneer',
+    'crestline',
+    'dash',
+    'pioneer',
+  ]),
   schedule: sched([
     [1, 'Bayshore 500', 'bayshore'],
     [2, 'Red Mesa 400', 'red-mesa'],

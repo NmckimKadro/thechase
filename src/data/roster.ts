@@ -58,6 +58,16 @@ export const HOUSE_SPONSOR: Sponsor = {
   logo: 'moon',
 };
 
+/** The player's car before a sponsor is signed: plain white with a dark stripe. */
+export const NO_SPONSOR: Sponsor = {
+  name: 'No sponsor yet',
+  primary: '#f1f0ea',
+  secondary: '#1d2024',
+  mark: 'dot',
+  pattern: 'stripe',
+  logo: 'wrench',
+};
+
 /**
  * Stars mean the same in every series (Nolan, Dec 7): most regional tour
  * drivers are 1.5 to 2.5 stars, Truck 2.5 to 3.5, National 3 to 4 and Premier

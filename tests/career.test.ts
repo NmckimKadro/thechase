@@ -8,6 +8,7 @@ import {
   type Career,
 } from '../src/career/career';
 import { shopBills } from '../src/career/facilities';
+import { firstDeal } from '../src/career/sponsor';
 import {
   CAREER_KEY,
   clearCareer,
@@ -95,15 +96,15 @@ describe('career', () => {
         age: 50,
         salary: 20_000,
       },
-      sponsor: { ...c.sponsor, perRace: 1_500, bonus: 3_000 },
+      sponsor: { ...firstDeal(), perRace: 1_500, bonus: 3_000 },
     };
     const up = migrateCareer(JSON.parse(JSON.stringify(old)));
     expect(up?.version).toBe(CAREER_VERSION);
     expect(up?.money).toBe(82);
     expect(up?.totals.earnings).toBe(413);
     expect(up?.chief?.salary).toBe(20);
-    expect(up?.sponsor.perRace).toBe(2);
-    expect(up?.sponsor.bonus).toBe(3);
+    expect(up?.sponsor?.perRace).toBe(2);
+    expect(up?.sponsor?.bonus).toBe(3);
   });
 
   it('refuses a save it does not understand', () => {
