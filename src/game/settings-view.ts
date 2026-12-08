@@ -32,6 +32,8 @@ export interface SettingsActions {
   newCareer(): void;
   tour(): void;
   tutorial(): void;
+  /** Leave for the start screen (Career or Quick race). */
+  mainMenu(): void;
 }
 
 export interface SettingsState {
@@ -39,6 +41,8 @@ export interface SettingsState {
   /** The career's options, or the ones a new career would start on. */
   difficulty: Difficulty;
   length: RaceLength;
+  /** Opened from the start screen: back goes there, and there's no Main menu button. */
+  fromStart: boolean;
   toggles: Record<ToggleKey, boolean>;
 }
 
@@ -180,7 +184,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     last = s;
     if (!s.career) confirming = false;
     const keep = card.querySelector('.hub-body')?.scrollTop ?? 0;
-    const homeBtn = backButton('home', () => {
+    const homeBtn = backButton(s.fromStart ? 'the main menu' : 'home', () => {
       confirming = false;
       actions.back();
     });
@@ -201,7 +205,16 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
         s.career ? `Y${s.career.year}` : null,
       ),
       body,
-      screenFoot(homeBtn),
+      screenFoot(
+        homeBtn,
+        h('span', 'foot-gap'),
+        s.fromStart
+          ? null
+          : button('ghost px hub-go', ['Main menu'], () => {
+              confirming = false;
+              actions.mainMenu();
+            }),
+      ),
     );
     if (confirming && s.career) card.append(confirmCard(s.career));
     body.scrollTop = keep;

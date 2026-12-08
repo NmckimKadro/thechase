@@ -4,7 +4,6 @@ import { runBotRace } from '../src/sim';
 import {
   chiefMarket,
   costsLine,
-  footNav,
   nameOf,
   nextRaceView,
   offSeason,
@@ -114,18 +113,6 @@ describe('career hub', () => {
 });
 
 describe('standings by series and week', () => {
-  it('links the other main screens from the bottom row', () => {
-    expect(footNav('standings').map((n) => n.id)).toEqual([
-      'schedule',
-      'garage',
-      'office',
-      'deals',
-      'record',
-    ]);
-    expect(footNav('staff').map((n) => n.id)).not.toContain('office');
-    expect(footNav('teams')).toEqual([]);
-  });
-
   it('looks back a week and across to another series', () => {
     const c = afterOneRace();
     expect(pickedSeason(c, { round: 0 }).season.results).toHaveLength(0);

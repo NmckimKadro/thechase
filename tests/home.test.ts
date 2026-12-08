@@ -28,7 +28,7 @@ describe('home screen', () => {
     expect(homeView(null, false).hero.kind).toBe('learn');
     const v = homeView(null, true);
     expect(v.hero.kind).toBe('start');
-    expect(v.buttons.map((b) => b.id)).toEqual(['quick']);
+    expect(v.buttons.map((b) => b.id)).toEqual([]);
     expect(v.strip).toEqual([]);
     expect(v.table).toBeNull();
     expect(v.money).toBeNull();
@@ -41,7 +41,7 @@ describe('home screen', () => {
     expect(v.year).toBe('Y1');
     expect(v.money).toBe('50 CC');
     expect(v.hero.kind).toBe('race');
-    expect(v.buttons.map((b) => b.id)).toEqual(['garage', 'office', 'record', 'quick']);
+    expect(v.buttons.map((b) => b.id)).toEqual(['garage', 'office', 'record']);
     // No race run yet: the strip starts at the next race.
     expect(v.strip.map((n) => n.state)).toEqual(['next', 'later', 'later']);
     expect(v.strip[0]?.label).toBe('Round 1');
