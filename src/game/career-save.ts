@@ -298,6 +298,15 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
         teamSeat(String(contract?.seriesId ?? old.seriesId), String(teamId ?? '')) ?? PLAYER.number,
     };
   },
+  // 7 → 8: teams pay a salary each season instead of a signing bonus. The
+  // deal the career is on was signed for a bonus, so it pays no salary.
+  7: (old) => {
+    const contract =
+      old.contract && typeof old.contract === 'object'
+        ? (old.contract as Record<string, unknown>)
+        : null;
+    return { ...old, contract: contract ? { ...contract, salary: 0 } : old.contract };
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {
@@ -375,6 +384,7 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     typeof d.contract.teamId === 'string' &&
     typeof d.contract.seriesId === 'string' &&
     num(d.contract.seasons) &&
+    num(d.contract.salary) &&
     obj(d.teamShops)
   );
 }
