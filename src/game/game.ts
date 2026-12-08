@@ -392,6 +392,7 @@ export function startGame(): void {
 
   function showCallout(text: string, seconds: number) {
     say.textContent = text;
+    say.classList.toggle('long', text.length > 22);
     say.classList.add('on');
     sayTimer = seconds;
   }
@@ -543,7 +544,8 @@ export function startGame(): void {
   function updateHud() {
     const P = playerCar(race);
     const lap = currentLap(race);
-    const pos = position(race, P);
+    // The board's place for you: it holds an order a moment while cars swap.
+    const pos = board.shownPosition() ?? position(race, P);
     const live = race.phase === 'race';
     const ls = live && !race.caution ? spotter(race, -1) : 'clear';
     const hs = live && !race.caution ? spotter(race, 1) : 'clear';
@@ -1287,6 +1289,10 @@ export function startGame(): void {
   function applySettings() {
     const root = el('game');
     root.classList.toggle('lefty', settings.leftHanded);
+    // Car and tire meters sit over the right-hand cluster: the pedals, or the
+    // lanes when left-handed (the board fills the top left).
+    const meters = root.querySelector(settings.leftHanded ? '.cluster.left' : '.cluster.right');
+    meters?.prepend(el('car-meter'), el('tire-meter'));
     root.classList.toggle('calm', settings.reducedMotion);
     root.classList.toggle('cb', settings.colorBlind);
     root.classList.toggle('large-text', settings.largeText);
@@ -1415,10 +1421,12 @@ export function startGame(): void {
           hub.setTab(tab);
           openHub();
         },
-        /** Ends the running race where it stands. */
-        finishNow() {
-          finish(position(race, playerCar(race)), false);
+        /** Ends the running race where it stands, or in the place given. */
+        finishNow(pos?: number, out = false) {
+          finish(pos ?? position(race, playerCar(race)), out);
         },
+        /** The race on track, to set up damage, tires and the like for a check. */
+        race: () => race,
       },
     });
   }
@@ -1480,8 +1488,8 @@ export function startGame(): void {
     } else audio.idle();
     if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
     renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
-    updateHud();
     board.update(race);
+    updateHud();
     // The screen stays on while a race is running, and may sleep in the menus.
     keepAwake(live());
     if (live() && addFrame(budget, elapsed * 1000, performance.now() - t)) {

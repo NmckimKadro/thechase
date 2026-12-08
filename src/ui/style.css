@@ -105,6 +105,24 @@ p {
   inset: 0 0 auto;
   height: var(--app-h);
   overflow: hidden;
+  /* The race HUD's top row: the running order board on the left, the pause
+     button and minimap on the right. Callouts and tips sit in the band between. */
+  --board-w: 208px;
+  --hud-band-l: calc(
+    var(--safe-l) + var(--edge) + var(--board-w) + 2 * var(--space-3) + 2 * var(--ink-thin)
+  );
+  --hud-band-r: calc(var(--safe-r) + 124px + var(--touch-min));
+  --hud-band-w: calc(100% - var(--hud-band-l) - var(--hud-band-r));
+}
+.game.large-text {
+  --board-w: 228px;
+}
+/* Resolves the safe-area insets to pixels for the canvas (render/renderer.ts). */
+.safe-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
 }
 #track {
   position: absolute;
@@ -156,7 +174,7 @@ p {
   margin: var(--space-1) 0 0;
   padding: var(--space-1) 0 0;
   border-top: var(--ink-thin) solid var(--color-line);
-  width: 168px;
+  width: var(--board-w);
 }
 .board-row {
   display: grid;
@@ -201,6 +219,7 @@ p {
   color: var(--color-ink-muted);
   min-width: 30px;
   text-align: right;
+  white-space: nowrap;
 }
 .standing .meta b {
   font-weight: 400;
@@ -210,16 +229,23 @@ p {
 
 .say {
   position: absolute;
-  left: 50%;
+  /* Centered in the free band between the board and the pause button. */
+  left: calc(var(--hud-band-l) + var(--hud-band-w) / 2);
   top: calc(var(--edge) + var(--safe-t));
   transform: translateX(-50%) scale(0.9);
+  width: max-content;
+  max-width: calc(var(--hud-band-w) - 2 * var(--space-3));
   padding: var(--space-1) var(--space-4);
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  /* Over the tutorial tip when a long call runs to two lines. */
+  z-index: 1;
   background: var(--color-glass);
   border: var(--ink-thin) solid var(--color-line);
   border-radius: var(--radius-md);
   color: var(--color-flag);
   font-size: var(--text-xl);
-  white-space: nowrap;
   opacity: 0;
   transition:
     opacity var(--motion-fast),
@@ -230,12 +256,17 @@ p {
   opacity: 1;
   transform: translateX(-50%) scale(1);
 }
+/* Long calls step down a size so they stay on one line. */
+.say.long {
+  font-size: var(--text-lg);
+}
 
-/* Pause: top right, just left of the minimap (drawn on the canvas, about 110 px wide). */
+/* Pause: top right, just left of the minimap (drawn on the canvas inside the
+   safe area, about 110 px wide). */
 .pausebtn {
   position: absolute;
   top: calc(var(--space-2) + var(--safe-t));
-  right: 124px;
+  right: calc(var(--safe-r) + 124px);
   display: flex;
   gap: 6px;
   align-items: center;
@@ -271,26 +302,8 @@ p {
 .game.lefty .pedals {
   flex-direction: row-reverse;
 }
-/* The running order board fills the top left, so the meters sit beside the
-   pedals instead of above them. */
-.game.lefty .cluster.right {
-  display: grid;
-  grid-template-columns: auto 128px;
-  column-gap: var(--space-2);
-  align-items: end;
-}
-.game.lefty .cluster.right .pedals {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-}
-.game.lefty #car-meter {
-  grid-column: 2;
-  grid-row: 1;
-}
-.game.lefty #tire-meter {
-  grid-column: 2;
-  grid-row: 2;
-}
+/* The running order board fills the top left, so there the car and tire
+   meters move over the lanes on the right (game.ts moves them). */
 /* Color-blind spotter: blue for clear, yellow for a car alongside. */
 .game.cb .lane:not(.car):not(.wall) small {
   color: var(--color-draft);
@@ -595,12 +608,57 @@ p {
 .rotate {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: none;
   place-items: center;
   padding: var(--space-5);
   background: var(--color-bg);
   text-align: center;
   font-size: var(--text-lg);
+}
+/* A phone outline that turns on its side, then the words. */
+.rotate-box {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  max-width: 280px;
+}
+.rotate-phone {
+  width: 44px;
+  height: 76px;
+  margin-bottom: var(--space-4);
+  border: var(--ink-bold) solid var(--color-ink);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  animation: rotate-phone 2.4s ease-in-out infinite;
+}
+.rotate-phone::before {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 3px;
+  margin: 5px auto 0;
+  border-radius: 1px;
+  background: var(--color-flag);
+}
+@keyframes rotate-phone {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  55%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+.rotate-title {
+  font-size: var(--text-xl);
+  line-height: 1.1;
+  color: var(--color-flag);
+}
+.rotate-sub {
+  font-size: var(--text-md);
+  color: var(--color-ink-muted);
 }
 @media (orientation: portrait) and (max-width: 700px) {
   .rotate {
@@ -749,10 +807,10 @@ p {
 /* Tutorial tip, top middle under the callouts: what to do now. */
 .tip {
   position: absolute;
-  left: 50%;
   top: calc(var(--edge) + var(--safe-t) + 56px);
+  left: calc(var(--hud-band-l) + var(--hud-band-w) / 2);
   transform: translateX(-50%);
-  width: min(320px, 40vw);
+  width: min(320px, calc(var(--hud-band-w) - 2 * var(--space-3)));
   padding: var(--space-1) var(--space-3) var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-flag);
