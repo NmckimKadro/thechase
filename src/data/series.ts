@@ -380,13 +380,22 @@ interface TeamPlan {
   make: MakeId;
   numbers: readonly string[];
   seat: string;
+  /** The team's id when it was renamed: saves keep the old name's id. */
+  id?: string;
 }
 
-const plan = (name: string, make: MakeId, numbers: string, seat: string): TeamPlan => ({
+const plan = (
+  name: string,
+  make: MakeId,
+  numbers: string,
+  seat: string,
+  id?: string,
+): TeamPlan => ({
   name,
   make,
   numbers: numbers.split(' '),
   seat,
+  ...(id ? { id } : {}),
 });
 
 const TRUCK_PLAN: readonly TeamPlan[] = [
@@ -405,9 +414,9 @@ const TRUCK_PLAN: readonly TeamPlan[] = [
 
 const NATIONAL_PLAN: readonly TeamPlan[] = [
   plan('Senior Motorsports', 'crestline', '1 7 8 9', '88'), // JR Motorsports
-  plan('Coach Gibb Racing', 'kaze', '19 20 54', '18'), // Joe Gibbs
+  plan('Average Joe Racing', 'kaze', '19 20 54', '18', 'coach-gibb-racing'), // Joe Gibbs
   plan('Cowlick Racing', 'crestline', '10 11 16', '13'), // Kaulig
-  plan('Childers Racing', 'crestline', '21 3', '33'), // Richard Childress
+  plan('Grandchild Racing', 'crestline', '21 3', '33', 'childers-racing'), // Richard Childress
   plan('Hen House Motorsports', 'crestline', '17', '46'), // Hendrick
   plan('Scavenger Hunt Racing', 'kaze', '24 26', '34'), // Sam Hunt
   plan('Big Engine Racing', 'crestline', '48', '47'), // Big Machine
@@ -429,10 +438,10 @@ const NATIONAL_PLAN: readonly TeamPlan[] = [
 const PREMIER_PLAN: readonly TeamPlan[] = [
   plan("Captain's Racing", 'pioneer', '2 12 22', '29'), // Penske
   plan('Hen House Motorsports', 'crestline', '5 9 24', '48'), // Hendrick
-  plan('Coach Gibb Racing', 'kaze', '11 19 20 54', '18'), // Joe Gibbs
-  plan('27/14 Racing', 'kaze', '23 35 45', '67'), // 23XI
+  plan('Average Joe Racing', 'kaze', '11 19 20 54', '18', 'coach-gibb-racing'), // Joe Gibbs
+  plan('7/11 Racing', 'kaze', '23 35 45', '67', '27-14-racing'), // 23XI
   plan('Pithouse Racing', 'crestline', '1 97 99', '88'), // Trackhouse
-  plan('Childers Racing', 'crestline', '3 8 33', '31'), // Richard Childress
+  plan('Grandchild Racing', 'crestline', '3 8 33', '31', 'childers-racing'), // Richard Childress
   plan('RFD Racing', 'pioneer', '6 17 60', '26'), // RFK
   plan('Heirloom Motor Club', 'kaze', '42 43 84', '44'), // Legacy Motor Club
   plan('Timber Brothers Racing', 'pioneer', '21', '25'), // Wood Brothers
@@ -483,10 +492,12 @@ function staff(
       drivers.push({ ...d, number: num, sponsor: paint[num] ?? d.sponsor });
     }
     teams.push({
-      id: p.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, ''),
+      id:
+        p.id ??
+        p.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, ''),
       name: p.name,
       make: p.make,
       facilities: fac,
