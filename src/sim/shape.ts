@@ -35,7 +35,11 @@ export interface Path {
 /** Straights and arcs for a shape, starting at the first straight after corner 0. */
 export function pieces(corners: readonly Corner[]): Path {
   const n = corners.length;
-  const at = (i: number) => corners[((i % n) + n) % n]!;
+  const at = (i: number): Corner => {
+    const c = corners[((i % n) + n) % n];
+    if (!c) throw new Error('shape: no corners');
+    return c;
+  };
   // Tangent points and turn angles at each corner.
   const turns = corners.map((c, i) => {
     const p = at(i - 1);
@@ -54,8 +58,9 @@ export function pieces(corners: readonly Corner[]): Path {
     const i = k; // straight from corner i to corner i+1, then the arc at i+1
     const a = at(i);
     const b = at(i + 1);
-    const ta = turns[i]!;
-    const tb = turns[(i + 1) % n]!;
+    const ta = turns[i];
+    const tb = turns[(i + 1) % n];
+    if (!ta || !tb) throw new Error('shape: no corners');
     const edge = Math.hypot(b.x - a.x, b.y - a.y);
     const len = edge - ta.t - tb.t;
     if (len < -1e-6) throw new Error(`shape: corners ${i} and ${i + 1} overlap by ${-len}`);
@@ -93,10 +98,12 @@ export function pieceAt(path: Path, s: number): Piece {
   let hi = path.pieces.length - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (path.pieces[mid]!.s0 <= d) lo = mid;
+    if ((path.pieces[mid]?.s0 ?? Infinity) <= d) lo = mid;
     else hi = mid - 1;
   }
-  return path.pieces[lo]!;
+  const p = path.pieces[lo];
+  if (!p) throw new Error('shape: empty path');
+  return p;
 }
 
 /** x/y of a point `offset` outside the centerline (to the right of travel) at `s`. */

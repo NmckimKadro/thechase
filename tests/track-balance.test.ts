@@ -20,6 +20,7 @@ describe.skipIf(!RACES)('balance by track', () => {
         for (const difficulty of ['rookie', 'pro', 'legend'] as Difficulty[]) {
           let wins = 0;
           let sum = 0;
+          let lap = 0;
           for (let i = 0; i < RACES; i++) {
             const r = runBotRace(
               { seed: 9000 + i, difficulty, fieldSize: 20, laps, playerSlot: 12, track },
@@ -27,9 +28,10 @@ describe.skipIf(!RACES)('balance by track', () => {
             );
             if (r.position === 1) wins++;
             sum += r.position;
+            lap += r.race.stats.bestLap;
           }
           console.log(
-            `${track.id} (${laps} laps) ${difficulty}: ${((wins / RACES) * 100).toFixed(1)}% wins, avg P${(sum / RACES).toFixed(2)}`,
+            `${track.id} (${laps} laps) ${difficulty}: ${((wins / RACES) * 100).toFixed(1)}% wins, avg P${(sum / RACES).toFixed(2)}, best lap ${(lap / RACES).toFixed(2)}s (menu ${track.lapSeconds}s)`,
           );
         }
       },

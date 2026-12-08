@@ -8,7 +8,6 @@ import {
   carAhead,
   laneOffset,
   playerCar,
-  pos,
   runningOrder,
   spotter,
   toMph,
@@ -21,11 +20,8 @@ import { activeBody, carNumber, driverByNumber } from '../data/roster';
 import { color, font } from '../ui/tokens';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from './palette';
 import { drawBackdrop, drawProp, sceneFor } from './scenery';
-import { curvatureAt, pathPos, pieces, scaleTo, type Path } from '../sim/shape';
+import { at, worldFor } from './world';
 import { drawCar, sponsorLivery, type Livery } from './cars';
-
-const SEGMENTS = 200;
-const DRAW_DISTANCE = 120;
 
 /**
  * Chase camera presets: distance behind the player's car, height, and where the
@@ -39,7 +35,8 @@ export const CAMERAS = {
 } as const;
 export type CameraName = keyof typeof CAMERAS;
 export const DEFAULT_CAMERA: CameraName = 'far';
-const CURVE = 0.25;
+/** How far the skyline slides per radian the camera turns, px. */
+const SKY_PER_RADIAN = 300;
 const WALL_HEIGHT = 3.4;
 const NEAR = 0.8;
 /** An infield prop every this many road segments. */
@@ -68,57 +65,44 @@ interface Projected {
 
 interface TrackLayout {
   track: Track;
+  /** Length of one road segment (about 5 units, so every track is drawn as finely). */
   segLength: number;
-  segCurve: Float32Array;
-  lineSeg: number;
+  /** Segments drawn ahead of the camera. */
+  drawSegs: number;
   /** Half the racing surface's width, at the apron and wall lines. */
   edge: number;
+  /** How far the infield grass stripes reach inside the apron. */
+  infield: number;
   laneLines: number[];
 }
 
-const shapeCache = new Map<string, Path>();
-function shapePath(track: Track): Path | null {
-  if (!track.shape) return null;
-  let p = shapeCache.get(track.id);
-  if (!p) {
-    p = pieces(scaleTo(track.shape, track.length));
-    shapeCache.set(track.id, p);
-  }
-  return p;
-}
-function mapPos(track: Track, s: number, offset: number): [number, number] {
-  const p = shapePath(track);
-  if (!p) return pos(track, s, offset);
-  const [x, y] = pathPos(p, s, offset);
-  return [x, -y];
-}
-
 function layoutFor(track: Track): TrackLayout {
-  const segLength = track.length / SEGMENTS;
-  const segCurve = new Float32Array(SEGMENTS);
-  const { straight: ls, radius: r } = track;
-  const shaped = shapePath(track);
-  for (let i = 0; i < SEGMENTS; i++) {
-    const m = (i + 0.5) * segLength;
-    if (shaped) {
-      segCurve[i] = -Math.min(0.6, CURVE * 95 * curvatureAt(shaped, m));
-      continue;
-    }
-    const inCorner = (m >= ls && m < ls + Math.PI * r) || m >= 2 * ls + Math.PI * r;
-    segCurve[i] = inCorner ? -CURVE : 0;
-  }
+  const n = Math.max(60, Math.round(track.length / 5));
+  const segLength = track.length / n;
+  const W = worldFor(track);
+  let minR = Infinity;
+  for (const k of W.k) if (k > 0) minR = Math.min(minR, 1 / k);
   const edge = (track.lanes * track.laneWidth) / 2 + 0.5;
   const laneLines: number[] = [];
   for (let i = 0; i < track.lanes - 1; i++) laneLines.push(laneOffset(track, i + 0.5));
   return {
     track,
     segLength,
-    segCurve,
-    lineSeg: Math.floor(track.startLine / segLength),
+    // Up the track about 600 units, but never more than half a lap plus a bit.
+    drawSegs: Math.min(Math.round(600 / segLength), Math.round(n * 0.62)),
     edge,
+    infield: Math.max(6, Math.min(30, minR - edge - 14)),
     laneLines,
   };
 }
+
+/** Top-down x/y for the minimap (y flipped so laps run counterclockwise on screen). */
+function mapPos(track: Track, s: number, offset: number): [number, number] {
+  const q = at(worldFor(track), s);
+  return [q.x + Math.sin(q.h) * offset, -(q.y - Math.cos(q.h) * offset)];
+}
+
+const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export interface RenderOptions {
   reducedMotion: boolean;
@@ -161,7 +145,6 @@ export function createRenderer(
 
   let layout: TrackLayout | null = null;
   let mapPath: Path2D | null = null;
-  const xs = new Float32Array(DRAW_DISTANCE + 2);
   let camX = 0;
   let roll = 0;
   let pitch = 0;
@@ -169,32 +152,6 @@ export function createRenderer(
   let skyX = 0;
   let depth = 0.9;
   let lastRace: RaceState | null = null;
-
-  const segC = (i: number) => {
-    if (!layout) return 0;
-    return layout.segCurve[((i % SEGMENTS) + SEGMENTS) % SEGMENTS] ?? 0;
-  };
-
-  function quad(
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    x3: number,
-    y3: number,
-    x4: number,
-    y4: number,
-    col: string,
-  ) {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
-    ctx.lineTo(x4, y4);
-    ctx.closePath();
-    ctx.fill();
-  }
 
   /** A short name tag above a car: a sponsor-color chip and the driver's last name. */
   const tagBoxes: { x: number; y: number; w: number; h: number }[] = [];
@@ -237,6 +194,7 @@ export function createRenderer(
       lastRace = race;
     }
     const L = layout;
+    const Wd = worldFor(race.track);
     const track = race.track;
     const fdt = Math.min(0.05, frame.dt);
 
@@ -254,43 +212,86 @@ export function createRenderer(
     const FY = Math.min(H * 0.9, F * 1.7);
     // Banked corners lift the horizon a touch as the car climbs the banking.
     const HY = H * cam.horizon - pitch * H;
-    const camZ = pS - cam.back;
-    const base = Math.floor(camZ / L.segLength);
-    const frac = camZ / L.segLength - base;
-    const cur = segC(Math.floor(pS / L.segLength));
-
     const pl = race.player;
     const targetDepth = pl.boost > 0 ? 0.84 : 0.9;
     depth += (targetDepth - depth) * Math.min(1, fdt * 6);
     camX += (laneOffset(track, pLane) * 0.85 - camX) * Math.min(1, fdt * 7);
+
+    // True 3D chase camera: it sits on the track behind your car, at the
+    // lateral spot it is easing toward, and looks at your car, so the car stays
+    // put on screen and the track bends around it as it really curves.
+    // The camera keeps a straight-line distance of `cam.back` to your car, so
+    // in a tight turn it slides further back around the corner instead of
+    // closing in (which would drop your car down the screen).
+    const pp = at(Wd, pS);
+    let camS = pS - cam.back;
+    let cp = at(Wd, camS);
+    for (let i = 0; i < 4; i++) {
+      const gap = Math.hypot(pp.x - cp.x, pp.y - cp.y);
+      if (Math.abs(cam.back - gap) < 0.05) break;
+      camS -= cam.back - gap;
+      cp = at(Wd, camS);
+    }
+    const camPX = cp.x + Math.sin(cp.h) * camX;
+    const camPY = cp.y - Math.cos(cp.h) * camX;
+    const aimX = pp.x + Math.sin(pp.h) * camX;
+    const aimY = pp.y - Math.cos(pp.h) * camX;
+    const camH = cp.h + wrapAngle(Math.atan2(aimY - camPY, aimX - camPX) - cp.h);
+    const fx = Math.cos(camH);
+    const fy = Math.sin(camH);
+    // Turns in, scaled to the prototype oval's corner (radius 95).
+    const turn = Math.min(1, pp.k * 95);
     // Roll and lift scale with the track's banking (22° is the prototype's feel).
     const bank = track.banking / 22;
     const still = options.reducedMotion;
-    roll += ((cur && !still ? 0.05 * bank : 0) - roll) * Math.min(1, fdt * 2.5);
-    pitch += ((cur && !still ? 0.012 * bank : 0) - pitch) * Math.min(1, fdt * 2);
-    skyX += cur * P.v * fdt * 9;
+    roll += ((still ? 0 : 0.05 * bank * turn) - roll) * Math.min(1, fdt * 2.5);
+    pitch += ((still ? 0 : 0.012 * bank * turn) - pitch) * Math.min(1, fdt * 2);
+    skyX = -camH * SKY_PER_RADIAN;
     const shake = P.spin > 0 && !options.reducedMotion ? Math.sin(now / 28) * P.spin * 4 : 0;
 
-    let x = 0;
-    let dx = -segC(base) * frac;
-    for (let n = 0; n <= DRAW_DISTANCE; n++) {
-      xs[n] = x;
-      x += dx;
-      dx += segC(base + n);
-    }
-    const xsAt = (n: number) => xs[n] ?? 0;
-    // Chase view: the camera turns with the road so your car stays put on
-    // screen through the corners. The road bends by xs at each depth; turning
-    // the camera to face your car is a constant sideways shift on screen.
-    const rP = (pS - base * L.segLength) / L.segLength;
-    const nP = Math.floor(rP);
-    const curveAtCar = xsAt(nP) + (xsAt(nP + 1) - xsAt(nP)) * (rP - nP);
-    const yaw = (curveAtCar / Math.max(1, pS - camZ)) * depth * F;
-    const pj = (z: number, wx: number): Projected => {
-      const s = depth / z;
-      return { X: W / 2 + (wx - camX - shake) * s * F - yaw, Y: HY + cam.height * s * FY, s };
+    /** A track point in camera space: x to the right, z ahead, h up. */
+    type C3 = [number, number, number];
+    const toCam = (s: number, o: number, h: number): C3 => {
+      const q = at(Wd, s);
+      const wx = q.x + Math.sin(q.h) * o - camPX;
+      const wy = q.y - Math.cos(q.h) * o - camPY;
+      return [wx * fy - wy * fx, wx * fx + wy * fy, h];
     };
-    const lx = (p: Projected, o: number) => p.X + o * p.s * F;
+    const project = (p: C3): Projected => {
+      const sc = depth / p[1];
+      return {
+        X: W / 2 + (p[0] - shake) * sc * F,
+        Y: HY + (cam.height - p[2]) * sc * FY,
+        s: sc,
+      };
+    };
+    // A flat or upright face from camera-space corners, clipped at the near plane.
+    const clipped: C3[] = [];
+    const face = (pts: C3[], col: string) => {
+      clipped.length = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if (!a || !b) continue;
+        const ain = a[1] >= NEAR;
+        const bin = b[1] >= NEAR;
+        if (ain) clipped.push(a);
+        if (ain !== bin) {
+          const t = (NEAR - a[1]) / (b[1] - a[1]);
+          clipped.push([a[0] + (b[0] - a[0]) * t, NEAR, a[2] + (b[2] - a[2]) * t]);
+        }
+      }
+      if (clipped.length < 3) return;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      clipped.forEach((c, i) => {
+        const p = project(c);
+        if (i) ctx.lineTo(p.X, p.Y);
+        else ctx.moveTo(p.X, p.Y);
+      });
+      ctx.closePath();
+      ctx.fill();
+    };
 
     ctx.save();
     ctx.translate(W / 2, H * 0.8);
@@ -310,141 +311,99 @@ export function createRenderer(
     ctx.fillStyle = scene.grass;
     ctx.fillRect(-W, HY, W * 3, H * 2);
 
-    // Road, far to near.
+    // Road: segments from just behind the camera to well up the track, drawn
+    // far to near by their depth (on a tight track the far side of the oval
+    // can be nearer than the end of the turn you're in).
     const E = L.edge;
-    for (let n = DRAW_DISTANCE - 1; n >= 0; n--) {
-      let z1 = (base + n) * L.segLength - camZ;
-      const z2 = z1 + L.segLength;
-      if (z2 <= NEAR) continue;
-      z1 = Math.max(z1, NEAR);
-      const a = pj(z1, xsAt(n));
-      const b = pj(z2, xsAt(n + 1));
-      const k = base + n;
+    const seg = L.segLength;
+    const k0 = Math.floor((camS - 6) / seg);
+    const segs: { k: number; z: number }[] = [];
+    for (let j = 0; j < L.drawSegs; j++) {
+      const k = k0 + j;
+      const z = toCam((k + 0.5) * seg, 0, 0)[1];
+      if (z > -E - 60) segs.push({ k, z });
+    }
+    segs.sort((p, q) => q.z - p.z);
+    const lineK = Math.floor(track.startLine / seg);
+    const nSeg = Math.round(track.length / seg);
+    for (const { k } of segs) {
+      const s1 = k * seg;
+      const s2 = s1 + seg;
       const alt = (k >> 1) & 1;
-      quad(-W, a.Y, W * 2, a.Y, W * 2, b.Y, -W, b.Y, alt ? scene.grassAlt : scene.grass);
-      quad(
-        lx(a, -E - 7),
-        a.Y,
-        lx(a, -E),
-        a.Y,
-        lx(b, -E),
-        b.Y,
-        lx(b, -E - 7),
-        b.Y,
-        alt ? SCENE.apronAlt : SCENE.apron,
-      );
-      quad(
-        lx(a, -E),
-        a.Y,
-        lx(a, E + 0.3),
-        a.Y,
-        lx(b, E + 0.3),
-        b.Y,
-        lx(b, -E),
-        b.Y,
-        alt ? scene.asphaltAlt : scene.asphalt,
-      );
-      quad(
-        lx(a, -E - 0.3),
-        a.Y,
-        lx(a, -E + 0.4),
-        a.Y,
-        lx(b, -E + 0.4),
-        b.Y,
-        lx(b, -E - 0.3),
-        b.Y,
-        SCENE.apronLine,
-      );
-      quad(
-        lx(a, E - 0.5),
-        a.Y,
-        lx(a, E + 0.1),
-        a.Y,
-        lx(b, E + 0.1),
-        b.Y,
-        lx(b, E - 0.5),
-        b.Y,
-        SCENE.wallLine,
-      );
-      if (alt)
-        for (const o of L.laneLines)
-          quad(
-            lx(a, o - 0.2),
-            a.Y,
-            lx(a, o + 0.2),
-            a.Y,
-            lx(b, o + 0.2),
-            b.Y,
-            lx(b, o - 0.2),
-            b.Y,
-            SCENE.laneLine,
-          );
-      if (((k % SEGMENTS) + SEGMENTS) % SEGMENTS === L.lineSeg) {
-        const mid = pj(z1 + (z2 - z1) / 2, xsAt(n) + (xsAt(n + 1) - xsAt(n)) / 2);
+      const band = (o1: number, o2: number, col: string, h1 = 0, h2 = 0) =>
+        face([toCam(s1, o1, h1), toCam(s1, o2, h2), toCam(s2, o2, h2), toCam(s2, o1, h1)], col);
+      if (alt) {
+        band(E + 0.3, E + 60, scene.grassAlt);
+        band(-E - 7 - L.infield, -E - 7, scene.grassAlt);
+      }
+      band(-E - 7, -E, alt ? SCENE.apronAlt : SCENE.apron);
+      band(-E, E + 0.3, alt ? scene.asphaltAlt : scene.asphalt);
+      band(-E - 0.3, -E + 0.4, SCENE.apronLine);
+      band(E - 0.5, E + 0.1, SCENE.wallLine);
+      if (alt) for (const o of L.laneLines) band(o - 0.2, o + 0.2, SCENE.laneLine);
+      if (((k % nSeg) + nSeg) % nSeg === lineK) {
         const checks = Math.round(E);
         const w = (2 * E) / checks;
+        const sm = s1 + seg / 2;
         for (let c = 0; c < checks; c++)
           for (let r = 0; r < 2; r++) {
             const o1 = -E + c * w;
             const o2 = o1 + w;
-            const pa = r ? mid : a;
-            const pb = r ? b : mid;
-            quad(
-              lx(pa, o1),
-              pa.Y,
-              lx(pa, o2),
-              pa.Y,
-              lx(pb, o2),
-              pb.Y,
-              lx(pb, o1),
-              pb.Y,
+            const a = r ? sm : s1;
+            const b = r ? s2 : sm;
+            face(
+              [toCam(a, o1, 0), toCam(a, o2, 0), toCam(b, o2, 0), toCam(b, o1, 0)],
               (c + r) & 1 ? SCENE.checkerDark : SCENE.checkerLight,
             );
           }
       }
-      const wa = lx(a, E + 0.3);
-      const wb = lx(b, E + 0.3);
-      const ta = a.Y - WALL_HEIGHT * a.s * FY;
-      const tb = b.Y - WALL_HEIGHT * b.s * FY;
-      quad(wa, a.Y, wb, b.Y, wb, tb, wa, ta, alt ? SCENE.wallAlt : SCENE.wall);
-      quad(wa, ta, wb, tb, wb, tb - 6 * b.s * FY, wa, ta - 6 * a.s * FY, SCENE.fence);
+      // The outside wall and the catch fence on it.
+      const o = E + 0.3;
+      face(
+        [toCam(s1, o, 0), toCam(s2, o, 0), toCam(s2, o, WALL_HEIGHT), toCam(s1, o, WALL_HEIGHT)],
+        alt ? SCENE.wallAlt : SCENE.wall,
+      );
+      face(
+        [
+          toCam(s1, o, WALL_HEIGHT),
+          toCam(s2, o, WALL_HEIGHT),
+          toCam(s2, o, WALL_HEIGHT + 6),
+          toCam(s1, o, WALL_HEIGHT + 6),
+        ],
+        SCENE.fence,
+      );
       if (k % 4 === 0) {
-        ctx.fillStyle = SCENE.fencePost;
-        ctx.fillRect(
-          wa - Math.max(1, a.s * F * 0.15),
-          ta - 6 * a.s * FY,
-          Math.max(1, a.s * F * 0.3),
-          6 * a.s * FY,
-        );
+        const p = toCam(s1, o, WALL_HEIGHT);
+        if (p[1] > NEAR) {
+          const a = project(p);
+          const t = project([p[0], p[1], WALL_HEIGHT + 6]);
+          ctx.fillStyle = SCENE.fencePost;
+          const pw = Math.max(1, a.s * F * 0.3);
+          ctx.fillRect(a.X - pw / 2, t.Y, pw, a.Y - t.Y);
+        }
       }
       // Infield props on the inside grass, every few segments.
-      if (k % PROP_EVERY === 0 && a.s * F <= PROP_MAX_SCALE) {
+      if (k % PROP_EVERY === 0) {
         const idx = Math.floor(k / PROP_EVERY);
         const prop =
           scene.infield[
             ((idx % scene.infield.length) + scene.infield.length) % scene.infield.length
           ];
-        if (prop) {
-          const o = -E - 26 - (Math.abs(idx * 7) % 4) * 3;
-          drawProp(ctx, scene, prop, lx(a, o), a.Y, a.s * F, a.s * FY, Math.abs(idx));
+        const po = -E - 7 - Math.min(19 + (Math.abs(idx * 7) % 4) * 3, L.infield - 4);
+        const p = toCam(s1, po, 0);
+        if (prop && p[1] > NEAR) {
+          const a = project(p);
+          if (a.s * F <= PROP_MAX_SCALE)
+            drawProp(ctx, scene, prop, a.X, a.Y, a.s * F, a.s * FY, Math.abs(idx));
         }
       }
     }
 
     // Cars, far to near. Cars just behind the player draw see-through.
     const P3 = (s2: number, lat: number, h: number): Projected | null => {
-      const z = s2 - camZ;
-      if (z < 1) return null;
-      const r = (s2 - base * L.segLength) / L.segLength;
-      const n = Math.floor(r);
-      if (n < 0 || n >= DRAW_DISTANCE) return null;
-      const cx = xsAt(n) + (xsAt(n + 1) - xsAt(n)) * (r - n);
-      const sc = depth / z;
-      return {
-        X: W / 2 + (cx + lat - camX - shake) * sc * F - yaw,
-        Y: HY + (cam.height - h) * sc * FY,
-        s: sc,
-      };
+      const p = toCam(s2, lat, h);
+      if (p[1] < 1) return null;
+      return project(p);
     };
     const visible = race.cars
       .map((c) => {
@@ -453,8 +412,9 @@ export function createRenderer(
         const d = carS(c) - pS;
         return { c, s: pS + d - track.length * Math.round(d / track.length), lane: carLane(c) };
       })
-      .filter((v) => v.c.isPlayer || v.s > camZ + 26)
-      .sort((p, q) => q.s - p.s);
+      .filter((v) => v.c.isPlayer || v.s > camS + 26)
+      .map((v) => ({ ...v, z: toCam(v.s, laneOffset(track, v.lane), 0)[1] }))
+      .sort((p, q) => q.z - p.z);
     const body = activeBody();
     for (const v of visible) {
       // Cars behind the player draw see-through, so they never hide the road ahead.
@@ -534,10 +494,16 @@ export function createRenderer(
     let mcx = 0;
     let mcy = 0;
     if (track.shape) {
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      let x0 = 1e9,
+        x1 = -1e9,
+        y0 = 1e9,
+        y1 = -1e9;
       for (let s = 0; s < track.length; s += 4) {
         const [x, y] = mapPos(track, s, 0);
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
       }
       mapW = x1 - x0 + 40;
       mapH = y1 - y0 + 40;

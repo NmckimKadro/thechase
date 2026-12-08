@@ -21,6 +21,7 @@ import {
   startingGrid,
   type GridEntry,
   type Track,
+  type TrackKind,
 } from '../sim';
 import {
   DRIVERS,
@@ -187,7 +188,7 @@ export function startGame(): void {
   /** Set while the race on track is the career's next race: its sponsor goal. */
   let careerGoal: SponsorGoal | null = null;
 
-  /** The tutorial race: Rookie at Lone Pine, a small field, you start at the back. */
+  /** The tutorial race: Rookie at Sunflower Speedway, a small field, you start at the back. */
   function tutorialRace(): RaceState {
     const ai = fieldFor(TUTORIAL_RACE.fieldSize);
     setActiveRoster(DRIVERS);
@@ -1149,20 +1150,51 @@ export function startGame(): void {
       return;
     }
     el('menu-sub').textContent =
-      `${lapsFor(track, raceLength)} laps. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
+      `${lapsFor(track, raceLength)} laps of ${track.miles} mi. ${FIELD_WORDS[fieldSize]} cars, you start P${race.playerIndex + 1}.`;
   }
   const KIND_WORDS = {
     short: 'Short track',
     intermediate: 'Intermediate',
     superspeedway: 'Superspeedway',
   };
+  /**
+   * The track menu: a button per kind, each showing the track picked for that
+   * kind. Tap a kind to race it; tap it again for the next track of that kind
+   * (the picked button's arrow says so).
+   */
+  const byKind = (kind: TrackKind) => TRACKS.filter((t) => t.kind === kind);
+  const kindPick: Record<TrackKind, Track> = {
+    short: byKind('short')[0] ?? track,
+    intermediate: byKind('intermediate')[0] ?? track,
+    superspeedway: byKind('superspeedway')[0] ?? track,
+  };
+  kindPick[track.kind] = track;
+  function kindButtons() {
+    document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => {
+      const kind = b.dataset.kind as TrackKind;
+      const t = kindPick[kind];
+      const list = byKind(kind);
+      b.setAttribute('aria-pressed', String(kind === track.kind));
+      b.innerHTML = '';
+      const name = document.createElement('b');
+      name.className = 'px';
+      name.textContent = KIND_WORDS[kind];
+      const about = document.createElement('span');
+      const short = t.name.replace(
+        / (Motor |International )?(Speedway|Raceway|Superspeedway)$/,
+        '',
+      );
+      // The picked kind shows an arrow: tap again for its next track.
+      about.textContent = kind === track.kind && list.length > 1 ? `${short} ›` : short;
+      b.append(name, about);
+    });
+  }
   function setTrack(t: Track) {
     track = t;
+    kindPick[t.kind] = t;
     settings.trackId = t.id;
     saveSettings(store, settings);
-    document.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((o) => {
-      o.setAttribute('aria-pressed', String(o.dataset.track === t.id));
-    });
+    kindButtons();
     if (!running) {
       race = newRace();
       snapshot();
@@ -1170,17 +1202,17 @@ export function startGame(): void {
     menuText();
     hudKey = '';
   }
-  document.querySelectorAll<HTMLButtonElement>('[data-track]').forEach((b) => {
-    const t = trackById(b.dataset.track ?? '');
-    b.innerHTML = '';
-    const name = document.createElement('b');
-    name.className = 'px';
-    name.textContent = KIND_WORDS[t.kind];
-    const about = document.createElement('span');
-    about.textContent = `${t.name.replace(/ (Motor |International )?Speedway$/, '')}, ${t.miles} mi`;
-    b.append(name, about);
-    b.addEventListener('click', () => setTrack(t));
+  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const kind = b.dataset.kind as TrackKind;
+      const list = byKind(kind);
+      const t = kindPick[kind];
+      // Already on this kind: move on to its next track.
+      const next = track.kind === kind ? (list[(list.indexOf(t) + 1) % list.length] ?? t) : t;
+      setTrack(next);
+    });
   });
+  kindButtons();
   function setRaceLength(l: RaceLength) {
     raceLength = l;
     settings.raceLength = l;

@@ -1,3 +1,4 @@
+import { TRACKS } from '../src/data/tracks';
 import { describe, expect, it } from 'vitest';
 import { newCareer, type Career } from '../src/career/career';
 import {
@@ -44,26 +45,18 @@ describe('shared calendar', () => {
     }
   });
 
-  it('every series on a weekend races at the same track', () => {
+  it('every series on a weekend races at the same track, except standalones', () => {
     for (const s of LADDER) {
-      for (const r of s.schedule) expect(raceOn(PREMIER, r.weekend)?.trackId).toBe(r.trackId);
+      for (const r of s.schedule) {
+        if (r.standalone) expect(raceOn(PREMIER, r.weekend)?.trackId).not.toBe(r.trackId);
+        else expect(raceOn(PREMIER, r.weekend)?.trackId).toBe(r.trackId);
+      }
     }
   });
 
-  it('keeps the regional tour in the order saved careers already have', () => {
-    expect(REGIONAL_TOUR.schedule.map((r) => r.trackId)).toEqual([
-      'bayshore',
-      'millbrook',
-      'lone-pine',
-      'granite-falls',
-      'red-mesa',
-      'cedar-hollow',
-      'harbor-lights',
-      'thunder-flats',
-      'millbrook',
-      'red-mesa',
-      'lone-pine',
-    ]);
+  it('visits every track somewhere on the ladder', () => {
+    const used = new Set(LADDER.flatMap((s) => s.schedule.map((r) => r.trackId)));
+    for (const t of TRACKS) expect(used.has(t.id)).toBe(true);
   });
 });
 
@@ -131,7 +124,7 @@ describe('schedule screen', () => {
     expect(rows[1]).toMatchObject({
       state: 'off',
       name: 'Off weekend',
-      track: 'The others race at Red Mesa Raceway',
+      track: 'The others race at Peach State Motor Speedway',
     });
     expect(rows[3]).toMatchObject({ state: 'next', round: 3 });
     const premier = weekRows(c, PREMIER);

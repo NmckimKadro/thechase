@@ -1,0 +1,89 @@
+/**
+ * Track outlines: rounded polygons (see src/sim/shape.ts), traced
+ * counterclockwise from the bottom-left corner so the frontstretch runs left
+ * to right along the bottom and turn 1 is on the right. Sizes here only set
+ * proportions: each track scales its shape to its own lap.
+ */
+import type { Corner } from '../sim/shape';
+
+/** A rectangle W wide and H tall with a radius at each corner, plus points pushed out of the front or back. */
+function rect(
+  W: number,
+  H: number,
+  rs: readonly [number, number, number, number],
+  front: readonly Corner[] = [],
+  back: readonly Corner[] = [],
+): Corner[] {
+  const [r0, r1, r2, r3] = rs;
+  return [
+    { x: -W / 2, y: -H / 2, r: r0 },
+    ...front,
+    { x: W / 2, y: -H / 2, r: r1 },
+    { x: W / 2, y: H / 2, r: r2 },
+    ...back,
+    { x: -W / 2, y: H / 2, r: r3 },
+  ];
+}
+
+/** Stadium oval: straights L long, half-circle ends of radius r. */
+export const oval = (L: number, r: number): Corner[] => rect(L + 2 * r, 2 * r, [r, r, r, r]);
+
+/** Tri-oval: the frontstretch bows out k at a dogleg of radius rm. */
+export const triOval = (L: number, r: number, k: number, rm: number): Corner[] =>
+  rect(L + 2 * r, 2 * r, [r, r, r, r], [{ x: 0, y: -r - k, r: rm }]);
+
+/** Quad-oval: two doglegs w either side of the start line. */
+export const quadOval = (L: number, r: number, k: number, w: number, rm: number): Corner[] =>
+  rect(
+    L + 2 * r,
+    2 * r,
+    [r, r, r, r],
+    [
+      { x: -w, y: -r - k, r: rm },
+      { x: w, y: -r - k, r: rm },
+    ],
+  );
+
+/** D-oval: the whole frontstretch is one long, gentle arc bowing out k. */
+export function dOval(L: number, r: number, k: number): Corner[] {
+  const W = L + 2 * r;
+  const e = Math.hypot(W / 2, k);
+  const half = Math.atan2(k, W / 2);
+  const tEnd = r * Math.tan((Math.PI / 2 + half) / 2);
+  const rm = ((e - tEnd) / Math.tan(half)) * 0.97;
+  return rect(W, 2 * r, [r, r, r, r], [{ x: 0, y: -r - k, r: rm }]);
+}
+
+/** Egg: turns 1 and 2 (right end) of radius about r12, turns 3 and 4 (left end) about r34. */
+export function egg(
+  L: number,
+  r12: number,
+  r34: number,
+  f = 0.9,
+  back: readonly Corner[] = [],
+): Corner[] {
+  return [
+    { x: -L / 2 - r34, y: -r34, r: r34 * f },
+    { x: L / 2 + r12, y: -r12, r: r12 * f },
+    { x: L / 2 + r12, y: r12, r: r12 * f },
+    ...back,
+    { x: -L / 2 - r34, y: r34, r: r34 * f },
+  ];
+}
+
+/** Triangle: a long frontstretch, turn 1, a long backstretch, the tunnel turn, a short chute and a wide turn 3. */
+export function triangle(): Corner[] {
+  const a = 3740;
+  const b = 3055;
+  const c = 1780;
+  const x2 = (a * a + c * c - b * b) / (2 * a);
+  const y2 = Math.sqrt(c * c - x2 * x2);
+  return [
+    { x: 0, y: 0, r: 560 },
+    { x: a, y: 0, r: 470 },
+    { x: x2, y: y2, r: 250 },
+  ];
+}
+
+/** Rectangle: four flat 90° turns joined by two long straights and two short chutes. */
+export const rectangle = (): Corner[] => rect(943, 443, [159, 159, 159, 159]);
