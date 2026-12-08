@@ -281,6 +281,10 @@ export interface RaceStats {
   passes: number;
   /** The player's fastest lap in seconds, or 0 before a full lap. */
   bestLap: number;
+  /** The player's last timed lap in seconds, or 0 before one. */
+  lastLap: number;
+  /** Which lap `lastLap` was (laps completed at that line), or 0. Laps under caution aren't timed. */
+  lastLapNo: number;
   /** Clock time the player last crossed the start/finish line, or -1. */
   lineAt: number;
   /** Line crossings so far (the first is the start). */
@@ -436,6 +440,8 @@ export function createRace(config: RaceConfig): RaceState {
       leaders: [],
       passes: 0,
       bestLap: 0,
+      lastLap: 0,
+      lastLapNo: 0,
       lineAt: -1,
       crossings: 0,
       lastPosition: config.playerSlot + 1,
@@ -1220,6 +1226,8 @@ function lineCrossing(race: RaceState, P: Car): void {
   st.crossings = crossed;
   if (st.lineAt >= 0) {
     const lap = race.clock - st.lineAt;
+    st.lastLap = lap;
+    st.lastLapNo = crossed - 1;
     if (st.bestLap === 0 || lap < st.bestLap) st.bestLap = lap;
     if (position(race, P) === 1) st.lapsLed++;
     const leader = runningOrder(race)[0];
