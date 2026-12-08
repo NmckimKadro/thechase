@@ -33,13 +33,19 @@ describe('car makes', () => {
     }
   });
 
-  it('gives every team a make, and runs all four in every series', () => {
+  it('gives every team the make of the real team it nods to', () => {
     for (const s of LADDER) {
       for (const t of s.teams) expect(MAKE_IDS, `${s.id} ${t.name}`).toContain(t.make);
-      const used = new Set(s.teams.map((t) => t.make));
-      expect(used.size, s.id).toBe(4);
     }
     for (const t of STARTER_TEAMS) expect(MAKE_IDS).toContain(t.make);
+    const make = (name: string) =>
+      LADDER.flatMap((s) => s.teams).find((t) => t.name === name)?.make;
+    expect(make('Trident Garage')).toBe('kaze');
+    expect(make("Captain's Racing")).toBe('pioneer');
+    expect(make('Senior Motorsports')).toBe('crestline');
+    // Every make races somewhere on the ladder.
+    const used = new Set(LADDER.flatMap((s) => s.teams.map((t) => t.make)));
+    expect(used.size).toBe(MAKE_IDS.length);
   });
 
   it('knows the team of every car in a career race, yours included', () => {
@@ -48,7 +54,7 @@ describe('car makes', () => {
       face: 0,
       teamId: 'low-gap',
     });
-    expect(playerTeam(c)).toEqual({ name: 'Van Halt Motorsports', make: 'pioneer' });
+    expect(playerTeam(c)).toEqual({ name: 'Van Halt Motorsports', make: 'crestline' });
     expect(carTeam(c, PLAYER.number)?.name).toBe('Van Halt Motorsports');
     for (const d of seriesDrivers(seriesOf(c)))
       expect(carTeam(c, d.number), d.number).not.toBeNull();

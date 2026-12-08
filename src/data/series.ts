@@ -380,6 +380,25 @@ const TRUCK_TEAMS = [
   'Fraction 23 Racing',
 ];
 
+/**
+ * Each team runs the make its real team does (Nolan, 2026-12-08): Crestline
+ * for Chevy, Pioneer for Ford, Kaze for Toyota, Dash for Ram. Same order as
+ * the names.
+ */
+const TRUCK_MAKES: readonly MakeId[] = [
+  'pioneer', // ThorSport
+  'kaze', // TRICON
+  'crestline', // Spire (was Kyle Busch Motorsports)
+  'crestline', // Niece
+  'crestline', // McAnally-Hilgemann
+  'kaze', // Halmar Friesen
+  'kaze', // Hattori
+  'crestline', // Rackley W.A.R.
+  'pioneer', // Reaume Brothers
+  'crestline', // CR7
+  'dash', // Ram's factory trucks have no parody name yet: this team runs Dash
+];
+
 const NATIONAL_TEAMS = [
   'Senior Motorsports',
   'Cowlick Racing',
@@ -394,6 +413,22 @@ const NATIONAL_TEAMS = [
   'RSVP Racing',
   "Old's Motorsports",
   'Gas Can Racing',
+];
+
+const NATIONAL_MAKES: readonly MakeId[] = [
+  'crestline', // JR Motorsports
+  'crestline', // Kaulig
+  'kaze', // Sam Hunt
+  'crestline', // Big Machine
+  'pioneer', // Haas Factory Team
+  'crestline', // Our Motorsports
+  'crestline', // Alpha Prime
+  'crestline', // SS GreenLight
+  'crestline', // Viking
+  'crestline', // DGM
+  'pioneer', // RSS
+  'crestline', // Young's
+  'pioneer', // Joey Gase Motorsports
 ];
 
 const PREMIER_TEAMS = [
@@ -412,10 +447,26 @@ const PREMIER_TEAMS = [
   'Tire Wear Racing',
 ];
 
+const PREMIER_MAKES: readonly MakeId[] = [
+  'pioneer', // Penske
+  'crestline', // Hendrick
+  'kaze', // Joe Gibbs
+  'kaze', // 23XI
+  'crestline', // Trackhouse
+  'crestline', // Richard Childress
+  'pioneer', // RFK
+  'kaze', // Legacy Motor Club
+  'pioneer', // Wood Brothers
+  'pioneer', // Front Row
+  'crestline', // Spire
+  'crestline', // Live Fast
+  'pioneer', // Rick Ware
+];
+
 /**
  * Teams of up to three cars, best drivers on the best teams. Facility levels
- * run from `top` for the first team down to `top - 4`. Makes go round `makes`,
- * so each make has teams at the front and the back.
+ * run from `top` for the first team down to `top - 4`. `makes[i]` is team i's
+ * make (the real team's make, Nolan's ask).
  */
 function drawTeams(
   drivers: readonly Driver[],
@@ -440,7 +491,7 @@ function drawTeams(
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, ''),
       name: names[i] ?? `Team ${i + 1}`,
-      make: makes[i % makes.length] ?? 'crestline',
+      make: makes[i] ?? 'crestline',
       facilities: fac,
       drivers: drivers.slice(i * perTeam, (i + 1) * perTeam).map((d) => d.number),
     });
@@ -464,7 +515,7 @@ export const TRUCK_SERIES: Series = {
   carClass: CAR_CLASSES.truck,
   fieldSize: 34,
   drivers: TRUCK_DRIVERS,
-  teams: drawTeams(TRUCK_DRIVERS, TRUCK_TEAMS, 7, ['dash', 'kaze', 'crestline', 'pioneer', 'dash']),
+  teams: drawTeams(TRUCK_DRIVERS, TRUCK_TEAMS, 7, TRUCK_MAKES),
   schedule: sched([
     [1, 'Bayshore 250', 'bayshore'],
     [2, 'Red Mesa 200', 'red-mesa'],
@@ -491,13 +542,7 @@ export const NATIONAL_SERIES: Series = {
   carClass: CAR_CLASSES.national,
   fieldSize: 38,
   drivers: NATIONAL_DRIVERS,
-  teams: drawTeams(NATIONAL_DRIVERS, NATIONAL_TEAMS, 8, [
-    'crestline',
-    'pioneer',
-    'kaze',
-    'crestline',
-    'dash',
-  ]),
+  teams: drawTeams(NATIONAL_DRIVERS, NATIONAL_TEAMS, 8, NATIONAL_MAKES),
   schedule: sched([
     [1, 'Bayshore 300', 'bayshore'],
     [2, 'Red Mesa 250', 'red-mesa'],
@@ -537,14 +582,7 @@ export const PREMIER_SERIES: Series = {
   },
   fieldSize: 40,
   drivers: PREMIER_DRIVERS,
-  teams: drawTeams(PREMIER_DRIVERS, PREMIER_TEAMS, 10, [
-    'kaze',
-    'crestline',
-    'pioneer',
-    'crestline',
-    'dash',
-    'pioneer',
-  ]),
+  teams: drawTeams(PREMIER_DRIVERS, PREMIER_TEAMS, 10, PREMIER_MAKES),
   schedule: sched([
     [1, 'Bayshore 500', 'bayshore'],
     [2, 'Red Mesa 400', 'red-mesa'],
