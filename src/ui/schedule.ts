@@ -6,7 +6,7 @@
 import { seriesOf, type Career } from '../career/career';
 import { overall } from '../career/driver';
 import { currentWeekend, raceOn, seasonFor, WEEKENDS } from '../career/schedule';
-import { champion, playoffPicture, pointsFor, standings } from '../career/season';
+import { pointsFor } from '../career/season';
 import { driverIn, LADDER, seriesById } from '../data/ladder';
 import { PLAYER } from '../data/roster';
 import { raceTrack, type Series } from '../data/tour';
@@ -47,7 +47,7 @@ export interface WeekRow {
   track: string;
   /** "#12 J. Doe" once run; "You won" when the player won. */
   winner: string | null;
-  /** The player's finish when they ran it and didn't win: "you P4". */
+  /** The player's finish when they ran it and didn't win: "P4". */
   mine: string | null;
 }
 
@@ -83,7 +83,7 @@ export function weekRows(career: Career, series: Series): WeekRow[] {
       name: race.name,
       track: t ? KIND_SHORT[t.kind] : '',
       winner: win ? (win === PLAYER.number ? 'You won' : `#${win} ${nameOf(win, series)}`) : null,
-      mine: me > 1 ? `you P${me}` : null,
+      mine: me > 1 ? `P${me}` : null,
     });
   }
   return rows;
@@ -151,46 +151,23 @@ export function raceDetail(career: Career, series: Series, round: number): RaceD
   return { ...base, rows, note: null };
 }
 
-export interface PointsRow {
-  pos: number;
-  num: string;
-  name: string;
-  stars: number;
-  points: number;
-  wins: number;
-  me: boolean;
+/** Weekends on one page of the Schedule list. */
+export const WEEKS_PER_PAGE = 5;
+
+/** The page of the Schedule list that holds `weekend` (from 0). */
+export function pageOf(weekend: number): number {
+  return Math.max(0, Math.floor((weekend - 1) / WEEKS_PER_PAGE));
 }
 
-export interface PointsView {
-  /** "Champion: #7 R. Hale" once the season is over, the playoff round during one. */
-  line: string;
-  rows: PointsRow[];
-}
-
-/** A series' points table so far. */
-export function pointsView(career: Career, series: Series): PointsView {
-  const season = seasonFor(career, series);
-  const table = standings(season);
-  const rows = table.map((s, i) => ({
-    pos: i + 1,
-    num: s.num,
-    name: tableName(career, s.num, series),
-    stars: starsOf(career, series, s.num),
-    points: s.points,
-    wins: s.wins,
-    me: s.num === PLAYER.number,
-  }));
-  const champ = champion(series, season);
-  const picture = playoffPicture(series, season);
-  const run = season.results.length;
-  const line = champ
-    ? `Champion: ${champ.num === PLAYER.number ? 'you' : `#${champ.num} ${nameOf(champ.num, series)}`}.`
-    : picture?.stage === 'round'
-      ? `Playoffs: ${picture.alive.length} drivers left.`
-      : run === 0
-        ? 'No races run yet.'
-        : `After ${run} of ${series.schedule.length} races.`;
-  return { line, rows };
+/**
+ * The first `n` rows of a result, and yours in place of the last one when
+ * you finished lower, so a short table always shows where you came home.
+ */
+export function topRows<T extends { me: boolean }>(rows: readonly T[], n: number): T[] {
+  const top = rows.slice(0, n);
+  const me = rows.find((r) => r.me);
+  if (!me || top.includes(me) || n < 2) return top;
+  return [...top.slice(0, n - 1), me];
 }
 
 /** The series the screen opens on: the player's. */

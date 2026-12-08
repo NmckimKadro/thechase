@@ -85,12 +85,12 @@ describe('career hub', () => {
 
   it('says what the shops cost to run, and what came out of a race', () => {
     const c = newCareer(1, 'pro', 'short');
-    expect(shopLine(c)).toMatch(/^Shops up to level 5 cost nothing to run\./);
+    expect(shopLine(c)).toMatch(/^Free to run up to level 5\./);
     const big = {
       ...c,
       shop: { ...c.shop, facilities: { engine: 8, chassis: 6, body: 5, fanZone: 5 } },
     };
-    expect(shopLine(big)).toMatch(/^Running the shops costs 2 CC a race\./);
+    expect(shopLine(big)).toMatch(/^Costs 2 CC a race to run\./);
     expect(costsLine({ salary: 0, bills: 0 })).toBe('Prize money');
     expect(costsLine({ salary: 1, bills: 0 })).toBe('Crew chief 1 CC');
     expect(costsLine({ salary: 0, bills: 2 })).toBe('Shop bills 2 CC');

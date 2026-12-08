@@ -69,16 +69,16 @@ export interface ToggleRow {
 /** The device toggles, grouped the way the screen shows them. */
 export const TOGGLE_GROUPS: readonly { title: string; rows: readonly ToggleRow[] }[] = [
   {
-    title: 'Sound and feel',
+    title: 'Sound and controls',
     rows: [
       { key: 'sound', label: 'Sound', about: 'Engine, crowd and spotter calls.' },
       { key: 'haptics', label: 'Vibration', about: 'On contact, at the green and the flag.' },
+      { key: 'leftHanded', label: 'Left-handed', about: 'Gas and Brake on the left.' },
     ],
   },
   {
-    title: 'Controls and display',
+    title: 'Display',
     rows: [
-      { key: 'leftHanded', label: 'Left-handed', about: 'Gas and Brake on the left.' },
       { key: 'reducedMotion', label: 'Reduced motion', about: 'No camera roll or shake.' },
       {
         key: 'colorBlind',

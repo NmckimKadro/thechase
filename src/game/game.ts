@@ -76,6 +76,7 @@ import { costsLine, RATING_LABELS } from '../ui/hub';
 import { clearCareer, loadCareer, saveCareer } from './career-save';
 import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
+import type { HubTab } from '../ui/hub';
 import { createHomeView } from './home-view';
 import { createStartView } from './start-view';
 import { createNewCareerView } from './new-career-view';
@@ -1393,6 +1394,34 @@ export function startGame(): void {
     start();
   });
   goLabel();
+
+  // Dev builds only: jump to any screen, for layout checks and screenshots.
+  if (import.meta.env.DEV) {
+    Object.assign(window, {
+      chaseDev: {
+        start: showStart,
+        home: showHome,
+        newCareer: openNewCareer,
+        settings: () => openSettings('home'),
+        quick() {
+          showStart();
+          startCard.hidden = true;
+          menuText();
+          menu.hidden = false;
+        },
+        hub(tab: HubTab) {
+          showHome();
+          homeCard.hidden = true;
+          hub.setTab(tab);
+          openHub();
+        },
+        /** Ends the running race where it stands. */
+        finishNow() {
+          finish(position(race, playerCar(race)), false);
+        },
+      },
+    });
+  }
 
   // Menu taps: a short tick on every enabled button outside the race controls.
   document.addEventListener('click', (e) => {

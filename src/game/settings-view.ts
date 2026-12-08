@@ -83,6 +83,8 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
   /** True while the restart card is up. */
   let confirming = false;
   let last: SettingsState | null = null;
+  /** The page shown: the career's options, or the device toggles. */
+  let page: 'career' | 'device' = 'career';
 
   function careerPanel(s: SettingsState): HTMLElement {
     const panel = h(
@@ -96,19 +98,6 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       h('p', 'set-label px', 'Race length'),
       picker('Race length', LENGTH_CHOICES, s.length, actions.length),
       h('p', 'hub-line set-about', lengthLine(s.career, s.length)),
-    );
-    panel.append(
-      s.career
-        ? h(
-            'div',
-            'row set-actions',
-            button('ghost px', ['Career tour'], actions.tour),
-            button('ghost px danger', ['Restart career'], () => {
-              confirming = true;
-              redraw();
-            }),
-          )
-        : h('div', 'row set-actions', button('go px', ['Start career'], actions.newCareer)),
     );
     return panel;
   }
@@ -134,13 +123,43 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     });
   }
 
-  function helpPanel(): HTMLElement {
+  /** One thing to do: what it is on the left, its button on the right. */
+  function moreRow(title: string, about: string, btn: HTMLElement): HTMLElement {
+    return h('div', 'set-more', h('span', 'what', h('b', '', title), h('small', '', about)), btn);
+  }
+
+  /** The career's other actions (tour, restart or start) and the driving lesson. */
+  function morePanel(s: SettingsState): HTMLElement {
     return h(
       'section',
       'hub-panel',
-      h('h3', 'eyebrow', 'Help'),
-      h('p', 'hub-line', 'A short race on Gas, Brake, the draft and changing lanes.'),
-      button('ghost px', ['Learn to drive'], actions.tutorial),
+      h('h3', 'eyebrow', 'Help and career'),
+      s.career
+        ? moreRow(
+            'Career tour',
+            'The tips on the main screens again.',
+            button('ghost px', ['Show me'], actions.tour),
+          )
+        : moreRow(
+            'New career',
+            'Name your driver, pick a team.',
+            button('go px', ['Start'], actions.newCareer),
+          ),
+      moreRow(
+        'Learn to drive',
+        'A short race on the controls.',
+        button('ghost px', ['Race'], actions.tutorial),
+      ),
+      s.career
+        ? moreRow(
+            'Restart career',
+            'Deletes it, after asking.',
+            button('ghost px danger', ['Restart'], () => {
+              confirming = true;
+              redraw();
+            }),
+          )
+        : null,
     );
   }
 
@@ -176,6 +195,25 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     return sheet;
   }
 
+  /** The two pages, picked in the bottom row: the career, then sound and display. */
+  function pagePick(): HTMLElement {
+    const seg = h('div', 'seg foot-pages');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Settings page');
+    for (const [id, label] of [
+      ['career', 'Career'],
+      ['device', 'Sound and display'],
+    ] as const) {
+      const b = button('px', [label], () => {
+        page = id;
+        redraw();
+      });
+      b.setAttribute('aria-pressed', String(page === id));
+      seg.append(b);
+    }
+    return seg;
+  }
+
   function redraw() {
     if (last) render(last);
   }
@@ -194,8 +232,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       h(
         'div',
         'hub-cols',
-        h('div', 'set-col', careerPanel(s), helpPanel()),
-        h('div', 'set-col', ...togglePanels(s)),
+        ...(page === 'career' ? [careerPanel(s), morePanel(s)] : togglePanels(s)),
       ),
     );
     card.replaceChildren(
@@ -207,6 +244,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       body,
       screenFoot(
         homeBtn,
+        pagePick(),
         h('span', 'foot-gap'),
         s.fromStart
           ? null
@@ -225,6 +263,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     /** Called when the screen opens: no restart card left over. */
     open(s: SettingsState) {
       confirming = false;
+      page = 'career';
       render(s);
       card.querySelector<HTMLElement>('.hub-home')?.focus({ preventScroll: true });
     },

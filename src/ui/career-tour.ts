@@ -33,14 +33,14 @@ export const CAREER_TOUR: readonly TourStep[] = [
   },
   {
     screen: 'garage',
-    target: '.hub-panel[data-panel="shops"]',
-    text: 'Your shops build the car. Upgrades cost money, and every level above 5 costs money each race too.',
+    target: '.hub-panel[data-panel="car"]',
+    text: "You, and your car in your sponsor's paint. The team's shops and your crew chief are a tap away, in the Front office.",
     next: 'ok',
   },
   {
     screen: 'garage',
     target: '.hub-panel[data-panel="driver"]',
-    text: 'Your star ratings grow when you race well and slip after a bad season. Pick your car number here too.',
+    text: 'Your star ratings grow when you race well and slip after a bad season.',
     next: 'ok',
   },
   {
