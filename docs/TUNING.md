@@ -11,8 +11,8 @@ Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tool
 | | Target win rate | Target average finish | Now (1,000 seeds) | Prototype (150 races) |
 |---|---|---|---|---|
 | Rookie | 75–85% | P1.5–P2.5 | 82.2%, P1.60 (84.0%, P1.52 on 200 seeds with Rookie AI 1.5% slower in corners) | 80–84% wins, avg P1.6–2.1 |
-| Pro | 20–30% | P3–P4 | 25.1%, P3.04 | 29–40% wins, avg P3.1–3.2 |
-| Legend | 5–12% | P4–P5 | 10.4%, P4.29 | not built |
+| Pro | 20–30% | P2.75–P4 (P3–P4 with tire wear) | 23.4%, P2.87 (no tire wear, Dec 8) | 29–40% wins, avg P3.1–3.2 |
+| Legend | 5–12% | P4–P5 | 6.9%, P4.05 (no tire wear, Dec 8) | not built |
 
 Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second, 5-lap run. The first prototype was at 44 seconds, and that's what made it feel impossible.
 
@@ -20,11 +20,11 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 
 `npm run balance:full` runs these (100 seeds each by default, a few minutes; CI skips them). A 20-car field from P12 is the low-series case and a 40-car field from P24 the top series. The 40-car field is meant to be harder: in the game, a good driver starts nearer the front (starting spots come from ratings and record), so the bot's P24 start is a worst case.
 
-| | 20 cars: target wins | 20 cars: now (100 seeds) | 40 cars: target wins | 40 cars: now (100 seeds) |
+| | 20 cars: target wins | 20 cars: now (60 seeds, Dec 8) | 40 cars: target wins | 40 cars: now (60 seeds, Dec 8) |
 |---|---|---|---|---|
-| Rookie | 85–98% | 96%, top 5 98%, avg P1.26 | 50–75% | 69%, top 5 86%, avg P3.60 |
-| Pro | 30–45% (25–40% before cautions) | 37%, top 5 84%, avg P3.11 | 5–15% | 8%, top 5 34%, avg P8.97 |
-| Legend | 12–28% (7–16% with rare Legend cautions) | 20%, top 5 66%, avg P4.80 | 2–10% (was 1–6%) | 4%, top 5 17%, avg P11.59 |
+| Rookie | 85–98% | 100%, top 5 100%, avg P1.00 | 50–75% | 67%, top 5 83%, avg P4.27 |
+| Pro | 30–45% (25–40% before cautions) | 38%, top 5 90%, avg P2.67 | 5–15% | 8%, top 5 57%, avg P5.95 |
+| Legend | 12–28% (7–16% with rare Legend cautions) | 23%, top 5 70%, avg P3.98 | 2–10% (was 1–6%) | 0%, top 5 35%, avg P7.93 (1.7% before, same seeds) |
 
 Before tire wear was spread over the race length (`tireWearLaps`), tires ran out about 90 seconds in and full races were unwinnable on Pro and Legend: 20 cars Rookie 89.3%, Pro 0.7%, Legend 0%; 40 cars Rookie 54.7%, Pro 0%, Legend 0% (150 seeds).
 
@@ -45,15 +45,13 @@ Before tire wear was spread over the race length (`tireWearLaps`), tires ran out
 |---|---|
 | Gas speed | ×1.06 |
 | Draft speed (behind a car, gap < 45) | ×1.04 at full strength, scaled by the track's draft strength (below) |
-| Gas (held) | Target ×1.06 (× grip on Pro) |
+| Gas (held) | Target ×1.06 |
 | Gas off (coasting) | Target ×0.7, slowing 8 units/s each second |
 | Brake (held) | Target ×0.6, slowing 30 units/s each second; overrides Gas and the draft |
 | Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
 | Start lineup | Double file, odd spots inside and even spots outside; no choice. The leader is 10 units short of the line at green |
-| Grip (Pro) | 0.92 + 0.08 × tire% |
-| Tire wear (Pro) | 1.1%/s on the gas (was 1.7%/s pushing), 0.3%/s otherwise; ×1.8 in the corners on the bottom lane fading to ×1 at the top, +1 while loose. These rates are for a 5-lap run (`tireWearLaps`); a longer race scales them by 5 ÷ laps so one set lasts the race (no pit stops) |
-| Contact (Pro) | You ×0.72 speed, them ×0.92, −8% tires, 0.7 s wobble |
+| Contact (Pro) | You ×0.72 speed, them ×0.92, 0.7 s wobble |
 
 ## Contact and damage
 
@@ -147,19 +145,23 @@ The prototype oval is 60% corners, so this is most of the lap.
 | AI | Lifts to its lane's limit, +0.006 per star of rating away from 3 |
 | Loose | Into a corner more than 1.5 units/s over the limit: the car scrubs at 22 units/s² down to 0.95 × the limit |
 | Slide up | Loose for 0.3 s: the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
-| Worn tires in the turns | Below 30% tire life your corner limit drops, down to 4.5% lower at 0% (`LINE.tireCorner`, `tireCornerBelow`) |
 
 Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within (speed over the limit) × 3 + 8 units of the corner.
 
-## Tire saving
+## No tire wear (Dec 8)
 
-Phase 2's exit check: on Pro, saving tires has to beat always pushing by at least two places in a Long race. Before worn tires cost anything in the turns, it didn't: in 20 Long races at Cedar Hollow (130 laps, 20 cars from P12) a bot that eases off the gas through the turns once it's at the limit (`liftInTurns`) finished P5.40 with 45% tires left, and one that holds Gas everywhere P5.45 with 7% left. Worn tires only cost straight-line speed, and the short track is mostly turns.
+Nolan: tire wear was more confusing than fun, so it's gone (damage stays). The player's grip is always 1, nothing wears in the corners, the tire meter, the tire saving rating and `balance:tires` are gone, and the chassis shop gives handling (corner speed +0.2% a level) instead of slower wear.
 
-So below 30% life your corner limit now drops, down to 4.5% lower at 0%. `npm run balance:tires` (30 Long races at Cedar Hollow): always push P8.03 with 6% tires left, save P4.90 with 45% left, 3.1 places better. Tried: 5% over the whole range put the 5-lap Pro test at 3.7%; 6% below 30% passed but took the always-push bot at Cedar Hollow (44 laps) to 2% Pro wins; 3% below 30% was only 1.6 places.
+Tires were most of what made Pro and Legend hard: a 5-lap Pro race starts at 0.92 + 0.08 × tire grip and fades from there, and Legend's falloff came on top. With no wear and nothing else changed (300 seeds): Rookie 84.0% (no change, it had no wear), Pro 23.0% → 71.7%, Legend 7.0% → 70.3%. So the Pro and Legend AI run faster:
 
-The balance bot still always pushes, so the targets are unchanged: 5-lap (300 seeds) Rookie 84.0%, Pro 23.7% → 23.0%, Legend 7.0% → 7.0%; full races within a point of before. By track, the always-push bot drops at Cedar Hollow (Pro 21.7% → 10.0%, Legend 11.7% → 0%) and is unchanged at Lone Pine and Bayshore, where tires last. A player who saves tires there does about as well as before.
+| | Before | Now |
+|---|---|---|
+| Pro AI pace | 0.968–1.003 | 0.986–1.021 |
+| Legend AI pace | 0.968–1.003 | 1.002–1.037 |
 
-Superspeedways barely wear tires (×0.2), so saving doesn't matter there, by design. At Lone Pine on a Long race the bot wins about 90% on Pro whichever way it drives: long intermediate races are too easy on Pro, which the career balance in Phase 3 should look at.
+5-lap, 1,000 seeds: Rookie 85.2% P1.57, Pro 23.4% P2.87, Legend 6.9% P4.05. Without a late fade the bot holds second more, so Pro's average finish runs a little better at the same win rate; no pace landed both 20%+ wins and P3.0 (0.988 gave 17.5% P3.05, 0.982–0.992 with other spreads the same tradeoff), so the test's floor is P2.75. Full races (60 seeds, same seeds before and after): 20 cars Pro 32% → 38%, Legend 18% → 23%; 40 cars Pro 5% → 8%, Legend 2% → 0%. All inside their targets except 40-car Legend, which was at the bottom edge before too.
+
+By track (`balance:tracks`, 40 seeds, 20 cars from P13; Pro and Legend, before → after) most tracks move by about the noise (±8 points), with the short tracks a little easier and some intermediates easier: The Handle Pro 28% → 65%, Legend 15% → 35%; Crossroads Pro 40% → 68%; Palmetto Pro 35% → 62%; Cedar Hollow Pro 20% → 8%; Granite Falls Pro 5% → 22%; Bayshore Pro 32% → 15%. Those are next to tune per track.
 
 ## Tracks
 
@@ -172,7 +174,7 @@ Three fictional tracks in `src/data/tracks.ts`. Lone Pine is the prototype's ova
 | AI corner share (`aiCorner`) | 0.98: the brake point is where you pass | 1 | 1 |
 | Top speed cap (`topSpeed`) | none | none | ×1.015 for everyone, so the draft decides |
 | Draft | 0.25 | 0.5 | 1.25 |
-| Tire wear | ×1.3: you tear through them | ×1 | ×0.2: they barely wear |
+| Tire wear (removed Dec 8) | ×1.3: you tear through them | ×1 | ×0.2: they barely wear |
 | Shown speed at base | 124 mph | 172 mph | 196 mph |
 
 Tire wear is now spread over race distance (`tireWearDistance` 5,000 units, about 5 laps of Lone Pine) rather than laps, so a short track's many short laps wear the same as fewer long ones.
@@ -321,7 +323,7 @@ Sponsor appeal (0 to 1): 0.5 × fans (full at 100,000) + 0.2 × rep + 0.3 × sta
 | Shop | Effect per level | Level 1 | Level 10 |
 |---|---|---|---|
 | Engine | top speed on Gas +0.15% | −0.6% | +0.75% |
-| Chassis | tire wear −4%, draft bonus +3% | wear +16% | wear −20%, draft +15% |
+| Chassis | corner speed +0.2%, draft bonus +3% | corner −0.8% | corner +1%, draft +15% |
 | Body | damage taken −6% | +24% | −30% |
 | Fan zone | prize money +4% per level above 1 | ×1.00 | ×1.36 |
 
@@ -347,11 +349,10 @@ Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus an
 |---|---|
 | Track type (short, intermediate, superspeedway) | corner speed limit +0.3% (and the grid spot) |
 | Drafting | draft bonus +4% |
-| Tire saving | tire wear −5% |
 | Racecraft | damage taken −5% |
 | Restarts | launch timing windows +15% |
 
-Growth: a full progress bar is half a star. Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Tire saving 0.3 for finishing with 35% tire or more (not Rookie). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 off each track-type bar. From age 35 the best rating drops half a star each season, from 40 two.
+Growth: a full progress bar is half a star. Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 off each track-type bar. From age 35 the best rating drops half a star each season, from 40 two.
 
 Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 seeds):
 
@@ -391,7 +392,7 @@ Until the career has teams, AI team ratings follow their stars and yours is leve
 
 | Constant | Rookie | Pro |
 |---|---|---|
-| Pace | 0.955–0.995 × BASE (0.94–0.98 in the prototype) | 0.968–1.003 × BASE (was 0.972–1.007 before driver styles) |
+| Pace | 0.955–0.995 × BASE (0.94–0.98 in the prototype) | 0.986–1.021 × BASE (0.968–1.003 with tire wear; 0.972–1.007 before driver styles) |
 | Pace from rating | ±0.006 per star away from 3 stars | same |
 | Draft bonus | ×1.03 at full strength, scaled by the track | same |
 | Moves over after being pressured on its bumper | 0.6 s | 1.6 s |
@@ -401,14 +402,13 @@ Until the career has teams, AI team ratings follow their stars and yours is leve
 
 | Constant | Value |
 |---|---|
-| AI pace | 0.968–1.003 × BASE (same as Pro) |
+| AI pace | 1.002–1.037 × BASE (0.968–1.003 with tire wear) |
 | Moves over after you've been on its bumper | 2.2 s (× style) |
 | Who blocks | Blockers and aggressive drivers, 0.6 chances a second |
 | Grudge | A car you hit (side contact or a dump) holds a grudge for 25 s: it won't move over for you and blocks at 2 chances a second |
-| Tires | Wear ×1.12; below 40% life grip drops up to 0.04 more |
 | AI dumps | AI cars can dump you (Pro: they lift in time) |
 
-The first try (Legend AI pace 0.975, tire wear ×1.25) won 0.5% of races. Pace went to Pro's 0.968 and wear to ×1.12: 10.4% wins, avg P4.29 on 1,000 seeds (8.0%, P4.42 on seeds 1000–1199). Tire wear is the touchiest lever: ×1.0 gives 20%, ×1.1 gives 12%.
+Before tire wear was removed: the first try (Legend AI pace 0.975, tire wear ×1.25) won 0.5% of races. Pace went to Pro's 0.968 and wear to ×1.12: 10.4% wins, avg P4.29 on 1,000 seeds (8.0%, P4.42 on seeds 1000–1199). Tire wear is the touchiest lever: ×1.0 gives 20%, ×1.1 gives 12%.
 
 ### Driver styles and ratings
 
@@ -484,7 +484,7 @@ The old unseeded harness still works: `node tools/sim-harness.js prototype/index
 
 `CAR_CLASSES` in `src/data/car-class.ts`. Each series races its own class. `classTrack` scales the track for the class. The sim's speeds stay the same, so lap times and race lengths match across classes, and only the mph shown changes.
 
-| Class | Series | mph shown | Draft | Tire wear |
+| Class | Series | mph shown | Draft | Tire wear (removed Dec 8) |
 |---|---|---|---|---|
 | Stock car | Regional tour | ×1 | ×1 | ×1 |
 | Pickup | Truck Series | ×0.94 | ×1.35 | ×0.9 |
