@@ -1136,27 +1136,6 @@ p {
   color: var(--color-ink-muted);
 }
 
-/* Half-star pips: ten for five stars; the crew chief's boost in outline. */
-.pips {
-  display: inline-flex;
-  gap: 2px;
-}
-.pips i {
-  width: 6px;
-  height: 12px;
-  border-radius: 1px;
-  background: var(--color-rule);
-}
-.pips i:nth-child(even) {
-  margin-right: 3px;
-}
-.pips i.on {
-  background: var(--color-flag);
-}
-.pips i.boost {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--color-flag);
-}
 .progress {
   display: block;
   height: 4px;
@@ -1209,6 +1188,212 @@ p {
 }
 .car-art {
   display: block;
+}
+
+/* Garage: a pointer to the Front office under the car. */
+.garage-office {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-rule);
+}
+.garage-office .hub-line {
+  flex: 1;
+  margin: 0;
+}
+.garage-office .ghost {
+  flex: none;
+  width: auto;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  font-size: var(--text-lg);
+}
+
+/* Front office: the team's shops as ten-segment bars, like Retro Bowl's
+   facilities, and the crew chief's card beside them. */
+.office-cols {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: stretch;
+}
+.office-cols > .hub-panel {
+  display: flex;
+  flex-direction: column;
+}
+.office-bars {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.office-bars li {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) 1.6em 4.6em;
+  align-items: center;
+  gap: var(--space-2);
+}
+.office-bars .what b {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1;
+}
+.office-bars .what small {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.segs {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  height: 22px;
+  padding: 3px;
+  background: var(--color-navy);
+  border: var(--ink-thin) solid var(--color-line);
+}
+.segs i.on {
+  background: var(--color-gold);
+}
+.office-bars .lvl {
+  font-size: var(--text-xl);
+  font-weight: 400;
+  text-align: center;
+  line-height: 1;
+}
+.office-bars .buy {
+  min-height: var(--touch-min);
+  padding: 0;
+  font-size: var(--text-md);
+}
+.office-bars .buy:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.office-bars .tag {
+  text-align: center;
+  font-size: var(--text-md);
+  color: var(--color-gold);
+}
+.staff-one {
+  display: flex;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+.staff-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.staff-side .go {
+  min-height: var(--touch-min);
+  font-size: var(--text-lg);
+}
+
+/* A staff card: role band on top, portrait, name, stars, specialty, price. */
+.staff-card {
+  flex: none;
+  width: 9.5em;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: var(--space-2);
+  overflow: hidden;
+  text-align: center;
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+}
+.staff-card.mine {
+  background: var(--color-flag-deep);
+  border-color: var(--color-flag);
+}
+.staff-role {
+  align-self: stretch;
+  padding: 2px var(--space-2);
+  font-size: var(--text-sm);
+  text-align: left;
+  color: var(--color-navy);
+  background: var(--color-strip);
+}
+.staff-face {
+  margin: var(--space-1) 0 0;
+  border-bottom: var(--ink-thin) solid var(--color-line);
+}
+.staff-name {
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.staff-card small {
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.staff-card .tag {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.staff-card.mine .star .base polygon {
+  fill: var(--color-field-sunk);
+}
+.staff-card.mine .tag.px {
+  font-size: var(--text-lg);
+  color: var(--color-flag);
+}
+.staff-card .hire {
+  width: calc(100% - 2 * var(--space-2));
+  min-height: var(--touch-min);
+  margin-top: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.staff-card .hire b {
+  font-weight: 400;
+  font-size: var(--text-lg);
+}
+.staff-card .hire small {
+  font-family: var(--font-body);
+}
+
+/* Staff hires: the current chief on the left, the list beside it. */
+.staff-cols > .hub-panel:first-child .hub-line {
+  max-width: 9.5em;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+}
+.staff-cols {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.staff-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.staff-list .staff-card {
+  width: auto;
 }
 
 /* Deals: a card per sponsor offer, its logo and name on its own color over the

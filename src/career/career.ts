@@ -28,7 +28,14 @@ import {
   type SeasonRace,
   type Series,
 } from '../data/tour';
-import { boostedRatings, chiefGrowth, chiefSetup, type CrewChief } from './crew-chief';
+import {
+  boostedRatings,
+  chiefGrowth,
+  chiefSetup,
+  CREW_CHIEF,
+  starterChief,
+  type CrewChief,
+} from './crew-chief';
 import {
   applyGrowth,
   overall,
@@ -118,7 +125,10 @@ export interface Career {
   driver: DriverCareer;
   shop: Shop;
   money: number;
+  /** The crew chief; null in saves from before every career had one (see `chiefOf`). */
   chief: CrewChief | null;
+  /** How many times the hiring list was refreshed this season (missing: none). */
+  hires?: number;
   sponsor: SponsorDeal;
   fans: FanState;
   history: SeasonSummary[];
@@ -169,7 +179,7 @@ export function newCareer(
     driver: newDriver(),
     shop: newShop(team.facilities),
     money: CAREER.startMoney,
-    chief: null,
+    chief: starterChief(seed >>> 0),
     sponsor: firstDeal(),
     fans: newFans(),
     history: [],
@@ -179,6 +189,26 @@ export function newCareer(
     team: team.name,
     contract: { seriesId: series.id, teamId: team.id, teamName: team.name, seasons: 1 },
     teamShops: {},
+  };
+}
+
+/** The crew chief: the hired one, or the half-star chief every career starts with. */
+export function chiefOf(career: Career): CrewChief {
+  return career.chief ?? starterChief(career.seed);
+}
+
+/** Hire a chief from the list: the old one leaves. Salary is paid race by race. */
+export function hireChief(career: Career, chief: CrewChief): Career {
+  return { ...career, chief };
+}
+
+/** A fresh hiring list, for `CREW_CHIEF.refreshCost`. Null if the player can't pay. */
+export function refreshHires(career: Career): Career | null {
+  if (career.money < CREW_CHIEF.refreshCost) return null;
+  return {
+    ...career,
+    money: career.money - CREW_CHIEF.refreshCost,
+    hires: (career.hires ?? 0) + 1,
   };
 }
 
@@ -208,7 +238,7 @@ export function raceSetup(career: Career): RaceSetup | null {
   if (!round) return null;
   const track = seriesTrack(series, round);
   const seed = raceSeed(career, round.round);
-  const ratings = boostedRatings(career.driver.ratings, career.chief);
+  const ratings = boostedRatings(career.driver.ratings, chiefOf(career));
   const ai = seriesDrivers(series).slice(0, series.fieldSize - 1);
   const team = (num: string) => {
     const t = teamOf(series, num);
@@ -229,7 +259,7 @@ export function raceSetup(career: Career): RaceSetup | null {
   const gridSpot = order.indexOf(0) + 1;
   const car = combineSetups(
     combineSetups(carSetup(career.shop.facilities), driverSetup(ratings, track.kind)),
-    chiefSetup(career.chief),
+    chiefSetup(chiefOf(career)),
   );
   const config: RaceConfig = {
     seed,
@@ -305,12 +335,12 @@ export function finishRace(
     out: race.player.out,
   };
   const sponsor = sponsorPay(career.sponsor, goal, outcome);
-  const salary = career.chief ? Math.round(career.chief.salary / series.schedule.length) : 0;
+  const salary = Math.round(chiefOf(career).salary / series.schedule.length);
   const bills = shopBills(career.shop.facilities, series.pay);
   const growth = raceGrowth(race);
   const driver = applyGrowth(career.driver, {
     ...growth,
-    gains: chiefGrowth(growth.gains, career.chief),
+    gains: chiefGrowth(growth.gains, chiefOf(career)),
   });
   const fan = afterRace(career.fans, race, career.shop.facilities.fanZone);
   const up = RATING_KEYS.filter((k) => driver.ratings[k] > career.driver.ratings[k]);
@@ -457,6 +487,7 @@ export function closeSeason(
       team: contract.teamName,
       contract,
       teamShops,
+      hires: 0,
     },
     report: { summary, dropped: upkeep.dropped, down },
   };

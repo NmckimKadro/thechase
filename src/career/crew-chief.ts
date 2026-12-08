@@ -39,8 +39,12 @@ export const CREW_CHIEF = {
   growthPerStar: 0.15,
   /** Salary per season: this times stars squared. */
   salaryPerStar2: 5,
-  /** How many chiefs are on the market between seasons. */
+  /** How many chiefs are on the hiring list at a time. */
   marketSize: 4,
+  /** What a fresh hiring list costs (Refresh hires). */
+  refreshCost: 2,
+  /** Every driver starts with a chief this good, who works for nothing. */
+  starterStars: 0.5,
 } as const;
 
 const FIRST = [
@@ -92,8 +96,15 @@ export function salaryFor(stars: number): number {
  * The crew chiefs on the market for a season. Seeded, so the same career and
  * year always offer the same list. Better chiefs show up as the player rises.
  */
-export function crewChiefMarket(seed: number, year: number, bestStars = 3.5): CrewChief[] {
-  const rng = createRng((seed ^ Math.imul(year + 1, 0x9e3779b1)) >>> 0);
+export function crewChiefMarket(
+  seed: number,
+  year: number,
+  bestStars = 3.5,
+  refresh = 0,
+): CrewChief[] {
+  const rng = createRng(
+    (seed ^ Math.imul(year + 1, 0x9e3779b1) ^ Math.imul(refresh, 0x85ebca6b)) >>> 0,
+  );
   const pick = <T>(list: readonly T[]): T => list[Math.floor(nextFloat(rng) * list.length)] as T;
   const out: CrewChief[] = [];
   const used = new Set<string>();
@@ -105,7 +116,7 @@ export function crewChiefMarket(seed: number, year: number, bestStars = 3.5): Cr
     const steps = Math.round((bestStars - 1) * 2);
     const stars = 1 + Math.floor(nextFloat(rng) * (steps + 1)) / 2;
     out.push({
-      id: `cc-${year}-${out.length}`,
+      id: refresh > 0 ? `cc-${year}-${refresh}-${out.length}` : `cc-${year}-${out.length}`,
       name,
       stars,
       specialty: pick(SPECIALTIES),
@@ -116,10 +127,39 @@ export function crewChiefMarket(seed: number, year: number, bestStars = 3.5): Cr
   return out;
 }
 
+/**
+ * The half-star chief every career starts with until the player hires one: a
+ * family friend who works for nothing. Seeded, so a career always has the same one.
+ */
+export function starterChief(seed: number): CrewChief {
+  const rng = createRng((seed ^ 0x51ed27a3) >>> 0);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(nextFloat(rng) * list.length)] as T;
+  return {
+    id: 'cc-starter',
+    name: `${pick(FIRST)} ${pick(LAST)}`,
+    stars: CREW_CHIEF.starterStars,
+    specialty: pick(SPECIALTIES),
+    salary: 0,
+    age: 58 + Math.floor(nextFloat(rng) * 12),
+  };
+}
+
+/** A chief's portrait, from the name: a face number (see `faceLook`), a cap or not, gray hair with age. */
+export function chiefLook(chief: CrewChief): { face: number; cap: boolean; older: boolean } {
+  let h = 7;
+  for (const ch of chief.name) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+  return { face: h % 48, cap: (h >>> 8) % 3 === 0, older: chief.age >= 55 };
+}
+
+/** Stars the chief adds to the driver's specialty rating. */
+export function chiefBoost(chief: CrewChief): number {
+  return Math.round(chief.stars * CREW_CHIEF.boostShare * 2) / 2;
+}
+
 /** The driver's ratings with the chief's boost in the specialty. */
 export function boostedRatings(r: Ratings, chief: CrewChief | null): Ratings {
   if (!chief) return r;
-  const boost = Math.round(chief.stars * CREW_CHIEF.boostShare * 2) / 2;
+  const boost = chiefBoost(chief);
   return { ...r, [chief.specialty]: Math.min(MAX_STARS, r[chief.specialty] + boost) };
 }
 

@@ -4,13 +4,20 @@
  * turns it into buttons and rows.
  */
 import {
+  chiefOf,
   raceSetup,
   seriesOf,
   type Career,
   type RaceReport,
   type RaceSetup,
 } from '../career/career';
-import { boostedRatings, chiefTip, crewChiefMarket, type CrewChief } from '../career/crew-chief';
+import {
+  boostedRatings,
+  chiefBoost,
+  chiefTip,
+  crewChiefMarket,
+  type CrewChief,
+} from '../career/crew-chief';
 import { overall, RATING_KEYS, type RatingKey } from '../career/driver';
 import {
   FACILITY_KEYS,
@@ -28,12 +35,15 @@ import type { Series } from '../data/tour';
 import { lapsFor } from '../data/race-length';
 import { money } from '../data/purse';
 
-export type HubTab = 'race' | 'standings' | 'schedule' | 'garage' | 'deals' | 'record' | 'teams';
+export type HubTab =
+  'race' | 'standings' | 'schedule' | 'garage' | 'office' | 'staff' | 'deals' | 'record' | 'teams';
 export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'race', label: 'Next race' },
   { id: 'standings', label: 'Standings' },
   { id: 'schedule', label: 'Schedule' },
   { id: 'garage', label: 'Garage' },
+  { id: 'office', label: 'Front office' },
+  { id: 'staff', label: 'Staff hires' },
   { id: 'deals', label: 'Deals' },
   { id: 'record', label: 'Record' },
   { id: 'teams', label: 'Pick your team' },
@@ -120,7 +130,7 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
     grid: `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}.`,
     goal: goalText(setup.goal),
     bonus: `${money(setup.goal.bonus)} bonus from ${career.sponsor.sponsor.name}`,
-    tip: career.chief ? chiefTip(career.chief, t.kind) : null,
+    tip: chiefTip(chiefOf(career), t.kind),
     rivals: rivals.length > 0 ? `Rivals: ${rivals.join(', ')}. They won't give you room.` : null,
   };
 }
@@ -272,7 +282,7 @@ export interface RatingRow {
 }
 
 export function ratingRows(career: Career): RatingRow[] {
-  const boosted = boostedRatings(career.driver.ratings, career.chief);
+  const boosted = boostedRatings(career.driver.ratings, chiefOf(career));
   return RATING_KEYS.map((key) => ({
     key,
     label: RATING_LABELS[key],
@@ -291,10 +301,31 @@ export function offSeason(career: Career): boolean {
   return career.season.results.length === 0;
 }
 
-/** The best crew chief on the market grows with the driver. */
+/** The best crew chief on the market grows with the driver. Refresh hires draws a new list. */
 export function chiefMarket(career: Career): CrewChief[] {
   const best = Math.min(5, 2.5 + overall(career.driver.ratings) / 2);
-  return crewChiefMarket(career.seed, career.year, best);
+  return crewChiefMarket(career.seed, career.year, best, career.hires ?? 0);
+}
+
+/** What a chief costs, for a staff card: "11 CC a season" or "Free". */
+export function chiefPrice(chief: CrewChief): string {
+  return chief.salary > 0 ? `${money(chief.salary)} a season` : 'Free';
+}
+
+/** Under the staff card: what this chief does for you. */
+export function staffLine(chief: CrewChief): string {
+  const what = chiefSpecialty(chief).toLowerCase();
+  const boost = chiefBoost(chief);
+  if (boost > 0)
+    return `+${boost} ${boost === 1 ? 'star' : 'stars'} in ${what}, faster progress in it and a little pace.`;
+  return `Faster progress in ${what} and a little pace.`;
+}
+
+/** Under the current chief on Staff hires. */
+export function hiresLine(career: Career): string {
+  return chiefOf(career).salary > 0
+    ? 'Leaves when you hire someone new.'
+    : 'Free until you hire a crew chief.';
 }
 
 export function sponsorMarket(career: Career): SponsorDeal[] {
@@ -316,11 +347,6 @@ export function dealLine(deal: SponsorDeal): string {
 /** What a crew chief is best at: "Tire saving". */
 export function chiefSpecialty(chief: CrewChief): string {
   return RATING_LABELS[chief.specialty];
-}
-
-/** The hired chief's line (the stars are drawn beside it): "Tire saving, 5 CC a season". */
-export function chiefLine(chief: CrewChief): string {
-  return `${chiefSpecialty(chief)}, ${money(chief.salary)} a season`;
 }
 
 /** The next race, or null when the season is over. */

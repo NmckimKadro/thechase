@@ -56,7 +56,17 @@ export const SCENE = {
 export const FACE = {
   skin: ['#f3d2b3', '#e8b98f', '#c98e62', '#a86b45', '#7a4a2e', '#5a3521'],
   hair: ['#1c1a19', '#4a2f1d', '#7a5230', '#d9b26a', '#a8442a', '#9a9a96'],
+  /** A shade under each skin tone, same order: the shadow side of the face. */
+  skinShade: ['#ddb393', '#cf9c72', '#ae744b', '#8e5634', '#623a22', '#472918'],
+  /** Gray for older crew chiefs. */
+  gray: '#c4c3bd',
   mouth: '#5a2a24',
+  teeth: '#ffffff',
+  eye: '#ffffff',
+  blush: 'rgba(232, 96, 84, 0.28)',
+  headset: '#2a2b30',
+  /** Crew chiefs for hire wear a plain gray crew shirt; yours wears the sponsor's. */
+  crew: { primary: '#c9c7bf', secondary: '#4a4a52' },
 } as const;
 
 /** The player's car when no paint is set: the default paint's red. */

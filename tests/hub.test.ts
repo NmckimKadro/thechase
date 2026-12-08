@@ -40,7 +40,7 @@ describe('career hub', () => {
     const v = nextRaceView(c, setup);
     expect(v.detail).toMatch(/^(Short track|Intermediate|Superspeedway), [\d.]+ mi\. \d+ laps\.$/);
     expect(v.grid).toMatch(/^You start \d+(st|nd|rd|th) of 24\.$/);
-    expect(v.tip).toBeNull();
+    expect(v.tip).toMatch(/\.$/); // the starter chief has tips too
     expect(v.rivals).toBeNull();
   });
 
