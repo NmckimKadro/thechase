@@ -20,6 +20,7 @@ const member = (n: number, overall: number) => ({
   races: 10,
 });
 const board: Board = {
+  week: { index: 0, rows: [], last: null },
   code: 'ABC234',
   name: 'Friday Night',
   members: [1, 2, 3, 4, 5, 6, 7].map((n) => member(n, 100 - n * 5)),
