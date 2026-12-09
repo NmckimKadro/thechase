@@ -891,7 +891,7 @@ export function startGame(): void {
           (k) =>
             `${k === 'fanZone' ? 'Fan zone' : `${k[0]?.toUpperCase()}${k.slice(1)} shop`} lost a level`,
         ),
-        ...r.down.map((k) => `${RATING_LABELS[k]} dropped half a star`),
+        ...r.down.map((k) => `${RATING_LABELS[k]} rating slipped`),
       ];
       const moved = pick?.state === 'wants';
       const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
@@ -1076,10 +1076,16 @@ export function startGame(): void {
       ['Sponsor', money(r.sponsor), r.goalMet ? 'Goal met' : 'Goal missed'],
     ];
     const notes: string[] = [];
-    if (r.up.length > 0)
-      notes.push(`Up half a star: ${r.up.map((k) => RATING_LABELS[k]).join(', ')}.`);
-    if (r.down.length > 0)
-      notes.push(`Down half a star: ${r.down.map((k) => RATING_LABELS[k]).join(', ')}.`);
+    const moved = [...r.up, ...r.down];
+    if (moved.length > 0)
+      notes.push(
+        `Ratings: ${moved
+          .map((k) => {
+            const d = r.moves[k] ?? 0;
+            return `${RATING_LABELS[k]} ${d > 0 ? '+' : '−'}${Math.abs(d)}`;
+          })
+          .join(', ')}.`,
+      );
     notes.push(`${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans.`);
     if (r.newRivals.length > 0)
       notes.push(

@@ -74,7 +74,7 @@ describe.skipIf(!OUT)('fit audit saves', () => {
       c = sponsor(c);
       c = runTo(c, y === 4 ? seriesLength(c) - 6 : 0);
     }
-    const stars = Object.fromEntries(RATING_KEYS.map((k) => [k, 5]));
+    const stars = Object.fromEntries(RATING_KEYS.map((k) => [k, 96]));
     const vet: Career = {
       ...c,
       money: 987654,

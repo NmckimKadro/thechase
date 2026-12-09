@@ -342,6 +342,26 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       chief: fix(old.chief),
     };
   },
+  // 9 → 10: ratings go 0 to 100 (Nolan, 2026-12-09). Stars and a progress bar
+  // become one number: 70 is three stars, 12 points a star, and a full bar
+  // half a star (6 points).
+  9: (old) => {
+    const obj = (v: unknown) =>
+      v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+    const driver = obj(old.driver);
+    const ratings = obj(driver?.ratings);
+    if (!driver || !ratings) return old;
+    const progress = obj(driver.progress) ?? {};
+    const points: Record<string, number> = {};
+    for (const [k, v] of Object.entries(ratings)) {
+      const stars = typeof v === 'number' ? v : 1.5;
+      const p = typeof progress[k] === 'number' ? (progress[k] as number) : 0;
+      points[k] = Math.min(100, Math.max(1, 70 + (stars - 3) * 12 + p * 6));
+    }
+    const rest: Record<string, unknown> = { ...driver, ratings: points };
+    delete rest.progress;
+    return { ...old, driver: rest };
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {
@@ -409,7 +429,6 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     Array.isArray(season.results) &&
     obj(driver) &&
     obj(driver.ratings) &&
-    obj(driver.progress) &&
     num(driver.age) &&
     obj(shop) &&
     obj(shop.facilities) &&

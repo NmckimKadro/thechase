@@ -430,7 +430,7 @@ Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus an
 
 ## Driver ratings
 
-`DRIVER` in `src/career/driver.ts`. A new driver is 19 with 1.5 stars in every rating; 2.5 stars is the neutral car. Per star away from 2.5:
+`DRIVER` in `src/career/driver.ts`. Ratings run 0 to 100 (Nolan, Dec 9) and set the stars, rounded down to the half star: 70 is 3 stars and each star is 12 points, so 52 is 1.5, 82 is 4 and 94 and up is 5 (`starsOf`). A new driver is 19 at 52 in every rating; 64 (2.5 stars) is the neutral car. The car effect is continuous, per 12 points away from 64:
 
 | Rating | Effect per star |
 |---|---|
@@ -439,7 +439,7 @@ Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus an
 | Racecraft | damage taken −5% |
 | Restarts | launch timing windows +15% |
 
-Growth: a full progress bar is half a star. Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 off each track-type bar. From age 35 the best rating drops half a star each season, from 40 two.
+Growth: one unit of progress is half a star, 6 points. A race can't lift a rating past its difficulty's cap (`DRIVER.cap`: Rookie 75, Pro 90, Legend 100), and an easier race never pulls a higher rating down. From 90 up, gains come at 60% of the pace, shrinking to 10% at 100 (`slowFrom`, `slowStart`, `slowest`), so a Legend win at 90 is worth about 3 points and one at 97 about 1. A crew chief's boost is its stars × 0.2 in half stars at 12 points a star (a 5-star chief adds 12). Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 (3.6 points) off each track-type rating. From age 35 the best rating drops 6 points each season, from 40 twice.
 
 Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 seeds):
 

@@ -1,3 +1,4 @@
+import { ratingFor } from '../src/career/driver';
 import { describe, expect, it } from 'vitest';
 import {
   CONTRACTS,
@@ -166,7 +167,7 @@ describe('team board', () => {
 function careerAt(pos: number, stars = 2): Career {
   const c = newCareer(3, 'pro', 'short');
   const ratings = Object.fromEntries(
-    Object.keys(c.driver.ratings).map((k) => [k, stars]),
+    Object.keys(c.driver.ratings).map((k) => [k, ratingFor(stars)]),
   ) as Career['driver']['ratings'];
   return { ...c, driver: { ...c.driver, ratings }, season: seasonAt(REGIONAL_TOUR, pos) };
 }

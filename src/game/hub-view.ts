@@ -28,7 +28,7 @@ import { color } from '../ui/tokens';
 import { logoBadge, nameInk } from './logo-view';
 import { faceArt } from './face-view';
 import { fullName } from '../career/identity';
-import { overall } from '../career/driver';
+import { overall, overallRating } from '../career/driver';
 
 /** The car in a sponsor's paint, seen from behind and a little to the side. */
 function carArt(sponsor: Sponsor, w: number, ht: number, num: string): HTMLCanvasElement {
@@ -456,11 +456,22 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       const bar = h('span', 'progress', h('i', ''));
       const fill = bar.firstElementChild as HTMLElement;
       fill.style.width = `${Math.round(r.progress * 100)}%`;
-      ratings.append(h('li', '', h('b', '', r.label), starRow(r.stars, r.boosted), bar));
+      const num = h('span', 'rating-num px', String(r.rating));
+      if (r.boosted > r.rating) {
+        num.append(h('small', 'rating-boost', ` +${r.boosted - r.rating}`));
+        num.setAttribute('aria-label', `${r.rating}, ${r.boosted} with the crew chief`);
+      }
+      ratings.append(h('li', '', h('b', '', r.label), num, bar));
     }
     const fact = (label: string, value: Node | string) =>
       h('div', '', h('dt', '', label), h('dd', 'px', value));
     const stars = overall(career.driver.ratings);
+    const overallNum = h(
+      'span',
+      'overall-num',
+      h('span', 'rating-num px', String(overallRating(career.driver.ratings))),
+      starRow(stars),
+    );
     return [
       h(
         'div',
@@ -476,7 +487,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               h(
                 'dl',
                 'facts',
-                fact('Overall', starRow(stars)),
+                fact('Overall', overallNum),
                 ...driverFacts(career).map((f) => fact(f.label, f.value)),
               ),
             ),
@@ -494,7 +505,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
             ),
           ),
         ),
-        tagged('driver', panel('Star ratings', ratings)),
+        tagged('driver', panel('Ratings', ratings)),
       ),
     ];
   }

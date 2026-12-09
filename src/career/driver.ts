@@ -1,10 +1,19 @@
 /**
- * The player's driver ratings, Retro Bowl style: half a star to 5 stars in
- * half-star steps. Each rating fills a progress bar from race results; a full
- * bar is half a star up, an empty one half a star down. Ratings also slip after
- * a bad season and with age late in a career.
+ * The player's driver ratings, 0 to 100 in six areas (Nolan, 2026-12-09). The
+ * numbers set the stars: 52 is a star and a half, 70 three, 82 four, 94 and up
+ * five (`starsOf`). Race results add points; the difficulty caps how high a
+ * race can take you (`DRIVER.cap`), and above 90 every point comes slower, so
+ * 97 is elite and 100 nearly out of reach. Ratings also slip after a bad
+ * season and with age late in a career. Points are kept with a fraction; the
+ * game shows whole numbers.
  */
-import { NEUTRAL_CAR, type CarSetup, type RaceState, type TrackKind } from '../sim';
+import {
+  NEUTRAL_CAR,
+  type CarSetup,
+  type Difficulty,
+  type RaceState,
+  type TrackKind,
+} from '../sim';
 import { playerCar, position } from '../sim';
 
 export type RatingKey =
@@ -22,22 +31,27 @@ export const RATING_KEYS: readonly RatingKey[] = [
 export type Ratings = Record<RatingKey, number>;
 
 export interface DriverCareer {
+  /** 0 to 100 in each area, with a fraction (shown as a whole number). */
   ratings: Ratings;
-  /** Progress toward the next half star, -1 to 1. */
-  progress: Ratings;
   age: number;
 }
 
 export const MIN_STARS = 0.5;
 export const MAX_STARS = 5;
+export const MAX_RATING = 100;
+export const MIN_RATING = 1;
+
+/** The rating that gives three stars, and the points per star either side. */
+const THREE_STAR = 70;
+const PER_STAR = 12;
 
 export const DRIVER = {
-  /** A new driver's age and stars in every rating. */
+  /** A new driver's age and rating in every area (a star and a half). */
   startAge: 19,
-  startStars: 1.5,
-  /** The stars that give a neutral car. */
-  neutralStars: 2.5,
-  /** Per star from neutral: corner speed (track-type rating). */
+  startRating: 52,
+  /** The rating that gives a neutral car (two and a half stars). */
+  neutralRating: 64,
+  /** Per star from neutral (12 points): corner speed (track-type rating). */
   grip: 0.003,
   /** Per star: draft bonus. */
   draft: 0.04,
@@ -45,6 +59,8 @@ export const DRIVER = {
   damage: 0.05,
   /** Per star: launch window at the start and restarts. */
   launch: 0.15,
+  /** Points a full progress unit is worth (half a star). */
+  unit: 6,
   /** Track-type progress for a finish: win, top 3, top 5, top 10, top half. */
   finish: [1, 0.7, 0.5, 0.3, 0.15],
   /** Drafting progress per minute in the draft, and the most per race. */
@@ -58,11 +74,17 @@ export const DRIVER = {
   /** Restarts: per spot gained on a restart, and the most per race. */
   perRestartGain: 0.15,
   restartMax: 0.5,
+  /** The highest a race on each difficulty can take a rating. Easier races never pull you down. */
+  cap: { rookie: 75, pro: 90, legend: 100 } as Record<Difficulty, number>,
+  /** From this rating up, gains come at `slowStart` of the pace, shrinking to `slowest` at 100. */
+  slowFrom: 90,
+  slowStart: 0.6,
+  slowest: 0.1,
   /** Average finish in the back share of the field counts as a bad season. */
   badSeason: 0.6,
-  /** A bad season takes this off each track-type progress bar. */
+  /** A bad season takes this much progress off each track-type rating. */
   badSeasonProgress: 0.6,
-  /** From this age the highest rating drops half a star each season, two from `ageTwice`. */
+  /** From this age the highest rating drops half a star (6 points) each season, twice from `ageTwice`. */
   ageDecline: 35,
   ageTwice: 40,
 } as const;
@@ -76,29 +98,57 @@ const all = (n: number): Ratings => ({
   restarts: n,
 });
 
-export function newDriver(
-  stars: number = DRIVER.startStars,
-  age: number = DRIVER.startAge,
-): DriverCareer {
-  return { ratings: all(stars), progress: all(0), age };
-}
-
+const clampRating = (n: number) => Math.min(MAX_RATING, Math.max(MIN_RATING, n));
 const clampStars = (n: number) => Math.min(MAX_STARS, Math.max(MIN_STARS, n));
-const half = (n: number) => Math.round(n * 2) / 2;
 
-/** The overall star rating: the average, to the nearest half star. */
-export function overall(r: Ratings): number {
-  return clampStars(half(RATING_KEYS.reduce((a, k) => a + r[k], 0) / RATING_KEYS.length));
+/** The rating for a star count: `ratingFor(3)` is 70. */
+export function ratingFor(stars: number): number {
+  return THREE_STAR + (stars - 3) * PER_STAR;
 }
 
-/** The rating for a kind of track. */
+/** Stars for a rating, in half stars, rounded down: 52 is 1.5, 70 is 3, 94 and up is 5. */
+export function starsOf(rating: number): number {
+  return clampStars(Math.floor((3 + (shown(rating) - THREE_STAR) / PER_STAR) * 2 + 1e-9) / 2);
+}
+
+/** A rating as shown: a whole number. */
+export function shown(rating: number): number {
+  return Math.floor(rating);
+}
+
+/** A new driver; `stars` sets every rating (`ratingFor`). */
+export function newDriver(stars?: number, age: number = DRIVER.startAge): DriverCareer {
+  const r = stars === undefined ? DRIVER.startRating : ratingFor(stars);
+  return { ratings: all(clampRating(r)), age };
+}
+
+/** The overall rating: the average of the six, as shown (a whole number). */
+export function overallRating(r: Ratings): number {
+  return shown(RATING_KEYS.reduce((a, k) => a + r[k], 0) / RATING_KEYS.length);
+}
+
+/** The overall star rating, from the overall number. */
+export function overall(r: Ratings): number {
+  return starsOf(overallRating(r));
+}
+
+/** The star rating for a kind of track (the grid reads it). */
 export function trackRating(r: Ratings, kind: TrackKind): number {
-  return r[kind];
+  return starsOf(r[kind]);
+}
+
+/** Progress from this half star to the next, 0 to 1, for a rating's bar. */
+export function starProgress(rating: number): number {
+  if (rating >= ratingFor(MAX_STARS)) return 1;
+  const step = PER_STAR / 2;
+  const from = ratingFor(MIN_STARS);
+  if (rating <= from) return 0;
+  return ((rating - from) % step) / step;
 }
 
 /** What the driver's ratings do to the car at this kind of track. */
 export function driverSetup(r: Ratings, kind: TrackKind): CarSetup {
-  const d = (n: number) => n - DRIVER.neutralStars;
+  const d = (n: number) => (n - DRIVER.neutralRating) / PER_STAR;
   return {
     ...NEUTRAL_CAR,
     grip: 1 + DRIVER.grip * d(r[kind]),
@@ -108,29 +158,42 @@ export function driverSetup(r: Ratings, kind: TrackKind): CarSetup {
   };
 }
 
-/** Add progress to a rating; full or empty bars move it half a star. */
-function addProgress(d: DriverCareer, key: RatingKey, amount: number): void {
-  let p = d.progress[key] + amount;
-  let stars = d.ratings[key];
-  while (p >= 1 && stars < MAX_STARS) {
-    stars += 0.5;
-    p -= 1;
+/**
+ * Add progress (1 is half a star, `DRIVER.unit` points) to a rating. A gain
+ * stops at the difficulty's cap and comes slower above `slowFrom`; a loss
+ * always counts.
+ */
+function addProgress(d: DriverCareer, key: RatingKey, amount: number, cap = MAX_RATING): void {
+  const r = d.ratings[key];
+  if (amount < 0) {
+    d.ratings[key] = clampRating(r + amount * DRIVER.unit);
+    return;
   }
-  while (p <= -1 && stars > MIN_STARS) {
-    stars -= 0.5;
-    p += 1;
+  if (r >= cap) return;
+  let left = amount * DRIVER.unit;
+  let now = r;
+  // Step a point at a time so the slowdown above 90 bites as the rating climbs.
+  while (left > 0 && now < cap) {
+    const slow =
+      now < DRIVER.slowFrom
+        ? 1
+        : DRIVER.slowStart -
+          ((DRIVER.slowStart - DRIVER.slowest) * (now - DRIVER.slowFrom)) /
+            (MAX_RATING - DRIVER.slowFrom);
+    const take = Math.min(left, 1);
+    now += take * slow;
+    left -= take;
   }
-  // Capped at either end, the bar stops there.
-  if (stars >= MAX_STARS) p = Math.min(p, 0);
-  if (stars <= MIN_STARS) p = Math.max(p, 0);
-  d.ratings[key] = stars;
-  d.progress[key] = Math.max(-1, Math.min(1, p));
+  d.ratings[key] = clampRating(Math.min(cap, now));
 }
 
 /** What a race did for each rating, as progress. */
 export interface RaceGrowth {
   position: number;
+  /** Progress per rating: 1 is half a star (`DRIVER.unit` points). */
   gains: Partial<Ratings>;
+  /** The highest this race can take a rating (`DRIVER.cap` by difficulty). */
+  cap?: number;
 }
 
 /** Progress earned in a finished race, from its finish and stats. */
@@ -161,7 +224,7 @@ export function raceGrowth(race: RaceState): RaceGrowth {
     ),
     restarts: Math.min(DRIVER.restartMax, st.restartGains * DRIVER.perRestartGain),
   };
-  return { position: pos, gains };
+  return { position: pos, gains, cap: DRIVER.cap[race.config.difficulty] };
 }
 
 /** Apply a race's growth. Returns a new driver; the old one is unchanged. */
@@ -169,7 +232,7 @@ export function applyGrowth(driver: DriverCareer, growth: RaceGrowth): DriverCar
   const d = copy(driver);
   for (const key of RATING_KEYS) {
     const g = growth.gains[key];
-    if (g) addProgress(d, key, g);
+    if (g) addProgress(d, key, g, growth.cap);
   }
   return d;
 }
@@ -195,11 +258,11 @@ export function endSeason(
   const drops = d.age >= DRIVER.ageTwice ? 2 : d.age >= DRIVER.ageDecline ? 1 : 0;
   for (let i = 0; i < drops; i++) {
     const best = RATING_KEYS.reduce((a, k) => (d.ratings[k] > d.ratings[a] ? k : a));
-    d.ratings[best] = clampStars(d.ratings[best] - 0.5);
+    d.ratings[best] = clampRating(d.ratings[best] - DRIVER.unit);
   }
   return d;
 }
 
 function copy(d: DriverCareer): DriverCareer {
-  return { ratings: { ...d.ratings }, progress: { ...d.progress }, age: d.age };
+  return { ratings: { ...d.ratings }, age: d.age };
 }

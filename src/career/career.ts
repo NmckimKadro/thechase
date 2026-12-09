@@ -45,6 +45,7 @@ import {
   newDriver,
   raceGrowth,
   RATING_KEYS,
+  shown,
   trackRating,
   type DriverCareer,
   type RatingKey,
@@ -93,7 +94,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 9;
+export const CAREER_VERSION = 10;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -397,9 +398,11 @@ export interface RaceReport {
   fans: number;
   rep: number;
   newRivals: string[];
-  /** Ratings that went up or down half a star. */
+  /** Ratings whose shown number went up or down. */
   up: RatingKey[];
   down: RatingKey[];
+  /** How far each moved rating moved, in shown points. */
+  moves: Partial<Record<RatingKey, number>>;
 }
 
 /** Fold a finished race into the career. Returns the new career and a report. */
@@ -432,8 +435,9 @@ export function finishRace(
     gains: chiefGrowth(growth.gains, chiefOf(career)),
   });
   const fan = afterRace(career.fans, race, career.shop.facilities.fanZone);
-  const up = RATING_KEYS.filter((k) => driver.ratings[k] > career.driver.ratings[k]);
-  const down = RATING_KEYS.filter((k) => driver.ratings[k] < career.driver.ratings[k]);
+  const moves = ratingMoves(career.driver.ratings, driver.ratings);
+  const up = RATING_KEYS.filter((k) => (moves[k] ?? 0) > 0);
+  const down = RATING_KEYS.filter((k) => (moves[k] ?? 0) < 0);
   const next: Career = {
     ...career,
     season,
@@ -467,8 +471,22 @@ export function finishRace(
       newRivals: fan.newRivals,
       up,
       down,
+      moves,
     },
   };
+}
+
+/** Each rating whose shown number changed, and by how much. */
+export function ratingMoves(
+  before: DriverCareer['ratings'],
+  after: DriverCareer['ratings'],
+): Partial<Record<RatingKey, number>> {
+  const moves: Partial<Record<RatingKey, number>> = {};
+  for (const k of RATING_KEYS) {
+    const d = shown(after[k]) - shown(before[k]);
+    if (d !== 0) moves[k] = d;
+  }
+  return moves;
 }
 
 /** The team board for next season (empty until every round is run). */
@@ -531,7 +549,9 @@ export function closeSeason(
   };
   const upkeep = seasonUpkeep(career.shop, career.year);
   const driver = ageDriver(career.driver, avg, series.fieldSize);
-  const down = RATING_KEYS.filter((k) => driver.ratings[k] < career.driver.ratings[k]);
+  const down = RATING_KEYS.filter(
+    (k) => shown(driver.ratings[k]) < shown(career.driver.ratings[k]),
+  );
   const year = career.year + 1;
   // A deal with seasons left carries over; one that's up ends, and the
   // driver signs a new sponsor before the first race.

@@ -1433,10 +1433,26 @@ p {
 .hub-list.ratings li {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 5em;
+  grid-template-columns: minmax(0, 1fr) auto 6em;
   align-items: center;
   gap: var(--space-3);
   padding: 2px 0;
+}
+/* A rating's number, 0 to 100, in gold; a crew chief's boost after it. */
+.rating-num {
+  color: var(--color-gold);
+  font-size: var(--text-lg);
+  line-height: 1;
+  text-align: right;
+}
+.rating-boost {
+  color: var(--color-clear);
+  font-size: var(--text-sm);
+}
+.overall-num {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .hub-list.ratings li:last-child {
   border-bottom: 0;
