@@ -41,6 +41,18 @@ body {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* The installed iPhone app can launch with its viewport a status bar short
+   (we've seen it when the phone is already sideways), and iOS paints the gap
+   at the bottom black. A root of 100% or 100dvh keeps it short until the phone
+   is turned; a root of 100vh (the full screen) makes iOS grow the app to fit
+   within a second or so. Only in the installed app: in a browser tab 100vh can
+   run under the toolbar. Don't size the page from innerHeight (PR 103). */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body {
+    height: 100vh;
+  }
+}
 .px {
   font-family: var(--font-display);
   font-variant-ligatures: none;
