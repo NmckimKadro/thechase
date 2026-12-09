@@ -164,6 +164,8 @@ export function startGame(): void {
     carLabel: el('car-label'),
     carFill: el('car-fill'),
     draftPill: el('draft-pill'),
+    draftWord: el('draft-word'),
+    draftFill: el('draft-fill'),
     spotLow: el('spot-low'),
     spotHigh: el('spot-high'),
     lapLast: el('lap-last'),
@@ -614,6 +616,8 @@ export function startGame(): void {
     const call = callLow && callLow !== 'Clear' ? callLow : (callHigh ?? callLow);
     if (call && live) audio.say(call);
     const drafting = P.drafting && live;
+    // The draft meter fills with the draft's strength, in fifths.
+    const draftLevel = live ? Math.round((P.draft ?? 0) * 5) : 0;
     const sp = speedoReading(race);
     const key = [
       pos,
@@ -623,6 +627,7 @@ export function startGame(): void {
       sp.markMph,
       Math.round(race.player.damage),
       drafting,
+      draftLevel,
       ls,
       hs,
       difficulty,
@@ -653,7 +658,8 @@ export function startGame(): void {
     const yellow = race.caution;
     hud.draftPill.classList.toggle('on', drafting && !yellow);
     hud.draftPill.classList.toggle('yellow', !!yellow);
-    hud.draftPill.textContent = yellow ? 'Caution' : drafting ? 'In the draft' : 'Draft';
+    hud.draftWord.textContent = yellow ? 'Caution' : drafting ? 'In the draft' : 'Draft';
+    hud.draftFill.style.width = yellow ? '0%' : `${draftLevel * 20}%`;
     // Legend has no draft cue (assists off): only the yellow flag shows.
     hud.draftPill.hidden = race.config.difficulty === 'legend' && !yellow;
     for (const [b, s, st, word] of [

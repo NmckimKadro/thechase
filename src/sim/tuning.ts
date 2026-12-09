@@ -18,8 +18,22 @@ export const BUMPER_GAP = CAR_LENGTH + 0.4;
 export const TUCK_IN_INSTANT = 0.8;
 /** Bigger overlaps, from merging just behind a car, ease out at this many units per second. */
 export const TUCK_IN_RATE = 30;
-/** Drafting works when the car ahead in your lane is closer than this. */
+/** The AI's idea of "close enough to draft" when it picks a line to join. */
 export const DRAFT_RANGE = 45;
+/**
+ * The draft fades with distance (Nolan, Dec 9, from a Draftmaster clip): full
+ * strength up to `full` (center to center) behind the car ahead, nothing past
+ * `reach`. Superspeedways reach further: full to about two lengths of air,
+ * gone at about five. `on` is the strength the HUD and stats count as "in the
+ * draft".
+ */
+export const DRAFT = {
+  full: 30,
+  reach: 55,
+  superFull: 40,
+  superReach: 80,
+  on: 0.3,
+} as const;
 /** A lane change is blocked when a car in the target lane is in this window (door to door). */
 export const SIDE_BEHIND = 7;
 export const SIDE_AHEAD = 9;
@@ -85,9 +99,10 @@ export const PLAYER = {
   perfectLaunchWindow: 0.4,
   /** Pressing Gas this soon after green still gives a good jump. */
   goodJumpWindow: 0.3,
-  contactSpeed: 0.72,
-  contactOtherSpeed: 0.92,
-  contactSpinSeconds: 0.7,
+  /** Sliding up into a car: speed × for you and for them, and your wobble. */
+  contactSpeed: 0.85,
+  contactOtherSpeed: 0.95,
+  contactSpinSeconds: 0.4,
 } as const;
 
 export const AI = {
@@ -143,6 +158,20 @@ export const BRAKE = 45;
 export const SPIN_SPEED = 0.5;
 /** Lanes per second when changing lanes. */
 export const LANE_CHANGE_RATE = 3.5;
+/**
+ * Superspeedways (Nolan, Dec 9): changing lanes takes about 0.75 s, so moving
+ * to another line is a commitment, and near top speed the car carries its
+ * momentum: above `above` × BASE the draft and the push build speed at
+ * `accel` and lose it at `drag` units/s² (instead of ACCEL), so a run takes a
+ * second or two to build and pulling out of line costs you. Brakes and
+ * contact still bite at once.
+ */
+export const SUPER = {
+  laneChangeRate: 1.35,
+  above: 0.9,
+  accel: 5,
+  drag: 4,
+} as const;
 
 /**
  * The racing line. In the corners the bottom lane is shorter: progress along
@@ -253,10 +282,28 @@ export const DAMAGE = {
   rookie: { scale: 1, aero: 0, canEndRace: false },
   pro: { scale: 0.7, aero: 0.06, canEndRace: false },
   legend: { scale: 1, aero: 0.09, canEndRace: true },
-  /** Changing lanes into a car (Pro and up). */
-  side: 14,
-  /** Closing speed (units/s) above which contact from behind is a dump, not a bump. */
-  dumpSpeed: 20,
+  /**
+   * Changing lanes into a car (Pro and up) rubs doors (Nolan, Dec 9: a little
+   * contact shouldn't be brutal): you stay in your lane, both cars scrub a
+   * little speed, and you take a little damage. No wobble.
+   */
+  side: 4,
+  /** Sliding up a lane into a car (loose in a corner): a real hit, with a wobble. */
+  slide: 8,
+  rubSpeed: 0.96,
+  rubOtherSpeed: 0.98,
+  /**
+   * Closing speed (units/s) above which contact from behind is a hard bump:
+   * both cars scrub some speed and you take `bumpBase` + `bumpPerSpeed` per
+   * unit over this, but nobody spins.
+   */
+  bumpSpeed: 20,
+  bumpBase: 2,
+  bumpPerSpeed: 0.3,
+  bumpHitSpeed: 0.95,
+  bumpHitterSpeed: 0.97,
+  /** Closing speed above which it's a dump: the car ahead spins (Pro and up). */
+  dumpSpeed: 35,
   dumpBase: 6,
   dumpPerSpeed: 0.8,
   dumpSpinSeconds: 0.9,

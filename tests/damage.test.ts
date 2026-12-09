@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createRace, damageFor, drainEvents, playerCar, step, type RaceState } from '../src/sim';
+import {
+  createRace,
+  damageFor,
+  drainEvents,
+  playerCar,
+  shiftLane,
+  step,
+  type RaceState,
+} from '../src/sim';
 import { DAMAGE } from '../src/sim/tuning';
 
 function greenRace(difficulty: 'rookie' | 'pro' | 'legend'): RaceState {
@@ -34,10 +42,41 @@ describe('contact and damage', () => {
 
   it('a gentle bump does no damage', () => {
     const race = greenRace('pro');
-    setUpDump(race, DAMAGE.dumpSpeed - 5);
+    setUpDump(race, DAMAGE.bumpSpeed - 5);
     step(race);
     expect(drainEvents(race).some((e) => e.type === 'contact')).toBe(false);
     expect(race.player.damage).toBe(0);
+  });
+
+  it('a hard bump costs a little speed and damage, but nobody spins', () => {
+    const race = greenRace('pro');
+    const hit = setUpDump(race, (DAMAGE.bumpSpeed + DAMAGE.dumpSpeed) / 2);
+    const before = hit.v;
+    step(race);
+    const events = drainEvents(race);
+    expect(events.some((e) => e.type === 'contact' && e.kind === 'bump')).toBe(true);
+    expect(events.some((e) => e.type === 'spin')).toBe(false);
+    expect(hit.v).toBeGreaterThan(before * 0.9);
+    expect(race.player.damage).toBeGreaterThan(0);
+    expect(race.player.damage).toBeLessThan(10);
+  });
+
+  it('changing lanes into a car rubs doors: you keep your lane and most of your speed', () => {
+    const race = greenRace('pro');
+    const P = playerCar(race);
+    const other = race.cars.find((c) => !c.isPlayer);
+    if (!other) throw new Error('no AI car');
+    P.lane = P.laneTarget = 0;
+    other.lane = other.laneTarget = 1;
+    other.s = P.s;
+    const v = P.v;
+    shiftLane(race, 1);
+    const events = drainEvents(race);
+    expect(events.some((e) => e.type === 'contact' && e.kind === 'rub')).toBe(true);
+    expect(P.laneTarget).toBe(0);
+    expect(P.spin).toBe(0);
+    expect(P.v).toBeGreaterThan(v * 0.95);
+    expect(race.player.damage).toBeLessThan(5);
   });
 
   it('damage is cosmetic on Rookie, slows the car on Pro, and can end the race on Legend', () => {

@@ -26,7 +26,9 @@ import {
   CAR_LENGTH,
   COUNTDOWN_SECONDS,
   COUNTDOWN_SPEED,
+  DRAFT,
   DRAFT_RANGE,
+  SUPER,
   PUSH,
   GRID_FRONT_GAP,
   GRID_ROW_GAP,
@@ -143,8 +145,10 @@ export interface Car {
   laneTarget: number;
   /** Speed in track units per second. */
   v: number;
-  /** In the draft of the car ahead this step. */
+  /** In the draft of the car ahead this step (draft at least DRAFT.on). */
   drafting: boolean;
+  /** How strong the draft is this step, 0 to 1: it fades with the gap to the car ahead. */
+  draft?: number;
   /** Seconds left of the post-contact wobble. */
   spin: number;
   // AI only.
@@ -195,8 +199,12 @@ export type RaceEvent =
   | { type: 'caution'; carId: number }
   | { type: 'launch'; result: 'perfect' | 'early' | 'good' }
   | { type: 'blocked'; dir: -1 | 1; reason: 'wall' | 'car' }
-  /** side: you changed lanes into a car. dump: you hit the car ahead hard. dumped: a car hit you. */
-  | { type: 'contact'; otherId: number; kind: 'side' | 'dump' | 'dumped' }
+  /**
+   * rub: you changed lanes into a car and rubbed doors. side: you slid up into
+   * a car. bump: you hit the car ahead hard. dump: so hard it spun. dumped: a
+   * car hit you.
+   */
+  | { type: 'contact'; otherId: number; kind: 'rub' | 'side' | 'bump' | 'dump' | 'dumped' }
   | { type: 'spin'; carId: number }
   | { type: 'damage'; level: number }
   | { type: 'moved-over'; carId: number }
@@ -537,6 +545,17 @@ export function drainEvents(race: RaceState): RaceEvent[] {
 
 /** The nearest car ahead in the same lane, and the gap to it. */
 /**
+ * How strong the draft is `gap` (center to center) behind the car ahead, 0 to
+ * 1: full up close, fading to nothing. Superspeedways reach further.
+ */
+export function draftStrength(race: RaceState, gap: number): number {
+  const ss = race.track.push > 0;
+  const full = ss ? DRAFT.superFull : DRAFT.full;
+  const reach = ss ? DRAFT.superReach : DRAFT.reach;
+  return clamp((reach - gap) / (reach - full), 0, 1);
+}
+
+/**
  * Bump drafting: which car is pushing which, and how long each line is behind
  * each car. A car pushes when it's on the gas within PUSH.range of the bumper
  * ahead (the player only while holding Gas and off the brake).
@@ -836,12 +855,12 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
       race.events.push({ type: 'blocked', dir, reason: 'car' });
       return;
     }
-    p.v *= PLAYER.contactSpeed;
-    other.v *= PLAYER.contactOtherSpeed;
-    p.spin = PLAYER.contactSpinSeconds;
+    // Rubbing doors: you stay in your lane and both cars scrub a little.
+    p.v *= DAMAGE.rubSpeed;
+    other.v *= DAMAGE.rubOtherSpeed;
     race.stats.contacts++;
     race.stats.hits.push(other.id);
-    race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
+    race.events.push({ type: 'contact', otherId: other.id, kind: 'rub' });
     holdGrudge(race, other);
     addDamage(race, DAMAGE.side);
     return;
@@ -994,7 +1013,8 @@ function stepRace(race: RaceState, dt: number): void {
   const base = baseSpeed(race.track);
   for (const c of cars) {
     const [ahead, gap] = carAhead(race, c);
-    c.drafting = !!ahead && gap < DRAFT_RANGE;
+    c.draft = ahead ? draftStrength(race, gap) : 0;
+    c.drafting = c.draft >= DRAFT.on;
     let target: number;
     // Less power pulls less; the brakes are the same in every class, so a
     // slower car stops sooner and its brake point is easier to hit.
@@ -1006,7 +1026,7 @@ function stepRace(race: RaceState, dt: number): void {
       target =
         base * (race.push ? Math.min(PLAYER.push * car.speed, race.track.topSpeed) : PLAYER.coast);
       if (!race.push) decel = PLAYER.coastDecel;
-      if (c.drafting) target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft;
+      target *= 1 + (PLAYER.draft - 1) * race.track.draft * car.draft * c.draft;
       if (race.track.push > 0) target *= pushFor(race, c);
       else if (player.bumping) target *= PLAYER.bump;
       // Braking beats Gas and every boost. It builds up the longer it's held.
@@ -1022,7 +1042,7 @@ function stepRace(race: RaceState, dt: number): void {
       target =
         base *
         aiFlatOut(race, c) *
-        (c.drafting ? 1 + (AI.draft - 1) * race.track.draft : 1) *
+        (1 + (AI.draft - 1) * race.track.draft * c.draft) *
         (race.track.push > 0 ? pushFor(race, c) : c.bumped > 0 ? AI.bumpedBoost : 1);
       // Rookie drivers can't hold a steady pace.
       if (c.style === 'rookie')
@@ -1087,6 +1107,18 @@ function stepRace(race: RaceState, dt: number): void {
         target = Math.min(target, Math.max(race.cornerCap, c.v, floor));
       }
     }
+    // Superspeedways: near top speed the car carries its momentum, so the
+    // draft and the push build a run slowly and losing them costs slowly.
+    // Brakes, coasting and contact (spins) still bite at once.
+    if (
+      race.track.push > 0 &&
+      c.spin <= 0 &&
+      c.v > base * SUPER.above &&
+      !(c.isPlayer && (race.brake || player.boost > 0))
+    ) {
+      accel = Math.min(accel, SUPER.accel);
+      if (decel === BRAKE) decel = SUPER.drag;
+    }
     c.v += clamp(target - c.v, -decel * dt, accel * dt);
     const shortcut = corner
       ? 1 -
@@ -1095,7 +1127,8 @@ function stepRace(race: RaceState, dt: number): void {
       : 1;
     c.s += c.v * shortcut * dt;
     const ld = c.laneTarget - c.lane;
-    c.lane += Math.sign(ld) * Math.min(Math.abs(ld), LANE_CHANGE_RATE * dt);
+    const laneRate = race.track.push > 0 ? SUPER.laneChangeRate : LANE_CHANGE_RATE;
+    c.lane += Math.sign(ld) * Math.min(Math.abs(ld), laneRate * dt);
   }
   slideUp(race, P, dt);
 
@@ -1111,7 +1144,7 @@ function stepRace(race: RaceState, dt: number): void {
       // The player can dump the car ahead; AI cars only dump the player on Legend
       // (elsewhere they lift in time).
       const aiDumps = ahead.isPlayer && race.config.difficulty === 'legend';
-      if (closing > DAMAGE.dumpSpeed && (c.isPlayer || aiDumps)) dump(race, c, ahead, closing);
+      if (closing > DAMAGE.bumpSpeed && (c.isPlayer || aiDumps)) dump(race, c, ahead, closing);
       const overlap = BUMPER_GAP - gap;
       c.s -= Math.min(overlap, Math.max(TUCK_IN_INSTANT, TUCK_IN_RATE * dt));
       c.v = Math.min(c.v, ahead.v);
@@ -1479,6 +1512,23 @@ function addDamage(race: RaceState, amount: number): void {
  */
 function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
   const rookie = race.config.difficulty === 'rookie';
+  const other = hitter.isPlayer ? hit : hitter;
+  if (closing <= DAMAGE.dumpSpeed) {
+    // A hard bump (Nolan, Dec 9: not brutal): both cars scrub some speed and
+    // the player takes a little damage, but nobody spins.
+    hit.v *= DAMAGE.bumpHitSpeed;
+    hitter.v *= DAMAGE.bumpHitterSpeed;
+    if (hitter.isPlayer) holdGrudge(race, hit);
+    race.stats.contacts++;
+    if (hitter.isPlayer) race.stats.hits.push(hit.id);
+    race.events.push({
+      type: 'contact',
+      otherId: other.id,
+      kind: hitter.isPlayer ? 'bump' : 'dumped',
+    });
+    addDamage(race, DAMAGE.bumpBase + (closing - DAMAGE.bumpSpeed) * DAMAGE.bumpPerSpeed);
+    return;
+  }
   hit.v = Math.max(hit.v * DAMAGE.dumpHitSpeed, hit.v - closing * 0.3);
   hitter.v *= DAMAGE.dumpHitterSpeed;
   if (!rookie && hit.spin <= 0) {
@@ -1486,7 +1536,6 @@ function dump(race: RaceState, hitter: Car, hit: Car, closing: number): void {
     race.events.push({ type: 'spin', carId: hit.id });
     if (hitter.isPlayer) race.stats.wrecked.push(hit.id);
   }
-  const other = hitter.isPlayer ? hit : hitter;
   if (hitter.isPlayer) holdGrudge(race, hit);
   race.stats.contacts++;
   if (hitter.isPlayer) race.stats.hits.push(hit.id);
@@ -1545,7 +1594,7 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
     race.stats.hits.push(other.id);
     race.events.push({ type: 'contact', otherId: other.id, kind: 'side' });
     holdGrudge(race, other);
-    addDamage(race, DAMAGE.side);
+    addDamage(race, DAMAGE.slide);
   } else if (other) {
     // Rookie: the other car gives way.
     other.laneTarget = Math.min(race.track.lanes - 1, lane + 1);

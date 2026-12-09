@@ -63,7 +63,7 @@ async function callout(p, text = LONG_CALLOUT) {
 async function caution(p) {
   await p.evaluate(() => {
     const pill = document.getElementById('draft-pill');
-    pill.textContent = 'Caution';
+    document.getElementById('draft-word').textContent = 'Caution';
     pill.className = 'pill yellow';
     for (const id of ['spot-low', 'spot-high']) document.getElementById(id).textContent = 'In line';
     const gaps = [...document.querySelectorAll('#board .b-gap')];
