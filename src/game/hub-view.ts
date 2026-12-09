@@ -426,7 +426,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         fact('Groove', grooveWord(t, career.difficulty)),
         fact('You start', `${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}`),
       ),
-      h('p', 'hub-line', packLine(t)),
+      h('p', 'hub-line', packLine(t, career.difficulty)),
       teamWords ? h('p', 'hub-line', teamWords) : null,
       chiefRow,
     );

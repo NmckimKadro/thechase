@@ -98,10 +98,13 @@ const SIDE_WORDS: Record<-1 | 0 | 1, string> = {
 };
 
 /** What most of the field sets up for: "Most cars set up high." */
-export function packLine(track: Track): string {
+export function packLine(track: Track, difficulty: Difficulty = 'pro'): string {
   if (!setupMatters(track)) return 'No setups here: it all comes down to the draft.';
+  // On Legend the groove is yours to find, so the pack doesn't give it away.
+  if (difficulty === 'legend')
+    return 'The front sets up for the groove. Half the back goes the other way.';
   const side = grooveSide(track);
-  if (side === 0) return 'Most cars run balanced. Some at the back go low.';
+  if (side === 0) return 'Most cars run balanced: the groove is in the middle, or anywhere.';
   const word = SIDE_WORDS[side];
   return `The front sets up ${word}. Half the back goes ${side > 0 ? 'low' : 'high'}.`;
 }

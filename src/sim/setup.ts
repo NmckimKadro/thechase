@@ -55,17 +55,17 @@ export function grooveSide(track: Track): -1 | 0 | 1 {
 /**
  * The setup an AI car runs from its grid spot (0 is the pole): the front of
  * the grid sets up for the groove, the back splits either way to find a lane
- * of its own, the middle runs balanced. Fixed by the spot, so no seed draws.
+ * of its own, the middle runs balanced. Tracks whose groove is in the middle
+ * (or that have none) run balanced. Fixed by the spot, so no seed draws.
  */
 export function aiSetupStep(track: Track, spot: number, fieldSize: number): number {
   if (!setupMatters(track)) return 0;
   const side = grooveSide(track);
+  // With no groove side (none, or the middle), everyone runs balanced.
+  if (side === 0) return 0;
   const at = spot / Math.max(1, fieldSize);
   if (at < SETUP.aiFront) return side;
-  if (at >= 1 - SETUP.aiBack) {
-    const away = side === 0 ? (spot % 2 === 0 ? -1 : 1) : -side;
-    // Half the back runs against the groove, half with it.
-    return spot % 2 === 0 ? away : side;
-  }
+  // Half the back runs against the groove, half with it.
+  if (at >= 1 - SETUP.aiBack) return spot % 2 === 0 ? -side : side;
   return 0;
 }
