@@ -4500,3 +4500,96 @@ p {
 #crew[hidden] {
   display: none;
 }
+
+/* Weekly crew race (Nolan, 2026-12-09): a strip on the start screen's board,
+   and its own screen in #crew. */
+.week-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  margin: auto calc(-1 * var(--space-3)) 0;
+  padding: 0 var(--space-3);
+  font: inherit;
+  text-align: left;
+  color: var(--color-ink);
+  background: var(--color-navy);
+  border: 0;
+  border-top: var(--ink-bold) solid var(--color-line);
+  cursor: pointer;
+}
+.week-strip + .start-board-foot {
+  margin-top: 0;
+}
+.week-strip .eyebrow {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-flag);
+}
+.week-strip b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+.week-status {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--color-flag);
+}
+.week-strip .arrow {
+  flex: none;
+  width: 8px;
+  height: 12px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.week-cols {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+.week-race p {
+  margin: 0;
+}
+.week-track {
+  font-family: var(--font-display);
+  font-size: var(--text-xxl);
+  line-height: 1;
+}
+.week-series {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-flag);
+}
+.week-mine {
+  margin-top: auto !important;
+  padding-top: var(--space-1);
+  border-top: var(--ink-thin) dashed var(--color-line);
+  font-size: var(--text-md);
+  color: var(--color-flag);
+}
+.week-rules {
+  color: var(--color-ink-muted);
+}
+.week-list li {
+  grid-template-columns: 1.5em auto minmax(0, 1fr) 2.6em;
+}
+.week-list li.empty {
+  display: block;
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+  border: 0;
+}
+.week-last {
+  margin-top: auto !important;
+  color: var(--color-ink-muted);
+}

@@ -92,3 +92,45 @@ describe('crew boards server', () => {
     });
   });
 });
+
+describe('weekly crew race', () => {
+  const NOW = Date.UTC(2026, 11, 9, 16);
+  const callAt = (op: string, body: Record<string, unknown>, now = NOW) =>
+    handle(db, op, body, Math.random, now);
+  const run = (n: number, week: number, finish: number, bestLap: number, tries = 1) =>
+    callAt('week', { ...who(n), week, finish, field: 20, bestLap, tries });
+
+  it('keeps each player’s best finish this week, best lap breaking ties, per crew', async () => {
+    const { weekIndex } = await import('../src/online/week');
+    const week = weekIndex(NOW);
+    await callAt('hello', { ...who(1), name: 'Nolan' });
+    await callAt('hello', { ...who(2), name: 'Darian' });
+    const { code } = (await callAt('create-crew', { ...who(1), name: 'Crew' })) as Board;
+    await callAt('join-crew', { ...who(2), code });
+    await run(1, week, 4, 21.6, 1);
+    await run(1, week, 6, 21.2, 2); // worse finish: kept P4
+    await run(2, week, 4, 21.5, 1); // same finish, faster lap: ahead
+    const { boards } = (await run(1, week, 4, 21.7, 3)) as { boards: Board[] };
+    const rows = boards[0]?.week.rows ?? [];
+    expect(rows.map((r) => [r.name, r.finish, r.bestLap, r.tries])).toEqual([
+      ['Darian', 4, 21.5, 1],
+      ['Nolan', 4, 21.6, 3],
+    ]);
+    // Next week: the board starts empty and last week's winner shows.
+    const later = (await callAt('board', who(1), NOW + 7 * 24 * 3600 * 1000)) as {
+      boards: Board[];
+    };
+    expect(later.boards[0]?.week.rows).toEqual([]);
+    expect(later.boards[0]?.week.last?.name).toBe('Darian');
+  });
+
+  it('refuses an old week and a made-up result', async () => {
+    const { weekIndex } = await import('../src/online/week');
+    const week = weekIndex(NOW);
+    await callAt('hello', { ...who(1), name: 'Nolan' });
+    await expect(run(1, week - 1, 1, 21)).rejects.toMatchObject({ status: 409 });
+    await expect(run(1, week, 0, 21)).rejects.toMatchObject({ status: 400 });
+    await expect(run(1, week, 25, 21)).rejects.toMatchObject({ status: 400 });
+    await expect(run(1, week, 1, 1)).rejects.toMatchObject({ status: 400 });
+  });
+});

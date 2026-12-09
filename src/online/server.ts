@@ -7,10 +7,12 @@
  * hash of the secret). A crew is a 6-letter code anyone can join. Every race
  * sends the player's Skill (six areas and overall) and personal best laps; the
  * board is the crew's members by Skill, and per track and series the crew's
- * fastest lap. Laps come from Pro and Legend races only.
+ * fastest lap. Laps come from Pro and Legend races only. The weekly race
+ * (`week.ts`) keeps each player's best finish of the week, shown per crew.
  */
 import { createHash } from 'node:crypto';
 import { cleanText, normalCode } from './shared.js';
+import { beats, weekIndex, weekOpen } from './week.js';
 
 export { cleanText, normalCode };
 
@@ -72,6 +74,16 @@ export const SCHEMA = [
     source text not null,
     difficulty text not null,
     primary key (player_id, series, track)
+  )`,
+  `create table if not exists week_results (
+    player_id text not null references players(id) on delete cascade,
+    week int not null,
+    finish int not null,
+    field int not null,
+    best_lap double precision not null,
+    tries int not null,
+    updated_at timestamptz not null default now(),
+    primary key (player_id, week)
   )`,
 ];
 
@@ -199,13 +211,30 @@ export interface LapRecord {
   name: string;
 }
 
+/** A member's best finish in a week's race. */
+export interface WeekRow {
+  id: string;
+  name: string;
+  face: number;
+  finish: number;
+  field: number;
+  bestLap: number;
+  tries: number;
+}
+
 export interface Board {
   code: string;
   name: string;
   members: BoardRow[];
   /** Every member's best lap per track and series, fastest first. */
   laps: LapRecord[];
+  /** The weekly race: this week's best finishes, best first, and last week's winner. */
+  week: { index: number; rows: WeekRow[]; last: WeekRow | null };
 }
+
+/** Finish limits for a weekly result. */
+export const FIELD_MAX = 60;
+export const TRIES_MAX = 10_000;
 
 /** A crew record set by this sync: whose it beat, if anyone's. */
 export interface NewRecord {
@@ -217,7 +246,29 @@ export interface NewRecord {
   beat: { name: string; time: number } | null;
 }
 
-async function crewBoard(db: Db, code: string): Promise<Board> {
+async function weekRows(db: Db, code: string, week: number): Promise<WeekRow[]> {
+  return (
+    await db.query(
+      `select p.id, p.name, p.face, w.finish, w.field, w.best_lap, w.tries
+       from week_results w join crew_members m on m.player_id = w.player_id and m.code = $1
+       join players p on p.id = w.player_id
+       where w.week = $2
+       order by w.finish asc, case when w.best_lap > 0 then w.best_lap else 1e9 end asc,
+         w.updated_at asc`,
+      [code, week],
+    )
+  ).rows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    face: Number(r.face),
+    finish: Number(r.finish),
+    field: Number(r.field),
+    bestLap: Number(r.best_lap),
+    tries: Number(r.tries),
+  }));
+}
+
+async function crewBoard(db: Db, code: string, now: number): Promise<Board> {
   const crew = (await db.query('select code, name from crews where code = $1', [code])).rows[0];
   if (!crew) throw new ApiError(404, 'no crew');
   const members = (
@@ -252,7 +303,10 @@ async function crewBoard(db: Db, code: string): Promise<Board> {
     id: String(r.id),
     name: String(r.name),
   }));
-  return { code, name: String(crew.name), members, laps };
+  const index = weekIndex(now);
+  const rows = await weekRows(db, code, index);
+  const last = (await weekRows(db, code, index - 1))[0] ?? null;
+  return { code, name: String(crew.name), members, laps, week: { index, rows, last } };
 }
 
 async function crewsOf(db: Db, id: string): Promise<string[]> {
@@ -270,6 +324,7 @@ export async function handle(
   op: string,
   body: Record<string, unknown>,
   rand: () => number = Math.random,
+  now: number = Date.now(),
 ): Promise<unknown> {
   await ensureSchema(db);
   switch (op) {
@@ -307,7 +362,7 @@ export async function handle(
           me.id,
         ]);
         await db.query('insert into crew_members (code, player_id) values ($1, $2)', [code, me.id]);
-        return crewBoard(db, code);
+        return crewBoard(db, code, now);
       }
       throw new ApiError(500, 'no code');
     }
@@ -327,7 +382,7 @@ export async function handle(
         if (n >= MAX_MEMBERS) throw new ApiError(409, 'crew full');
         await db.query('insert into crew_members (code, player_id) values ($1, $2)', [code, me.id]);
       }
-      return crewBoard(db, code);
+      return crewBoard(db, code, now);
     }
     case 'leave-crew': {
       const me = await authed(db, body);
@@ -398,7 +453,55 @@ export async function handle(
       const me = await authed(db, body);
       const codes = await crewsOf(db, me.id);
       const boards: Board[] = [];
-      for (const code of codes) boards.push(await crewBoard(db, code));
+      for (const code of codes) boards.push(await crewBoard(db, code, now));
+      return { boards };
+    }
+    // A weekly race result: kept if it beats your best this week.
+    case 'week': {
+      const me = await authed(db, body);
+      const week = Math.floor(Number(body.week));
+      if (!Number.isFinite(week) || !weekOpen(week, now)) throw new ApiError(409, 'week over');
+      const field = Math.floor(Number(body.field));
+      const finish = Math.floor(Number(body.finish));
+      const lap = Number(body.bestLap);
+      const tries = Math.floor(Number(body.tries));
+      if (
+        !(field >= 2 && field <= FIELD_MAX) ||
+        !(finish >= 1 && finish <= field) ||
+        !(lap === 0 || (lap >= LAP_MIN && lap <= LAP_MAX)) ||
+        !(tries >= 1 && tries <= TRIES_MAX)
+      )
+        throw new ApiError(400, 'bad result');
+      const old = (
+        await db.query(
+          'select finish, field, best_lap, tries from week_results where player_id = $1 and week = $2',
+          [me.id, week],
+        )
+      ).rows[0];
+      const mine = { finish, field, bestLap: lap };
+      const was = old
+        ? { finish: Number(old.finish), field: Number(old.field), bestLap: Number(old.best_lap) }
+        : null;
+      const best = beats(mine, was) ? mine : (was ?? mine);
+      await db.query(
+        `insert into week_results (player_id, week, finish, field, best_lap, tries)
+         values ($1, $2, $3, $4, $5, $6)
+         on conflict (player_id, week) do update
+         set finish = excluded.finish, field = excluded.field, best_lap = excluded.best_lap,
+             tries = excluded.tries, updated_at = case when $7 then now()
+               else week_results.updated_at end`,
+        [
+          me.id,
+          week,
+          best.finish,
+          best.field,
+          best.bestLap,
+          Math.max(tries, Number(old?.tries ?? 0)),
+          best === mine,
+        ],
+      );
+      const boards: Board[] = [];
+      for (const code of await crewsOf(db, me.id)) boards.push(await crewBoard(db, code, now));
       return { boards };
     }
     default:

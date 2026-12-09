@@ -5,13 +5,34 @@
  *  - Leaderboards: a crew's all-time Skill board on the left (paged) and, on
  *    the right, every member's best lap at one track and series, picked with
  *    arrows. Laps come from Pro and Legend races only.
- * The words come from `src/ui/crew.ts`; every action goes back to game.ts.
+ *  - Weekly race: this week's race for everyone (track, series, your car and
+ *    starting spot, days left, your best) on the left, and the crew's best
+ *    finishes this week on the right, with Race in the bottom row.
+ * The words come from `src/ui/crew.ts` and `src/ui/weekly.ts`; every action
+ * goes back to game.ts.
  */
 import { backButton, screenFoot, screenTop } from './screen-frame';
 import { faceArt } from './face-view';
 import { color } from '../ui/tokens';
 import { crewPage, lapBoards, lapRows, lapTitle, type CrewRow } from '../ui/crew';
 import type { Board } from '../online/client';
+import { lastWinnerLine, weeklyRows } from '../ui/weekly';
+
+export type CrewMode = 'crew' | 'boards' | 'week';
+
+/** This week's race, in words, for the Weekly race screen. */
+export interface WeekView {
+  track: string;
+  series: string;
+  /** "Short race, 20 cars, Pro". */
+  terms: string;
+  /** "You drive the #17 from P12." */
+  car: string;
+  /** "3 days left". */
+  left: string;
+  /** "Your best: P4 of 20, 3 tries." */
+  mine: string;
+}
 
 export interface CrewActions {
   back(): void;
@@ -21,6 +42,9 @@ export interface CrewActions {
   leave(code: string): void;
   boards(): void;
   crew(): void;
+  week(): void;
+  /** Run this week's race. */
+  race(): void;
 }
 
 export interface CrewState {
@@ -33,6 +57,7 @@ export interface CrewState {
   message: string;
   /** Offline or the server isn't set up: the boards come from the last fetch. */
   note: string;
+  week: WeekView;
 }
 
 type Kids = (Node | string | null | false)[];
@@ -74,7 +99,7 @@ function arrowIcon(flip: boolean): SVGSVGElement {
 }
 
 export function createCrewView(card: HTMLElement, actions: CrewActions) {
-  let mode: 'crew' | 'boards' = 'crew';
+  let mode: CrewMode = 'crew';
   let crewAt = 0;
   let page = 0;
   let lapAt = 0;
@@ -249,18 +274,124 @@ export function createCrewView(card: HTMLElement, actions: CrewActions) {
         pageStep,
         h('span', 'foot-gap'),
         nextCrew,
+        button('ghost px', ['Weekly race'], actions.week),
         button('ghost px', ['Crew'], actions.crew),
+      ),
+    ];
+  }
+
+  function pageStepper(pages: number): HTMLElement | null {
+    if (pages <= 1) return null;
+    return h(
+      'div',
+      'qr-stepper',
+      button('step', [arrowIcon(false)], () => {
+        page = (page + pages - 1) % pages;
+        redraw();
+      }),
+      h('span', 'px', `${page + 1} / ${pages}`),
+      button('step', [arrowIcon(true)], () => {
+        page = (page + 1) % pages;
+        redraw();
+      }),
+    );
+  }
+
+  function nextCrewButton(s: CrewState): HTMLElement | null {
+    return s.boards.length > 1
+      ? button('ghost px', ['Next crew'], () => {
+          crewAt = (crewAt + 1) % s.boards.length;
+          page = 0;
+          redraw();
+        })
+      : null;
+  }
+
+  function weekScreen(s: CrewState): Node[] {
+    const board = s.boards[Math.min(crewAt, s.boards.length - 1)] ?? null;
+    const w = s.week;
+    const list = h('ol', 'crew-list week-list');
+    const all = board ? weeklyRows(board, s.myId, Infinity) : [];
+    const per = 4;
+    const pages = Math.max(1, Math.ceil(all.length / per));
+    page = Math.min(page, pages - 1);
+    const rows = all.slice(page * per, page * per + per);
+    for (const r of rows) {
+      const li = h(
+        'li',
+        r.me ? 'me' : '',
+        h('span', 'crew-rank px', String(r.rank)),
+        faceArt(r.face, SUIT, 24, 'face-art crew-face'),
+        h('span', 'crew-name', r.name, h('small', '', r.note)),
+        h('span', 'crew-overall px', r.finish),
+      );
+      list.append(li);
+    }
+    if (rows.length === 0)
+      list.append(
+        h(
+          'li',
+          'empty',
+          board ? 'Nobody has run it yet. Be first.' : 'Join a crew to race your friends.',
+        ),
+      );
+    const last = board ? lastWinnerLine(board) : '';
+    return [
+      screenTop('Weekly race', null, w.left),
+      h(
+        'div',
+        'hub-cols crew-cols week-cols',
+        h(
+          'section',
+          'hub-panel week-race',
+          h('h3', 'eyebrow', 'Same race for everyone'),
+          h('p', 'week-track px', w.track),
+          h('p', 'week-series px', w.series),
+          h('p', 'hub-line', w.terms),
+          h('p', 'hub-line', w.car),
+          h('p', 'week-mine', w.mine),
+          h(
+            'p',
+            'hub-line week-rules',
+            'Run it as often as you like. Your best finish counts, best lap breaks ties.',
+          ),
+        ),
+        h(
+          'section',
+          'hub-panel',
+          h(
+            'header',
+            'start-board-head',
+            h('h3', 'eyebrow', board ? board.name : 'Your crew'),
+            h('span', 'eyebrow dim', s.note || 'Best finish'),
+          ),
+          list,
+          last ? h('p', 'hub-line week-last', last) : null,
+        ),
+      ),
+      screenFoot(
+        backButton('the start screen', actions.back),
+        pageStepper(pages),
+        h('span', 'foot-gap'),
+        nextCrewButton(s),
+        button('go px hub-go', ['Race'], actions.race),
       ),
     ];
   }
 
   function redraw() {
     if (!last) return;
-    card.replaceChildren(...(mode === 'crew' ? crewScreen(last) : boardsScreen(last)));
+    card.replaceChildren(
+      ...(mode === 'crew'
+        ? crewScreen(last)
+        : mode === 'week'
+          ? weekScreen(last)
+          : boardsScreen(last)),
+    );
   }
 
   return {
-    open(m: 'crew' | 'boards', s: CrewState) {
+    open(m: CrewMode, s: CrewState) {
       if (m !== mode) {
         page = 0;
         lapAt = 0;
