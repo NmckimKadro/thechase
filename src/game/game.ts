@@ -53,6 +53,8 @@ import { lapsFor, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
 import { calloutFor, finishLine } from '../ui/callouts';
+import { grooveTip } from '../ui/grooves';
+
 import { speedoReading } from '../ui/speedo';
 import { LAP_BANNER_SECONDS, lapBanner, lapBox } from '../ui/lap-times';
 import {
@@ -111,6 +113,9 @@ import {
   type FieldSize,
   type Settings,
 } from './settings';
+
+/** How long the spotter's groove hint stays up at the start. */
+const GROOVE_TIP_SECONDS = 2.6;
 
 /** Your team rating (1-10) until the career has teams: mid-pack. */
 
@@ -428,6 +433,17 @@ export function startGame(): void {
       if (lesson && QUIET_DURING_LESSONS.includes(e.type)) continue;
       const c = calloutFor(e, race);
       if (c) showCallout(c.text, c.seconds);
+      // The spotter's word on the groove, once the start callouts clear.
+      if (e.type === 'green' && !e.restart && !tutorial) {
+        const hint = grooveTip(race.track, race.config.difficulty);
+        if (hint) {
+          window.setTimeout(() => {
+            if (!running || race.phase !== 'race') return;
+            showCallout(hint, GROOVE_TIP_SECONDS);
+            audio.say(hint);
+          }, 1200);
+        }
+      }
     }
   }
 

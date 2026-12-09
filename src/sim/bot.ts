@@ -21,7 +21,7 @@ import {
   type RaceState,
 } from './race';
 import { COUNTDOWN_SECONDS, SIM_DT } from './tuning';
-import { distanceToCorner } from './track';
+import { distanceToCorner, grooveAt } from './track';
 
 export interface BotResult {
   /** Finishing position, or fieldSize + 1 if the race hit the time limit. */
@@ -99,6 +99,17 @@ export function runBotRace(
         !sideCar(race, 1)
       ) {
         shiftLane(race, 1);
+      }
+      // Into the groove for the next turn when the road is clear: the bot
+      // knows every track's fast lane, like a good player.
+      const groove = grooveAt(race.track, P.s);
+      const settled = Math.abs(P.lane - P.laneTarget) < 0.05;
+      if (groove && settled && toCorner > 0 && toCorner < 120 && !groove.includes(P.laneTarget)) {
+        const to = groove.reduce((a, b) =>
+          Math.abs(b - P.laneTarget) < Math.abs(a - P.laneTarget) ? b : a,
+        );
+        const dir = to > P.laneTarget ? 1 : -1;
+        if (!sideCar(race, P.laneTarget + dir)) shiftLane(race, dir);
       }
       const [ahead, gap] = carAhead(race, P);
       // Superspeedways: ride in line (pushing the car ahead) and pull out only

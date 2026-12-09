@@ -103,6 +103,25 @@ export interface Track {
    * limit before it goes loose) and × LINE.slideSeconds. 1 when absent.
    */
   handling?: number;
+  /**
+   * The groove (Nolan, Dec 8): the fast lane(s) through each turn, in the
+   * order of `turns` (a stadium oval has one entry for both ends). null is a
+   * turn where every lane is equal. Absent: no groove, the old lane physics.
+   */
+  grooves?: readonly (readonly number[] | null)[];
+}
+
+/**
+ * Where the groove is through a turn: a lane name, two lanes joined with +,
+ * or equal. `middle` is lane 1 and `second` lane 1 too (on four lanes the
+ * second from the bottom); `top` is the top lane.
+ */
+export type GrooveSpec =
+  'bottom' | 'middle' | 'second' | 'top' | 'bottom+top' | 'bottom+second' | 'equal';
+
+export function grooveLanes(spec: GrooveSpec, lanes: number): number[] | null {
+  const lane = (n: string) => (n === 'bottom' ? 0 : n === 'top' ? lanes - 1 : 1);
+  return spec === 'equal' ? null : spec.split('+').map(lane);
 }
 
 export interface OvalSpec {
@@ -122,6 +141,8 @@ export interface OvalSpec {
   laneSpread?: number;
   shape?: readonly Corner[];
   surface?: Surface;
+  /** The groove: one for every turn, or one per turn in the order of the shape's turns. */
+  groove?: GrooveSpec | readonly GrooveSpec[];
   straight: number;
   radius: number;
   laneWidth: number;
@@ -201,7 +222,18 @@ export function createOval(spec: OvalSpec): Track {
     laneSpread: spec.laneSpread ?? 1,
     ...(spec.shape && turns ? { shape: spec.shape, turns } : {}),
     ...(spec.surface ? { surface: spec.surface } : {}),
+    ...(spec.groove ? { grooves: grooveList(spec.groove, spec.lanes, turns?.length ?? 1) } : {}),
   };
+}
+
+function grooveList(
+  g: GrooveSpec | readonly GrooveSpec[],
+  lanes: number,
+  turns: number,
+): (number[] | null)[] {
+  const list: readonly GrooveSpec[] = typeof g === 'string' ? Array(turns).fill(g) : g;
+  if (list.length !== turns) throw new Error(`groove needs ${turns} turns, got ${list.length}`);
+  return list.map((x) => grooveLanes(x, lanes));
 }
 
 /** The prototype's stadium oval, raced as an intermediate. */
@@ -242,6 +274,19 @@ export function turnAt(track: Track, s: number): Turn | null {
   const d = ((s % track.length) + track.length) % track.length;
   for (const t of track.turns) if (d >= t.s0 && d < t.s1) return t;
   return null;
+}
+
+/** The turn at `s`, or the next one ahead on a straight (its index in `turns`; 0 on a stadium oval). */
+export function turnIndexAhead(track: Track, s: number): number {
+  if (!track.turns || track.turns.length === 0) return 0;
+  const d = ((s % track.length) + track.length) % track.length;
+  const i = track.turns.findIndex((t) => d < t.s1);
+  return i < 0 ? 0 : i;
+}
+
+/** The groove lanes through the turn at `s` (or the next one), null when every lane is equal. */
+export function grooveAt(track: Track, s: number): readonly number[] | null {
+  return track.grooves?.[turnIndexAhead(track, s)] ?? null;
 }
 
 /** Corner speed scale at `s`: 1 on a stadium oval or in a shaped track's tightest turn. */

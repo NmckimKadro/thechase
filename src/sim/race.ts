@@ -8,6 +8,7 @@
 import { createRng, nextFloat, type Rng } from './rng';
 import {
   distanceToCorner,
+  grooveAt,
   inCorner,
   laneOffset,
   PROTOTYPE_OVAL,
@@ -39,6 +40,7 @@ import {
   SPIN_SPEED,
   LINE,
   CORNER_FEEL,
+  GROOVE,
   TUCK_IN_INSTANT,
   TUCK_IN_RATE,
 } from './tuning';
@@ -850,6 +852,29 @@ export function shiftLane(race: RaceState, dir: -1 | 1): void {
 }
 
 /**
+ * How much a turn's groove raises a car's corner limit. In the groove a lane
+ * carries the bottom lane's speed for its distance (when that is more), plus
+ * `GROOVE.bonus`; the other lanes don't change. The AI knows every track and
+ * gets the bonus in any lane (in traffic it can't always hold the groove), so
+ * a driver who misses the groove loses time to the field.
+ */
+export function grooveGain(race: RaceState, c: Car): number {
+  const groove = grooveAt(race.track, c.s);
+  if (!groove) return 1;
+  if (!c.isPlayer) return 1 + GROOVE.bonus + GROOVE.aiExtra[race.config.difficulty];
+  const fit = Math.max(0, ...groove.map((L) => 1 - Math.abs(c.lane - L)));
+  if (fit === 0) return 1;
+  const up = c.lane / Math.max(1, race.track.lanes - 1);
+  const core = LINE.cornerLimit * race.track.corner * turnSpeed(race.track, c.s);
+  const plain = core + LINE.spread * race.track.laneSpread * up;
+  const geo = (l: number) =>
+    1 -
+    (LINE.shortcut * laneShortcut(race) * laneOffset(race.track, l)) / turnRadius(race.track, c.s);
+  const even = (core * geo(0)) / geo(c.lane);
+  return (Math.max(plain, plain + (even - plain) * fit) / plain) * (1 + GROOVE.bonus * fit);
+}
+
+/**
  * The most speed a car can carry through a corner on its current line. Higher
  * lines carry more; better AI drivers carry a little more.
  */
@@ -861,7 +886,8 @@ export function cornerLimit(race: RaceState, c: Car): number {
     baseSpeed(race.track) *
     (LINE.cornerLimit * race.track.corner * turn +
       LINE.spread * race.track.laneSpread * up +
-      skill);
+      skill) *
+    grooveGain(race, c);
   if (c.isPlayer) return limit * (race.config.car ?? NEUTRAL_CAR).grip;
   // Rookie AI drivers don't carry quite as much speed through the corners.
   const rookie = race.config.difficulty === 'rookie' ? AI.rookieCorner : 1;
@@ -1011,6 +1037,8 @@ function stepRace(race: RaceState, dt: number): void {
     const corner = inCorner(race.track, c.s);
     if (corner) {
       const limit = cornerLimit(race, c);
+      // The AI drives each turn's groove: its pace rises as its limit does.
+      if (!c.isPlayer) target *= grooveGain(race, c);
       if (!c.isPlayer && target > limit) target = limit;
       if (c.isPlayer) {
         const feel = CORNER_FEEL[race.config.difficulty];

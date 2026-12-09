@@ -193,6 +193,19 @@ export const CORNER_FEEL = {
 } as const;
 
 /**
+ * Track grooves (Nolan, Dec 8): each track's fast lane through each turn, like
+ * the real ones (`groove` in data/tracks.ts). On a grooved turn every lane
+ * carries the bottom lane's net speed (its corner limit makes up for its
+ * longer line) and the groove lane(s) `bonus` more of the corner limit; AI
+ * cars settle in the first turn's groove.
+ */
+export const GROOVE = {
+  bonus: 0.015,
+  /** AI corner speed on a grooved turn above `bonus`, by difficulty (keeps the win-rate targets). */
+  aiExtra: { rookie: 0, pro: 0.01, legend: 0.005 },
+} as const;
+
+/**
  * Contact and damage. Damage (0-100) only hurts the player's aero: top speed
  * drops by up to `aero` at 100. Rookie damage is cosmetic; Legend damage can
  * end your race. Everything is repaired after the race.
