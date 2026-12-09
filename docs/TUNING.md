@@ -628,6 +628,14 @@ Measured with `npm run balance:economy` (3 careers):
 - On main after "Stars mean the same in every series" (#77), same constants: season 6, 6 and 5. The bot now places 7th to 11th in its first regional season, so it climbs sooner.
 - Now (0.5 one series up, 0.15 two up, top-half rule): season 6, 6 and 5. The top-half rule didn't bind for the bot: each move came after a top-half season. The climb is set by how fast the driver's stars grow; at the low edge of the target, so the next economy pass should look at driver growth rather than contracts.
 
+## Owner goals (Dec 9)
+
+`OWNER` in `src/career/owner.ts` (Nolan approved owner expectations, 2026-12-09). Each season your team's owner sets a points finish to reach, fixed when the season starts from the team's stars and the field size.
+
+- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With playoffs the final standings (`seasonRank`) count.
+- **Let go:** miss the goal 2 seasons in a row with the same team and it lets you go, even mid-contract: your row on the team board is locked ("Let you go") and any team can sign you as if your contract were up. If no team wants you, the weakest other team in your series offers one season. A new team starts with no misses; a met goal clears them.
+- Older saves without `career.owner` work the goal out from the current shop (`ownerOf`).
+
 ## Premier Series playoffs
 
 `playoffs` on `PREMIER_SERIES`. The top 12 in points after 14 races make the playoffs.

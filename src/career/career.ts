@@ -61,6 +61,7 @@ import {
   type Shop,
 } from './facilities';
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
+import { ownerGoal, ownerVerdict, type OwnerState, type OwnerVerdict } from './owner';
 import {
   answerEffects,
   applyAnswer,
@@ -71,6 +72,7 @@ import {
 import {
   teamBoard,
   teamMake,
+  teamStars,
   teamNumbers,
   teamOffers,
   teamSeat,
@@ -180,6 +182,11 @@ export interface Career {
   teamShops: Record<string, Shop>;
   /** The post-race interview waiting for an answer, or null (save version 11). */
   interview: Interview | null;
+  /**
+   * The team owner's goal for this season and the misses in a row before it
+   * (owner.ts). Missing in older saves: `ownerOf` works it out.
+   */
+  owner?: OwnerState;
 }
 
 const NO_DEAL: SponsorDeal = {
@@ -255,7 +262,29 @@ export function newCareer(
       salary: 0,
     },
     teamShops: {},
+    owner: { goal: ownerGoal(series.fieldSize, teamStars(series, team.facilities)), misses: 0 },
   };
+}
+
+/** The owner's goal this season: saved, or (older saves) worked out from the team's shop. */
+export function ownerOf(career: Career): OwnerState {
+  if (career.owner) return career.owner;
+  const series = seriesOf(career);
+  return {
+    goal: ownerGoal(series.fieldSize, teamStars(series, career.shop.facilities)),
+    misses: 0,
+  };
+}
+
+/** How the season went against the owner's goal (once it's over, the final word). */
+export function careerVerdict(career: Career): OwnerVerdict {
+  const series = seriesOf(career);
+  const position = seasonOver(series, career.season)
+    ? seasonRank(series, career.season, PLAYER.number)
+    : career.season.results.length > 0
+      ? pointsPosition(career.season, PLAYER.number)
+      : 0;
+  return ownerVerdict(ownerOf(career), position);
 }
 
 /** The crew chief: the hired one, or the half-star chief every career starts with. */
@@ -541,6 +570,7 @@ export function careerBoard(career: Career): TeamRow[] {
     career.shop.facilities,
     career.seed,
     career.year + 1,
+    careerVerdict(career).letGo,
   );
 }
 
@@ -555,6 +585,8 @@ export interface SeasonReport {
   dropped: FacilityKey[];
   /** Ratings lost to age or a bad season. */
   down: RatingKey[];
+  /** The season against the owner's goal. */
+  owner: OwnerVerdict;
 }
 
 /**
@@ -598,7 +630,9 @@ export function closeSeason(
       : null;
   const offers = careerOffers(career);
   const resign = offers.find((o) => o.state === 'resign');
-  const sign = pick ?? resign ?? null;
+  const verdict = careerVerdict(career);
+  // Let go: no re-sign, so the first team that wants you if none was picked.
+  const sign = pick ?? resign ?? (verdict.letGo ? (offers[0] ?? null) : null);
   if (sign && !offers.some((o) => o.seriesId === sign.seriesId && o.teamId === sign.teamId)) {
     throw new Error('that team made no offer');
   }
@@ -621,6 +655,12 @@ export function closeSeason(
         salary: sign.salary,
       }
     : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
+  const nextSeriesNow = moved ?? series;
+  // A new owner starts with a clean slate; the same team remembers a miss.
+  const owner: OwnerState = {
+    goal: ownerGoal(nextSeriesNow.fieldSize, teamStars(nextSeriesNow, shop.facilities)),
+    misses: leaving ? 0 : verdict.misses,
+  };
   return {
     career: {
       ...career,
@@ -646,7 +686,8 @@ export function closeSeason(
       contract,
       teamShops,
       hires: 0,
+      owner,
     },
-    report: { summary, dropped: upkeep.dropped, down },
+    report: { summary, dropped: upkeep.dropped, down, owner: verdict },
   };
 }

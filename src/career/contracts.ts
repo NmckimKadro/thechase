@@ -79,6 +79,9 @@ export const CONTRACTS = {
   buyoutStars: 1,
 } as const;
 
+/** Your team's row when it lets you go after missing the owner's goal twice (owner.ts). */
+export const LET_GO = 'Let you go';
+
 /** The player's deal: which team, and seasons left counting the current one. */
 export interface Contract {
   seriesId: string;
@@ -297,10 +300,12 @@ export function teamBoard(
   yourShop: Facilities,
   seed: number,
   year: number,
+  letGo = false,
 ): TeamRow[] {
   const here = rec.series;
   const up = nextSeries(here);
-  const contractUp = contract.seasons <= 1;
+  // A team that lets you go ends the contract: anyone can sign you.
+  const contractUp = contract.seasons <= 1 || letGo;
   const mineFac = currentTeamFacilities(contract, here) ?? yourShop;
   const myStars = teamStars(here, mineFac);
   const rows: TeamRow[] = [];
@@ -352,7 +357,9 @@ export function teamBoard(
         bonus: 0,
       };
       if (mine) {
-        if (contractUp) {
+        if (letGo) {
+          row.reason = LET_GO;
+        } else if (contractUp) {
           row.state = 'resign';
           row.seasons = offerSeasons(seed, year, `${series.id}/${t.id}`, tier);
           row.salary = salaryFor(series, stars);
@@ -383,6 +390,22 @@ export function teamBoard(
     list.sort((a, b) => b.stars - a.stars || rowRating(b) - rowRating(a));
     const always = series === here || series === up;
     if (always || list.some((r) => r.state === 'wants')) rows.push(...list);
+  }
+  // Let go with no offer: the weakest other team in your series gives you a season.
+  if (letGo && !rows.some((r) => r.state === 'wants')) {
+    const backup = rows
+      .filter((r) => r.seriesId === here.id && r.reason !== LET_GO)
+      .sort((a, b) => a.stars - b.stars || rowRating(a) - rowRating(b))[0];
+    if (backup) {
+      const series = LADDER.find((s) => s.id === backup.seriesId) ?? here;
+      Object.assign(backup, {
+        state: 'wants',
+        reason: '',
+        seasons: 1,
+        salary: salaryFor(series, backup.stars),
+        bonus: bonusFor(series, backup.stars, false),
+      });
+    }
   }
   return rows;
 }

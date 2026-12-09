@@ -2,6 +2,7 @@
  * The race screen: menu → countdown → race → results. Owns the fixed-timestep
  * loop, feeds player input to the sim, and hands sim state to the renderer.
  */
+import { goalWords } from '../career/owner';
 import { CAMERAS, createRenderer, DEFAULT_CAMERA, type CameraName } from '../render/renderer';
 import {
   createRace,
@@ -75,6 +76,7 @@ import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-r
 import {
   aiTraitsWithCars,
   closeSeason,
+  ownerOf,
   hireChief,
   refreshHires,
   answerInterview,
@@ -932,7 +934,11 @@ export function startGame(): void {
           : moved
             ? ''
             : ' Nothing wore down over the winter.';
-      hub.setNotice(`${start}${losses} Sign your sponsor deals before the first race.`);
+      const goal = ` The owner wants ${goalWords(ownerOf(career).goal).toLowerCase()}.`;
+      const letGo = r.owner.letGo ? 'Your old team let you go. ' : '';
+      hub.setNotice(
+        `${letGo}${start}${goal}${losses} Sign your sponsor deals before the first race.`,
+      );
       // A sponsor deal that ran out: pick the next one right after the team.
       hub.setTab(career.sponsor ? 'race' : 'sponsor');
       renderHub();

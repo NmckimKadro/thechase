@@ -4,7 +4,14 @@
  * the season) and one list of everything else, each row showing its key
  * number. Pure, so it's tested without a page; `src/game/home-view.ts` draws it.
  */
-import { careerBoard, playerTeam, seriesOf, type Career, type TeamTag } from '../career/career';
+import {
+  careerBoard,
+  careerVerdict,
+  playerTeam,
+  seriesOf,
+  type Career,
+  type TeamTag,
+} from '../career/career';
 import { offersLine } from './teams';
 import { overall } from '../career/driver';
 import { seasonOver, seasonRank } from '../career/season';
@@ -43,7 +50,15 @@ export type HomeHero =
       /** Off-season: deals and the crew chief are open. */
       note: string | null;
     }
-  | { kind: 'season-over'; title: string; line: string; offers: number; nextYear: number };
+  | {
+      kind: 'season-over';
+      title: string;
+      line: string;
+      offers: number;
+      nextYear: number;
+      /** The owner's verdict: "Owner goal top 20: met". */
+      owner: string;
+    };
 
 export type HomeTileId = HubTab;
 
@@ -276,6 +291,7 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
         line: offersLine(board),
         offers,
         nextYear: career.year + 1,
+        owner: ownerTag(career),
       },
     };
   }
@@ -296,4 +312,11 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
           : null,
     },
   };
+}
+
+/** The season's verdict from the team owner, short: "Owner goal top 20: met". */
+export function ownerTag(career: Career): string {
+  const v = careerVerdict(career);
+  const how = v.met ? 'met' : v.letGo ? 'missed again' : 'missed';
+  return `Owner goal top ${v.goal}: ${how}`;
 }
