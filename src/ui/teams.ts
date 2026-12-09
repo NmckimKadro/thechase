@@ -2,7 +2,7 @@
  * The team board's words, kept pure for tests: groups by series, the tag on
  * each row, the contract line and the sign button. `hub-view.ts` draws it.
  */
-import { TIER_NAMES, type TeamRow } from '../career/contracts';
+import { LET_GO, TIER_NAMES, type TeamRow } from '../career/contracts';
 import { standings, type Season } from '../career/season';
 import { money } from '../data/purse';
 import type { Series } from '../data/tour';
@@ -37,9 +37,13 @@ export function rowTag(r: TeamRow): { text: string; kind: 'wants' | 'mine' | 'lo
   return { text: r.reason, kind: 'locked' };
 }
 
-/** The row picked when the board opens: your team. */
+/** The row picked when the board opens: your team, or the first team that wants you. */
 export function firstPick(rows: readonly TeamRow[]): TeamRow | undefined {
-  return rows.find((r) => r.state === 'yours' || r.state === 'resign') ?? rows[0];
+  return (
+    rows.find((r) => r.state === 'yours' || r.state === 'resign') ??
+    rows.find((r) => r.state === 'wants') ??
+    rows[0]
+  );
 }
 
 export function tierLine(r: TeamRow): string {
@@ -62,6 +66,8 @@ export function dealLine(r: TeamRow): string {
   if (r.state === 'resign')
     return `Your contract is up. They'll keep you for ${yrs(r.seasons)}, ${payLine(r.salary, r.bonus)}`;
   if (r.state === 'yours') return `You're under contract: ${r.reason}.`;
+  if (r.reason === LET_GO)
+    return 'You missed the owner’s goal two seasons running, so they let you go. Sign with a team that wants you.';
   return `${r.reason}.`;
 }
 
@@ -104,6 +110,9 @@ export function shortName(name: string): string {
 export function offersLine(rows: readonly TeamRow[]): string {
   const n = rows.filter((r) => r.state === 'wants').length;
   const mine = rows.find((r) => r.state === 'yours');
+  if (rows.some((r) => r.reason === LET_GO)) {
+    return `Your team let you go. ${n} ${n === 1 ? 'team wants' : 'teams want'} you.`;
+  }
   if (mine) {
     return n > 0
       ? `You're under contract with ${mine.teamName}, but ${n} ${n === 1 ? 'team wants' : 'teams want'} to buy you out.`

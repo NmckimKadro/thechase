@@ -1627,6 +1627,32 @@ p {
   gap: var(--space-2);
 }
 
+/* The owner's goal beside the crew chief on the Front office. */
+.owner-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--ink-thin) solid var(--color-line);
+}
+.owner-label {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink);
+}
+.owner-goal {
+  font-size: var(--text-xl);
+  line-height: 1;
+  color: var(--color-gold);
+}
+.owner-box small {
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+.owner-box .owner-warn {
+  color: var(--color-caution);
+}
+
 /* A staff card: role band on top, portrait, name, stars, specialty, price. */
 .staff-card {
   flex: none;
