@@ -269,7 +269,7 @@ export const SWOOP = {
    * straight bonus.
    */
   aiArc: {
-    short: { rookie: 0.4, pro: 0.55, legend: 0.45 },
+    short: { rookie: 0.4, pro: 0.25, legend: 0.2 },
     intermediate: { rookie: 0.4, pro: 0.18, legend: 0.3 },
     superspeedway: { rookie: 0, pro: 0, legend: 0 },
   },

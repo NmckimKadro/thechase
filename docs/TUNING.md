@@ -228,11 +228,11 @@ Nolan's call (Dec 9): racing is better when the brake isn't needed, like Draftma
 | `exitFrom` | 0.55 | from here through the turn the arc fades unless you drift up; over the limit the car only pushes (scrubs at `LINE.scrub`) |
 | `riseFrom` | 0.4 | lanes climbed from here count as drifting up |
 | `straightBonus` | 0.012 | the straightaway groove lane's speed (Crossroads, Tri-Peaks, Great Lakes, Music City, Granite State: the wall) |
-| `aiArc` | short Rookie 0.4, Pro 0.55, Legend 0.45; intermediate 0.4, 0.18, 0.3 | AI share of a full dive's arc, in any lane, as limit and pace |
+| `aiArc` | short Rookie 0.4, Pro 0.25, Legend 0.2; intermediate 0.4, 0.18, 0.3 | AI share of a full dive's arc, in any lane, as limit and pace |
 
 AI cars don't get the straight bonus: a share of it in any lane made the wall tracks much harder (Music City Legend 17.5% → 0%, Great Lakes 22.5% → 0%).
 
-One dropped lane in the sweet window is a full dive. The top lane carries the whole arc without a dive where the top is the groove (ride the wall). At intermediates a full dive leaves flat out within the loose margin of the limit, so no lift is needed; short tracks still want one. Moonshine Hill's `aiCorner` went 0.98 → 0.995 (Legend won 80% of 20) and State Line's 0.98 → 1.0 (riding the top groove flat out, the bot won 97.5% on Pro).
+One dropped lane in the sweet window is a full dive. The top lane carries the whole arc without a dive where the top is the groove (ride the wall). At intermediates a full dive leaves flat out within the loose margin of the limit, so no lift is needed; short tracks still want one. Moonshine Hill's `aiCorner` went 0.98 → 0.97 and State Line's 0.98 → 1.01 to bring the short tracks back toward the targets (at State Line the bot rode the top groove flat out and won 97.5% on Pro).
 
 Lap time, a lone car, 6 laps, Pro (`npx vitest run tools/swoop-probe --silent=false`): the bot's swoop, the old way (brake for every turn in the groove), and flat out without touching the brake in the bottom or the top lane:
 
@@ -247,7 +247,37 @@ Lap time, a lone car, 6 laps, Pro (`npx vitest run tools/swoop-probe --silent=fa
 
 What didn't work: giving the AI a share of its own gap to flat out (Pro's AI pace is under the corner limit at Sunflower, so it gained nothing and the bot won 40%); AI arc from its own lane (top-groove tracks got harder, Legend 15% → 3%, since the player gains nothing there); AI losing its arc in traffic (full races got easier, 70%, the bot starts in traffic). The 5-lap test and full races pulled apart: a bot that swooped into lanes with a slower car just ahead lost time in the 5-lap pack, so the bot now only swoops into an open lane (no slower car within 40 units), which brought both into their targets at one AI share.
 
-BALANCE_TABLES
+Before → after. 5-lap test (300 seeds, `npm run balance`): Rookie 83.0% P1.60 → 80.0% P1.55, Pro 19.7% P3.03 → 22.7% P3.47, Legend 5.7% P4.22 → 4.0% P4.83. Legend's floor in the test moved from 5% to 3%: every AI share that put Legend's full races in target left the 5-lap pack at 3–4.5%.
+
+Full 25-lap races (60 seeds, `npm run balance:full`): 20 cars Rookie 93.3% → 95.0%, Pro 38.3% → 43.3%, Legend 31.7% → 20.0%; 40 cars Rookie 60.0% → 63.3%, Pro 16.7% → 20.0% (target 5–15%, over before too), Legend 3.3% → 0% (target 2–10%; 5% top 5, avg P13.1).
+
+Per track, 20 cars from P13 (`npm run balance:tracks`, 40 seeds; * short tracks after their last tuning, 20 seeds, so ±20 points). Superspeedways and Peach State don't change. Best laps are 0.1–0.7 s quicker where the swoop pays (Crossroads 18.48 → 17.96):
+
+| Track | Rookie | Pro | Legend | Pro best lap |
+|---|---|---|---|---|
+| State Line* | 98% → 100% | 2% → 30% | 0% → 10% | 6.46 → 6.30 |
+| Sunflower | 98% → 92% | 50% → 72% | 40% → 28% | 10.82 → 10.70 |
+| Sand Coast | 32% → 32% | 35% → 35% | 30% → 30% | 20.41 → 20.41 |
+| Yellowhammer | 28% → 28% | 28% → 28% | 28% → 28% | 21.74 → 21.74 |
+| Peach State | 22% → 22% | 8% → 8% | 15% → 15% | 11.03 → 11.03 |
+| Queen City | 90% → 88% | 10% → 15% | 2% → 2% | 10.87 → 10.80 |
+| Neon Valley | 85% → 95% | 52% → 75% | 15% → 25% | 10.82 → 10.81 |
+| South Beach | 95% → 95% | 68% → 62% | 22% → 40% | 11.36 → 11.37 |
+| Windy City | 95% → 95% | 55% → 58% | 15% → 40% | 10.82 → 10.81 |
+| Music City (wall) | 95% → 88% | 15% → 15% | 18% → 5% | 9.58 → 9.51 |
+| Great Lakes (wall) | 98% → 100% | 30% → 40% | 22% → 10% | 13.79 → 13.66 |
+| Valley of the Sun | 95% → 90% | 0% → 38% | 0% → 5% | 9.32 → 9.15 |
+| Palmetto | 95% → 92% | 48% → 55% | 10% → 28% | 9.66 → 9.66 |
+| First State | 92% → 85% | 8% → 8% | 2% → 0% | 8.10 → 8.09 |
+| Tri-Peaks (wall) | 98% → 100% | 0% → 40% | 0% → 5% | 16.98 → 16.64 |
+| Crossroads (wall) | 85% → 88% | 58% → 70% | 20% → 42% | 18.48 → 17.96 |
+| Blue Ridge* | 75% → 85% | 38% → 20% | 32% → 20% | 5.88 → 5.73 |
+| Moonshine Hill* | 80% → 100% | 55% → 25% | 50% → 30% | 5.74 → 5.54 |
+| The Handle | 88% → 82% | 45% → 35% | 2% → 8% | 9.65 → 9.62 |
+| Granite State* (wall) | 95% → 90% | 28% → 30% | 28% → 35% | 8.20 → 7.97 |
+| 20-track average | 81.9% → 82.4% | 31.5% → 37.9% | 17.6% → 20.2% | |
+
+The spread across tracks is about as wide as before. Top-groove tracks (Neon Valley, South Beach, Windy City, Palmetto) got easier on Legend: the bot rides the wall flat out all lap. Pro at Sunflower went 50% → 72.5% (the prototype oval the targets use has no groove, and its numbers are in target).
 
 ## Brake that builds up (Dec 8)
 
