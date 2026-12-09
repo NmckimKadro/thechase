@@ -1386,14 +1386,17 @@ function startCaution(race: RaceState, carId: number): void {
   // crossings on, from the same spot as the start, and the field lines up
   // behind in running order, odd spots inside and even spots outside. Cars
   // keep the laps they were down.
-  const next = Math.floor((leader.s - race.track.startLine) / L) + 1;
+  // Read before the loop: the leader is moved first, and every car's laps down
+  // must come from where the leader was when the yellow came out.
+  const leaderS = leader.s;
+  const next = Math.floor((leaderS - race.track.startLine) / L) + 1;
   const restartLine = race.track.startLine + (next + CAUTION.laps - 1) * L;
   const front =
     restartLine - GRID_FRONT_GAP - COUNTDOWN_SPEED * (CAUTION.restartSeconds - COUNTDOWN_SECONDS);
   order.forEach((id, i) => {
     const car = race.cars[id];
     if (!car) return;
-    const down = Math.max(0, Math.floor((leader.s - car.s) / L));
+    const down = Math.max(0, Math.floor((leaderS - car.s) / L));
     const lane = i % 2;
     // The outside car sits a hair back so it stays a spot behind.
     car.s = front - (i >> 1) * GRID_ROW_GAP - lane * CAUTION.stagger - down * L;
