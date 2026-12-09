@@ -90,7 +90,28 @@ import {
   WEEKS_PER_PAGE,
 } from '../ui/schedule';
 import { teamNumbers, teamSeat, type TeamRow } from '../career/contracts';
-import { careerBoard, careerVerdict, chiefOf, ownerOf, seriesOf } from '../career/career';
+import {
+  careerBoard,
+  careerVerdict,
+  chiefOf,
+  ownerOf,
+  playerTeam,
+  seriesOf,
+  type RaceSetup,
+} from '../career/career';
+import { setupMatters } from '../sim';
+import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
+import {
+  chiefSetupLine,
+  grooveWord,
+  laneBars,
+  packLine,
+  setupAdvice,
+  setupLabel,
+  SETUP_STEPS,
+  specialtyLine,
+  teamLine,
+} from '../ui/setup';
 import { onLastChance, ownerBox, ownerLine } from '../career/owner';
 import { seriesById } from '../data/ladder';
 import { seasonFor } from '../career/schedule';
@@ -123,6 +144,8 @@ export interface HubActions {
   sign(deal: SponsorDeal): void;
   /** Pick Easy, Regular or Hard for the sponsor goal. */
   pickGoal(level: GoalLevel): void;
+  /** Pick the car setup, -2 (More low) to 2 (More high). */
+  pickSetup(step: number): void;
   /** Sign a sponsor on the Pick your sponsor screen (the step after the team). */
   pickSponsor(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
@@ -297,6 +320,10 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     }
     const setup = nextSetup(career);
     if (!setup) return out;
+    if (racePage === 'setup' && setupMatters(setup.track)) {
+      out.push(setupPage(career, setup));
+      return out;
+    }
     const v = nextRaceView(career, setup);
     const fact = (label: string, value: string) =>
       h('div', '', h('dt', '', label), h('dd', 'px', value));
@@ -321,6 +348,126 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       ),
     );
     return out;
+  }
+
+  /** Next race: the weekend (goals, chief) or the car setup. */
+  let racePage: 'weekend' | 'setup' = 'weekend';
+
+  /** Next race's bottom row: Your weekend or Setup (not on superspeedways). */
+  function raceFoot(career: Career): HTMLElement | null {
+    const setup = nextSetup(career);
+    if (!setup || !setupMatters(setup.track)) return null;
+    const seg = h('div', 'seg foot-pages');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Show');
+    for (const [id, label] of [
+      ['weekend', 'Weekend'],
+      ['setup', `Setup: ${setupLabel(career.setupPick ?? 0)}`],
+    ] as const) {
+      const b = button('px', label, () => {
+        racePage = id;
+        actions.open('race');
+      });
+      b.setAttribute('aria-pressed', String(racePage === id));
+      seg.append(b);
+    }
+    return seg;
+  }
+
+  /**
+   * The car setup page (Nolan, Dec 9): the groove, your start, what the pack
+   * runs and what your team and chief bring on the left; the five steps, turn
+   * speed by lane and the chief's word on the right.
+   */
+  function setupPage(career: Career, setup: RaceSetup): HTMLElement {
+    const t = setup.track;
+    const chief = chiefOf(career);
+    const step = career.setupPick ?? 0;
+    const fact = (label: string, value: string) =>
+      h('div', '', h('dt', '', label), h('dd', 'px', value));
+    const team = playerTeam(career).name;
+    const teamWords = teamLine(team, teamStrength(team, t.kind), t.kind, TEAM_STRENGTH_SPEED);
+    const home = specialtyLine(chief.specialty, t.kind, CREW_CHIEF.specialtySpeed);
+    const look = chiefLook(chief);
+    const chiefRow = h(
+      'div',
+      'setup-chief',
+      faceArt(
+        look.face,
+        { primary: PLAYER.sponsor.primary, secondary: PLAYER.sponsor.secondary },
+        40,
+        'face-art',
+        {
+          chief: true,
+          cap: look.cap,
+          older: look.older,
+        },
+      ),
+      h(
+        'span',
+        '',
+        h('b', 'px', chief.name),
+        starRow(chief.stars),
+        h('small', '', chiefSpecialty(chief)),
+      ),
+    );
+    chiefRow.append(
+      h(
+        'p',
+        'hub-line',
+        home ? `${home} ${chiefSetupLine(chief.stars)}` : chiefSetupLine(chief.stars),
+      ),
+    );
+    const left = panel(
+      t.name,
+      h(
+        'dl',
+        'facts',
+        fact('Groove', grooveWord(t, career.difficulty)),
+        fact('You start', `${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}`),
+      ),
+      h('p', 'hub-line', packLine(t, career.difficulty)),
+      teamWords ? h('p', 'hub-line', teamWords) : null,
+      chiefRow,
+    );
+    const steps = h('div', 'setup-pick');
+    steps.setAttribute('role', 'group');
+    steps.setAttribute('aria-label', 'Car setup');
+    for (const s of SETUP_STEPS) {
+      const on = s.step === step;
+      const b = button(on ? 'step on px' : 'step px', s.label, () => actions.pickSetup(s.step));
+      b.setAttribute('aria-pressed', String(on));
+      steps.append(b);
+    }
+    const bars = h('div', 'lane-bars');
+    for (const b of laneBars(t, step, chief.stars, career.difficulty)) {
+      const width = `${Math.min(100, (Math.abs(b.pct) / 4) * 100)}%`;
+      const bar = h('i', b.pct < 0 ? 'down' : 'up');
+      bar.style.width = width;
+      bars.append(
+        h(
+          'div',
+          'lane-bar',
+          h('span', 'lane-name', b.lane),
+          h('span', 'lane-neg', b.pct < 0 ? bar : null),
+          h('span', 'lane-pos', b.pct > 0 ? bar : null),
+          h('b', 'px', b.text),
+          b.groove ? h('small', 'groove-tag', 'Groove') : h('small', '', ''),
+        ),
+      );
+    }
+    const first = chief.name.split(' ')[0] ?? chief.name;
+    const right = panel(
+      'Car setup: turn speed by lane',
+      steps,
+      bars,
+      h(
+        'p',
+        'hub-line',
+        setupAdvice(t, setup.gridSpot, setup.config.fieldSize, step, chief.stars, first),
+      ),
+    );
+    return h('div', 'hub-cols race-cols setup-cols', left, right);
   }
 
   /** Watches the standings strip's size, to leave out notes that don't fit. */
@@ -1322,7 +1469,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
                 ? recordFoot
                 : tab === 'deals'
                   ? [dealsFoot(career), h('span', 'foot-gap')]
-                  : [h('span', 'foot-gap')]),
+                  : tab === 'race' && !over
+                    ? [raceFoot(career), h('span', 'foot-gap')]
+                    : [h('span', 'foot-gap')]),
         go,
       ),
     );
@@ -1358,6 +1507,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         recordPage = 0;
         standSeries = '';
         standRound = -1;
+        racePage = 'weekend';
         dealsPage = 'goal';
       }
       tab = t;

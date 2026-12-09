@@ -4553,3 +4553,98 @@ p {
   margin-top: auto !important;
   color: var(--color-ink-muted);
 }
+
+/* Next race, Setup page: five setup steps, turn speed by lane, the chief. */
+.setup-pick {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin-block: var(--space-2);
+}
+.setup-pick .step {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: var(--space-1) 2px;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 0.9;
+  color: var(--color-ink);
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  cursor: pointer;
+}
+.setup-pick .step.on {
+  color: var(--color-navy);
+  background: var(--color-gold);
+}
+.lane-bars {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: var(--space-1) var(--space-2);
+}
+.lane-bar {
+  display: grid;
+  grid-template-columns: 4.5em 1fr 1fr 3.6em 4.2em;
+  align-items: center;
+  gap: 0;
+}
+.lane-bar .lane-name {
+  font-size: var(--text-sm);
+}
+.lane-bar :is(.lane-neg, .lane-pos) {
+  display: flex;
+  height: 14px;
+}
+.lane-bar .lane-neg {
+  justify-content: flex-end;
+  border-right: var(--ink-bold) solid var(--color-line);
+}
+.lane-bar i {
+  display: block;
+  height: 100%;
+  border: var(--ink-thin) solid var(--color-line);
+}
+.lane-bar i.up {
+  background: var(--color-cash);
+}
+.lane-bar i.down {
+  background: var(--color-red);
+}
+.lane-bar b {
+  padding-left: var(--space-2);
+  font-weight: 400;
+  color: var(--color-gold);
+}
+.lane-bar .groove-tag {
+  justify-self: start;
+  padding: 0 var(--space-1);
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  color: var(--color-navy);
+  background: var(--color-gold);
+}
+.setup-chief {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.setup-chief > p {
+  margin: 0;
+  flex: 1;
+}
+.setup-chief > span {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.setup-chief small {
+  font-size: var(--text-xs);
+}
+.hub-line.dim {
+  color: var(--color-ink-muted);
+}

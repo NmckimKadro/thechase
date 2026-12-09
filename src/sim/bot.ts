@@ -89,8 +89,21 @@ export function runBotRace(
       const groove = grooveAt(race.track, P.s);
       // The lane for the turn ahead: the lowest groove lane (the bottom when
       // every lane is equal); the top lane rides the wall where that's the groove.
-      const turnLane = groove ? (groove[0] ?? 0) : 0;
       const toCorner = distanceToCorner(race.track, P.s);
+      let turnLane = groove ? (groove[0] ?? 0) : 0;
+      // With a setup, the lane it made quickest (the groove unless it beats it).
+      if (race.config.setup && race.config.setup.step !== 0) {
+        const at = (L: number) =>
+          turnLimit(race, { ...P, lane: L, s: P.s + toCorner + 1 }, swoop ? 1 : 0);
+        let best = at(turnLane);
+        for (let L = 0; L <= top; L++) {
+          const v = at(L);
+          if (v > best * 1.001) {
+            best = v;
+            turnLane = L;
+          }
+        }
+      }
       const corner = inCorner(race.track, P.s);
       const settled = Math.abs(P.lane - P.laneTarget) < 0.05;
       // Brake (lift) for the corner: hit the limit it'll have right at the entry.

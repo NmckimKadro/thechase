@@ -7,6 +7,7 @@
  * src/ui/quick.ts; game.ts owns the settings and the race.
  */
 import type { Difficulty, Track } from '../sim';
+import { setupLabel } from '../ui/setup';
 import type { Driver } from '../data/roster';
 import type { Series } from '../data/tour';
 import type { RaceLength } from '../data/race-length';
@@ -40,6 +41,9 @@ export interface QuickState {
   length: RaceLength;
   field: FieldSize;
   difficulty: Difficulty;
+  /** Car setup, -2 (More low) to 2 (More high); `setupOk` is false on superspeedways. */
+  setup: number;
+  setupOk: boolean;
   /** Laps at this length, and where you'd start on the grid shown. */
   laps: number;
   start: number;
@@ -55,6 +59,7 @@ export interface QuickCallbacks {
   length(dir: 1 | -1): void;
   field(dir: 1 | -1): void;
   difficulty(dir: 1 | -1): void;
+  setup(dir: 1 | -1): void;
   back(): void;
 }
 
@@ -280,6 +285,16 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
       h('p', 'qr-facts', `${KIND_WORDS[t.kind]} · ${t.miles} mi`),
       h('p', 'qr-line', line),
       h('p', 'qr-count px', n > 0 ? `${n} of ${TRACKS_AZ.length}` : ''),
+      st.setupOk
+        ? stepper(
+            'setup',
+            setupLabel(st.setup),
+            () => cb.setup(-1),
+            () => cb.setup(1),
+            'small qr-setup',
+            'Setup',
+          )
+        : h('p', 'qr-line', 'No setups here: all draft.'),
     );
   }
 

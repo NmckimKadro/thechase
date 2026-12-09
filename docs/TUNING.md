@@ -279,6 +279,52 @@ Per track, 20 cars from P13 (`npm run balance:tracks`, 40 seeds; * short tracks 
 
 The spread across tracks is about as wide as before. Top-groove tracks (Neon Valley, South Beach, Windy City, Palmetto) got easier on Legend: the bot rides the wall flat out all lap. Pro at Sunflower went 50% → 72.5% (the prototype oval the targets use has no groove, and its numbers are in target).
 
+## Car setup (Dec 9)
+
+`SETUP` in `src/sim/tuning.ts`, `src/sim/setup.ts`. Five steps, More low (-2) to More high (+2), picked on Next race (career) or the quick race menu (a 3-star chief). Not on superspeedways. A step scales turn speed (`turnLimit`) by lane: the lane at the setup's edge gains `gain` × (`weakGain` + (1 - `weakGain`) × quality) a step, scaled down toward the far side; the far half loses `loss` × (1 - quality) a step, most at the far edge. Quality is the crew chief's stars, 0 at half a star to 1 at 5.
+
+| Constant | Value | |
+|---|---|---|
+| `gain` | 0.006 | a step at your edge, 5-star chief (+1.2% at More low/high) |
+| `weakGain` | 0.5 | share of it a half-star chief gets (+0.6%) |
+| `loss` | 0.02 | a step at the far edge, half-star chief (-4% at More low/high); none at 5 stars |
+| `aiFront`, `aiBack` | 1/3, 1/3 | AI setups by grid spot: the front third a step toward the groove, the back third split (even spots against it, odd with it), the middle balanced. Where the groove isn't to one side (`grooveSide` 0: Sunflower, Queen City, First State) every AI car runs balanced: a split there made 20-car Pro full races at Sunflower 43% → 53% |
+| `aiQuality` | 0.5 | an AI car's chief quality is its stars' quality × this |
+
+AI cars set up for a side prefer that side's edge lane (`preferredLane`) and get the factor in their limit and pace. A track's groove side (`grooveSide`) is its average groove lane over the turns. The bot drives the lane its setup made quickest when it has one.
+
+The crew chief's specialty track type adds `CREW_CHIEF.specialtySpeed` (0.5%) car speed there. Teams carry track-type strengths from their real teams' 2026 Cup records (`TEAM_STRENGTH` in `src/data/team-strengths.ts`, -1 to 1, × `TEAM_STRENGTH_SPEED` 0.3%): Average Joe (Gibbs) short and intermediate +1; 7/11 (23XI) superspeedway +1, intermediate +0.5; Captain's (Penske) short +1, intermediate +0.5, superspeedway -0.5; Hen House (Hendrick) intermediate +0.5, short -0.5, superspeedway -1. AI cars on those teams get it as pace.
+
+Before → after, with the bot balanced. The 5-lap test and the full races run on Sunflower, whose groove isn't to one side, so they don't change: 5-lap (300 seeds) Rookie 80.0%, Pro 22.7%, Legend 4.0%; full 20 cars Rookie 95.0%, Pro 43.3%, Legend 20.0%; 40 cars 63.3%, 20.0%, 0%.
+
+Per track, 20 cars from P13, 40 seeds (`npm run balance:tracks`). Superspeedways and middle-groove tracks don't change. On the others the back of the field splits off the groove, so traffic in it thins and the bot wins a little more on Pro:
+
+| Track | Rookie | Pro | Legend |
+|---|---|---|---|
+| State Line | 90% → 90% | 20% → 25% | 5% → 5% |
+| Sunflower | 92% (same) | 72% (same) | 28% (same) |
+| Sand Coast | 32% (same) | 35% (same) | 30% (same) |
+| Yellowhammer | 28% (same) | 28% (same) | 28% (same) |
+| Peach State | 22% (same) | 8% (same) | 15% (same) |
+| Queen City | 88% (same) | 15% (same) | 2% (same) |
+| Neon Valley | 95% → 92% | 75% → 68% | 25% → 38% |
+| South Beach | 95% → 98% | 62% → 70% | 40% → 40% |
+| Windy City | 95% → 100% | 58% → 65% | 40% → 40% |
+| Music City | 88% → 92% | 15% → 15% | 5% → 5% |
+| Great Lakes | 100% → 100% | 40% → 38% | 10% → 0% |
+| Valley of the Sun | 90% → 92% | 38% → 45% | 5% → 10% |
+| Palmetto | 92% → 95% | 55% → 78% | 28% → 20% |
+| First State | 85% (same) | 8% (same) | 0% (same) |
+| Tri-Peaks | 100% → 100% | 40% → 42% | 5% → 2% |
+| Crossroads | 88% → 88% | 70% → 82% | 42% → 42% |
+| Blue Ridge | 80% → 90% | 18% → 30% | 15% → 5% |
+| Moonshine Hill | 98% → 100% | 25% → 25% | 20% → 30% |
+| The Handle | 82% → 95% | 35% → 45% | 8% → 5% |
+| Granite State | 85% → 92% | 28% → 42% | 28% → 48% |
+| 20-track average | 81.2% → 83.6% | 37.1% → 41.8% | 18.9% → 19.6% |
+
+The setup probe (`tools/setup-probe`, Pro, 20 cars, 20 seeds; the bot drives the lane its setup made quickest): at Windy City (top groove) from P18, balanced won 50% (avg P4.7); More low with a half-star chief 5% (P7.4), with a 5-star chief 40% (P4.2). From P10, More low with a 5-star chief won 90% (P1.3) against 75% (P2.0) balanced. At Music City (bottom groove, wall straights) from P10, More low with a half-star chief averaged P11.3 (the top lane it exits into gets 4% slower) against P6.8 balanced; More high with a 5-star chief P4.6.
+
 ## Brake that builds up (Dec 8)
 
 Nolan leaned to Brake only as the controls for everyone, with the brake reworked: every press was a full brake, so feathering through a corner was choppy. Now a press lifts first and builds to a full brake, a loose car can be saved with a stab of Brake, and a lift in the draft costs half. Brake only is the default (older settings that never picked a scheme move to it).
@@ -524,7 +570,7 @@ The bot on Pro and Legend (20 cars, 10 minutes, 6 seeds) scores about 60 to 85 p
 
 ## Crew chiefs
 
-`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star, adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
+`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star (0.5% more at a track of their specialty type), works the car setup (Car setup), adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
 
 With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 200 seeds): no chief 25.0% wins (P3.04), 3-star chief 27.0% (P2.85), 5-star chief 30.0% (P2.69).
 

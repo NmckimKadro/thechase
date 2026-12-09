@@ -37,6 +37,8 @@ export interface Settings {
   quickSeries: string;
   /** Quick race: the car number of the driver picked in that series. */
   quickDriver: string;
+  /** Quick race: the car setup, -2 (More low) to 2 (More high). */
+  quickSetup: number;
 }
 
 export const SETTINGS_KEY = 'thechase.settings.v1';
@@ -63,6 +65,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     number: DEFAULT_NUMBER,
     quickSeries: 'premier',
     quickDriver: '22',
+    quickSetup: 0,
   };
 }
 
@@ -92,6 +95,13 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
   }
   if (typeof r.quickDriver === 'string' && /^\d{1,2}$/.test(r.quickDriver)) {
     out.quickDriver = r.quickDriver;
+  }
+  if (
+    typeof r.quickSetup === 'number' &&
+    Number.isInteger(r.quickSetup) &&
+    Math.abs(r.quickSetup) <= 2
+  ) {
+    out.quickSetup = r.quickSetup;
   }
   for (const key of [
     'leftHanded',

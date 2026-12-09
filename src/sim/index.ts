@@ -4,3 +4,4 @@ export * from './track';
 export * from './grid';
 export * as tuning from './tuning';
 export * from './bot';
+export * from './setup';
