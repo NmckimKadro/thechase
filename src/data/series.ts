@@ -482,8 +482,7 @@ function staff(
     const fac: Facilities = {
       engine: level,
       chassis: Math.max(1, level - (i % 2)),
-      body: Math.max(1, level - 1),
-      fanZone: Math.max(1, level - ((i + 1) % 2)),
+      body: Math.max(1, level - ((i + 1) % 2)),
     };
     for (const num of p.numbers) {
       const d = drawn[drivers.length];

@@ -1046,7 +1046,8 @@ p {
 }
 .overlay:has(> #hub.full:not([hidden])),
 .overlay:has(> #menu:not([hidden])),
-.overlay:has(> #settings:not([hidden])) {
+.overlay:has(> #settings:not([hidden])),
+.overlay:has(> #interview:not([hidden])) {
   background: var(--color-bg);
 }
 .card.hub.full {
@@ -1453,7 +1454,8 @@ p {
 }
 #hub[hidden],
 #menu[hidden],
-#settings[hidden] {
+#settings[hidden],
+#interview[hidden] {
   display: none;
 }
 
@@ -1737,7 +1739,8 @@ p {
 
 /* With a card up (menu, settings, hub, pause, results), the race
    HUD steps back so the card is the only thing on screen. */
-.game:has(.overlay:not([hidden])) :is(.standing, .speedo, .cluster, .pausebtn, .say, .tip) {
+.game:has(.overlay:not([hidden]))
+  :is(.standing, .speedo, .cluster, .pausebtn, .say, .tip, .laptimes) {
   visibility: hidden;
 }
 
@@ -2175,6 +2178,10 @@ p {
 .fan-count {
   font-size: var(--text-lg);
   line-height: 1;
+}
+/* A hot streak (gold) or a wreck run, on the fans box's top edge. */
+.fan-streak.hot {
+  color: var(--color-gold);
 }
 
 /* The sponsor: its logo and name across the top, then the car beside the goal. */
@@ -2662,7 +2669,9 @@ p {
     .face-art,
     .nc-welcome,
     .nc-news,
-    .nc-field input
+    .nc-field input,
+    .iv-ask,
+    .iv-said
   ),
 .tour-tip,
 .overlay > .card:not(.homescreen, .full, .newcareer) {
@@ -4029,6 +4038,85 @@ p {
 .qr-pick.on .qr-plate {
   outline: 3px solid var(--color-gold);
   outline-offset: 2px;
+}
+
+/* The post-race interview: the reporter and the question on the left, the
+   three answers (then the reply) on the right. */
+.iv-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-content: center;
+  align-items: stretch;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.iv-ask,
+.iv-said {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+.iv-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.iv-who b {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1;
+}
+.iv-who small {
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+.card .iv-question,
+.card .iv-quote {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-lg);
+  line-height: 1.2;
+}
+.iv-answers {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iv-answer {
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  font-size: var(--text-md);
+  line-height: 1.15;
+}
+.iv-answer small {
+  color: var(--color-gold);
+  font-size: var(--text-xs);
+}
+.card .iv-reply {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+.card .iv-effects {
+  margin: 0;
+  color: var(--color-gold);
+  font-size: var(--text-md);
 }
 
 /* Phones in landscape: a tighter frame, so every screen's panels fit without

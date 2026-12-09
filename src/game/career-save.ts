@@ -362,6 +362,39 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
     delete rest.progress;
     return { ...old, driver: rest };
   },
+  // 10 → 11: the fan zone shop is gone (Nolan, 2026-12-09: fans come from
+  // results and interviews), fans keep a streak, and a post-race interview
+  // can wait for an answer.
+  10: (old) => {
+    const obj = (v: unknown) =>
+      v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+    const noZone = (v: unknown) => {
+      const o = obj(v);
+      if (!o) return v;
+      const rest = { ...o };
+      delete rest.fanZone;
+      return rest;
+    };
+    const shop = (v: unknown) => {
+      const s = obj(v);
+      if (!s) return v;
+      return {
+        ...s,
+        facilities: noZone(s.facilities),
+        wear: noZone(s.wear),
+        upgradedIn: noZone(s.upgradedIn),
+      };
+    };
+    const teamShops = obj(old.teamShops) ?? {};
+    const fans = obj(old.fans);
+    return {
+      ...old,
+      shop: shop(old.shop),
+      teamShops: Object.fromEntries(Object.entries(teamShops).map(([k, v]) => [k, shop(v)])),
+      fans: fans ? { ...fans, streak: 0 } : old.fans,
+      interview: null,
+    };
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {

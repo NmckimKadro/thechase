@@ -12,7 +12,14 @@
 import { LADDER, nextSeries } from '../data/ladder';
 import type { MakeId } from '../data/makes';
 import { PLAYER } from '../data/roster';
-import { STARTER_TEAMS, teamRating, type Facilities, type Series, type Team } from '../data/tour';
+import {
+  STARTER_TEAMS,
+  shopAverage,
+  teamRating,
+  type Facilities,
+  type Series,
+  type Team,
+} from '../data/tour';
 import { createRng, nextFloat } from '../sim';
 import { appeal, type FanState } from './fans';
 import { pointsPosition, standings, type Season } from './season';
@@ -382,8 +389,7 @@ export function teamBoard(
 
 /** A row's shop rating, for sorting. */
 function rowRating(row: { facilities: Facilities }): number {
-  const { engine, chassis, body, fanZone } = row.facilities;
-  return (engine + chassis + body + fanZone) / 4;
+  return shopAverage(row.facilities);
 }
 
 /** The rows you can sign with (your team's re-sign first). */

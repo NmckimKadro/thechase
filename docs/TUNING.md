@@ -389,9 +389,13 @@ Too fast into a corner in the top lane, there's no lane to slide into, so the ca
 
 ## Fans, rep and rivals
 
-`FANS` in `src/career/fans.ts`. A career starts with 500 fans and 60 rep (0 to 100). Fans per race: 600 for a win, 250 for a top 5, 120 for a top 10, 40 otherwise; +25% for a race with no contact, +6% per fan zone level above 1, and −150 for each car wrecked. Rep: +3 for a clean race, −8 per car wrecked, −1 per contact past the second.
+`FANS` in `src/career/fans.ts`. A career starts with 500 fans and 60 rep (0 to 100). Fans per race: 600 for a win, 250 for a top 5, 120 for a top 10, 40 otherwise; +25% for a race with no contact and −150 for each car wrecked. There is no fan zone shop any more (Nolan, 2026-12-09): fans come from results, streaks and interviews. Rep: +3 for a clean race, −8 per car wrecked, −1 per contact past the second.
 
 A car you wreck (hit it into a spin) or hit three times in a race becomes a rival for 4 races; another incident restarts the count. In the race (`rivals` in the config, `AI.rivalPace`) a rival never moves over, blocks on Pro and up at the grudge rate, and has +0.006 pace. Pro, 5-lap scenario (200 seeds), rivals picked from the cars ahead: none 25.0% (P3.04), one 21.5% (P2.98), three 20.5% (P3.16). Without the pace bonus, three rivals made no difference (27.0%), because blocking also slows the blocker.
+
+Streaks (`STREAK`, `FanState.streak`; Nolan, 2026-12-09: momentum moves the fans, it isn't a morale stat). A top 10 adds one to a hot streak; a race where yours ended or you wrecked a car adds one to a wreck run; anything else resets it. From 3 top 10s in a row a race's fans get +25% per race of the streak (3rd +25%, 4th +50%, up to +100%). From 2 wrecks in a row each race costs 150 more fans per race of the run (2nd −150, 3rd −300, up to −600). Home shows "Hot streak 4" or "Wreck run 2" on the fans box.
+
+Post-race interviews (`src/career/interview.ts`, Retro Bowl's press conference): after a new rival, a race you didn't finish, a win, a wreck run, a hot streak reaching 3 (then every 5th), a charge of 10 or more spots into the top 10, or beating a rival, one question with three answers. Answers move fans −50 to +300 and rep −4 to +4; rival answers end the feud or keep it going 2 races longer (`INTERVIEW.heatRaces`). Quiet races get none; the back arrow is "no comment".
 
 Sponsor appeal (0 to 1): 0.5 × fans (full at 100,000) + 0.2 × rep + 0.3 × stars (0.5 to 5).
 
@@ -408,7 +412,6 @@ Sponsor appeal (0 to 1): 0.5 × fans (full at 100,000) + 0.2 × rep + 0.3 × sta
 | Engine | top speed on Gas +0.15% | −0.6% | +0.75% |
 | Chassis | corner speed +0.2%, draft bonus +3% | corner −0.8% | corner +1%, draft +15% |
 | Body | damage taken −6% | +24% | −30% |
-| Fan zone | prize money +4% per level above 1 | ×1.00 | ×1.36 |
 
 Buying a level costs $20k (level 2), 30k, 45k, 65k, 90k, 120k, 160k, 210k, then $270k for level 10.
 
@@ -636,7 +639,7 @@ The season's final order puts the playoff drivers first, by how far they got, th
 
 ## Economy
 
-Prize money is `WINNER_PURSE` and `LAP_LED_SHARE` in `src/data/purse.ts`: the regional tour's winner takes $15,000 whatever the field size, last place 12% of that, on a curve that pays the top spots most, plus 1% of the winner's purse per lap led. Each series has a `pay` that scales its purse and its sponsor offers: regional 1, Truck 1.6, National 2.4, Premier 4. The fan zone multiplies the purse on top (`purseScale`). Quick races pay the regional tour's purse.
+Prize money is `WINNER_PURSE` and `LAP_LED_SHARE` in `src/data/purse.ts`: the regional tour's winner takes $15,000 whatever the field size, last place 12% of that, on a curve that pays the top spots most, plus 1% of the winner's purse per lap led. Each series has a `pay` that scales its purse and its sponsor offers: regional 1, Truck 1.6, National 2.4, Premier 4. Quick races pay the regional tour's purse.
 
 Targets: a mid-pack regional season pays about $90k–130k, two or three low shop levels; a top-3 regional season about $180k. The shop should still have levels to buy going into the Premier Series.
 

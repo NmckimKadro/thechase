@@ -77,6 +77,7 @@ import {
   closeSeason,
   hireChief,
   refreshHires,
+  answerInterview,
   finishRace,
   newCareer,
   raceSetup,
@@ -99,6 +100,9 @@ import type { HubTab } from '../ui/hub';
 import { createHomeView } from './home-view';
 import { createStartView, type StartSide } from './start-view';
 import { createNewCareerView } from './new-career-view';
+import { createInterviewView } from './interview-view';
+import { streakNote } from '../ui/home';
+import { interviewFor, type InterviewContext } from '../career/interview';
 import { createTourView } from './tour-view';
 import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
@@ -163,6 +167,7 @@ export function startGame(): void {
   const startCard = el('start');
   const crewCard = el('crew');
   const newCareerCard = el('newcareer');
+  const interviewCard = el('interview');
   const settingsCard = el('settings');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
   const say = el('say');
@@ -399,6 +404,7 @@ export function startGame(): void {
     pausedCard.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     setPushHeld(false);
     setBrakeHeld(false);
   }
@@ -910,10 +916,7 @@ export function startGame(): void {
       saveCareer(store, career);
       const r = closed.report;
       const lost = [
-        ...r.dropped.map(
-          (k) =>
-            `${k === 'fanZone' ? 'Fan zone' : `${k[0]?.toUpperCase()}${k.slice(1)} shop`} lost a level`,
-        ),
+        ...r.dropped.map((k) => `${k[0]?.toUpperCase()}${k.slice(1)} shop lost a level`),
         ...r.down.map((k) => `${RATING_LABELS[k]} rating slipped`),
       ];
       const moved = pick?.state === 'wants';
@@ -954,6 +957,35 @@ export function startGame(): void {
       openHub();
     },
   });
+  // After a career race with a big moment: the reporter's question, then home.
+  const interviewView = createInterviewView(interviewCard, {
+    answer(index) {
+      if (!career) return 'No change';
+      const done = answerInterview(career, index);
+      if (!done) return 'No change';
+      career = done.career;
+      saveCareer(store, career);
+      return done.effects;
+    },
+    done: showHome,
+  });
+  function openInterview(): boolean {
+    const iv = career?.interview;
+    if (!career || !iv) return false;
+    startCard.hidden = true;
+    crewCard.hidden = true;
+    menu.hidden = true;
+    homeCard.hidden = true;
+    hubCard.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    pausedCard.hidden = true;
+    newCareerCard.hidden = true;
+    overlay.hidden = false;
+    interviewCard.hidden = false;
+    interviewView.open(iv, { money: money(career.money), year: `Y${career.year}` });
+    return true;
+  }
   function openNewCareer() {
     startCard.hidden = true;
     crewCard.hidden = true;
@@ -1198,6 +1230,7 @@ export function startGame(): void {
     pausedCard.hidden = true;
     hubCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     homeCard.hidden = true;
     crewCard.hidden = true;
     applyCar();
@@ -1208,6 +1241,8 @@ export function startGame(): void {
     refreshBoards();
   }
   function showHome() {
+    // An unanswered interview (the app closed after the results) comes first.
+    if (openInterview()) return;
     startCard.hidden = true;
     crewCard.hidden = true;
     menu.hidden = true;
@@ -1216,6 +1251,7 @@ export function startGame(): void {
     pausedCard.hidden = true;
     hubCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     homeCard.hidden = false;
     overlay.hidden = false;
     renderHome();
@@ -1242,6 +1278,7 @@ export function startGame(): void {
     menu.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
     pausedCard.hidden = true;
@@ -1316,7 +1353,10 @@ export function startGame(): void {
           })
           .join(', ')}.`,
       );
-    notes.push(`${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans.`);
+    const streak = streakNote(r.streak, r.streakFans);
+    notes.push(
+      `${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans${streak ? ` (${streak})` : ''}.`,
+    );
     const sk = skillNote(skill);
     if (sk) notes.push(sk);
     if (r.newRivals.length > 0)
@@ -1353,13 +1393,14 @@ export function startGame(): void {
     }
     const go = document.createElement('button');
     go.className = 'go px';
-    go.textContent = 'Continue';
+    // A big moment: the reporter is waiting.
+    go.textContent = career?.interview ? 'Interview' : 'Continue';
     go.onclick = () => {
       race = newRace();
       snapshot();
       hudKey = '';
       hub.setTab('race');
-      showHome();
+      if (!openInterview()) showHome();
     };
     results.append(head, stats, go);
     menu.hidden = true;
@@ -1736,6 +1777,7 @@ export function startGame(): void {
     results.hidden = true;
     pausedCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     overlay.hidden = false;
     settingsCard.hidden = false;
     settingsView.open(settingsState());
@@ -1788,6 +1830,26 @@ export function startGame(): void {
         /** Ends the running race where it stands, or in the place given. */
         finishNow(pos?: number, out = false) {
           finish(pos ?? position(race, playerCar(race)), out);
+        },
+        /** A post-race interview for a made-up race (`over` changes the race), for layout checks. */
+        interview(over: Partial<InterviewContext> = {}, seed = 1) {
+          if (!career) return;
+          const iv = interviewFor(
+            {
+              position: 1,
+              start: 12,
+              out: false,
+              wrecked: [],
+              newRivals: [],
+              beatRivals: [],
+              streak: 1,
+              track: 'Sunflower Speedway',
+              ...over,
+            },
+            seed,
+          );
+          career = { ...career, interview: iv };
+          openInterview();
         },
         /** The race on track, to set up damage and the like for a check. */
         race: () => race,

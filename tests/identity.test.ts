@@ -61,9 +61,9 @@ describe('new career identity', () => {
   it('gives every starter team the same number of shop levels', () => {
     const total = (id: string) => {
       const f = starterTeam(id).facilities;
-      return f.engine + f.chassis + f.body + f.fanZone;
+      return f.engine + f.chassis + f.body;
     };
-    for (const t of STARTER_TEAMS) expect(total(t.id)).toBe(10);
+    for (const t of STARTER_TEAMS) expect(total(t.id)).toBe(8);
     expect(starterTeam('nope').id).toBe(STARTER_TEAMS[0]?.id);
   });
 

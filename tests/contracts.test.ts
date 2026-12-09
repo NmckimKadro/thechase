@@ -180,7 +180,7 @@ describe('signing at season end', () => {
   it('moving up takes the new team’s shop and the bonus, and leaves your levels behind', () => {
     const career = careerAt(1, 2.5);
     career.fans = { ...career.fans, rivals: [{ num: '3', races: 2 }] };
-    career.shop = { ...career.shop, facilities: { engine: 6, chassis: 3, body: 2, fanZone: 2 } };
+    career.shop = { ...career.shop, facilities: { engine: 6, chassis: 3, body: 2 } };
     const offer = careerOffers(career).find((o) => o.state === 'wants' && o.seriesId === 'truck');
     if (!offer) throw new Error('no truck offer');
     const { career: next } = closeSeason(career, offer);
