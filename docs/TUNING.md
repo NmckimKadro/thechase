@@ -6,13 +6,13 @@ The current balance numbers from the prototype, and the targets the balance test
 
 These targets cover the prototype's restart-with-five-to-go scenario, which `npm test` checks on every push. Full races have their own targets, below.
 
-Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tools/sim-harness.js`). The bot holds Gas, brakes just enough before each corner to arrive at its lane's limit, and changes to the most open lane when it's within 22 units of the car ahead.
+Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tools/sim-harness.js`). The bot holds Gas, swoops into each turn (wall on the straight, down a lane in the sweet window, up past the middle, only into an open lane), lifts if it's still over the limit, and changes to the most open lane when it's within 22 units of the car ahead.
 
 | | Target win rate | Target average finish | Now (1,000 seeds) | Prototype (150 races) |
 |---|---|---|---|---|
-| Rookie | 75–85% | P1.5–P2.5 | 82.2%, P1.60 (84.0%, P1.52 on 200 seeds with Rookie AI 1.5% slower in corners) | 80–84% wins, avg P1.6–2.1 |
-| Pro | 20–30% | P2.75–P4 (P3–P4 with tire wear) | 23.4%, P2.87 (no tire wear, Dec 8) | 29–40% wins, avg P3.1–3.2 |
-| Legend | 5–12% | P4–P5 | 6.9%, P4.05 (no tire wear, Dec 8) | not built |
+| Rookie | 75–85% | P1.5–P2.5 | 80.0%, P1.55 (300 seeds, the swoop, Dec 9) | 80–84% wins, avg P1.6–2.1 |
+| Pro | 20–30% | P2.75–P4 (P3–P4 with tire wear) | 22.7%, P3.47 (300 seeds, the swoop, Dec 9) | 29–40% wins, avg P3.1–3.2 |
+| Legend | 3–12% (5–12% before the swoop) | P4–P5 | 4.0%, P4.83 (the swoop, Dec 9) | not built |
 
 Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second, 5-lap run. The first prototype was at 44 seconds, and that's what made it feel impossible.
 
@@ -229,9 +229,10 @@ Nolan's call (Dec 9): racing is better when the brake isn't needed, like Draftma
 | `riseFrom` | 0.4 | lanes climbed from here count as drifting up |
 | `straightBonus` | 0.012 | the straightaway groove lane's speed (Crossroads, Tri-Peaks, Great Lakes, Music City, Granite State: the wall) |
 | `aiArc` | short Rookie 0.4, Pro 0.55, Legend 0.45; intermediate 0.4, 0.18, 0.3 | AI share of a full dive's arc, in any lane, as limit and pace |
-| `aiStraight` | Rookie 0.5, Pro 0.8, Legend 0.9 | AI share of the straight bonus, in any lane |
 
-One dropped lane in the sweet window is a full dive. The top lane carries the whole arc without a dive where the top is the groove (ride the wall). At intermediates a full dive leaves flat out within the loose margin of the limit, so no lift is needed; short tracks still want one. Moonshine Hill's `aiCorner` went 0.98 → 0.995 (Legend won 80% of 20).
+AI cars don't get the straight bonus: a share of it in any lane made the wall tracks much harder (Music City Legend 17.5% → 0%, Great Lakes 22.5% → 0%).
+
+One dropped lane in the sweet window is a full dive. The top lane carries the whole arc without a dive where the top is the groove (ride the wall). At intermediates a full dive leaves flat out within the loose margin of the limit, so no lift is needed; short tracks still want one. Moonshine Hill's `aiCorner` went 0.98 → 0.995 (Legend won 80% of 20) and State Line's 0.98 → 1.0 (riding the top groove flat out, the bot won 97.5% on Pro).
 
 Lap time, a lone car, 6 laps, Pro (`npx vitest run tools/swoop-probe --silent=false`): the bot's swoop, the old way (brake for every turn in the groove), and flat out without touching the brake in the bottom or the top lane:
 

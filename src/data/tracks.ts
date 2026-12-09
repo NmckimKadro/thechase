@@ -298,6 +298,7 @@ export const STATE_LINE = track({
   ...SHORT,
   id: 'cedar-hollow',
   groove: 'top',
+  aiCorner: 1.0,
   name: 'State Line Motor Speedway',
   miles: 0.5,
   lapSeconds: 6.9,

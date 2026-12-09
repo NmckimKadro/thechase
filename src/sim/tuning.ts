@@ -264,16 +264,15 @@ export const SWOOP = {
   straightBonus: 0.012,
   /**
    * AI cars don't swoop lane by lane (they'd hop lanes all race); they get
-   * this share of a neutral player's arc in any lane, in limit and pace, by
-   * track kind and difficulty, and this share of the straight bonus (sets the
-   * win-rate targets).
+   * this share of a full dive's arc in any lane, in limit and pace, by track
+   * kind and difficulty (sets the win-rate targets). They don't get the
+   * straight bonus.
    */
   aiArc: {
     short: { rookie: 0.4, pro: 0.55, legend: 0.45 },
     intermediate: { rookie: 0.4, pro: 0.18, legend: 0.3 },
     superspeedway: { rookie: 0, pro: 0, legend: 0 },
   },
-  aiStraight: { rookie: 0.5, pro: 0.8, legend: 0.9 },
 } as const;
 
 /**

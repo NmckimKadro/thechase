@@ -995,8 +995,9 @@ function aiArc(race: RaceState, c: Car): number {
 /** Speed × on a straight for the straightaway groove (SWOOP.straightBonus). */
 function straightGain(race: RaceState, c: Car): number {
   const lanes = race.track.straightGroove;
-  if (!lanes || race.track.push > 0) return 1;
-  if (!c.isPlayer) return 1 + SWOOP.straightBonus * SWOOP.aiStraight[race.config.difficulty];
+  // AI cars don't get it: they don't hold a lane for it, and giving them a
+  // share in any lane made those tracks much harder (Music City Legend 0%).
+  if (!lanes || race.track.push > 0 || !c.isPlayer) return 1;
   const fit = Math.max(0, ...lanes.map((L) => 1 - Math.abs(c.lane - L)));
   return 1 + SWOOP.straightBonus * fit;
 }
