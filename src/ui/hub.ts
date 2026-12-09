@@ -89,7 +89,6 @@ export const FACILITY_LABELS: Record<FacilityKey, { name: string; does: string }
   engine: { name: 'Engine shop', does: 'Top speed' },
   chassis: { name: 'Chassis shop', does: 'Handling and draft' },
   body: { name: 'Body shop', does: 'Contact damage' },
-  fanZone: { name: 'Fan zone', does: 'Fans and prize money' },
 };
 
 const ordinal = (n: number) => {

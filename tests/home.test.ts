@@ -8,7 +8,15 @@ import {
   type Career,
 } from '../src/career/career';
 import { runBotRace } from '../src/sim';
-import { fanPercent, homeView, shortCount, shortMoney, tableRows } from '../src/ui/home';
+import {
+  fanPercent,
+  homeView,
+  shortCount,
+  shortMoney,
+  streakLabel,
+  streakNote,
+  tableRows,
+} from '../src/ui/home';
 
 function afterRaces(n: number): Career {
   let c = newCareer(7, 'pro', 'short');
@@ -131,5 +139,17 @@ describe('track towns', () => {
     for (const t of TRACKS) {
       expect(TRACK_TOWNS[t.id], t.id).toMatch(/^[A-Z][\w .]+, [A-Z]{2}$/);
     }
+  });
+});
+
+describe('fan streaks on home and the results', () => {
+  it('shows a hot streak from 3 and a wreck run from 2', () => {
+    expect(streakLabel(2)).toBeNull();
+    expect(streakLabel(3)).toEqual({ text: 'Hot streak 3', hot: true });
+    expect(streakLabel(-1)).toBeNull();
+    expect(streakLabel(-2)).toEqual({ text: 'Wreck run 2', hot: false });
+    expect(streakNote(4, 60)).toBe('hot streak of 4, +60');
+    expect(streakNote(-3, 300)).toBe('3 wrecks in a row, −300');
+    expect(streakNote(1, 0)).toBeNull();
   });
 });

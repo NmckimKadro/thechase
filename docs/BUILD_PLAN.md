@@ -28,7 +28,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Difficulty | Rookie, Pro and Legend all ship at launch. |
 | Pit stops | None. No tire wear (removed Dec 8, Nolan: too confusing) and no fuel. |
 | Qualifying | None. The starting grid comes from the team rating and the driver's rating for that type of track, with some randomness. |
-| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 4 team facilities (engine shop, chassis shop, body shop, fan zone) at levels 1 to 10, bought with money. |
+| Progression | Like Retro Bowl: driver ratings from half a star to 5 stars in half-star steps, earned by racing; 3 team shops (engine, chassis, body; the fan zone was removed 2026-12-09) at levels 1 to 10, bought with money. |
 | Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
 | Lanes | 3 or 4, set per track. |
 | Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |

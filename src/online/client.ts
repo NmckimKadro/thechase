@@ -8,8 +8,16 @@
 import type { KeyValueStore } from '../game/settings';
 import type { SkillProfile } from '../skill/skill';
 import type { Board, NewRecord } from './server';
+import { beats, type WeekResult } from './week';
 
-export type { Board, BoardRow, LapRecord, NewRecord } from './server';
+export type { Board, BoardRow, LapRecord, NewRecord, WeekRow } from './server';
+
+/** Your best in a week's race on this device, and whether the server has it. */
+export interface WeekBest extends WeekResult {
+  week: number;
+  tries: number;
+  posted: boolean;
+}
 
 export const ONLINE_KEY = 'thechase.online.v1';
 /** The live game; the phone apps call it from their own origin. */
@@ -28,6 +36,8 @@ export interface Online {
   fetchedAt: number;
   /** True once the server knows this player. */
   registered: boolean;
+  /** Your best in the weekly race, or null before you've run this week's. */
+  week: WeekBest | null;
 }
 
 function token(bytes: number): string {
@@ -46,6 +56,7 @@ export function newOnline(): Online {
     boards: [],
     fetchedAt: 0,
     registered: false,
+    week: null,
   };
 }
 
@@ -64,10 +75,44 @@ export function loadOnline(store: KeyValueStore | null): Online {
       boards: Array.isArray(raw.boards) ? raw.boards : [],
       fetchedAt: typeof raw.fetchedAt === 'number' ? raw.fetchedAt : 0,
       registered: raw.registered === true,
+      week: validWeek(raw.week),
     };
   } catch {
     return fresh;
   }
+}
+
+function validWeek(v: unknown): WeekBest | null {
+  if (!v || typeof v !== 'object') return null;
+  const w = v as Partial<WeekBest>;
+  const nums = [w.week, w.finish, w.field, w.bestLap, w.tries];
+  if (!nums.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  return {
+    week: w.week as number,
+    finish: w.finish as number,
+    field: w.field as number,
+    bestLap: w.bestLap as number,
+    tries: w.tries as number,
+    posted: w.posted === true,
+  };
+}
+
+/** Add a weekly race run: one more try, and the best kept. */
+export function addWeekRun(o: Online, week: number, run: WeekResult): Online {
+  const old = o.week && o.week.week === week ? o.week : null;
+  const tries = (old?.tries ?? 0) + 1;
+  const best = !old || beats(run, old) ? run : old;
+  return {
+    ...o,
+    week: {
+      week,
+      finish: best.finish,
+      field: best.field,
+      bestLap: best.bestLap,
+      tries,
+      posted: false,
+    },
+  };
 }
 
 export function saveOnline(store: KeyValueStore | null, o: Online): void {
@@ -166,4 +211,25 @@ export async function syncSkill(o: Online, skill: SkillProfile): Promise<NewReco
     laps,
   });
   return r.records;
+}
+
+/** Send your weekly race best. Returns the boards with it on. */
+export async function postWeek(o: Online): Promise<Online> {
+  const w = o.week;
+  if (!w) return o;
+  const r = await call<{ boards: Board[] }>('week', {
+    ...auth(o),
+    week: w.week,
+    finish: w.finish,
+    field: w.field,
+    bestLap: w.bestLap,
+    tries: w.tries,
+  });
+  return {
+    ...o,
+    week: { ...w, posted: true },
+    boards: r.boards,
+    crews: r.boards.map((b) => b.code),
+    fetchedAt: Date.now(),
+  };
 }

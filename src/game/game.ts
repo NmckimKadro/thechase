@@ -2,6 +2,7 @@
  * The race screen: menu → countdown → race → results. Owns the fixed-timestep
  * loop, feeds player input to the sim, and hands sim state to the renderer.
  */
+import { goalWords } from '../career/owner';
 import { CAMERAS, createRenderer, DEFAULT_CAMERA, type CameraName } from '../render/renderer';
 import {
   createRace,
@@ -26,6 +27,7 @@ import {
   DRIVERS,
   fieldFor,
   PLAYER,
+  type Driver,
   setActiveRoster,
   setPlayerCar,
   STAR_PACE,
@@ -75,8 +77,10 @@ import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-r
 import {
   aiTraitsWithCars,
   closeSeason,
+  ownerOf,
   hireChief,
   refreshHires,
+  answerInterview,
   finishRace,
   newCareer,
   raceSetup,
@@ -99,6 +103,9 @@ import type { HubTab } from '../ui/hub';
 import { createHomeView } from './home-view';
 import { createStartView, type StartSide } from './start-view';
 import { createNewCareerView } from './new-career-view';
+import { createInterviewView } from './interview-view';
+import { streakNote } from '../ui/home';
+import { interviewFor, type InterviewContext } from '../career/interview';
 import { createTourView } from './tour-view';
 import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
@@ -114,13 +121,27 @@ import {
   leaveCrew,
   loadOnline,
   OnlineError,
+  addWeekRun,
+  postWeek,
   saveOnline,
   syncSkill,
   type Online,
+  type WeekBest,
 } from '../online/client';
+import { beats, weekIndex, weekOpen } from '../online/week';
+import {
+  crewPlace,
+  myWeekLine,
+  weekLeft,
+  weeklyRace,
+  weeklyTitle,
+  WEEKLY_DIFFICULTY,
+  WEEKLY_LENGTH,
+  type WeeklyRace,
+} from '../ui/weekly';
 import { cleanText, normalCode } from '../online/shared';
 import { boardAge, crewRecordBanner, crewRows, skillCard } from '../ui/crew';
-import { createCrewView, type CrewState } from './crew-view';
+import { createCrewView, type CrewMode, type CrewState, type WeekView } from './crew-view';
 import { loadSkill, saveSkill } from './skill-save';
 import { bestBanner, skillNote, type RecordBanner } from '../ui/skill-words';
 import {
@@ -163,6 +184,7 @@ export function startGame(): void {
   const startCard = el('start');
   const crewCard = el('crew');
   const newCareerCard = el('newcareer');
+  const interviewCard = el('interview');
   const settingsCard = el('settings');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
   const say = el('say');
@@ -236,6 +258,8 @@ export function startGame(): void {
   let career: Career | null = loadCareer(store);
   /** Set while the race on track is the career's next race: its sponsor goal. */
   let careerGoal: SponsorGoal | null = null;
+  /** Set while the race on track is the weekly crew race. */
+  let weekly: WeeklyRace | null = null;
 
   /** The tutorial race: Rookie at Sunflower Speedway, a small field, you start at the back. */
   function tutorialRace(): RaceState {
@@ -365,6 +389,45 @@ export function startGame(): void {
     });
   }
 
+  /** The weekly race's grid: the same for everyone, from the week's seed. */
+  function weeklyGrid(w: WeeklyRace): number[] {
+    const entries: GridEntry[] = [
+      { team: gridTeam(w.series, w.driver), stars: w.driver.rating },
+      ...w.field.map((d) => ({ team: gridTeam(w.series, d), stars: d.rating })),
+    ];
+    return startingGrid(entries, w.seed);
+  }
+  /** You in the week's car, the rest of its series around you. */
+  function applyWeeklyCar(w: WeeklyRace) {
+    setActiveRoster(
+      w.series.drivers.filter((d: Driver) => d !== w.driver),
+      w.series.carClass.id,
+    );
+    setPlayerCar(w.driver.sponsor, w.driver.number);
+  }
+  function weeklyState(w: WeeklyRace): RaceState {
+    const order = weeklyGrid(w);
+    const aiInOrder = order.filter((i) => i > 0).map((i) => w.field[i - 1] ?? PLAYER);
+    const t = classTrack(w.track, w.series.carClass);
+    applyWeeklyCar(w);
+    return createRace({
+      seed: w.seed,
+      difficulty: WEEKLY_DIFFICULTY,
+      fieldSize: w.field.length + 1,
+      laps: lapsFor(t, WEEKLY_LENGTH),
+      track: t,
+      playerSlot: order.indexOf(0),
+      aiNumbers: aiInOrder.map((d) => d.number),
+      aiTraits: aiTraitsWithCars(
+        aiInOrder,
+        aiInOrder.map((d) => gridTeam(w.series, d)),
+      ),
+      starPar: STAR_PAR,
+      starPace: STAR_PACE,
+      playerNumber: PLAYER.number,
+    });
+  }
+
   function snapshot() {
     if (prevS.length !== race.cars.length) {
       prevS = new Float64Array(race.cars.length);
@@ -381,8 +444,12 @@ export function startGame(): void {
     spotWas = ['clear', 'clear'];
     enterFullscreen();
     // Race the grid the menu showed; "Race again" gets a new one.
-    if (!fresh) race = tutorial ? tutorialRace() : (careerRace() ?? newRace());
+    if (!fresh)
+      race = tutorial
+        ? tutorialRace()
+        : (careerRace() ?? (weekly ? weeklyState(weekly) : newRace()));
     // A quick race: the menu's screens may have swapped the roster and your car since.
+    else if (weekly) applyWeeklyCar(weekly);
     else if (!tutorial && !careerGoal) applyQuickCar();
     fresh = false;
     tipShown = '';
@@ -397,6 +464,7 @@ export function startGame(): void {
     pausedCard.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     setBrakeHeld(false);
   }
 
@@ -482,6 +550,10 @@ export function startGame(): void {
       careerGoal = null;
       saveCareer(store, career);
       careerResults(pos, out, done.report, skill, banner);
+      return;
+    }
+    if (weekly) {
+      weeklyResults(weekly, pos, out, skill, banner);
       return;
     }
     setBrakeHeld(false);
@@ -584,6 +656,109 @@ export function startGame(): void {
     results.hidden = false;
     overlay.hidden = false;
     again.focus({ preventScroll: true });
+  }
+
+  /**
+   * Results of the weekly crew race: the finish, your best this week, where
+   * you stand in your crew (filled in when the server answers), and Try again.
+   */
+  function weeklyResults(
+    w: WeeklyRace,
+    pos: number,
+    out: boolean,
+    skill: SkillChange,
+    banner: RecordBanner | null,
+  ) {
+    setBrakeHeld(false);
+    running = false;
+    pauseBtn.hidden = true;
+    const st = race.stats;
+    const best = st.bestLap > 0 ? st.bestLap : 0;
+    const was = online.week && online.week.week === w.week ? online.week : null;
+    keepOnline(addWeekRun(online, w.week, { finish: pos, field: race.cars.length, bestLap: best }));
+    const mine = online.week;
+    const newBest = !!mine && (!was || mine.finish !== was.finish || mine.bestLap !== was.bestLap);
+    const t = weeklyTitle(w);
+    const weekBanner: RecordBanner | null =
+      newBest && mine
+        ? {
+            title: was ? 'New best this week' : 'On the board this week',
+            line: `${t.track}, ${t.series}.`,
+            time: `P${mine.finish}`,
+          }
+        : null;
+    const tiles: [string, string, string][] = [
+      [
+        'Your best',
+        mine ? `P${mine.finish}` : `P${pos}`,
+        mine ? `${mine.tries} ${mine.tries === 1 ? 'try' : 'tries'}` : '',
+      ],
+      [
+        'Passes',
+        String(st.passes),
+        st.cautions > 0
+          ? `${st.cautions} ${st.cautions === 1 ? 'caution' : 'cautions'}`
+          : 'No cautions',
+      ],
+      ['Best lap', best > 0 ? `${best.toFixed(2)}s` : 'None', 'Breaks ties'],
+      [
+        'Laps led',
+        String(st.lapsLed),
+        st.lapsLed > 0 ? `of ${race.config.laps}` : weekLeft(w.week, Date.now()),
+      ],
+    ];
+    const startPos = race.config.playerSlot + 1;
+    const moved =
+      pos < startPos
+        ? `Gained ${startPos - pos} from P${startPos}.`
+        : pos > startPos
+          ? `Lost ${pos - startPos} from P${startPos}.`
+          : `Held P${startPos}.`;
+    const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
+      const e = document.createElement(tag);
+      e.className = cls;
+      e.textContent = text;
+      return e;
+    };
+    const big = mk('p', 'big px', `P${pos}`);
+    const h = mk('h2', 'px', out ? 'Too much damage. Your race is over.' : finishLine(pos));
+    const place = online.boards.map((b) => crewPlace(b, online.id)).find(Boolean);
+    const p = mk(
+      'p',
+      'week-place',
+      online.crews.length === 0
+        ? `${moved} Join a crew to put it on a board.`
+        : `${moved} ${place ? `You’re ${place} this week.` : 'Sending it to your crew…'}`,
+    );
+    const again = mk('button', 'go px', 'Try again');
+    again.onclick = start;
+    const boardBtn = mk('button', 'ghost px', 'Crew board');
+    boardBtn.onclick = quit;
+    const menuBtn = mk('button', 'ghost px', 'Menu');
+    menuBtn.onclick = () => {
+      weekly = null;
+      quit();
+      showStart();
+    };
+    const row = mk('div', 'row go-three');
+    row.append(again, boardBtn, menuBtn);
+    const stats = mk('dl', 'stats');
+    for (const [label, value, note] of tiles) {
+      const tile = document.createElement('div');
+      tile.append(mk('dt', '', label), mk('dd', 'px', value), mk('small', '', note));
+      stats.append(tile);
+    }
+    const head = mk('div', 'result-head');
+    const words = document.createElement('div');
+    words.append(h, ...recordBanner(weekBanner ?? banner), p);
+    void skill;
+    head.append(big, words);
+    results.replaceChildren(head, stats, row);
+    menu.hidden = true;
+    results.hidden = false;
+    overlay.hidden = false;
+    again.focus({ preventScroll: true });
+    refreshBoards();
   }
 
   /** Meter color for "fine": green, or blue with the color-blind setting. */
@@ -742,6 +917,15 @@ export function startGame(): void {
     pauseBtn.hidden = true;
     pausedCard.hidden = true;
     results.hidden = true;
+    if (weekly) {
+      // Back to the weekly race screen.
+      weekly = null;
+      race = newRace();
+      snapshot();
+      hudKey = '';
+      openCrew('week');
+      return;
+    }
     if (careerGoal) {
       // Back to the hub; the race waits, same grid, until it's run.
       careerGoal = null;
@@ -774,6 +958,28 @@ export function startGame(): void {
     if (career && next && next.config.seed === saved.config.seed) {
       careerGoal = next.goal;
       setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
+      race = saved;
+      fresh = false;
+      snapshot();
+      running = true;
+      paused = false;
+      pauseBtn.hidden = false;
+      menu.hidden = true;
+      hudKey = '';
+      pause();
+      el('paused-sub').textContent =
+        `Picking up where you left off. ${el('paused-sub').textContent}`;
+      return;
+    }
+    // The weekly race (this week's or last week's, just ended).
+    const now = Date.now();
+    const wk = [weekIndex(now), weekIndex(now) - 1]
+      .map(weeklyRace)
+      .find((w) => w.seed === saved.config.seed && w.track.id === saved.track.id);
+    if (wk) {
+      weekly = wk;
+      saved.track = classTrack(wk.track, wk.series.carClass);
+      applyWeeklyCar(wk);
       race = saved;
       fresh = false;
       snapshot();
@@ -905,10 +1111,7 @@ export function startGame(): void {
       saveCareer(store, career);
       const r = closed.report;
       const lost = [
-        ...r.dropped.map(
-          (k) =>
-            `${k === 'fanZone' ? 'Fan zone' : `${k[0]?.toUpperCase()}${k.slice(1)} shop`} lost a level`,
-        ),
+        ...r.dropped.map((k) => `${k[0]?.toUpperCase()}${k.slice(1)} shop lost a level`),
         ...r.down.map((k) => `${RATING_LABELS[k]} rating slipped`),
       ];
       const moved = pick?.state === 'wants';
@@ -924,7 +1127,11 @@ export function startGame(): void {
           : moved
             ? ''
             : ' Nothing wore down over the winter.';
-      hub.setNotice(`${start}${losses} Sign your sponsor deals before the first race.`);
+      const goal = ` The owner wants ${goalWords(ownerOf(career).goal).toLowerCase()}.`;
+      const letGo = r.owner.letGo ? 'Your old team let you go. ' : '';
+      hub.setNotice(
+        `${letGo}${start}${goal}${losses} Sign your sponsor deals before the first race.`,
+      );
       // A sponsor deal that ran out: pick the next one right after the team.
       hub.setTab(career.sponsor ? 'race' : 'sponsor');
       renderHub();
@@ -949,6 +1156,35 @@ export function startGame(): void {
       openHub();
     },
   });
+  // After a career race with a big moment: the reporter's question, then home.
+  const interviewView = createInterviewView(interviewCard, {
+    answer(index) {
+      if (!career) return 'No change';
+      const done = answerInterview(career, index);
+      if (!done) return 'No change';
+      career = done.career;
+      saveCareer(store, career);
+      return done.effects;
+    },
+    done: showHome,
+  });
+  function openInterview(): boolean {
+    const iv = career?.interview;
+    if (!career || !iv) return false;
+    startCard.hidden = true;
+    crewCard.hidden = true;
+    menu.hidden = true;
+    homeCard.hidden = true;
+    hubCard.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    pausedCard.hidden = true;
+    newCareerCard.hidden = true;
+    overlay.hidden = false;
+    interviewCard.hidden = false;
+    interviewView.open(iv, { money: money(career.money), year: `Y${career.year}` });
+    return true;
+  }
   function openNewCareer() {
     startCard.hidden = true;
     crewCard.hidden = true;
@@ -1024,6 +1260,7 @@ export function startGame(): void {
     settings: () => openSettings('start'),
     crew: () => openCrew('crew'),
     boards: () => openCrew('boards'),
+    week: () => openCrew('week'),
   });
 
   // Crew boards: who you are online, your crews and the last boards fetched.
@@ -1047,11 +1284,58 @@ export function startGame(): void {
         kind: 'crew',
         name: board.name,
         code: board.code,
-        rows: crewRows(board, online.id),
+        rows: crewRows(board, online.id, 4),
         note: boardAge(online.fetchedAt, Date.now(), onlineDown),
+        week: weekStrip(board),
       };
     }
     return { kind: 'skill', ...skillCard(loadSkill(store)) };
+  }
+  /** The start screen's weekly race strip. */
+  function weekStrip(board: Online['boards'][number]): { race: string; status: string } {
+    const now = Date.now();
+    const w = weeklyRace(weekIndex(now));
+    const t = weeklyTitle(w);
+    const row = board.week?.rows.find((r) => r.id === online.id);
+    const rows = board.week?.rows ?? [];
+    const status = row
+      ? `You P${row.finish}, ${crewPlace(board, online.id).split(' of ')[0]}`
+      : rows[0]
+        ? `${rows[0].name.split(' ')[0]} leads, P${rows[0].finish}`
+        : weekLeft(w.week, now);
+    return { race: t.track, status };
+  }
+  /** Your best this week: this device's, or the server's if it has a better one (another device). */
+  function bestKnown(week: number): WeekBest | null {
+    const local = online.week && online.week.week === week ? online.week : null;
+    for (const b of online.boards) {
+      const r = b.week?.index === week ? b.week.rows.find((x) => x.id === online.id) : undefined;
+      if (r && (!local || beats(r, local)))
+        return {
+          week,
+          finish: r.finish,
+          field: r.field,
+          bestLap: r.bestLap,
+          tries: Math.max(r.tries, local?.tries ?? 0),
+          posted: true,
+        };
+    }
+    return local;
+  }
+  /** This week's race, in words, for the Weekly race screen. */
+  function weekView(): WeekView {
+    const now = Date.now();
+    const w = weeklyRace(weekIndex(now));
+    const t = weeklyTitle(w);
+    const slot = weeklyGrid(w).indexOf(0) + 1;
+    return {
+      track: t.track,
+      series: t.series,
+      terms: t.terms,
+      car: `You drive the #${w.driver.number} of ${w.driver.first} ${w.driver.last}, from P${slot}.`,
+      left: weekLeft(w.week, now),
+      mine: myWeekLine(bestKnown(w.week), w.week),
+    };
   }
   function keepOnline(next: Online) {
     online = next;
@@ -1060,6 +1344,12 @@ export function startGame(): void {
   /** Fetch the boards in the background; redraw what's showing when they land. */
   function refreshBoards() {
     if (online.crews.length === 0 || !online.registered) return;
+    // A weekly result that didn't reach the server yet goes first; it returns the boards too.
+    const w = online.week;
+    if (w && !w.posted && weekOpen(w.week, Date.now())) {
+      sendWeek();
+      return;
+    }
     fetchBoards(online)
       .then((o) => {
         onlineDown = false;
@@ -1072,6 +1362,24 @@ export function startGame(): void {
         if (!startCard.hidden) startView.render(career, startSide());
       });
   }
+  /** Send the weekly best; when it lands, redraw and tell the results screen where you stand. */
+  function sendWeek() {
+    const sent = online.week;
+    postWeek(online)
+      .then((o) => {
+        onlineDown = false;
+        // Another run may have finished meanwhile: keep it, and send it next time.
+        keepOnline({ ...o, week: online.week === sent ? o.week : online.week });
+        const place = online.boards.map((b) => crewPlace(b, online.id)).find(Boolean);
+        const line = results.querySelector('.week-place');
+        if (line && place) line.textContent = `You’re ${place} this week.`;
+        if (!startCard.hidden) startView.render(career, startSide());
+        if (!crewCard.hidden) crewView.update(crewState());
+      })
+      .catch(() => {
+        onlineDown = true;
+      });
+  }
   function crewState(): CrewState {
     return {
       name: boardName(),
@@ -1080,6 +1388,7 @@ export function startGame(): void {
       busy: crewBusy,
       message: crewMessage,
       note: boardAge(online.fetchedAt, Date.now(), onlineDown),
+      week: weekView(),
     };
   }
   function crewError(e: unknown): string {
@@ -1114,6 +1423,8 @@ export function startGame(): void {
     back: showStart,
     boards: () => openCrew('boards'),
     crew: () => openCrew('crew'),
+    week: () => openCrew('week'),
+    race: raceWeekly,
     setName(name) {
       const clean = cleanText(name, 30);
       if (!clean) return;
@@ -1151,7 +1462,16 @@ export function startGame(): void {
       );
     },
   });
-  function openCrew(mode: 'crew' | 'boards') {
+  /** Run this week's crew race. */
+  function raceWeekly() {
+    weekly = weeklyRace(weekIndex(Date.now()));
+    crewCard.hidden = true;
+    startCard.hidden = true;
+    race = weeklyState(weekly);
+    fresh = true;
+    start();
+  }
+  function openCrew(mode: CrewMode) {
     startCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
@@ -1193,6 +1513,7 @@ export function startGame(): void {
     pausedCard.hidden = true;
     hubCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     homeCard.hidden = true;
     crewCard.hidden = true;
     applyCar();
@@ -1203,6 +1524,8 @@ export function startGame(): void {
     refreshBoards();
   }
   function showHome() {
+    // An unanswered interview (the app closed after the results) comes first.
+    if (openInterview()) return;
     startCard.hidden = true;
     crewCard.hidden = true;
     menu.hidden = true;
@@ -1211,6 +1534,7 @@ export function startGame(): void {
     pausedCard.hidden = true;
     hubCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     homeCard.hidden = false;
     overlay.hidden = false;
     renderHome();
@@ -1237,6 +1561,7 @@ export function startGame(): void {
     menu.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
     pausedCard.hidden = true;
@@ -1250,7 +1575,12 @@ export function startGame(): void {
   /** Results of a career race: the finish, points, money, and what changed. */
   /** Fold the race into the Skill profile (every race counts) and save it. */
   function rateSkill(inCareer: boolean): SkillChange {
-    const seriesId = inCareer && career ? career.seriesId : quickSeries(settings.quickSeries).id;
+    const seriesId =
+      inCareer && career
+        ? career.seriesId
+        : weekly
+          ? weekly.series.id
+          : quickSeries(settings.quickSeries).id;
     const today = new Date().toISOString().slice(0, 10);
     const change = addRace(loadSkill(store), race, inCareer ? 'career' : 'quick', seriesId, today);
     saveSkill(store, change.profile);
@@ -1310,7 +1640,10 @@ export function startGame(): void {
           })
           .join(', ')}.`,
       );
-    notes.push(`${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans.`);
+    const streak = streakNote(r.streak, r.streakFans);
+    notes.push(
+      `${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans${streak ? ` (${streak})` : ''}.`,
+    );
     const sk = skillNote(skill);
     if (sk) notes.push(sk);
     if (r.newRivals.length > 0)
@@ -1347,13 +1680,14 @@ export function startGame(): void {
     }
     const go = document.createElement('button');
     go.className = 'go px';
-    go.textContent = 'Continue';
+    // A big moment: the reporter is waiting.
+    go.textContent = career?.interview ? 'Interview' : 'Continue';
     go.onclick = () => {
       race = newRace();
       snapshot();
       hudKey = '';
       hub.setTab('race');
-      showHome();
+      if (!openInterview()) showHome();
     };
     results.append(head, stats, go);
     menu.hidden = true;
@@ -1698,6 +2032,7 @@ export function startGame(): void {
     results.hidden = true;
     pausedCard.hidden = true;
     newCareerCard.hidden = true;
+    interviewCard.hidden = true;
     overlay.hidden = false;
     settingsCard.hidden = false;
     settingsView.open(settingsState());
@@ -1751,6 +2086,31 @@ export function startGame(): void {
         finishNow(pos?: number, out = false) {
           finish(pos ?? position(race, playerCar(race)), out);
         },
+        /** A post-race interview for a made-up race (`over` changes the race), for layout checks. */
+        interview(over: Partial<InterviewContext> = {}, seed = 1) {
+          if (!career) return;
+          const iv = interviewFor(
+            {
+              position: 1,
+              start: 12,
+              out: false,
+              wrecked: [],
+              newRivals: [],
+              beatRivals: [],
+              streak: 1,
+              track: 'Sunflower Speedway',
+              ...over,
+            },
+            seed,
+          );
+          career = { ...career, interview: iv };
+          openInterview();
+        },
+        crew: (mode: CrewMode = 'week') => {
+          showStart();
+          openCrew(mode);
+        },
+        weekly: raceWeekly,
         /** The race on track, to set up damage and the like for a check. */
         race: () => race,
       },

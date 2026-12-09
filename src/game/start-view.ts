@@ -20,6 +20,8 @@ export interface StartActions {
   crew(): void;
   /** The full crew boards: Skill and laps. */
   boards(): void;
+  /** This week's crew race. */
+  week(): void;
 }
 
 /** What the right side shows. */
@@ -31,6 +33,8 @@ export type StartSide =
       rows: CrewRow[];
       /** "Updated 5 min ago" or the offline note. */
       note: string;
+      /** The weekly race strip: "Sand Coast, Truck" and "You P4, 1st" or "3 days left". */
+      week: { race: string; status: string };
     }
   | {
       kind: 'skill';
@@ -96,6 +100,14 @@ export function createStartView(card: HTMLElement, actions: StartActions) {
       ),
       list,
       el(
+        'button',
+        'week-strip',
+        el('span', 'eyebrow', 'Weekly race'),
+        el('b', '', s.week.race),
+        el('span', 'week-status', s.week.status),
+        el('i', 'arrow'),
+      ),
+      el(
         'footer',
         'start-board-foot',
         button('crew-code', '', actions.crew),
@@ -140,6 +152,7 @@ export function createStartView(card: HTMLElement, actions: StartActions) {
     set.setAttribute('aria-label', 'Settings');
     set.addEventListener('click', actions.settings);
     const board = side.kind === 'crew' ? crewSide(side) : skillSide(side);
+    board.querySelector('.week-strip')?.addEventListener('click', actions.week);
     if (side.kind === 'crew') {
       const code = board.querySelector<HTMLElement>('.crew-code');
       code?.append(el('span', 'eyebrow dim', 'Crew code'), el('b', 'px', side.code));

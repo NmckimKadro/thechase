@@ -17,10 +17,7 @@ export interface Earnings {
   total: number;
 }
 
-/**
- * `scale` multiplies the whole purse: the series' `pay` times the career's
- * fan zone (see `purseScale`).
- */
+/** `scale` multiplies the whole purse: the series' `pay`. */
 export function earningsFor(
   position: number,
   fieldSize: number,

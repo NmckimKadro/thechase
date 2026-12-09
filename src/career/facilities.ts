@@ -1,6 +1,6 @@
 /**
- * Team facilities and money: what each shop level costs, what it does to the
- * player's car, and how the fan zone grows the purse. Level 5 is a neutral car
+ * Team shops and money: what each shop level costs and what it does to the
+ * player's car. Level 5 is a neutral car
  * (the one quick races use); a small team at level 2 or 3 starts a little slow.
  */
 import type { CarSetup } from '../sim';
@@ -8,7 +8,7 @@ import type { Facilities } from '../data/tour';
 
 export type FacilityKey = keyof Facilities;
 
-export const FACILITY_KEYS: readonly FacilityKey[] = ['engine', 'chassis', 'body', 'fanZone'];
+export const FACILITY_KEYS: readonly FacilityKey[] = ['engine', 'chassis', 'body'];
 
 export const MAX_LEVEL = 10;
 /** The level that gives a neutral car. */
@@ -27,8 +27,6 @@ export const FACILITY = {
   draft: 0.03,
   /** Body shop: damage taken, less per level up. */
   damage: 0.06,
-  /** Fan zone: prize money per level above 1. */
-  purse: 0.04,
 } as const;
 
 /** What the next level of a facility costs, or null at the top. */
@@ -58,11 +56,6 @@ export function carSetup(f: Facilities): CarSetup {
     grip: 1 + FACILITY.grip * d(f.chassis),
     launch: 1,
   };
-}
-
-/** Prize money multiplier from the fan zone. */
-export function purseScale(f: Facilities): number {
-  return 1 + FACILITY.purse * (f.fanZone - 1);
 }
 
 /**
@@ -100,8 +93,8 @@ export interface Shop {
 export function newShop(facilities: Facilities): Shop {
   return {
     facilities: { ...facilities },
-    wear: { engine: 0, chassis: 0, body: 0, fanZone: 0 },
-    upgradedIn: { engine: 0, chassis: 0, body: 0, fanZone: 0 },
+    wear: { engine: 0, chassis: 0, body: 0 },
+    upgradedIn: { engine: 0, chassis: 0, body: 0 },
   };
 }
 

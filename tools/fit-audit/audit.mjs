@@ -131,6 +131,22 @@ const SCREENS = [
       act: "document.querySelector('#hub .hire:not([disabled])')?.click(); chaseDev.hub('office')",
     },
   ]),
+  // Post-race interviews: each kind's question, then the answer picked.
+  ...[
+    ['win', '{ position: 1 }', 1],
+    ['wrecker', "{ position: 14, newRivals: ['24'] }", 2],
+    ['cold', '{ position: 30, out: true, streak: -3 }', 4],
+    ['charge', '{ position: 4, start: 31, streak: 2 }', 3],
+  ].flatMap(([kind, over, seed]) =>
+    ['mid', 'veteran'].map((s) => ({
+      name: `interview-${kind}-${s}`,
+      save: s,
+      go: `chaseDev.interview(${over}, ${seed})`,
+      acts: [['answered', (p) => tap(p, '#interview .iv-answer', /./)]],
+    })),
+  ),
+  { name: 'home-hot', save: 'hot', go: 'chaseDev.home()' },
+  { name: 'home-cold', save: 'cold', go: 'chaseDev.home()' },
   { name: 'race-hud', save: 'mid', race: true },
   { name: 'race-hud-veteran', save: 'veteran', race: true },
   { name: 'race-paused', save: 'mid', race: true, pause: true },

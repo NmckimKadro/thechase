@@ -154,7 +154,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       // The season's done: how it went and who wants you, in place of the rounds.
       strip.classList.add('welcome', 'summary');
       strip.append(
-        h('span', 'label px', `Season ${hv.nextYear - 1} complete`),
+        h('span', 'label px', `Season ${hv.nextYear - 1} complete · ${hv.owner}`),
         h('b', 'name px', hv.title),
         h('span', 'result', hv.line),
       );
@@ -280,7 +280,17 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       // Lights come on a whole segment at a time, like a shift light.
       bar.style.setProperty('--pct', `${Math.ceil(v.fans.pct / 10) * 10}%`);
       bar.append(h('i', ''));
-      side.append(box('fans', `Fans ${v.fans.pct}%`, bar, h('span', 'fan-count px', v.fans.count)));
+      const st = v.fans.streak;
+      side.append(
+        box(
+          'fans',
+          `Fans ${v.fans.pct}%`,
+          // A hot streak or wreck run on the box's top edge, like the standings' Pts.
+          st ? h('span', `box-col fan-streak px${st.hot ? ' hot' : ''}`, st.text) : null,
+          bar,
+          h('span', 'fan-count px', v.fans.count),
+        ),
+      );
     }
     const sp = PLAYER.sponsor;
     const car = artFrame(

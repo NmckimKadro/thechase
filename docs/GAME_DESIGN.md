@@ -115,8 +115,8 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Engine shop | Training facilities | Top speed |
   | Chassis shop | Training facilities | Handling (corner speed) and draft strength |
   | Body shop | Rehab facilities | Contact does less damage, so you lose less speed |
-  | Fan zone | Stadium | More fans, prize money and sponsor offers |
 
+- **No fan zone** (Nolan, 2026-12-09): fans come from results, hot streaks and post-race interviews, so shop money all goes into the car.
 - **Team rating:** the average facility level; it sets the team's stars on the team board.
 - **Ratings go both ways.** Driver ratings move with wins and finishing positions, so a bad season can cost stars, and they decline with age late in a career.
 - **Facilities need upkeep.** Each facility slips slightly at the end of every season, and more if it hasn't been upgraded in a long time, so money has to keep going into the shop.

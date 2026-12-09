@@ -32,7 +32,8 @@ function race(c: Career): Career | null {
   const setup = raceSetup(c);
   if (!setup) return null;
   const bot = runBotRace(setup.config, 400);
-  return finishRace(c, bot.race, setup.goal).career;
+  // Interviews answered: the saves show the screens, not a waiting question.
+  return { ...finishRace(c, bot.race, setup.goal).career, interview: null };
 }
 
 /** Runs races until `left` remain in the season. */

@@ -26,6 +26,7 @@ import {
   seriesDrivers,
   teamOf,
   teamRating,
+  shopAverage,
   type SeasonRace,
   type Series,
 } from '../data/tour';
@@ -53,7 +54,6 @@ import {
 import {
   carSetup,
   newShop,
-  purseScale,
   seasonUpkeep,
   shopBills,
   teamCarPace,
@@ -61,9 +61,18 @@ import {
   type Shop,
 } from './facilities';
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
+import { ownerGoal, ownerVerdict, type OwnerState, type OwnerVerdict } from './owner';
+import {
+  answerEffects,
+  applyAnswer,
+  interviewFor,
+  type Interview,
+  type InterviewAnswer,
+} from './interview';
 import {
   teamBoard,
   teamMake,
+  teamStars,
   teamNumbers,
   teamOffers,
   teamSeat,
@@ -94,7 +103,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 10;
+export const CAREER_VERSION = 11;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -171,6 +180,13 @@ export interface Career {
    * for stay with the team, and are there again on a return.
    */
   teamShops: Record<string, Shop>;
+  /** The post-race interview waiting for an answer, or null (save version 11). */
+  interview: Interview | null;
+  /**
+   * The team owner's goal for this season and the misses in a row before it
+   * (owner.ts). Missing in older saves: `ownerOf` works it out.
+   */
+  owner?: OwnerState;
 }
 
 const NO_DEAL: SponsorDeal = {
@@ -180,16 +196,10 @@ const NO_DEAL: SponsorDeal = {
   seasons: 0,
 };
 
-/** Sponsor offers this year: what they pay grows with the driver, fans and fan zone. */
+/** Sponsor offers this year: what they pay grows with the driver and the fans. */
 export function careerSponsorOffers(career: Career): SponsorDeal[] {
   const stars = overall(career.driver.ratings);
-  const fanZoneBoost = (career.shop.facilities.fanZone - 1) * 0.02;
-  return sponsorOffers(
-    career.seed,
-    career.year,
-    appeal(career.fans, stars) + fanZoneBoost,
-    seriesOf(career).pay,
-  );
+  return sponsorOffers(career.seed, career.year, appeal(career.fans, stars), seriesOf(career).pay);
 }
 
 /** Pick the sponsor goal for the coming races. */
@@ -237,6 +247,7 @@ export function newCareer(
     sponsor: null,
     goalPick: 'regular',
     fans: newFans(),
+    interview: null,
     history: [],
     totals: newTotals(),
     name: { first: who.name.first.trim(), last: who.name.last.trim() },
@@ -251,7 +262,29 @@ export function newCareer(
       salary: 0,
     },
     teamShops: {},
+    owner: { goal: ownerGoal(series.fieldSize, teamStars(series, team.facilities)), misses: 0 },
   };
+}
+
+/** The owner's goal this season: saved, or (older saves) worked out from the team's shop. */
+export function ownerOf(career: Career): OwnerState {
+  if (career.owner) return career.owner;
+  const series = seriesOf(career);
+  return {
+    goal: ownerGoal(series.fieldSize, teamStars(series, career.shop.facilities)),
+    misses: 0,
+  };
+}
+
+/** How the season went against the owner's goal (once it's over, the final word). */
+export function careerVerdict(career: Career): OwnerVerdict {
+  const series = seriesOf(career);
+  const position = seasonOver(series, career.season)
+    ? seasonRank(series, career.season, PLAYER.number)
+    : career.season.results.length > 0
+      ? pointsPosition(career.season, PLAYER.number)
+      : 0;
+  return ownerVerdict(ownerOf(career), position);
 }
 
 /** The crew chief: the hired one, or the half-star chief every career starts with. */
@@ -341,12 +374,7 @@ export function raceSetup(career: Career): RaceSetup | null {
     const t = teamOf(series, num);
     return t ? teamRating(t) : 3;
   };
-  const shopRating =
-    (career.shop.facilities.engine +
-      career.shop.facilities.chassis +
-      career.shop.facilities.body +
-      career.shop.facilities.fanZone) /
-    4;
+  const shopRating = shopAverage(career.shop.facilities);
   const entries: GridEntry[] = [
     { team: shopRating, stars: trackRating(ratings, track.kind) },
     ...ai.map((d) => ({ team: team(d.number), stars: d.rating })),
@@ -398,6 +426,10 @@ export interface RaceReport {
   fans: number;
   rep: number;
   newRivals: string[];
+  /** Top 10s in a row (above 0) or wrecks in a row (below 0) after this race. */
+  streak: number;
+  /** Of `fans`, what the hot streak added or the wreck run took. */
+  streakFans: number;
   /** Ratings whose shown number went up or down. */
   up: RatingKey[];
   down: RatingKey[];
@@ -419,12 +451,7 @@ export function finishRace(
   const result = raceResult(race);
   const season = addResult(series, career.season, result.order, result.led);
   const st = race.stats;
-  const prize = earningsFor(
-    pos,
-    race.cars.length,
-    st.lapsLed,
-    series.pay * purseScale(career.shop.facilities),
-  ).total;
+  const prize = earningsFor(pos, race.cars.length, st.lapsLed, series.pay).total;
   const outcome = { position: pos, out: race.player.out };
   const sponsor = career.sponsor ? sponsorPay(goal, outcome) : 0;
   const salary = Math.round(chiefOf(career).salary / series.schedule.length);
@@ -434,7 +461,22 @@ export function finishRace(
     ...growth,
     gains: chiefGrowth(growth.gains, chiefOf(career)),
   });
-  const fan = afterRace(career.fans, race, career.shop.facilities.fanZone);
+  const fan = afterRace(career.fans, race);
+  const wreckedNums = st.wrecked.map((id) => race.cars[id]?.num ?? '').filter(Boolean);
+  const finishedAt = (num: string) => result.order.indexOf(num) + 1;
+  const interview = interviewFor(
+    {
+      position: pos,
+      start: race.config.playerSlot + 1,
+      out: race.player.out,
+      wrecked: wreckedNums,
+      newRivals: fan.newRivals,
+      beatRivals: career.fans.rivals.map((r) => r.num).filter((n) => finishedAt(n) > pos),
+      streak: fan.state.streak,
+      track: race.track.name,
+    },
+    (raceSeed(career, round.round) ^ 0x2c1b3c6d) >>> 0,
+  );
   const moves = ratingMoves(career.driver.ratings, driver.ratings);
   const up = RATING_KEYS.filter((k) => (moves[k] ?? 0) > 0);
   const down = RATING_KEYS.filter((k) => (moves[k] ?? 0) < 0);
@@ -444,6 +486,7 @@ export function finishRace(
     driver,
     money: career.money + prize + sponsor - salary - bills,
     fans: fan.state,
+    interview,
     totals: {
       starts: career.totals.starts + 1,
       wins: career.totals.wins + (pos === 1 ? 1 : 0),
@@ -469,10 +512,33 @@ export function finishRace(
       fans: fan.fans,
       rep: fan.rep,
       newRivals: fan.newRivals,
+      streak: fan.state.streak,
+      streakFans: fan.streakFans,
       up,
       down,
       moves,
     },
+  };
+}
+
+/**
+ * Answer the post-race interview with answer `index` (null: no comment, no
+ * change). Returns the career with the interview cleared and the answer's
+ * effects in words, or null when there's nothing to answer.
+ */
+export function answerInterview(
+  career: Career,
+  index: number | null,
+): { career: Career; answer: InterviewAnswer | null; effects: string } | null {
+  const iv = career.interview;
+  if (!iv) return null;
+  const answer = index === null ? null : (iv.answers[index] ?? null);
+  if (!answer)
+    return { career: { ...career, interview: null }, answer: null, effects: 'No change' };
+  return {
+    career: { ...career, fans: applyAnswer(career.fans, iv, answer), interview: null },
+    answer,
+    effects: answerEffects(answer, iv.rival),
   };
 }
 
@@ -504,6 +570,7 @@ export function careerBoard(career: Career): TeamRow[] {
     career.shop.facilities,
     career.seed,
     career.year + 1,
+    careerVerdict(career).letGo,
   );
 }
 
@@ -518,6 +585,8 @@ export interface SeasonReport {
   dropped: FacilityKey[];
   /** Ratings lost to age or a bad season. */
   down: RatingKey[];
+  /** The season against the owner's goal. */
+  owner: OwnerVerdict;
 }
 
 /**
@@ -561,7 +630,9 @@ export function closeSeason(
       : null;
   const offers = careerOffers(career);
   const resign = offers.find((o) => o.state === 'resign');
-  const sign = pick ?? resign ?? null;
+  const verdict = careerVerdict(career);
+  // Let go: no re-sign, so the first team that wants you if none was picked.
+  const sign = pick ?? resign ?? (verdict.letGo ? (offers[0] ?? null) : null);
   if (sign && !offers.some((o) => o.seriesId === sign.seriesId && o.teamId === sign.teamId)) {
     throw new Error('that team made no offer');
   }
@@ -584,6 +655,12 @@ export function closeSeason(
         salary: sign.salary,
       }
     : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
+  const nextSeriesNow = moved ?? series;
+  // A new owner starts with a clean slate; the same team remembers a miss.
+  const owner: OwnerState = {
+    goal: ownerGoal(nextSeriesNow.fieldSize, teamStars(nextSeriesNow, shop.facilities)),
+    misses: leaving ? 0 : verdict.misses,
+  };
   return {
     career: {
       ...career,
@@ -609,7 +686,8 @@ export function closeSeason(
       contract,
       teamShops,
       hires: 0,
+      owner,
     },
-    report: { summary, dropped: upkeep.dropped, down },
+    report: { summary, dropped: upkeep.dropped, down, owner: verdict },
   };
 }
