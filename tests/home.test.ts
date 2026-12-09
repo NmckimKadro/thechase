@@ -126,10 +126,9 @@ describe('home screen', () => {
 });
 
 describe('track towns', () => {
-  it('places every track but The Handle', async () => {
+  it('places every track', async () => {
     const { TRACKS, TRACK_TOWNS } = await import('../src/data/tracks');
     for (const t of TRACKS) {
-      if (t.id === 'the-handle') continue;
       expect(TRACK_TOWNS[t.id], t.id).toMatch(/^[A-Z][\w .]+, [A-Z]{2}$/);
     }
   });
