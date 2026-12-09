@@ -71,6 +71,7 @@ import {
   type StandingsPick,
   standingsSummary,
   type HubTab,
+  theRace,
 } from '../ui/hub';
 import { recordTiles, seasonLines, trophies } from '../career/trophies';
 
@@ -527,7 +528,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       b.replaceChildren(
         h('span', 'goal-level', GOAL_NAMES[lv]),
         h('b', 'px', goalSpot(g)),
-        h('small', '', g.target === 1 ? 'first place' : 'or better'),
+        h('small', '', g.target === 1 ? 'the race' : 'or better'),
         h('span', 'goal-pay px', `+${money(g.bonus)}`),
       );
       b.setAttribute('aria-pressed', String(on));
@@ -626,16 +627,16 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
             'hub-line',
             open
               ? 'Want a different sponsor? See Offers before the first race.'
-              : 'Sponsors sign before the first race of a season.',
+              : `Your deal runs through Year ${career.year + deal.seasons - 1}. New offers come before a season’s first race.`,
           ),
         ),
         setup && picker
           ? panel(
-              `Goal at the ${setup.round.name}`,
+              'This race’s goal',
               h(
                 'p',
                 'hub-line',
-                `You start ${ordinal(setup.gridSpot)}. Pick a goal. It pays only if you make it.`,
+                `You start ${ordinal(setup.gridSpot)} at ${theRace(setup.round.name)}. Pick a goal. It pays only if you make it.`,
               ),
               picker,
             )
@@ -1307,7 +1308,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ? backButton('the front office', () => actions.open('office'))
         : backButton('home', actions.back);
     card.append(
-      screenTop(title, money(career.money), `Y${career.year}`),
+      screenTop(title, money(career.money), `Year ${career.year}`),
       body,
       screenFoot(
         back,

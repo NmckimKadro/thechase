@@ -131,8 +131,8 @@ export function sponsorOffers(seed: number, year: number, appeal: number, pay = 
 
 /**
  * The three goals for a race. `expected` is where the driver is expected to
- * finish (the grid spot does). Hard asks for more than Regular, Regular more
- * than Easy, until they meet at a win.
+ * finish (the grid spot does). Hard always asks for more than Regular and
+ * Regular more than Easy; from the front row Hard is the win.
  */
 export function raceGoals(
   deal: SponsorDeal,
@@ -142,15 +142,12 @@ export function raceGoals(
   const lv = Math.min(1, Math.max(0, deal.level));
   const clamp = (n: number) => Math.min(fieldSize, Math.max(1, Math.round(n)));
   const shift = (g: GoalLevel) => Math.round(SPONSOR.levelShift[g] * lv);
-  const easy = clamp(expected + SPONSOR.easyBehind - shift('easy'));
-  const regular = Math.max(
-    1,
-    Math.min(easy - 1, clamp(expected * SPONSOR.regularShare - shift('regular'))),
-  );
-  const hard = Math.max(
-    1,
-    Math.min(regular - 1, clamp(expected * SPONSOR.hardShare - shift('hard'))),
-  );
+  // Build from the top so the three goals are always three different finishes:
+  // starting near the front, Hard is the win and Regular and Easy step back
+  // a spot or more behind it (never two buttons that both ask for a win).
+  const hard = clamp(expected * SPONSOR.hardShare - shift('hard'));
+  const regular = Math.max(hard + 1, clamp(expected * SPONSOR.regularShare - shift('regular')));
+  const easy = Math.max(regular + 1, clamp(expected + SPONSOR.easyBehind - shift('easy')));
   const pay = (g: GoalLevel) => Math.max(1, roundTo(deal.bonus * SPONSOR.pay[g], 1));
   return {
     easy: { level: 'easy', target: easy, bonus: pay('easy') },

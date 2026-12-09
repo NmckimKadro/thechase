@@ -14,6 +14,7 @@ import {
   sponsorMarket,
   standingsRows,
   standingsSummary,
+  theRace,
 } from '../src/ui/hub';
 import { PLAYER } from '../src/data/roster';
 import { LADDER } from '../src/data/ladder';
@@ -126,4 +127,11 @@ describe('standings by series and week', () => {
     expect(rows.some((r) => r.me)).toBe(false);
     expect(standingsSummary(c, { series: premier })[0]?.label).toBe('Leader');
   }, 30_000);
+});
+
+describe('theRace', () => {
+  it('adds "the" unless the race name has it', () => {
+    expect(theRace('Music City 150')).toBe('the Music City 150');
+    expect(theRace('The Handle Dirt 100')).toBe('The Handle Dirt 100');
+  });
 });
