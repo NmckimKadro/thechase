@@ -394,7 +394,7 @@ export function trackById(id: string): Track {
 /**
  * Where each track is: the real town of the venue it's a nod to (Nolan's ask,
  * 2026-12-08), shown under each race on home's schedule strip. Places only,
- * never a real track's name. The Handle has none yet.
+ * never a real track's name. The Handle is Nolan's local track in Westville.
  */
 export const TRACK_TOWNS: Readonly<Record<string, string>> = {
   bayshore: 'Daytona Beach, FL',
@@ -416,4 +416,5 @@ export const TRACK_TOWNS: Readonly<Record<string, string>> = {
   'blue-ridge': 'Martinsville, VA',
   millbrook: 'North Wilkesboro, NC',
   'granite-falls': 'Loudon, NH',
+  'the-handle': 'Westville, IN',
 };
