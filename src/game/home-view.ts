@@ -154,7 +154,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       // The season's done: how it went and who wants you, in place of the rounds.
       strip.classList.add('welcome', 'summary');
       strip.append(
-        h('span', 'label px', `Season ${hv.nextYear - 1} complete`),
+        h('span', 'label px', `Season ${hv.nextYear - 1} complete · ${hv.owner}`),
         h('b', 'name px', hv.title),
         h('span', 'result', hv.line),
       );

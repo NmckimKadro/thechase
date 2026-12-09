@@ -451,7 +451,9 @@ function isCareer(d: Record<string, unknown>): d is Career & Record<string, unkn
     typeof d.contract.seriesId === 'string' &&
     num(d.contract.seasons) &&
     num(d.contract.salary) &&
-    obj(d.teamShops)
+    obj(d.teamShops) &&
+    // The owner's goal (added without a version bump: missing is worked out).
+    (d.owner === undefined || (obj(d.owner) && num(d.owner.goal) && num(d.owner.misses)))
   );
 }
 

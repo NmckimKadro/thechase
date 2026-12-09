@@ -89,7 +89,8 @@ import {
   WEEKS_PER_PAGE,
 } from '../ui/schedule';
 import { teamNumbers, teamSeat, type TeamRow } from '../career/contracts';
-import { careerBoard, chiefOf, seriesOf } from '../career/career';
+import { careerBoard, careerVerdict, chiefOf, ownerOf, seriesOf } from '../career/career';
+import { onLastChance, ownerBox, ownerLine } from '../career/owner';
 import { seriesById } from '../data/ladder';
 import { seasonFor } from '../career/schedule';
 import { makeBadge } from '../ui/make-badge';
@@ -287,6 +288,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           `You finished ${me}${me % 100 >= 11 && me % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][me % 10] ?? 'th')} of ${standings(career.season).length} with ${row?.points ?? 0} points and ${row?.wins ?? 0} ${row?.wins === 1 ? 'win' : 'wins'}. ${champ && champ.num !== PLAYER.number ? `${nameOf(champ.num, series)} is the champion.` : 'You are the champion.'}`,
         ),
       );
+      out.push(ownerPara(career, true));
       if (series.tier < 5 || careerBoard(career).length > 0) {
         out.push(h('h3', 'px', 'Next season'), h('p', 'hub-line', offersLine(careerBoard(career))));
       }
@@ -300,6 +302,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const playoff = playoffLine(career);
     const lines: (HTMLElement | null)[] = [
       playoff ? h('p', 'hub-line', playoff) : null,
+      ownerPara(career, false),
       h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
       v.tip ? h('p', 'hub-line', h('b', '', 'Crew chief: '), v.tip) : null,
       v.rivals ? h('p', 'hub-line warn', v.rivals) : null,
@@ -663,6 +666,33 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     );
   }
 
+  /** The team owner's goal: where you stand, red when a miss would get you let go. */
+  function ownerPara(career: Career, over: boolean): HTMLElement {
+    const owner = ownerOf(career);
+    const v = careerVerdict(career);
+    const risky = over ? !v.met : onLastChance(owner) && v.position > owner.goal;
+    return h(
+      'p',
+      risky ? 'hub-line warn' : 'hub-line',
+      h('b', '', 'Owner goal: '),
+      ownerLine(owner, v.position, over),
+    );
+  }
+
+  /** The owner's goal on the Front office, next to the crew chief. */
+  function ownerCard(career: Career): HTMLElement {
+    const over = seasonOver(seriesOf(career), career.season);
+    const box = ownerBox(ownerOf(career), careerVerdict(career).position, over);
+    return h(
+      'div',
+      'owner-box',
+      h('span', 'owner-label px', 'Owner goal'),
+      h('b', 'owner-goal px', box.goal),
+      h('small', '', box.status),
+      box.warn ? h('small', 'owner-warn', box.warn) : null,
+    );
+  }
+
   function officeTab(career: Career): Node[] {
     const bars = h('ul', 'office-bars');
     for (const s of shopRows(career)) {
@@ -706,7 +736,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
               'div',
               'staff-one',
               staffCard(chief, { mine: true, foot: h('span', 'tag', chiefPrice(chief)) }),
-              h('div', 'staff-side', h('p', 'hub-line', staffLine(chief))),
+              h('div', 'staff-side', ownerCard(career), h('p', 'hub-line', staffLine(chief))),
             ),
           ),
         ),
