@@ -181,6 +181,37 @@ Before → after, 5-lap balance (1,000 seeds), and full 25-lap races (60 seeds),
 
 The bot brakes to just over the limit every turn, so it loses almost nothing; a player who brakes early pays for it. 40-car Legend was under its 2–10% target before and still is.
 
+## Track grooves (Dec 9)
+
+Nolan picked per-track grooves like the real tracks: the fast lane differs by track and sometimes by turn, and it never moves during a race. Each track's `groove` in `src/data/tracks.ts` (one for the whole track, or one per turn); superspeedways have none. In a groove lane a turn carries the bottom lane's speed for its distance (so a top groove is as quick as the bottom, not quicker), plus `GROOVE.bonus`. The other lanes are unchanged. `grooveGain` in race.ts.
+
+| `GROOVE` | Value | |
+|---|---|---|
+| `bonus` | 0.015 | your corner limit in the groove |
+| `aiExtra` | Rookie 0, Pro 0.01, Legend 0.005 | the AI's extra on top of `bonus` |
+
+The AI gets the bonus (plus `aiExtra`) through every grooved turn in any lane, both as corner limit and as pace: it knows every track, and in traffic it can't hold the groove. So finding the groove gets you level with the field and missing it costs about 1.5% through the turn. The spotter names the groove at the green on Rookie and Pro (`grooveTip` in `src/ui/grooves.ts`); Legend gets no hint. The bot moves into the groove for the next turn when the lane is clear, so the balance numbers are for a driver who knows it.
+
+What didn't work: the AI chasing the groove itself (lane changes toward the turn ahead, and the grid lined up on it) gave a bot coming from P13 easy passes as the AI hopped lanes: Pro wins went 8% → 98% at Queen City and 45% → 100% at The Handle. A flat AI pace bonus without the corner limit did nothing on Pro (there the AI's pace, not its limit, holds it back), and a flat 2.5% broke Peach State (Rookie 32% → 0%).
+
+Per track, 20 cars from P13, before → after (30 races a track; superspeedways unchanged). Best laps are about 0.12 s quicker, since the bot now drives the groove:
+
+| | Rookie | Pro | Legend |
+|---|---|---|---|
+| 20-track average | 79.8% → 79.7% | 27.2% → 24.8% | 14.9% → 16.3% |
+| Sunflower | 88% → 90% | 25% → 53% | 15% → 33% |
+| Peach State | 32% → 23% | 30% → 3% | 32% → 20% |
+| Queen City | 92% → 93% | 8% → 3% | 5% → 0% |
+| Windy City | 90% → 90% | 30% → 53% | 20% → 3% |
+| State Line | 85% → 100% | 22% → 3% | 12% → 0% |
+| Blue Ridge | 90% → 73% | 20% → 37% | 12% → 40% |
+| Moonshine Hill | 90% → 73% | 18% → 47% | 18% → 47% |
+| The Handle | 82% → 87% | 45% → 20% | 15% → 3% |
+
+Tracks spread further apart than before (the groove suits some passing lines better than others), and 30 races a track is ±15 points of noise. The 5-lap test runs the prototype oval, which has no groove, and is unchanged.
+
+Full 25-lap races (60 seeds, `npm run balance:full`, which also runs the prototype oval) are the same as before: 20 cars Rookie 98.3%, Pro 41.7%, Legend 18.3%; 40 cars Rookie 71.7%, Pro 5.0%, Legend 0%.
+
 ## Brake that builds up (Dec 8)
 
 Nolan leaned to Brake only as the controls for everyone, with the brake reworked: every press was a full brake, so feathering through a corner was choppy. Now a press lifts first and builds to a full brake, a loose car can be saved with a stab of Brake, and a lift in the draft costs half. Brake only is the default (older settings that never picked a scheme move to it).

@@ -71,6 +71,7 @@ export const YELLOWHAMMER = track({
 export const PEACH_STATE = track({
   ...SUPER,
   id: 'peach-state',
+  groove: ['equal', 'bottom+top', 'bottom+top'],
   name: 'Peach State Motor Speedway',
   lanes: 3,
   miles: 1.54,
@@ -89,6 +90,7 @@ export const PEACH_STATE = track({
 export const SUNFLOWER = track({
   ...MID,
   id: 'lone-pine',
+  groove: 'bottom+top',
   name: 'Sunflower Speedway',
   miles: 1.5,
   lapSeconds: 11.4,
@@ -103,6 +105,7 @@ export const SUNFLOWER = track({
 export const QUEEN_CITY = track({
   ...MID,
   id: 'queen-city',
+  groove: ['equal', 'top', 'bottom'],
   name: 'Queen City Motor Speedway',
   miles: 1.5,
   lapSeconds: 11.5,
@@ -118,6 +121,7 @@ export const QUEEN_CITY = track({
 export const NEON_VALLEY = track({
   ...MID,
   id: 'neon-valley',
+  groove: 'top',
   name: 'Neon Valley Speedway',
   miles: 1.5,
   lapSeconds: 11.4,
@@ -136,6 +140,7 @@ export const NEON_VALLEY = track({
 export const SOUTH_BEACH = track({
   ...MID,
   id: 'south-beach',
+  groove: 'top',
   name: 'South Beach Speedway',
   laneSpread: 1.25,
   miles: 1.5,
@@ -152,6 +157,7 @@ export const SOUTH_BEACH = track({
 export const WINDY_CITY = track({
   ...MID,
   id: 'windy-city',
+  groove: 'top',
   name: 'Windy City Speedway',
   miles: 1.5,
   lapSeconds: 11.4,
@@ -167,6 +173,7 @@ export const WINDY_CITY = track({
 export const MUSIC_CITY = track({
   ...MID,
   id: 'music-city',
+  groove: 'bottom',
   name: 'Music City Raceway',
   miles: 1.33,
   lapSeconds: 10.3,
@@ -183,6 +190,7 @@ export const MUSIC_CITY = track({
 export const GREAT_LAKES = track({
   ...MID,
   id: 'harbor-lights',
+  groove: 'bottom+second',
   name: 'Great Lakes International Speedway',
   lanes: 4,
   miles: 2,
@@ -199,6 +207,7 @@ export const GREAT_LAKES = track({
 export const VALLEY_OF_THE_SUN = track({
   ...MID,
   id: 'red-mesa',
+  groove: ['bottom', 'bottom', 'equal', 'top'],
   name: 'Valley of the Sun Raceway',
   miles: 1,
   lapSeconds: 9.7,
@@ -215,6 +224,7 @@ export const VALLEY_OF_THE_SUN = track({
 export const PALMETTO = track({
   ...MID,
   id: 'palmetto',
+  groove: 'top',
   name: 'Palmetto Raceway',
   miles: 1.37,
   lapSeconds: 10.2,
@@ -230,6 +240,7 @@ export const PALMETTO = track({
 export const FIRST_STATE = track({
   ...MID,
   id: 'first-state',
+  groove: 'middle',
   name: 'First State Speedway',
   miles: 1,
   lapSeconds: 8.6,
@@ -245,6 +256,7 @@ export const FIRST_STATE = track({
 export const TRI_PEAKS = track({
   ...MID,
   id: 'tri-peaks',
+  groove: ['bottom', 'middle', 'bottom'],
   name: 'Tri-Peaks Raceway',
   lanes: 4,
   miles: 2.5,
@@ -262,6 +274,7 @@ export const TRI_PEAKS = track({
 export const CROSSROADS = track({
   ...MID,
   id: 'crossroads',
+  groove: 'bottom',
   name: 'Crossroads Motor Speedway',
   miles: 2.5,
   lapSeconds: 19.5,
@@ -280,6 +293,7 @@ export const CROSSROADS = track({
 export const STATE_LINE = track({
   ...SHORT,
   id: 'cedar-hollow',
+  groove: 'top',
   name: 'State Line Motor Speedway',
   miles: 0.5,
   lapSeconds: 6.9,
@@ -295,6 +309,7 @@ export const STATE_LINE = track({
 export const BLUE_RIDGE = track({
   ...SHORT,
   id: 'blue-ridge',
+  groove: 'bottom',
   name: 'Blue Ridge Speedway',
   miles: 0.53,
   lapSeconds: 6.2,
@@ -311,6 +326,7 @@ export const BLUE_RIDGE = track({
 export const MOONSHINE_HILL = track({
   ...SHORT,
   id: 'millbrook',
+  groove: 'bottom',
   name: 'Moonshine Hill Speedway',
   miles: 0.63,
   lapSeconds: 6.1,
@@ -330,6 +346,7 @@ export const MOONSHINE_HILL = track({
 export const THE_HANDLE = track({
   ...MID,
   id: 'the-handle',
+  groove: ['top', 'bottom', 'bottom'],
   name: 'The Handle',
   miles: 1.37,
   lapSeconds: 10.2,
@@ -346,6 +363,7 @@ export const THE_HANDLE = track({
 export const GRANITE_STATE = track({
   ...SHORT,
   id: 'granite-falls',
+  groove: ['bottom', 'middle'],
   name: 'Granite State Speedway',
   miles: 1.06,
   lapSeconds: 8.7,
