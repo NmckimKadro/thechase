@@ -54,7 +54,7 @@ describe('first-run tutorial', () => {
       const s = currentStep(t);
       if (seen[seen.length - 1] !== s) seen.push(s);
     }
-    expect(seen).toEqual(['gas', 'brake', 'draft', 'bump', 'lanes', 'go']);
+    expect(seen).toEqual(['gas', 'lanes', 'brake', 'draft', 'bump', 'go']);
   });
 
   it('waits on Gas until the green, and a loose corner does not count as braking', () => {
@@ -66,6 +66,15 @@ describe('first-run tutorial', () => {
     }
     expect(currentStep(t)).toBe('gas'); // never pressed
     setPush(race, true);
+    step(race);
+    updateTutorial(t, race);
+    expect(currentStep(t)).toBe('lanes');
+    // Change lanes to move on to the turn.
+    for (let i = 0; i < 60 * 2; i++) {
+      step(race);
+      updateTutorial(t, race);
+    }
+    shiftLane(race, playerCar(race).laneTarget > 0 ? -1 : 1);
     step(race);
     updateTutorial(t, race);
     expect(currentStep(t)).toBe('brake');

@@ -15,7 +15,16 @@ const BY_END: Record<string, string> = {
 };
 
 export function grooveTip(track: Track, difficulty: Difficulty): string | null {
-  if (difficulty === 'legend' || !track.grooves) return null;
+  if (difficulty === 'legend') return null;
+  const turns = turnTip(track);
+  // The straightaway groove (the wall) and the swoop down to the turns.
+  if (!track.straightGroove) return turns;
+  const wall = 'Run the wall down the straights and swoop down for the turns.';
+  return turns ? `${turns} ${wall}` : wall;
+}
+
+function turnTip(track: Track): string | null {
+  if (!track.grooves) return null;
   const turns = track.grooves.filter((g): g is readonly number[] => !!g);
   if (turns.length === 0) return null;
   const key = (g: readonly number[]) => g.join('+');

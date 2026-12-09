@@ -175,6 +175,7 @@ export const MUSIC_CITY = track({
   id: 'music-city',
   groove: 'bottom',
   name: 'Music City Raceway',
+  straightGroove: 'top',
   miles: 1.33,
   lapSeconds: 10.3,
   straight: 175,
@@ -192,6 +193,7 @@ export const GREAT_LAKES = track({
   id: 'harbor-lights',
   groove: 'bottom+second',
   name: 'Great Lakes International Speedway',
+  straightGroove: 'top',
   lanes: 4,
   miles: 2,
   lapSeconds: 14.6,
@@ -258,6 +260,7 @@ export const TRI_PEAKS = track({
   id: 'tri-peaks',
   groove: ['bottom', 'middle', 'bottom'],
   name: 'Tri-Peaks Raceway',
+  straightGroove: 'top',
   lanes: 4,
   miles: 2.5,
   lapSeconds: 17.9,
@@ -270,12 +273,13 @@ export const TRI_PEAKS = track({
   shape: triangle(),
 });
 
-/** Indianapolis: four flat 90° turns, so four brake points a lap. */
+/** Indianapolis: four flat 90° turns. Run the wall down the straights and swoop to the bottom. */
 export const CROSSROADS = track({
   ...MID,
   id: 'crossroads',
   groove: 'bottom',
   name: 'Crossroads Motor Speedway',
+  straightGroove: 'top',
   miles: 2.5,
   lapSeconds: 19.5,
   straight: 360,
@@ -294,6 +298,7 @@ export const STATE_LINE = track({
   ...SHORT,
   id: 'cedar-hollow',
   groove: 'top',
+  aiCorner: 1.01,
   name: 'State Line Motor Speedway',
   miles: 0.5,
   lapSeconds: 6.9,
@@ -327,6 +332,7 @@ export const MOONSHINE_HILL = track({
   ...SHORT,
   id: 'millbrook',
   groove: 'bottom',
+  aiCorner: 0.97,
   name: 'Moonshine Hill Speedway',
   miles: 0.63,
   lapSeconds: 6.1,
@@ -365,6 +371,7 @@ export const GRANITE_STATE = track({
   id: 'granite-falls',
   groove: ['bottom', 'middle'],
   name: 'Granite State Speedway',
+  straightGroove: 'top',
   miles: 1.06,
   lapSeconds: 8.7,
   straight: 190,

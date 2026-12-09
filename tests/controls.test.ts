@@ -1,36 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { createRace, step, setBrake, setPush, type RaceState } from '../src/sim';
-import {
-  autoGas,
-  autoGasStart,
-  CONTROL_CHOICES,
-  controlLines,
-  readControls,
-  swipeLane,
-  SWIPE_PX,
-} from '../src/ui/controls';
+import { autoGas, autoGasStart, controlLines, swipeLane, SWIPE_PX } from '../src/ui/controls';
 import { loadSettings, SETTINGS_KEY } from '../src/game/settings';
 
 function store(data: Record<string, string>) {
   return { getItem: (k: string) => data[k] ?? null, setItem: () => {} };
 }
 
-describe('control schemes', () => {
-  it('reads a picked scheme, and otherwise starts on Brake only', () => {
-    expect(readControls('classic')).toBe('classic');
-    expect(readControls('pedals')).toBe('pedals');
-    expect(readControls('turbo')).toBe('brake');
-    const picked = '{"controls":"classic","controlsPicked":true}';
-    expect(loadSettings(store({ [SETTINGS_KEY]: picked })).controls).toBe('classic');
-    // An older save stored Classic without anyone picking it: Brake only now.
-    expect(loadSettings(store({ [SETTINGS_KEY]: '{"controls":"classic"}' })).controls).toBe(
-      'brake',
-    );
-    expect(loadSettings(store({})).controls).toBe('brake');
+describe('controls', () => {
+  it('drops an old saved scheme: Brake only is the only one now', () => {
+    const old = '{"controls":"classic","controlsPicked":true}';
+    expect('controls' in loadSettings(store({ [SETTINGS_KEY]: old }))).toBe(false);
   });
 
-  it('describes every scheme', () => {
-    for (const c of CONTROL_CHOICES) expect(controlLines(c.id).length).toBeGreaterThan(1);
+  it('describes how the car drives', () => {
+    expect(controlLines().length).toBeGreaterThan(1);
   });
 
   it('turns sideways drags into lane changes', () => {

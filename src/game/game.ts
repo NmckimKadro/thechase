@@ -96,7 +96,7 @@ import { upgradeShop } from '../career/facilities';
 import { sponsorLook, type SponsorGoal } from '../career/sponsor';
 import { costsLine, RATING_LABELS } from '../ui/hub';
 import { clearCareer, loadCareer, saveCareer } from './career-save';
-import { autoGas, autoGasStart, CONTROL_SCHEMES, swipeLane } from '../ui/controls';
+import { autoGas, autoGasStart, swipeLane } from '../ui/controls';
 import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
 import type { HubTab } from '../ui/hub';
@@ -190,7 +190,6 @@ export function startGame(): void {
   const say = el('say');
   const low = el<HTMLButtonElement>('btn-low');
   const high = el<HTMLButtonElement>('btn-high');
-  const push = el<HTMLButtonElement>('btn-push');
   const brake = el<HTMLButtonElement>('btn-brake');
   const hud = {
     pos: el('hud-pos'),
@@ -296,7 +295,6 @@ export function startGame(): void {
 
   function finishTutorial(pos: number) {
     endTutorial();
-    setPushHeld(false);
     setBrakeHeld(false);
     running = false;
     pauseBtn.hidden = true;
@@ -343,7 +341,7 @@ export function startGame(): void {
   function updateTip() {
     if (!tutorial || !running) return;
     updateTutorial(tutorial, race);
-    const t = tutorialTip(tutorial, settings.controls);
+    const t = tutorialTip(tutorial);
     const key = `${t.title}|${tutorial.note}`;
     if (key === tipShown) return;
     tipShown = key;
@@ -467,7 +465,6 @@ export function startGame(): void {
     homeCard.hidden = true;
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
-    setPushHeld(false);
     setBrakeHeld(false);
   }
 
@@ -559,7 +556,6 @@ export function startGame(): void {
       weeklyResults(weekly, pos, out, skill, banner);
       return;
     }
-    setPushHeld(false);
     setBrakeHeld(false);
     running = false;
     pauseBtn.hidden = true;
@@ -673,7 +669,6 @@ export function startGame(): void {
     skill: SkillChange,
     banner: RecordBanner | null,
   ) {
-    setPushHeld(false);
     setBrakeHeld(false);
     running = false;
     pauseBtn.hidden = true;
@@ -885,7 +880,6 @@ export function startGame(): void {
   // the background. The race only moves again when the player taps Resume.
   function pause() {
     if (!running || paused) return;
-    setPushHeld(false);
     setBrakeHeld(false);
     paused = true;
     if (!tutorial) saveRace(store, race);
@@ -1623,7 +1617,6 @@ export function startGame(): void {
     skill: SkillChange,
     banner: RecordBanner | null,
   ) {
-    setPushHeld(false);
     setBrakeHeld(false);
     running = false;
     pauseBtn.hidden = true;
@@ -1707,26 +1700,19 @@ export function startGame(): void {
   function live() {
     return running && !paused;
   }
-  function setPushHeld(down: boolean) {
-    // Brake only: the game holds Gas (see syncAutoGas).
-    if (settings.controls === 'brake') return;
-    push.classList.toggle('on', down && live());
-    if (live()) setPush(race, down);
-  }
   function setBrakeHeld(down: boolean) {
     if (brakeHeld && !down) brakeLetGo = true;
     brakeHeld = down;
     brake.classList.toggle('on', down && live());
     if (live()) setBrake(race, down);
   }
-  /** Brake only: whether Brake is down, and whether it was let go since the last tick. */
+  /** Whether Brake is down, and whether it was let go since the last tick. */
   let brakeHeld = false;
   let brakeLetGo = false;
   let autoGasRace: RaceState | null = null;
   let autoGasState = autoGasStart();
-  /** Brake only: before each tick, hold Gas whenever Brake isn't (after the launch). */
+  /** Before each tick, hold Gas whenever Brake isn't (after the launch). */
   function syncAutoGas() {
-    if (settings.controls !== 'brake') return;
     if (autoGasRace !== race) {
       autoGasRace = race;
       autoGasState = autoGasStart();
@@ -1766,11 +1752,8 @@ export function startGame(): void {
       if (e.detail === 0) shift(d); // keyboard activation
     });
   }
-  // Gas and Brake are hold buttons.
-  for (const [b, set] of [
-    [push, setPushHeld],
-    [brake, setBrakeHeld],
-  ] as const) {
+  // Brake is a hold button.
+  for (const [b, set] of [[brake, setBrakeHeld]] as const) {
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       try {
@@ -1787,16 +1770,16 @@ export function startGame(): void {
   }
   // iOS shows its text magnifier on a long press unless the touch itself is
   // cancelled; pointer events still fire, so holds keep working.
-  for (const b of [low, high, push, brake]) {
+  for (const b of [low, high, brake]) {
     b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   }
-  // Swipes change lanes in the Two pedals and Brake only schemes: anywhere on
-  // the race screen, or by sliding a held pedal sideways. Each SWIPE_PX of
+  // Swipes change lanes: anywhere on the race screen, or by sliding a held
+  // Brake sideways. Each SWIPE_PX of
   // sideways travel is one lane, so a long drag can cross two.
   const swipes = new Map<number, { x: number; y: number }>();
   const gameRoot = el('game');
   gameRoot.addEventListener('pointerdown', (e) => {
-    if (settings.controls === 'classic' || !live()) return;
+    if (!live()) return;
     const t = e.target as Element | null;
     if (t?.closest('.overlay, .pausebtn, .lane')) return;
     swipes.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1812,10 +1795,7 @@ export function startGame(): void {
   for (const ev of ['pointerup', 'pointercancel'] as const) {
     gameRoot.addEventListener(ev, (e) => swipes.delete(e.pointerId));
   }
-  window.addEventListener('blur', () => {
-    setPushHeld(false);
-    setBrakeHeld(false);
-  });
+  window.addEventListener('blur', () => setBrakeHeld(false));
   pauseBtn.addEventListener('click', pause);
   el('btn-resume').addEventListener('click', resume);
   el('btn-restart').addEventListener('click', start);
@@ -1841,9 +1821,8 @@ export function startGame(): void {
     if (e.key === ' ') {
       if (running) {
         e.preventDefault();
-        // Brake only has no Gas: Space brakes instead.
-        if (settings.controls === 'brake') setBrakeHeld(true);
-        else setPushHeld(true);
+        // There's no Gas (the car is flat out): Space brakes.
+        setBrakeHeld(true);
       }
       return;
     }
@@ -1861,10 +1840,7 @@ export function startGame(): void {
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.key === ' ') {
-      if (settings.controls === 'brake') setBrakeHeld(false);
-      else setPushHeld(false);
-    }
+    if (e.key === ' ') setBrakeHeld(false);
     if (e.key === 'Shift' || e.key === 's' || e.key === 'S') setBrakeHeld(false);
   });
   document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
@@ -1970,13 +1946,6 @@ export function startGame(): void {
   function applySettings() {
     const root = el('game');
     root.classList.toggle('lefty', settings.leftHanded);
-    // Race controls: Two pedals puts Brake under the left thumb; Brake only
-    // has no Gas button.
-    for (const c of CONTROL_SCHEMES) root.classList.toggle(`ctl-${c}`, settings.controls === c);
-    if (settings.controls === 'pedals') root.querySelector('.cluster.left')?.append(brake);
-    else push.before(brake);
-    push.hidden = settings.controls === 'brake';
-    setPushHeld(false);
     setBrakeHeld(false);
     // The car meter sits over the right-hand cluster: the pedals, or the
     // lanes when left-handed (the board fills the top left).
@@ -2007,7 +1976,6 @@ export function startGame(): void {
         colorBlind: settings.colorBlind,
         largeText: settings.largeText,
       },
-      controls: settings.controls,
     };
   }
   /** Change the career's race options, or the ones a new career starts on. */
@@ -2026,13 +1994,6 @@ export function startGame(): void {
     mainMenu: showStart,
     difficulty: (d) => careerOptions({ difficulty: d }),
     length: (l) => careerOptions({ length: l }),
-    controls(c) {
-      settings.controls = c;
-      settings.controlsPicked = true;
-      saveSettings(store, settings);
-      applySettings();
-      settingsView.render(settingsState());
-    },
     toggle(key) {
       settings[key] = !settings[key];
       saveSettings(store, settings);

@@ -21,14 +21,13 @@ import {
   TOGGLE_GROUPS,
   type ToggleKey,
 } from '../ui/settings';
-import { CONTROL_CHOICES, controlAbout, controlLines, type ControlScheme } from '../ui/controls';
+import { controlLines } from '../ui/controls';
 
 export interface SettingsActions {
   back(): void;
   difficulty(d: Difficulty): void;
   length(l: RaceLength): void;
   toggle(key: ToggleKey): void;
-  controls(c: ControlScheme): void;
   /** Delete the career (after the player confirmed). */
   restart(): void;
   newCareer(): void;
@@ -46,7 +45,6 @@ export interface SettingsState {
   /** Opened from the start screen: back goes there, and there's no Main menu button. */
   fromStart: boolean;
   toggles: Record<ToggleKey, boolean>;
-  controls: ControlScheme;
 }
 
 type Kids = (Node | string | null | false)[];
@@ -126,20 +124,27 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     });
   }
 
-  /** The race controls: the scheme on the left, how it drives on the right. */
-  function controlPanels(s: SettingsState): HTMLElement[] {
+  /** The race controls: the swoop on the left, how it drives on the right. */
+  function controlPanels(): HTMLElement[] {
     const how = h('div', 'set-how');
-    for (const l of controlLines(s.controls)) {
+    for (const l of controlLines()) {
       how.append(h('p', 'set-more', h('span', 'what', h('b', '', l.what), h('small', '', l.how))));
     }
     return [
       h(
         'section',
         'hub-panel',
-        h('h3', 'eyebrow', 'Race controls'),
-        h('p', 'hub-line', 'Try each one. You can switch any time.'),
-        picker('Race controls', CONTROL_CHOICES, s.controls, actions.controls),
-        h('p', 'hub-line set-about', controlAbout(s.controls)),
+        h('h3', 'eyebrow', 'The swoop'),
+        h(
+          'p',
+          'hub-line',
+          'The car is always flat out. Drop a lane as each turn starts and drift back up on the way out.',
+        ),
+        h(
+          'p',
+          'hub-line set-about',
+          'Get it right and you never need Brake. It is there for traffic and the tight ends of short tracks.',
+        ),
       ),
       h('section', 'hub-panel', h('h3', 'eyebrow', 'How it drives'), how),
     ];
@@ -258,7 +263,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
         ...(page === 'career'
           ? [careerPanel(s), morePanel(s)]
           : page === 'controls'
-            ? controlPanels(s)
+            ? controlPanels()
             : togglePanels(s)),
       ),
     );

@@ -235,6 +235,47 @@ export const GROOVE = {
 } as const;
 
 /**
+ * The swoop (Nolan, Dec 9: the brake shouldn't be needed, like Draftmasters;
+ * run the wall down the straights and the bottom through the turns, like
+ * Indianapolis). Off the superspeedways a car that changes lanes down as a
+ * turn starts straightens the turn, so it carries more speed in: the arc
+ * closes `reach` of the gap between its lane's corner limit and its flat-out
+ * speed. A whole lane dropped inside the `sweet` window (seconds to the turn,
+ * negative before it) gives the full arc; the window fades to nothing at
+ * `from` and `to`. From `exitFrom` of the way through the turn the arc fades
+ * unless the car drifts back up a lane (unwinding the wheel); over the limit
+ * there it just pushes (scrubs at LINE.scrub), it never goes loose. Running
+ * the top lane through a turn whose groove is the top (the wall) carries the
+ * whole arc without a dive. Over the limit in the top lane the car scrubs
+ * instead of hitting the wall.
+ */
+export const SWOOP = {
+  window: {
+    rookie: { from: -1.4, sweetFrom: -0.95, sweetTo: 0.15, to: 0.5 },
+    pro: { from: -1.0, sweetFrom: -0.7, sweetTo: 0.05, to: 0.3 },
+    legend: { from: -0.8, sweetFrom: -0.5, sweetTo: 0, to: 0.2 },
+  },
+  /** Share of the gap to flat out the arc closes, by track kind (short tracks still want a lift). */
+  reach: { short: 0.5, intermediate: 0.8, superspeedway: 0 },
+  exitFrom: 0.55,
+  /** Lane rises from this far through a turn count as drifting up. */
+  riseFrom: 0.4,
+  /** The straightaway groove: speed × (1 + this) in that lane. */
+  straightBonus: 0.012,
+  /**
+   * AI cars don't swoop lane by lane (they'd hop lanes all race); they get
+   * this share of a full dive's arc in any lane, in limit and pace, by track
+   * kind and difficulty (sets the win-rate targets). They don't get the
+   * straight bonus.
+   */
+  aiArc: {
+    short: { rookie: 0.4, pro: 0.25, legend: 0.2 },
+    intermediate: { rookie: 0.4, pro: 0.18, legend: 0.3 },
+    superspeedway: { rookie: 0, pro: 0, legend: 0 },
+  },
+} as const;
+
+/**
  * Contact and damage. Damage (0-100) only hurts the player's aero: top speed
  * drops by up to `aero` at 100. Rookie damage is cosmetic; Legend damage can
  * end your race. Everything is repaired after the race.
@@ -309,10 +350,6 @@ export const DAMAGE = {
   dumpSpinSeconds: 0.9,
   dumpHitSpeed: 0.8,
   dumpHitterSpeed: 0.9,
-  /** Too fast in the top lane: the car hits the wall. Speed ×, wobble seconds, damage. */
-  wallSpeed: 0.75,
-  wallSpinSeconds: 0.6,
-  wall: 12,
 } as const;
 
 /**

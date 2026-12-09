@@ -109,6 +109,12 @@ export interface Track {
    * turn where every lane is equal. Absent: no groove, the old lane physics.
    */
   grooves?: readonly (readonly number[] | null)[];
+  /**
+   * The straightaway groove (Nolan, Dec 9): the lane(s) that carry a little
+   * more speed down the straights, like the wall at Indianapolis. Absent: every
+   * lane is equal on the straights. Never on superspeedways.
+   */
+  straightGroove?: readonly number[];
 }
 
 /**
@@ -143,6 +149,8 @@ export interface OvalSpec {
   surface?: Surface;
   /** The groove: one for every turn, or one per turn in the order of the shape's turns. */
   groove?: GrooveSpec | readonly GrooveSpec[];
+  /** The straightaway groove, e.g. 'top' for the wall. */
+  straightGroove?: GrooveSpec;
   straight: number;
   radius: number;
   laneWidth: number;
@@ -223,6 +231,9 @@ export function createOval(spec: OvalSpec): Track {
     ...(spec.shape && turns ? { shape: spec.shape, turns } : {}),
     ...(spec.surface ? { surface: spec.surface } : {}),
     ...(spec.groove ? { grooves: grooveList(spec.groove, spec.lanes, turns?.length ?? 1) } : {}),
+    ...(spec.straightGroove && spec.straightGroove !== 'equal'
+      ? { straightGroove: grooveLanes(spec.straightGroove, spec.lanes) ?? [] }
+      : {}),
   };
 }
 
@@ -266,6 +277,23 @@ export function distanceToCorner(track: Track, s: number): number {
   const { straight: ls, radius: r, length: tl } = track;
   const d = ((s % tl) + tl) % tl;
   return d < ls ? ls - d : 2 * ls + Math.PI * r - d;
+}
+
+/**
+ * How far through the turn at `s` the car is, 0 at its start to 1 at its end;
+ * -1 on a straight.
+ */
+export function turnProgress(track: Track, s: number): number {
+  const d = ((s % track.length) + track.length) % track.length;
+  if (track.turns) {
+    const t = turnAt(track, s);
+    return t ? (d - t.s0) / (t.s1 - t.s0) : -1;
+  }
+  const { straight: ls, radius: r } = track;
+  const arc = Math.PI * r;
+  if (d >= ls && d < ls + arc) return (d - ls) / arc;
+  if (d >= 2 * ls + arc) return (d - 2 * ls - arc) / arc;
+  return -1;
 }
 
 /** The turn at distance `s` on a shaped track, or null (on a straight, or on a stadium oval). */

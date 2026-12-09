@@ -1,17 +1,18 @@
 /**
  * The speedometer, bottom middle: your speed, and when a turn is coming up (or
- * you're in one), a mark at the most speed your lane carries through it. Over
+ * you're in one), a mark at the most speed your lane carries through it (with a
+ * good swoop into it, before the turn). Over
  * the mark the car goes loose. Legend shows no mark (assists off, Nolan Dec 8):
  * you learn each turn's speed yourself. Pure, so it can be tested.
  */
 import {
   baseSpeed,
-  cornerLimit,
   distanceToCorner,
   inCorner,
   looseMargin,
   playerCar,
   toMph,
+  turnLimit,
   type RaceState,
 } from '../sim';
 
@@ -51,7 +52,11 @@ export function speedoReading(race: RaceState): SpeedoReading {
   if (!coming || race.phase !== 'race' || race.caution || legend) {
     return { mph, fill, mark: null, markMph: 0, state: 'none', label: '' };
   }
-  const limit = cornerLimit(race, P);
+  // In a turn, what your line carries now; before one, what a good swoop
+  // into it carries in your lane.
+  const limit = turn
+    ? turnLimit(race, P)
+    : turnLimit(race, { ...P, s: P.s + distanceToCorner(track, P.s) + 1 }, 1);
   const markMph = Math.round(toMph(limit, track));
   const state: SpeedoState =
     P.v <= limit + 0.25
@@ -59,6 +64,6 @@ export function speedoReading(race: RaceState): SpeedoReading {
       : P.v <= limit + looseMargin(track, race.config.difficulty)
         ? 'near'
         : 'over';
-  const label = state === 'ok' ? `Turn: ${markMph} max` : turn ? 'Too fast' : 'Brake for the turn';
+  const label = state === 'ok' ? `Turn: ${markMph} max` : turn ? 'Too fast' : 'Lift for the turn';
   return { mph, fill, mark: dial(limit), markMph, state, label };
 }

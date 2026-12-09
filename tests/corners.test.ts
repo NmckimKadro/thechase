@@ -66,21 +66,20 @@ describe('corners: gas, brake and the line', () => {
     expect(playerCar(race).laneTarget).toBe(1);
   });
 
-  it('flat out in the top lane: nowhere to slide, so the car hits the wall', () => {
+  it('flat out in the top lane: the car rides the wall and never hits it', () => {
     const race = approach(5, race0Lanes() - 1);
     const P = playerCar(race);
     const events = runThroughTurn(race, null);
-    expect(events.some((e) => e.type === 'wall')).toBe(true);
-    expect(events.some((e) => e.type === 'slid-up')).toBe(false);
+    expect(events.some((e) => e.type === 'wall')).toBe(false);
     expect(P.laneTarget).toBe(race.track.lanes - 1);
-    expect(race.player.damage).toBeGreaterThan(0);
-    expect(race.stats.contacts).toBeGreaterThan(0);
-    // And it costs time against braking for the turn.
+    expect(race.player.damage).toBe(0);
+    expect(race.stats.contacts).toBe(0);
+    // The top is a groove here, so riding the wall flat out beats lifting.
     const braked = approach(5 + 55, race0Lanes() - 1);
     runThroughTurn(braked, 50);
     const hot = approach(5 + 55, race0Lanes() - 1);
     runThroughTurn(hot, null);
-    expect(playerCar(braked).s).toBeGreaterThan(playerCar(hot).s);
+    expect(playerCar(hot).s).toBeGreaterThan(playerCar(braked).s);
   });
 
   it('brake before the turn and the car holds the bottom, and comes out ahead', () => {
