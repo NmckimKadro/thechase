@@ -271,7 +271,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       screenTop(
         'Settings',
         s.career ? money(s.career.money) : null,
-        s.career ? `Y${s.career.year}` : null,
+        s.career ? `Year ${s.career.year}` : null,
       ),
       body,
       screenFoot(

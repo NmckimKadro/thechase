@@ -465,3 +465,8 @@ export function playoffLine(career: Career): string | null {
         : ` You're ${ordinal(i + 1)}.`;
   return `Playoffs, ${name}. ${rule}${you}`;
 }
+
+/** A race's name after "at": "the Music City 150", but "The Handle Dirt 100" keeps its own "The". */
+export function theRace(name: string): string {
+  return /^the /i.test(name) ? name : `the ${name}`;
+}

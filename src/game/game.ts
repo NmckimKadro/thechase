@@ -1182,7 +1182,7 @@ export function startGame(): void {
     newCareerCard.hidden = true;
     overlay.hidden = false;
     interviewCard.hidden = false;
-    interviewView.open(iv, { money: money(career.money), year: `Y${career.year}` });
+    interviewView.open(iv, { money: money(career.money), year: `Year ${career.year}` });
     return true;
   }
   function openNewCareer() {

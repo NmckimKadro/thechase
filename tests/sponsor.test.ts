@@ -37,19 +37,21 @@ describe('sponsor goals', () => {
     expect(big.hard.target).toBeLessThan(small.hard.target);
   });
 
-  it('keeps the goals in order and inside the field, down to a win', () => {
+  it('keeps three different goals in order and inside the field, down to a win', () => {
     for (let spot = 1; spot <= 40; spot++) {
       for (const level of [0, 0.5, 1]) {
         const g = raceGoals(deal({ level }), spot, 40);
         expect(g.hard.target).toBeGreaterThanOrEqual(1);
         expect(g.easy.target).toBeLessThanOrEqual(40);
-        expect(g.hard.target).toBeLessThanOrEqual(g.regular.target);
-        expect(g.regular.target).toBeLessThanOrEqual(g.easy.target);
-        if (g.regular.target > 1) expect(g.hard.target).toBeLessThan(g.regular.target);
+        expect(g.hard.target).toBeLessThan(g.regular.target);
+        expect(g.regular.target).toBeLessThan(g.easy.target);
       }
     }
     const pole = raceGoals(deal({ level: 1 }), 1, 40);
     expect(pole.hard.target).toBe(1);
+    // Starting 2nd: one goal asks for the win, not two.
+    const second = raceGoals(deal({ level: 0.3 }), 2, 40);
+    expect([second.hard.target, second.regular.target]).toEqual([1, 2]);
   });
 
   it('pays only when the goal is met', () => {
