@@ -435,6 +435,9 @@ export function createRace(config: RaceConfig): RaceState {
       rating: 3,
       style: 'clean',
       grudge: 0,
+      // Every car gets the same fields in the same order (one hidden class
+      // keeps the per-tick loops fast).
+      setup: 0,
     };
     if (!isPlayer) {
       const traits = config.aiTraits?.[ai] ?? randomTraits(traitRng);
@@ -453,11 +456,8 @@ export function createRace(config: RaceConfig): RaceState {
       car.pace += traits.car ?? 0;
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
       // Set up for a side of the track, it runs that side.
-      const step = aiSetupStep(track, i, config.fieldSize);
-      if (step !== 0) {
-        car.setup = step;
-        car.preferredLane = setupLane(track, step);
-      }
+      car.setup = aiSetupStep(track, i, config.fieldSize);
+      if (car.setup !== 0) car.preferredLane = setupLane(track, car.setup);
     }
     cars.push(car);
   }
