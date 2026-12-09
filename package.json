@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
     "eslint": "^10.16.0",
@@ -52,6 +53,7 @@
     "@capacitor/screen-orientation": "^8.0.2",
     "@fontsource/jersey-10": "^5.3.0",
     "@fontsource/jersey-20": "^5.3.1",
-    "@fontsource/silkscreen": "^5.3.1"
+    "@fontsource/silkscreen": "^5.3.1",
+    "@neondatabase/serverless": "^1.2.2"
   }
 }

@@ -97,7 +97,7 @@ import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
 import type { HubTab } from '../ui/hub';
 import { createHomeView } from './home-view';
-import { createStartView } from './start-view';
+import { createStartView, type StartSide } from './start-view';
 import { createNewCareerView } from './new-career-view';
 import { createTourView } from './tour-view';
 import { showCoins } from './coin';
@@ -105,6 +105,24 @@ import type { Identity } from '../career/identity';
 import { teamSeat } from '../career/contracts';
 import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
+import { addRace, type SkillChange, type SkillProfile } from '../skill/skill';
+import {
+  createCrew,
+  fetchBoards,
+  hello,
+  joinCrew,
+  leaveCrew,
+  loadOnline,
+  OnlineError,
+  saveOnline,
+  syncSkill,
+  type Online,
+} from '../online/client';
+import { cleanText, normalCode } from '../online/shared';
+import { boardAge, crewRecordBanner, crewRows, skillCard } from '../ui/crew';
+import { createCrewView, type CrewState } from './crew-view';
+import { loadSkill, saveSkill } from './skill-save';
+import { bestBanner, skillNote, type RecordBanner } from '../ui/skill-words';
 import {
   deviceStore,
   FIELD_SIZES,
@@ -143,6 +161,7 @@ export function startGame(): void {
   const hubCard = el('hub');
   const homeCard = el('home');
   const startCard = el('start');
+  const crewCard = el('crew');
   const newCareerCard = el('newcareer');
   const settingsCard = el('settings');
   const pauseBtn = el<HTMLButtonElement>('btn-pause');
@@ -458,12 +477,14 @@ export function startGame(): void {
     }
     // Kept for bug reports: the seed, the field and every input replay the race.
     saveLastRace(store, race, pos);
+    const skill = rateSkill(!!(career && careerGoal));
+    const banner = bestBanner(skill, race.track.name);
     if (career && careerGoal) {
       const done = finishRace(career, race, careerGoal);
       career = done.career;
       careerGoal = null;
       saveCareer(store, career);
-      careerResults(pos, out, done.report);
+      careerResults(pos, out, done.report, skill, banner);
       return;
     }
     setPushHeld(false);
@@ -479,7 +500,7 @@ export function startGame(): void {
           : 'Held position';
     const extra =
       race.config.difficulty !== 'rookie'
-        ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%%.`
+        ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%.`
         : '';
     const st = race.stats;
     const pay = earningsFor(pos, race.cars.length, st.lapsLed);
@@ -521,7 +542,9 @@ export function startGame(): void {
     h.className = 'px';
     h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
     const p = document.createElement('p');
-    p.textContent = `${moved} from P${startPos}.${extra}`;
+    p.textContent = [`${moved} from P${startPos}.${extra}`, skillNote(skill)]
+      .filter(Boolean)
+      .join(' ');
     const row = document.createElement('div');
     row.className = 'row';
     const again = document.createElement('button');
@@ -558,7 +581,7 @@ export function startGame(): void {
     const head = document.createElement('div');
     head.className = 'result-head';
     const words = document.createElement('div');
-    words.append(h, p);
+    words.append(h, ...recordBanner(banner), p);
     head.append(big, words);
     results.append(head, stats, row);
     menu.hidden = true;
@@ -891,7 +914,7 @@ export function startGame(): void {
           (k) =>
             `${k === 'fanZone' ? 'Fan zone' : `${k[0]?.toUpperCase()}${k.slice(1)} shop`} lost a level`,
         ),
-        ...r.down.map((k) => `${RATING_LABELS[k]} dropped half a star`),
+        ...r.down.map((k) => `${RATING_LABELS[k]} rating slipped`),
       ];
       const moved = pick?.state === 'wants';
       const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
@@ -933,6 +956,7 @@ export function startGame(): void {
   });
   function openNewCareer() {
     startCard.hidden = true;
+    crewCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
     hubCard.hidden = true;
@@ -996,13 +1020,177 @@ export function startGame(): void {
     career: showHome,
     quick() {
       startCard.hidden = true;
+      crewCard.hidden = true;
       quickView.reset();
       remake();
       menu.hidden = false;
       el('btn-go').focus({ preventScroll: true });
     },
     settings: () => openSettings('start'),
+    crew: () => openCrew('crew'),
+    boards: () => openCrew('boards'),
   });
+
+  // Crew boards: who you are online, your crews and the last boards fetched.
+  let online = loadOnline(store);
+  /** Offline, or the server has no database yet: the start screen says so. */
+  let onlineDown = false;
+  let crewBusy = false;
+  let crewMessage = '';
+  /** Your name on the boards: what you set, else your career name. */
+  function boardName(): string {
+    if (online.name) return online.name;
+    return career ? `${career.name.first} ${career.name.last}`.trim() : '';
+  }
+  function boardFace(): number {
+    return career?.face ?? online.face;
+  }
+  function startSide(): StartSide {
+    const board = online.boards[0];
+    if (board) {
+      return {
+        kind: 'crew',
+        name: board.name,
+        code: board.code,
+        rows: crewRows(board, online.id),
+        note: boardAge(online.fetchedAt, Date.now(), onlineDown),
+      };
+    }
+    return { kind: 'skill', ...skillCard(loadSkill(store)) };
+  }
+  function keepOnline(next: Online) {
+    online = next;
+    saveOnline(store, online);
+  }
+  /** Fetch the boards in the background; redraw what's showing when they land. */
+  function refreshBoards() {
+    if (online.crews.length === 0 || !online.registered) return;
+    fetchBoards(online)
+      .then((o) => {
+        onlineDown = false;
+        keepOnline(o);
+        if (!startCard.hidden) startView.render(career, startSide());
+        if (!crewCard.hidden) crewView.update(crewState());
+      })
+      .catch(() => {
+        onlineDown = true;
+        if (!startCard.hidden) startView.render(career, startSide());
+      });
+  }
+  function crewState(): CrewState {
+    return {
+      name: boardName(),
+      myId: online.id,
+      boards: online.boards,
+      busy: crewBusy,
+      message: crewMessage,
+      note: boardAge(online.fetchedAt, Date.now(), onlineDown),
+    };
+  }
+  function crewError(e: unknown): string {
+    const status = e instanceof OnlineError ? e.status : 0;
+    if (status === 0) return 'No connection. Try again when you’re online.';
+    if (status === 404) return 'No crew has that code. Check it with your friend.';
+    if (status === 409) return 'That’s too many crews, or the crew is full.';
+    if (status === 503) return 'The boards aren’t switched on yet.';
+    return 'Something went wrong. Try again.';
+  }
+  /** Run a crew call: busy while it runs, then the message and a redraw. */
+  function crewCall(run: (o: Online) => Promise<Online>, done: (o: Online) => string) {
+    crewBusy = true;
+    crewMessage = '';
+    crewView.update(crewState());
+    const me = { ...online, name: boardName() || 'Driver', face: boardFace() };
+    run(me)
+      .then((o) => {
+        onlineDown = false;
+        keepOnline(o);
+        crewMessage = done(o);
+      })
+      .catch((e: unknown) => {
+        crewMessage = crewError(e);
+      })
+      .finally(() => {
+        crewBusy = false;
+        if (!crewCard.hidden) crewView.update(crewState());
+      });
+  }
+  const crewView = createCrewView(crewCard, {
+    back: showStart,
+    boards: () => openCrew('boards'),
+    crew: () => openCrew('crew'),
+    setName(name) {
+      const clean = cleanText(name, 30);
+      if (!clean) return;
+      keepOnline({ ...online, name: clean });
+      if (!online.registered) {
+        crewMessage = `Saved. You’re ${clean} on the boards.`;
+        crewView.update(crewState());
+        return;
+      }
+      crewCall(hello, () => `Saved. You’re ${clean} on the boards.`);
+    },
+    join(code) {
+      const c = normalCode(code);
+      if (c.length !== 6) {
+        crewMessage = 'A crew code is 6 letters and numbers.';
+        crewView.update(crewState());
+        return;
+      }
+      crewCall(
+        (o) => joinCrew(o, c),
+        (o) => `You’re in ${o.boards.find((b) => b.code === c)?.name ?? 'the crew'}.`,
+      );
+    },
+    create(name) {
+      const n = cleanText(name, 20) || `${boardName().split(' ')[0] || 'My'}’s crew`;
+      crewCall(
+        (o) => createCrew(o, n),
+        (o) => `Started ${n}. Send friends the code ${o.crews[o.crews.length - 1] ?? ''}.`,
+      );
+    },
+    leave(code) {
+      crewCall(
+        (o) => leaveCrew(o, code),
+        () => 'You left the crew.',
+      );
+    },
+  });
+  function openCrew(mode: 'crew' | 'boards') {
+    startCard.hidden = true;
+    menu.hidden = true;
+    homeCard.hidden = true;
+    hubCard.hidden = true;
+    results.hidden = true;
+    settingsCard.hidden = true;
+    crewMessage = '';
+    crewView.open(mode, crewState());
+    crewCard.hidden = false;
+    overlay.hidden = false;
+    refreshBoards();
+  }
+
+  /** After a race: send Skill and laps; a crew record replaces the banner if results still show. */
+  function syncAfterRace(skill: SkillProfile) {
+    if (!online.registered || online.crews.length === 0) return;
+    syncSkill(online, skill)
+      .then((records) => {
+        onlineDown = false;
+        const b = crewRecordBanner(records);
+        if (b && !results.hidden) {
+          const words = results.querySelector('.result-head > div');
+          const old = words?.querySelector('.record-banner');
+          const fresh = recordBanner(b)[0];
+          if (fresh && old) old.replaceWith(fresh);
+          else if (fresh) words?.querySelector('h2')?.after(fresh);
+        }
+        refreshBoards();
+      })
+      .catch(() => {
+        onlineDown = true;
+      });
+  }
+
   function showStart() {
     menu.hidden = true;
     results.hidden = true;
@@ -1011,14 +1199,17 @@ export function startGame(): void {
     hubCard.hidden = true;
     newCareerCard.hidden = true;
     homeCard.hidden = true;
+    crewCard.hidden = true;
     applyCar();
-    startView.render(career);
+    startView.render(career, startSide());
     startCard.hidden = false;
     overlay.hidden = false;
     startView.focus();
+    refreshBoards();
   }
   function showHome() {
     startCard.hidden = true;
+    crewCard.hidden = true;
     menu.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
@@ -1047,6 +1238,7 @@ export function startGame(): void {
   }
   function openHub() {
     startCard.hidden = true;
+    crewCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;
@@ -1061,7 +1253,45 @@ export function startGame(): void {
   }
 
   /** Results of a career race: the finish, points, money, and what changed. */
-  function careerResults(pos: number, out: boolean, r: RaceReport) {
+  /** Fold the race into the Skill profile (every race counts) and save it. */
+  function rateSkill(inCareer: boolean): SkillChange {
+    const seriesId = inCareer && career ? career.seriesId : quickSeries(settings.quickSeries).id;
+    const today = new Date().toISOString().slice(0, 10);
+    const change = addRace(loadSkill(store), race, inCareer ? 'career' : 'quick', seriesId, today);
+    saveSkill(store, change.profile);
+    syncAfterRace(change.profile);
+    return change;
+  }
+
+  /** The yellow record banner under the finish line, or nothing. */
+  function recordBanner(b: RecordBanner | null): HTMLElement[] {
+    if (!b) return [];
+    const box = document.createElement('div');
+    box.className = 'record-banner';
+    const cup = document.createElement('span');
+    cup.className = 'record-cup';
+    cup.setAttribute('aria-hidden', 'true');
+    const words = document.createElement('div');
+    const title = document.createElement('b');
+    title.className = 'px';
+    title.textContent = b.title;
+    const line = document.createElement('small');
+    line.textContent = b.line;
+    words.append(title, line);
+    const time = document.createElement('span');
+    time.className = 'record-time px';
+    time.textContent = b.time;
+    box.append(cup, words, time);
+    return [box];
+  }
+
+  function careerResults(
+    pos: number,
+    out: boolean,
+    r: RaceReport,
+    skill: SkillChange,
+    banner: RecordBanner | null,
+  ) {
     setPushHeld(false);
     setBrakeHeld(false);
     running = false;
@@ -1076,11 +1306,19 @@ export function startGame(): void {
       ['Sponsor', money(r.sponsor), r.goalMet ? 'Goal met' : 'Goal missed'],
     ];
     const notes: string[] = [];
-    if (r.up.length > 0)
-      notes.push(`Up half a star: ${r.up.map((k) => RATING_LABELS[k]).join(', ')}.`);
-    if (r.down.length > 0)
-      notes.push(`Down half a star: ${r.down.map((k) => RATING_LABELS[k]).join(', ')}.`);
+    const moved = [...r.up, ...r.down];
+    if (moved.length > 0)
+      notes.push(
+        `Ratings: ${moved
+          .map((k) => {
+            const d = r.moves[k] ?? 0;
+            return `${RATING_LABELS[k]} ${d > 0 ? '+' : '−'}${Math.abs(d)}`;
+          })
+          .join(', ')}.`,
+      );
     notes.push(`${r.fans >= 0 ? '+' : ''}${r.fans.toLocaleString('en-US')} fans.`);
+    const sk = skillNote(skill);
+    if (sk) notes.push(sk);
     if (r.newRivals.length > 0)
       notes.push(
         `New ${r.newRivals.length === 1 ? 'rival' : 'rivals'}: ${r.newRivals.map((n) => `#${n}`).join(', ')}.`,
@@ -1097,7 +1335,7 @@ export function startGame(): void {
     const head = document.createElement('div');
     head.className = 'result-head';
     const words = document.createElement('div');
-    words.append(h, p);
+    words.append(h, ...recordBanner(banner), p);
     head.append(big, words);
     const stats = document.createElement('dl');
     stats.className = 'stats';
@@ -1491,6 +1729,7 @@ export function startGame(): void {
   function openSettings(from: 'home' | 'start' = 'home') {
     settingsFrom = from;
     startCard.hidden = true;
+    crewCard.hidden = true;
     menu.hidden = true;
     homeCard.hidden = true;
     hubCard.hidden = true;
@@ -1535,6 +1774,7 @@ export function startGame(): void {
         quick() {
           showStart();
           startCard.hidden = true;
+          crewCard.hidden = true;
           quickView.reset();
           remake();
           menu.hidden = false;

@@ -6,7 +6,7 @@
  * race. All names are made up.
  */
 import { createRng, nextFloat, NEUTRAL_CAR, type CarSetup, type TrackKind } from '../sim';
-import { MAX_STARS, type RatingKey, type Ratings } from './driver';
+import { MAX_RATING, ratingFor, type RatingKey, type Ratings } from './driver';
 
 export type Specialty = Exclude<RatingKey, 'restarts'>;
 
@@ -155,11 +155,16 @@ export function chiefBoost(chief: CrewChief): number {
   return Math.round(chief.stars * CREW_CHIEF.boostShare * 2) / 2;
 }
 
+/** Rating points the chief adds to the specialty: the boost's stars at 12 points a star. */
+export function chiefPoints(chief: CrewChief): number {
+  return ratingFor(3 + chiefBoost(chief)) - ratingFor(3);
+}
+
 /** The driver's ratings with the chief's boost in the specialty. */
 export function boostedRatings(r: Ratings, chief: CrewChief | null): Ratings {
   if (!chief) return r;
-  const boost = chiefBoost(chief);
-  return { ...r, [chief.specialty]: Math.min(MAX_STARS, r[chief.specialty] + boost) };
+  const boost = chiefPoints(chief);
+  return { ...r, [chief.specialty]: Math.min(MAX_RATING, r[chief.specialty] + boost) };
 }
 
 /** The setup bonus: a little more speed. */

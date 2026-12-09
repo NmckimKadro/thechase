@@ -430,7 +430,7 @@ Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus an
 
 ## Driver ratings
 
-`DRIVER` in `src/career/driver.ts`. A new driver is 19 with 1.5 stars in every rating; 2.5 stars is the neutral car. Per star away from 2.5:
+`DRIVER` in `src/career/driver.ts`. Ratings run 0 to 100 (Nolan, Dec 9) and set the stars, rounded down to the half star: 70 is 3 stars and each star is 12 points, so 52 is 1.5, 82 is 4 and 94 and up is 5 (`starsOf`). A new driver is 19 at 52 in every rating; 64 (2.5 stars) is the neutral car. The car effect is continuous, per 12 points away from 64:
 
 | Rating | Effect per star |
 |---|---|
@@ -439,7 +439,7 @@ Upkeep (`UPKEEP`): at the end of each season every shop gains 0.35 wear, plus an
 | Racecraft | damage taken −5% |
 | Restarts | launch timing windows +15% |
 
-Growth: a full progress bar is half a star. Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 off each track-type bar. From age 35 the best rating drops half a star each season, from 40 two.
+Growth: one unit of progress is half a star, 6 points. A race can't lift a rating past its difficulty's cap (`DRIVER.cap`: Rookie 75, Pro 90, Legend 100), and an easier race never pulls a higher rating down. From 90 up, gains come at 60% of the pace, shrinking to 10% at 100 (`slowFrom`, `slowStart`, `slowest`), so a Legend win at 90 is worth about 3 points and one at 97 about 1. A crew chief's boost is its stars × 0.2 in half stars at 12 points a star (a 5-star chief adds 12). Track type: win 1, top 3 0.7, top 5 0.5, top 10 0.3, top half 0.15. Drafting 0.2 per minute in the draft (0.5 a race at most). Racecraft 0.04 per pass (0.4 at most) less 0.05 per contact, down to −0.2. Restarts 0.15 per spot gained in the 10 s after a restart (0.5 at most). A season averaging in the back 40% of the field takes 0.6 (3.6 points) off each track-type rating. From age 35 the best rating drops 6 points each season, from 40 twice.
 
 Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 seeds):
 
@@ -450,6 +450,12 @@ Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 
 | 5-star driver | 42.5% / 38% | 34.5% / 28% |
 | New driver, starting team | 7.0% / 8% (avg P6.8 of 24) | 0.5% / 0% |
 | 5-star driver, all-10 team | 68.5% / 53% | 63.5% / 55% |
+
+### Skill (outside the career)
+
+`SKILL` in `src/skill/skill.ts`. Per race, per area it can judge, a score 1 to 100, capped by difficulty (Rookie 75, Pro 90, Legend 100). Track type: 70% pace, 30% finish. Pace is 75 at the field's best green lap and 10 points per 1% faster or slower (your lap × your car's speed setup, so upgrades don't count). Finish: 100 for a win down to 0 for last. Racecraft: 60 + 8 per pass a minute (1 on superspeedways, at most 30) − 12 per contact − 20 per car wrecked. Drafting (not on short tracks): 40 + 100 × share of the race in the draft. Restarts (with cautions): 60 + 10 per spot gained per restart. Each area is the plain average of its first 5 races, then each race counts a fifth. A race on a difficulty capped below an area's rating leaves it alone.
+
+The bot on Pro and Legend (20 cars, 10 minutes, 6 seeds) scores about 60 to 85 per area: intermediates 60 to 85, superspeedways 72, short tracks 78, racecraft 70 to 86, drafting 61 to 91, restarts 60 to 78. Best brake aim is worth about 1% of lap time on a lone car (`tools/skill-probe`), 10 points of pace.
 
 ## Crew chiefs
 

@@ -30,6 +30,23 @@ function memoryStore() {
   };
 }
 
+const STARS_15 = {
+  short: 1.5,
+  intermediate: 1.5,
+  superspeedway: 1.5,
+  drafting: 1.5,
+  racecraft: 1.5,
+  restarts: 1.5,
+};
+const NO_PROGRESS = {
+  short: 0,
+  intermediate: 0,
+  superspeedway: 0,
+  drafting: 0,
+  racecraft: 0,
+  restarts: 0,
+};
+
 describe('career', () => {
   it('runs a whole season of Short races and starts the next', () => {
     let career: Career = newCareer(42, 'pro', 'short');
@@ -166,16 +183,35 @@ describe('career', () => {
       version: 8,
       driver: {
         ...c.driver,
-        ratings: { ...c.driver.ratings, tireSaving: 2 },
-        progress: { ...c.driver.progress, tireSaving: 0.5 },
+        ratings: { ...STARS_15, tireSaving: 2 },
+        progress: { ...NO_PROGRESS, tireSaving: 0.5 },
       },
       chief: { ...c.chief, specialty: 'tireSaving' },
     };
     const up = migrateCareer(old);
     expect(up?.version).toBe(CAREER_VERSION);
     expect(up?.driver.ratings).not.toHaveProperty('tireSaving');
-    expect(up?.driver.progress).not.toHaveProperty('tireSaving');
+    expect(up?.driver).not.toHaveProperty('progress');
     expect(up?.chief?.specialty).toBe('racecraft');
+  });
+
+  it('turns version 9 stars and progress into 0-100 ratings', () => {
+    const c = newCareer(1, 'pro', 'short');
+    const old = {
+      ...c,
+      version: 9,
+      driver: {
+        age: 22,
+        ratings: { ...STARS_15, short: 3, superspeedway: 5 },
+        progress: { ...NO_PROGRESS, short: 0.5, drafting: -0.5 },
+      },
+    };
+    const up = migrateCareer(old);
+    expect(up?.driver.ratings.short).toBe(73);
+    expect(up?.driver.ratings.superspeedway).toBe(94);
+    expect(up?.driver.ratings.intermediate).toBe(52);
+    expect(up?.driver.ratings.drafting).toBe(49);
+    expect(up?.driver).not.toHaveProperty('progress');
   });
 
   it('refuses a save it does not understand', () => {

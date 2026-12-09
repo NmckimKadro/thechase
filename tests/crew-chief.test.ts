@@ -46,10 +46,11 @@ describe('crew chiefs', () => {
 
   it('boosts the specialty rating, speeds up its growth, and adds a little speed', () => {
     const r = newDriver(2).ratings;
-    expect(boostedRatings(r, chief(5)).short).toBe(3);
-    expect(boostedRatings(r, chief(2)).short).toBe(2.5);
-    expect(boostedRatings(r, chief(5)).drafting).toBe(2);
-    expect(boostedRatings(newDriver(5).ratings, chief(5)).short).toBe(5);
+    // 58 (two stars); a 5-star chief adds a star (12 points), a 2-star one half a star.
+    expect(boostedRatings(r, chief(5)).short).toBe(70);
+    expect(boostedRatings(r, chief(2)).short).toBe(64);
+    expect(boostedRatings(r, chief(5)).drafting).toBe(58);
+    expect(boostedRatings(newDriver(5).ratings, chief(5)).short).toBe(100);
     expect(boostedRatings(r, null)).toBe(r);
     expect(chiefGrowth({ short: 0.5, drafting: 0.2 }, chief(4)).short).toBeCloseTo(0.8);
     expect(chiefGrowth({ short: -0.5 }, chief(4)).short).toBe(-0.5);

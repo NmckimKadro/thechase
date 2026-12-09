@@ -17,12 +17,19 @@ import {
 } from '../career/career';
 import {
   boostedRatings,
-  chiefBoost,
+  chiefPoints,
   chiefTip,
   crewChiefMarket,
   type CrewChief,
 } from '../career/crew-chief';
-import { overall, RATING_KEYS, type RatingKey } from '../career/driver';
+import {
+  overall,
+  overallRating,
+  RATING_KEYS,
+  shown,
+  starProgress,
+  type RatingKey,
+} from '../career/driver';
 import {
   FACILITY_KEYS,
   MAX_LEVEL,
@@ -344,10 +351,11 @@ export function costsLine(r: Pick<RaceReport, 'salary' | 'bills'>): string {
 export interface RatingRow {
   key: RatingKey;
   label: string;
-  stars: number;
-  /** Stars with the crew chief's boost, when it adds any. */
+  /** The rating, 0 to 100, as shown. */
+  rating: number;
+  /** The rating with the crew chief's boost, when it adds any. */
   boosted: number;
-  /** Progress toward the next half star, 0 to 1 (negative progress shows as 0). */
+  /** Progress from this half star to the next, 0 to 1. */
   progress: number;
 }
 
@@ -356,14 +364,14 @@ export function ratingRows(career: Career): RatingRow[] {
   return RATING_KEYS.map((key) => ({
     key,
     label: RATING_LABELS[key],
-    stars: career.driver.ratings[key],
-    boosted: boosted[key],
-    progress: Math.max(0, career.driver.progress[key]),
+    rating: shown(career.driver.ratings[key]),
+    boosted: shown(boosted[key]),
+    progress: starProgress(career.driver.ratings[key]),
   }));
 }
 
 export function driverLine(career: Career): string {
-  return `Age ${career.driver.age}. ${overall(career.driver.ratings)} stars overall. ${career.fans.fans.toLocaleString('en-US')} fans, rep ${career.fans.rep}.`;
+  return `Age ${career.driver.age}. overall ${overallRating(career.driver.ratings)}. ${career.fans.fans.toLocaleString('en-US')} fans, rep ${career.fans.rep}.`;
 }
 
 /** The garage's facts about the driver, each a label and a value. */
@@ -394,9 +402,8 @@ export function chiefPrice(chief: CrewChief): string {
 /** Under the staff card: what this chief does for you. */
 export function staffLine(chief: CrewChief): string {
   const what = chiefSpecialty(chief).toLowerCase();
-  const boost = chiefBoost(chief);
-  if (boost > 0)
-    return `+${boost} ${boost === 1 ? 'star' : 'stars'} in ${what}, faster progress in it and a little pace.`;
+  const boost = chiefPoints(chief);
+  if (boost > 0) return `+${boost} ${what} rating, faster progress in it and a little pace.`;
   return `Faster progress in ${what} and a little pace.`;
 }
 

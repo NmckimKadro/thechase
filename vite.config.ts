@@ -1,11 +1,57 @@
 import { resolve } from 'node:path';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
+import type { Db } from './src/online/server';
+
+/**
+ * `npm run dev` answers /api/chase itself, on an in-memory Postgres (PGlite),
+ * so the crew boards work without the live database. It starts empty each run.
+ */
+function devApi(): Plugin {
+  return {
+    name: 'chase-dev-api',
+    apply: 'serve',
+    configureServer(server) {
+      let db: Promise<Db> | null = null;
+      server.middlewares.use('/api/chase', (req, res) => {
+        let text = '';
+        req.on('data', (c: Buffer) => (text += c.toString()));
+        req.on('end', () => {
+          void (async () => {
+            const { handle, ApiError } = await import('./src/online/server');
+            db ??= import('@electric-sql/pglite').then(({ PGlite }) => {
+              const pg = new PGlite();
+              return { query: (q: string, p?: unknown[]) => pg.query(q, p) as never };
+            });
+            const op = new URL(req.url ?? '', 'http://dev').searchParams.get('op') ?? '';
+            let status = 200;
+            let body: unknown;
+            try {
+              body = await handle(
+                await db,
+                op,
+                JSON.parse(text || '{}') as Record<string, unknown>,
+              );
+            } catch (e) {
+              status = e instanceof ApiError ? e.status : 500;
+              body = { error: e instanceof Error ? e.message : 'server' };
+            }
+            res.statusCode = status;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(body));
+          })();
+        });
+      });
+    },
+  };
+}
 
 export default defineConfig({
   // Relative asset paths so the build works from any folder (preview hosts, Capacitor).
   base: './',
   plugins: [
+    devApi(),
     // Installable web app: home screen icon, full screen, landscape, and offline play.
     VitePWA({
       registerType: 'autoUpdate',
@@ -39,6 +85,8 @@ export default defineConfig({
         // Each new deploy takes over right away, so a refresh always gets the latest build.
         clientsClaim: true,
         skipWaiting: true,
+        // The crew boards' server is never cached.
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],

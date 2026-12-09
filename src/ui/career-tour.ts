@@ -40,7 +40,7 @@ export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'garage',
     target: '.hub-panel[data-panel="driver"]',
-    text: 'Your star ratings grow when you race well and slip after a bad season.',
+    text: 'Your ratings run 0 to 100 and set your stars. They grow when you race well and slip after a bad season.',
     next: 'ok',
   },
   {
