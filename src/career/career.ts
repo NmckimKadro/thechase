@@ -5,7 +5,11 @@
  * off-season (salary, upkeep, aging) and starts the next year.
  */
 import {
+  chiefQuality,
   combineSetups,
+  NEUTRAL_CAR,
+  setupMatters,
+  tuning,
   playerCar,
   position,
   startingGrid,
@@ -14,8 +18,12 @@ import {
   type GridEntry,
   type RaceConfig,
   type RaceState,
+  type LaneSetup,
   type Track,
 } from '../sim';
+import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
+
+const { SETUP } = tuning;
 import { PLAYER, STAR_PACE, STAR_PAR } from '../data/roster';
 import { seriesById, seriesTrack } from '../data/ladder';
 import { earningsFor } from '../data/purse';
@@ -158,6 +166,8 @@ export interface Career {
   sponsor: SponsorDeal | null;
   /** The sponsor goal picked on Deals for the coming races (save version 6). */
   goalPick: GoalLevel;
+  /** Car setup for the coming races, -2 (More low) to 2 (More high); missing is Balanced. */
+  setupPick?: number;
   fans: FanState;
   history: SeasonSummary[];
   totals: CareerTotals;
@@ -205,6 +215,18 @@ export function careerSponsorOffers(career: Career): SponsorDeal[] {
 /** Pick the sponsor goal for the coming races. */
 export function pickGoal(career: Career, level: GoalLevel): Career {
   return { ...career, goalPick: level };
+}
+
+/** Pick the car setup for the coming races (SETUP: -2 More low to 2 More high). */
+export function pickSetup(career: Career, step: number): Career {
+  const s = Math.max(-SETUP.steps, Math.min(SETUP.steps, Math.round(step)));
+  return { ...career, setupPick: s };
+}
+
+/** The player's lane setup for a track: the pick, worked by the crew chief (none on superspeedways). */
+export function careerLaneSetup(career: Career, track: Track): LaneSetup | undefined {
+  if (!setupMatters(track)) return undefined;
+  return { step: career.setupPick ?? 0, quality: chiefQuality(chiefOf(career).stars) };
 }
 
 /** Sign a sponsor deal (it replaces the one before). */
@@ -382,10 +404,15 @@ export function raceSetup(career: Career): RaceSetup | null {
   const order = startingGrid(entries, seed);
   const aiInOrder = order.filter((i) => i > 0).map((i) => ai[i - 1] ?? PLAYER);
   const gridSpot = order.indexOf(0) + 1;
+  const strength = teamStrength(playerTeam(career).name, track.kind);
   const car = combineSetups(
     combineSetups(carSetup(career.shop.facilities), driverSetup(ratings, track.kind)),
-    chiefSetup(chiefOf(career)),
+    combineSetups(chiefSetup(chiefOf(career), track.kind), {
+      ...NEUTRAL_CAR,
+      speed: 1 + TEAM_STRENGTH_SPEED * strength,
+    }),
   );
+  const laneSetup = careerLaneSetup(career, track);
   const config: RaceConfig = {
     seed,
     difficulty: career.difficulty,
@@ -397,12 +424,18 @@ export function raceSetup(career: Career): RaceSetup | null {
     aiTraits: aiTraitsWithCars(
       aiInOrder,
       aiInOrder.map((d) => team(d.number)),
-    ),
+    ).map((t, i) => {
+      // Teams that run better at this kind of track (team-strengths.ts).
+      const tm = teamOf(series, aiInOrder[i]?.number ?? '');
+      const k = tm ? teamStrength(tm.name, track.kind) : 0;
+      return k === 0 ? t : { ...t, car: (t.car ?? 0) + TEAM_STRENGTH_SPEED * k };
+    }),
     starPar: STAR_PAR,
     starPace: STAR_PACE,
     playerNumber: PLAYER.number,
     car,
     rivals: rivalNumbers(career.fans),
+    ...(laneSetup ? { setup: laneSetup } : {}),
   };
   // No sponsor, no pay: the goals still show what a sponsor would ask.
   const goals = raceGoals(career.sponsor ?? NO_DEAL, gridSpot, config.fieldSize);

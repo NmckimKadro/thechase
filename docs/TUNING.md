@@ -279,6 +279,24 @@ Per track, 20 cars from P13 (`npm run balance:tracks`, 40 seeds; * short tracks 
 
 The spread across tracks is about as wide as before. Top-groove tracks (Neon Valley, South Beach, Windy City, Palmetto) got easier on Legend: the bot rides the wall flat out all lap. Pro at Sunflower went 50% → 72.5% (the prototype oval the targets use has no groove, and its numbers are in target).
 
+## Car setup (Dec 9)
+
+`SETUP` in `src/sim/tuning.ts`, `src/sim/setup.ts`. Five steps, More low (-2) to More high (+2), picked on Next race (career) or the quick race menu (a 3-star chief). Not on superspeedways. A step scales turn speed (`turnLimit`) by lane: the lane at the setup's edge gains `gain` × (`weakGain` + (1 - `weakGain`) × quality) a step, scaled down toward the far side; the far half loses `loss` × (1 - quality) a step, most at the far edge. Quality is the crew chief's stars, 0 at half a star to 1 at 5.
+
+| Constant | Value | |
+|---|---|---|
+| `gain` | 0.006 | a step at your edge, 5-star chief (+1.2% at More low/high) |
+| `weakGain` | 0.5 | share of it a half-star chief gets (+0.6%) |
+| `loss` | 0.02 | a step at the far edge, half-star chief (-4% at More low/high); none at 5 stars |
+| `aiFront`, `aiBack` | 1/3, 1/3 | AI setups by grid spot: the front third a step toward the groove, the back third split (even spots against it, odd with it), the middle balanced |
+| `aiQuality` | 0.5 | an AI car's chief quality is its stars' quality × this |
+
+AI cars set up for a side prefer that side's edge lane (`preferredLane`) and get the factor in their limit and pace. A track's groove side (`grooveSide`) is its average groove lane over the turns. The bot drives the lane its setup made quickest when it has one.
+
+The crew chief's specialty track type adds `CREW_CHIEF.specialtySpeed` (0.5%) car speed there. Teams carry track-type strengths from their real teams' 2026 Cup records (`TEAM_STRENGTH` in `src/data/team-strengths.ts`, -1 to 1, × `TEAM_STRENGTH_SPEED` 0.3%): Average Joe (Gibbs) short and intermediate +1; 7/11 (23XI) superspeedway +1, intermediate +0.5; Captain's (Penske) short +1, intermediate +0.5, superspeedway -0.5; Hen House (Hendrick) intermediate +0.5, short -0.5, superspeedway -1. AI cars on those teams get it as pace.
+
+SETUP_BALANCE
+
 ## Brake that builds up (Dec 8)
 
 Nolan leaned to Brake only as the controls for everyone, with the brake reworked: every press was a full brake, so feathering through a corner was choppy. Now a press lifts first and builds to a full brake, a loose car can be saved with a stab of Brake, and a lift in the draft costs half. Brake only is the default (older settings that never picked a scheme move to it).
@@ -524,7 +542,7 @@ The bot on Pro and Legend (20 cars, 10 minutes, 6 seeds) scores about 60 to 85 p
 
 ## Crew chiefs
 
-`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star, adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
+`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star (0.5% more at a track of their specialty type), works the car setup (Car setup), adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
 
 With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 200 seeds): no chief 25.0% wins (P3.04), 3-star chief 27.0% (P2.85), 5-star chief 30.0% (P2.69).
 

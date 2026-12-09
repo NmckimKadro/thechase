@@ -44,6 +44,8 @@ export const CREW_CHIEF = {
   refreshCost: 2,
   /** Every driver starts with a chief this good, who works for nothing. */
   starterStars: 0.5,
+  /** Car speed at a track of the chief's specialty (short, intermediate, superspeedway). */
+  specialtySpeed: 0.005,
 } as const;
 
 const FIRST = [
@@ -167,10 +169,14 @@ export function boostedRatings(r: Ratings, chief: CrewChief | null): Ratings {
   return { ...r, [chief.specialty]: Math.min(MAX_RATING, r[chief.specialty] + boost) };
 }
 
-/** The setup bonus: a little more speed. */
-export function chiefSetup(chief: CrewChief | null): CarSetup {
+/**
+ * The setup bonus: a little more speed, and more at the chief's kind of track
+ * (`specialtySpeed`, when `kind` is given).
+ */
+export function chiefSetup(chief: CrewChief | null, kind?: TrackKind): CarSetup {
   if (!chief) return NEUTRAL_CAR;
-  return { ...NEUTRAL_CAR, speed: 1 + CREW_CHIEF.speedPerStar * chief.stars };
+  const home = kind !== undefined && chief.specialty === kind ? CREW_CHIEF.specialtySpeed : 0;
+  return { ...NEUTRAL_CAR, speed: 1 + CREW_CHIEF.speedPerStar * chief.stars + home };
 }
 
 /** Faster growth in the specialty: scale a race's progress gains. */
@@ -186,9 +192,9 @@ export function chiefTip(chief: CrewChief, kind: TrackKind): string {
   if (chief.specialty === kind) {
     switch (kind) {
       case 'short':
-        return 'Short tracks are won on the brakes. Brake early, get on it early.';
+        return 'Short tracks still want a lift. Dive low into the turns and roll it up on exit.';
       case 'intermediate':
-        return 'The high line carries speed here. Pass on the outside off the turns.';
+        return 'Drop a lane right at turn-in and drift up on the way out. Flat out all lap.';
       case 'superspeedway':
         return 'Stay in line and wait. The race is won in the last two laps.';
     }

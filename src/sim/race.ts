@@ -6,6 +6,7 @@
  * state; things the UI should announce come out as events, never as text.
  */
 import { createRng, nextFloat, type Rng } from './rng';
+import { aiSetupStep, chiefQuality, setupFactor, setupMatters, type LaneSetup } from './setup';
 import {
   distanceToCorner,
   grooveAt,
@@ -45,6 +46,7 @@ import {
   CORNER_FEEL,
   GROOVE,
   SWOOP,
+  SETUP,
   TUCK_IN_INSTANT,
   TUCK_IN_RATE,
 } from './tuning';
@@ -97,6 +99,8 @@ export interface RaceConfig {
   starPar?: number;
   /** Pace per star away from `starPar` (AI.pacePerStar when missing). */
   starPace?: number;
+  /** The player's car setup (SETUP): balanced when missing. Not on superspeedways. */
+  setup?: LaneSetup;
 }
 
 /**
@@ -179,6 +183,8 @@ export interface Car {
   grudge: number;
   /** A career rival: holds a grudge all race. */
   rival?: boolean;
+  /** AI: its setup step, -2 (low) to 2 (high), from its grid spot (`aiSetupStep`); missing is balanced. */
+  setup?: number;
   style: DriverStyle;
 }
 
@@ -224,10 +230,16 @@ export type RaceEvent =
 
 export interface RaceState {
   config: Readonly<
-    Required<Omit<RaceConfig, 'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace'>>
+    Required<
+      Omit<
+        RaceConfig,
+        'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace' | 'setup'
+      >
+    >
   > & {
     readonly car?: CarSetup;
     readonly rivals?: readonly string[];
+    readonly setup?: LaneSetup;
   };
   track: Track;
   rng: Rng;
@@ -440,6 +452,12 @@ export function createRace(config: RaceConfig): RaceState {
       if (car.style === 'aggressive') car.pace += AI.aggressivePace;
       car.pace += traits.car ?? 0;
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
+      // Set up for a side of the track, it runs that side.
+      const step = aiSetupStep(track, i, config.fieldSize);
+      if (step !== 0) {
+        car.setup = step;
+        car.preferredLane = setupLane(track, step);
+      }
     }
     cars.push(car);
   }
@@ -460,6 +478,7 @@ export function createRace(config: RaceConfig): RaceState {
       playerNumber,
       ...(config.car ? { car: config.car } : {}),
       ...(config.rivals ? { rivals: config.rivals } : {}),
+      ...(config.setup && setupMatters(track) ? { setup: config.setup } : {}),
     },
     track,
     rng,
@@ -966,16 +985,36 @@ export function swoopShare(race: RaceState, c: Car = playerCar(race)): number {
  */
 export function turnLimit(race: RaceState, c: Car, share?: number): number {
   const limit = cornerLimit(race, c);
+  const f = carSetupFactor(race, c);
   const reach = SWOOP.reach[race.track.kind];
-  if (reach <= 0) return limit;
+  if (reach <= 0) return limit * f;
   if (c.isPlayer) {
     const q = share ?? swoopShare(race, c);
-    if (q <= 0) return limit;
+    if (q <= 0) return limit * f;
     const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
     const ref = lane === c.lane ? limit : cornerLimit(race, { ...c, lane });
-    return limit + q * reach * Math.max(0, playerFlatOut(race) - ref);
+    return (limit + q * reach * Math.max(0, playerFlatOut(race) - ref)) * f;
   }
-  return limit + aiArc(race, c);
+  return (limit + aiArc(race, c)) * f;
+}
+
+/**
+ * Turn speed × from a car's setup in its lane (SETUP): the player's from
+ * `config.setup`, an AI car's from its grid spot with its stars as the chief.
+ */
+export function carSetupFactor(race: RaceState, c: Car): number {
+  if (!setupMatters(race.track)) return 1;
+  if (c.isPlayer) return setupFactor(race.track.lanes, c.lane, race.config.setup);
+  if (!c.setup) return 1;
+  return setupFactor(race.track.lanes, c.lane, {
+    step: c.setup,
+    quality: chiefQuality(c.rating) * SETUP.aiQuality,
+  });
+}
+
+/** The lane a setup step runs: the bottom for low, the top for high. */
+export function setupLane(track: Track, step: number): number {
+  return step < 0 ? 0 : step > 0 ? track.lanes - 1 : 1;
 }
 
 /**
@@ -1181,7 +1220,8 @@ function stepRace(race: RaceState, dt: number): void {
     if (corner) {
       const limit = turnLimit(race, c);
       // The AI drives each turn's groove and the swoop: its pace rises as its limit does.
-      if (!c.isPlayer) target = target * grooveGain(race, c) + aiArc(race, c);
+      if (!c.isPlayer)
+        target = (target * grooveGain(race, c) + aiArc(race, c)) * carSetupFactor(race, c);
       if (!c.isPlayer && target > limit) target = limit;
       if (c.isPlayer) {
         const feel = CORNER_FEEL[race.config.difficulty];
@@ -1601,7 +1641,7 @@ function startCaution(race: RaceState, carId: number): void {
     car.pusher = -1;
     car.pressure = 0;
     if (!car.isPlayer) {
-      car.preferredLane = lane;
+      car.preferredLane = car.setup ? setupLane(race.track, car.setup) : lane;
       car.cooldown = Math.max(car.cooldown, 1);
     }
   });

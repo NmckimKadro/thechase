@@ -98,6 +98,7 @@ const SETTINGS_PAGES = [
 const HUB_TABS = ['race', 'standings', 'schedule', 'garage', 'office', 'staff', 'deals', 'record'];
 const SCREENS = [
   { name: 'start-fresh', save: null, go: 'chaseDev.start()' },
+  { name: 'quick-menu', save: null, go: 'chaseDev.quick()' },
   { name: 'home-fresh', save: null, go: 'chaseDev.home()' },
   { name: 'settings-fresh', save: null, go: 'chaseDev.settings()', pages: true },
   { name: 'newcareer', save: null, go: 'chaseDev.newCareer()', steps: true },
@@ -131,6 +132,15 @@ const SCREENS = [
       act: "document.querySelector('#hub .hire:not([disabled])')?.click(); chaseDev.hub('office')",
     },
   ]),
+  // Next race's Setup page, More low and More high picked.
+  ...['mid', 'veteran'].flatMap((s) =>
+    [0, 4].map((i) => ({
+      name: `hub-setup-${i}-${s}`,
+      save: s,
+      go: "chaseDev.hub('race')",
+      act: `document.querySelector('#hub .foot-pages button:last-child')?.click(); document.querySelectorAll('#hub .setup-pick .step')[${i}]?.click()`,
+    })),
+  ),
   // Post-race interviews: each kind's question, then the answer picked.
   ...[
     ['win', '{ position: 1 }', 1],

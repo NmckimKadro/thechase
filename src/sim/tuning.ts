@@ -360,3 +360,32 @@ export const GRID = {
   teamWeight: 0.45,
   spread: 0.35,
 } as const;
+
+/**
+ * Car setup (Nolan, Dec 9): five steps from More low (-2) to More high (+2),
+ * picked before the race. Each step makes the lanes on its side quicker
+ * through the turns and, with a weak crew chief, the far lanes slower. A
+ * 5-star chief gets the whole `gain` and costs nothing; a half-star chief gets
+ * `weakGain` of it and loses up to `loss` a step in the lanes on the far side
+ * (all the way low can make a top groove undriveable). Quality runs 0 (half a
+ * star) to 1 (5 stars). None on superspeedways: there's no groove to set up for.
+ */
+export const SETUP = {
+  /** Most steps either way. */
+  steps: 2,
+  /** Turn speed × per step in the lane at the setup's edge, 5-star chief. */
+  gain: 0.006,
+  /** Share of `gain` a half-star chief gets. */
+  weakGain: 0.5,
+  /** Turn speed lost per step at the far edge, half-star chief (none at 5 stars). */
+  loss: 0.02,
+  /**
+   * AI setups by starting spot: the front `front` share of the grid sets up
+   * a step toward the groove, the back `back` share splits a step either way
+   * (to run their own lane), the rest are balanced.
+   */
+  aiFront: 1 / 3,
+  aiBack: 1 / 3,
+  /** An AI car's chief quality: its stars' quality (`chiefQuality`) × this. */
+  aiQuality: 0.5,
+} as const;

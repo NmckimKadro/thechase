@@ -3,6 +3,7 @@
  * loop, feeds player input to the sim, and hands sim state to the renderer.
  */
 import { goalWords } from '../career/owner';
+import { stepSetup } from '../ui/setup';
 import { CAMERAS, createRenderer, DEFAULT_CAMERA, type CameraName } from '../render/renderer';
 import {
   createRace,
@@ -22,6 +23,8 @@ import {
   startingGrid,
   type GridEntry,
   type Track,
+  chiefQuality,
+  setupMatters,
 } from '../sim';
 import {
   DRIVERS,
@@ -88,6 +91,7 @@ import {
   signSponsor,
   carTeam,
   pickGoal,
+  pickSetup,
   seriesOf,
   type Career,
   type RaceReport,
@@ -386,6 +390,10 @@ export function startGame(): void {
       starPar: STAR_PAR,
       starPace: STAR_PACE,
       playerNumber: PLAYER.number,
+      // A 3-star crew chief sets up a quick-race car.
+      ...(setupMatters(track)
+        ? { setup: { step: settings.quickSetup, quality: chiefQuality(3) } }
+        : {}),
     });
   }
 
@@ -1063,6 +1071,12 @@ export function startGame(): void {
     pickGoal(level) {
       if (!career) return;
       career = pickGoal(career, level);
+      saveCareer(store, career);
+      renderHub();
+    },
+    pickSetup(step) {
+      if (!career) return;
+      career = pickSetup(career, step);
       saveCareer(store, career);
       renderHub();
     },
@@ -1876,6 +1890,12 @@ export function startGame(): void {
     difficulty(dir) {
       setDifficulty(cycle(DIFFICULTIES, difficulty, dir));
     },
+    setup(dir) {
+      if (!setupMatters(track)) return;
+      settings.quickSetup = stepSetup(settings.quickSetup, dir);
+      saveSettings(store, settings);
+      remake();
+    },
     back: showStart,
   });
   function menuText() {
@@ -1887,6 +1907,8 @@ export function startGame(): void {
       length: raceLength,
       field: fieldSize,
       difficulty,
+      setup: settings.quickSetup,
+      setupOk: setupMatters(track),
       laps: lapsFor(classTrack(track, series.carClass), raceLength),
       start: race.playerIndex + 1,
       learn: !settings.tutorialDone,
