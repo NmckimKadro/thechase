@@ -5,6 +5,7 @@
  */
 import { playerTeam, seriesOf, type Career } from '../career/career';
 import { seasonOver } from '../career/season';
+import { seriesShort } from './schedule';
 
 export interface StartCard {
   /** The small label over the card. */
@@ -14,6 +15,8 @@ export interface StartCard {
   lines: string[];
   /** The button's words. */
   action: string;
+  /** One short line for the stacked card on the start screen. */
+  short?: string;
 }
 
 export function careerCard(career: Career | null): StartCard {
@@ -38,6 +41,9 @@ export function careerCard(career: Career | null): StartCard {
         : `${series.name}, round ${done + 1} of ${series.schedule.length}`,
     ],
     action: 'Continue',
+    short: seasonOver(series, career.season)
+      ? `Season ${career.year} done, ${seriesShort(series)}`
+      : `Round ${done + 1} of ${series.schedule.length}, ${seriesShort(series)}`,
   };
 }
 

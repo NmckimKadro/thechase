@@ -333,6 +333,10 @@ export interface RaceStats {
   restartGains: number;
   /** The player's position at the last restart until it's scored, or -1. */
   restartFrom: number;
+  /** The fastest green lap by any other car, or 0 (the Skill rating's pace yardstick). */
+  fieldBest?: number;
+  /** Other cars' line crossings, by car id: [crossings, clock at the last one or -1]. */
+  fieldLines?: Record<number, [number, number]>;
 }
 
 /** Restart gains are counted this many seconds after the green. */
@@ -482,6 +486,8 @@ export function createRace(config: RaceConfig): RaceState {
       draftSeconds: 0,
       restartGains: 0,
       restartFrom: -1,
+      fieldBest: 0,
+      fieldLines: {},
     },
     events: [],
     greenAt: COUNTDOWN_SECONDS,
@@ -1329,6 +1335,7 @@ function lapAndFinish(race: RaceState): boolean {
   const { player } = race;
   const P = playerCar(race);
   lineCrossing(race, P);
+  fieldCrossings(race, P);
   const lap = currentLap(race);
   if (lap !== race.lap) {
     race.lap = lap;
@@ -1365,6 +1372,29 @@ function lineCrossing(race: RaceState, P: Car): void {
     if (leader && !st.leaders.includes(leader.id)) st.leaders.push(leader.id);
   }
   st.lineAt = race.clock;
+}
+
+/** Lap times for the other cars, kept only as the field's best green lap. */
+function fieldCrossings(race: RaceState, P: Car): void {
+  const st = race.stats;
+  const lines = (st.fieldLines ??= {});
+  const { startLine, length } = race.track;
+  for (const car of race.cars) {
+    if (car === P || car.s < startLine) continue;
+    const crossed = Math.floor((car.s - startLine) / length) + 1;
+    const line = lines[car.id];
+    if (!line) {
+      lines[car.id] = [crossed, race.clock];
+      continue;
+    }
+    if (crossed <= line[0]) continue;
+    if (line[1] >= 0 && crossed === line[0] + 1) {
+      const lap = race.clock - line[1];
+      if (!st.fieldBest || lap < st.fieldBest) st.fieldBest = lap;
+    }
+    line[0] = crossed;
+    line[1] = race.clock;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1460,6 +1490,15 @@ function startCaution(race: RaceState, carId: number): void {
     st.crossings = Math.max(st.crossings, crossed);
   }
   st.lineAt = -1;
+  // The field's laps through the caution aren't timed either: each car's count
+  // jumps to where it was moved, and its clock starts at the next real crossing.
+  const lines = (st.fieldLines ??= {});
+  for (const car of race.cars) {
+    if (car === P) continue;
+    const crossed =
+      car.s >= race.track.startLine ? Math.floor((car.s - race.track.startLine) / L) + 1 : 0;
+    lines[car.id] = [crossed, -1];
+  }
   st.lastPosition = position(race, P);
 }
 

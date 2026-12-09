@@ -451,6 +451,12 @@ Effect on the bot (5-lap scenario, 200 seeds / 24 cars 20 laps at Lone Pine, 40 
 | New driver, starting team | 7.0% / 8% (avg P6.8 of 24) | 0.5% / 0% |
 | 5-star driver, all-10 team | 68.5% / 53% | 63.5% / 55% |
 
+### Skill (outside the career)
+
+`SKILL` in `src/skill/skill.ts`. Per race, per area it can judge, a score 1 to 100, capped by difficulty (Rookie 75, Pro 90, Legend 100). Track type: 70% pace, 30% finish. Pace is 75 at the field's best green lap and 10 points per 1% faster or slower (your lap × your car's speed setup, so upgrades don't count). Finish: 100 for a win down to 0 for last. Racecraft: 60 + 8 per pass a minute (1 on superspeedways, at most 30) − 12 per contact − 20 per car wrecked. Drafting (not on short tracks): 40 + 100 × share of the race in the draft. Restarts (with cautions): 60 + 10 per spot gained per restart. Each area is the plain average of its first 5 races, then each race counts a fifth. A race on a difficulty capped below an area's rating leaves it alone.
+
+The bot on Pro and Legend (20 cars, 10 minutes, 6 seeds) scores about 60 to 85 per area: intermediates 60 to 85, superspeedways 72, short tracks 78, racecraft 70 to 86, drafting 61 to 91, restarts 60 to 78. Best brake aim is worth about 1% of lap time on a lone car (`tools/skill-probe`), 10 points of pace.
+
 ## Crew chiefs
 
 `CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star, adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).

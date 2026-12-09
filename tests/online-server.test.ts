@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { ApiError, handle, resetSchemaCache, type Board, type Db } from '../src/online/server';
+
+let db: Db;
+beforeEach(async () => {
+  resetSchemaCache();
+  const pg = new PGlite();
+  db = { query: (text, params) => pg.query(text, params as unknown[]) as never };
+});
+
+const who = (n: number) => ({
+  id: `player-${n}-aaaaaaaaaaaa`,
+  secret: `secret-${n}-bbbbbbbbbbbbbbbbbbbb`,
+});
+const call = (op: string, body: Record<string, unknown>) => handle(db, op, body);
+const lap = (track: string, time: number) => ({
+  series: 'premier',
+  track,
+  time,
+  day: '2026-12-09',
+  source: 'quick',
+  difficulty: 'pro',
+});
+
+describe('crew boards server', () => {
+  it('registers players, makes a crew and lets a friend join by code', async () => {
+    await call('hello', { ...who(1), name: 'Nolan', face: 3 });
+    await call('hello', { ...who(2), name: 'Darian', face: 9 });
+    const crew = (await call('create-crew', { ...who(1), name: 'Friday Night' })) as Board;
+    expect(crew.code).toMatch(/^[A-Z2-9]{6}$/);
+    const joined = (await call('join-crew', { ...who(2), code: crew.code.toLowerCase() })) as Board;
+    expect(joined.members.map((m) => m.name).sort()).toEqual(['Darian', 'Nolan']);
+  });
+
+  it('refuses a wrong secret and a made-up code', async () => {
+    await call('hello', { ...who(1), name: 'Nolan' });
+    await expect(
+      call('hello', { id: who(1).id, secret: 'x'.repeat(30), name: 'Hacker' }),
+    ).rejects.toThrow(ApiError);
+    await expect(call('join-crew', { ...who(1), code: 'ZZZZZZ' })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('ranks the crew by Skill and keeps the fastest lap per track, with record news', async () => {
+    await call('hello', { ...who(1), name: 'Nolan' });
+    await call('hello', { ...who(2), name: 'Darian' });
+    const { code } = (await call('create-crew', { ...who(1), name: 'Crew' })) as Board;
+    await call('join-crew', { ...who(2), code });
+    const first = (await call('sync', {
+      ...who(2),
+      areas: { superspeedway: 96, short: 80 },
+      races: 12,
+      laps: [lap('lone-pine', 21.45)],
+    })) as { records: { beat: unknown }[] };
+    expect(first.records).toHaveLength(1);
+    expect(first.records[0]?.beat).toBeNull();
+    const second = (await call('sync', {
+      ...who(1),
+      areas: { short: 92, intermediate: 80 },
+      races: 30,
+      laps: [lap('lone-pine', 21.38), lap('red-mesa', 1)],
+    })) as { records: { beat: { name: string; time: number } | null }[] };
+    expect(second.records[0]?.beat).toEqual({ name: 'Darian', time: 21.45 });
+    // Darian improves but stays behind: his best moves, no crew record.
+    const third = (await call('sync', {
+      ...who(2),
+      areas: { superspeedway: 96, short: 80 },
+      laps: [lap('lone-pine', 21.4)],
+    })) as {
+      records: unknown[];
+    };
+    expect(third.records).toEqual([]);
+    const { boards } = (await call('board', who(1))) as { boards: Board[] };
+    const b = boards[0] as Board;
+    expect(b.members.map((m) => [m.name, m.overall])).toEqual([
+      ['Darian', 88],
+      ['Nolan', 86],
+    ]);
+    expect(b.laps.map((l) => [l.track, l.time, l.name])).toEqual([
+      ['lone-pine', 21.38, 'Nolan'],
+      ['lone-pine', 21.4, 'Darian'],
+    ]);
+  });
+
+  it('caps crews per player', async () => {
+    await call('hello', { ...who(1), name: 'Nolan' });
+    for (let i = 0; i < 5; i++) await call('create-crew', { ...who(1), name: `C${i}` });
+    await expect(call('create-crew', { ...who(1), name: 'One more' })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+});
