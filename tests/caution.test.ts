@@ -103,6 +103,44 @@ describe('cautions', () => {
     expect(L - into).toBeLessThan(20);
   });
 
+  it('keeps the field on the lead lap: nobody is put a lap down by the leader moving first', () => {
+    // A seed with no random incident before the dump, so the yellow is ours.
+    const race = [1, 2, 3, 4, 5, 6, 7, 8]
+      .map((seed) => racing('pro', seed))
+      .find((r) => !r.caution);
+    if (!race) throw new Error('every seed had an incident');
+    const L = race.track.length;
+    // One car really is a lap down: it has to stay one lap down.
+    const last = runningOrder(race)
+      .filter((car) => !car.isPlayer)
+      .at(-1);
+    if (!last) throw new Error('no lapped car');
+    last.s -= L;
+    dumpCarAhead(race);
+    const c = race.caution;
+    if (!c) throw new Error('no caution');
+    const leader = race.cars[c.order[0] ?? 0];
+    if (!leader) throw new Error('no leader');
+    const lapsDown = c.order.map((id) => Math.floor((leader.s - (race.cars[id]?.s ?? 0)) / L));
+    expect(lapsDown.slice(0, -1).every((n) => n === 0)).toBe(true);
+    expect(lapsDown.at(-1)).toBe(1);
+  });
+
+  it('a caution in a 24-car race leaves no car a lap ahead of the field (seed 14)', () => {
+    let worst = 0;
+    runBotRace(
+      { seed: 14, difficulty: 'pro', fieldSize: 24, laps: 11, playerSlot: 15 },
+      300,
+      (race) => {
+        if (!race.caution) return;
+        const [a, b] = runningOrder(race);
+        if (a && b) worst = Math.max(worst, (a.s - b.s) / race.track.length);
+      },
+    );
+    expect(worst).toBeGreaterThan(0); // a caution came out
+    expect(worst).toBeLessThan(0.1);
+  }, 30_000);
+
   it('Gas pressed late before the restart is a perfect launch', () => {
     const race = racing();
     if (!race.caution) dumpCarAhead(race);
