@@ -664,3 +664,13 @@ Shops above level 5 now cost money to run, every race: `RUNNING_COST` in `facili
 | Premier titles won by the Pro bot | 15 of 15 seasons | 9 of 11 seasons |
 
 Money now runs tight at the top: keeping a maxed shop eats most of a Premier season's prize and sponsor money. The titles barely changed. Making higher series' cars better (the same shop worth less in the Premier Series) didn't change them either, so it's the driver side: a Pro bot with grown star ratings is too strong for Premier fields. Stronger AI drivers in the upper series came next (Dec 7, see Driver styles and ratings under AI).
+
+## Draft, momentum and contact (Dec 9)
+
+From Nolan's Draftmaster clip: the draft fades with the gap (`DRAFT`), superspeedways change lanes in about 0.75 s and carry momentum near top speed (`SUPER`), and a little contact isn't brutal any more (rubbing doors, hard bumps without a spin, softer slide-up hits; `DAMAGE`).
+
+Restart scenario (`npm run balance`, 1,000 seeds), before → after: Rookie 85.0% P1.56 → 86.0% P1.55, Pro 23.2% P2.84 → 22.4% P2.85, Legend 6.9% P3.98 → 6.8% P3.99. Rookie sat at the top of its 75–85% band before this change too.
+
+`npm run balance:pack` (20 seeds a cell, Pro and Legend, pole and mid-pack, 20 and 40 cars on all three superspeedways) moved only within noise (±11 points); lead changes rose a little (Sand Coast 20 cars Pro from the pole 6.3 → 7.5).
+
+`npm run balance:tracks` (30 seeds, ±9 points is noise): most cells moved within noise. The intermediates where the bot won most of the time came down: Sunflower Pro 80% → 53%, Windy City Pro 77% → 53%, Palmetto Pro 67% → 50%. Sand Coast Pro went 17% → 43%.
