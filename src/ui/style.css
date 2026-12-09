@@ -561,9 +561,9 @@ p {
   align-items: end;
 }
 .brake {
-  width: 84px;
+  width: 136px;
   height: 104px;
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
 }
 .brake small {
   color: var(--color-ink-muted);
@@ -571,22 +571,6 @@ p {
 .brake.on {
   border-color: var(--color-ink);
   background: var(--color-line);
-}
-.push {
-  width: 136px;
-  height: 104px;
-  font-size: var(--text-xl);
-  border-color: var(--color-red);
-  background: var(--color-red-deep);
-}
-.push small {
-  color: var(--color-ink-muted);
-}
-.push.on {
-  background: var(--color-red);
-}
-.push.on small {
-  color: var(--color-ink);
 }
 .nope {
   animation: nope 0.25s;
@@ -600,30 +584,9 @@ p {
   }
 }
 
-/* Race controls (Settings, Controls page). Two pedals: Brake under the left
-   thumb as big as Gas, and the lane buttons shrink to the spotter's two tags
-   (lanes change by swipe). Brake only: no Gas, so Brake takes its size. */
+/* Lanes change by swipe anywhere on the track. */
 #track {
   touch-action: none;
-}
-.game.ctl-pedals .cluster.left .brake,
-.game.ctl-brake .brake {
-  width: 136px;
-  height: 104px;
-  font-size: var(--text-xl);
-}
-.game.ctl-brake .push {
-  display: none;
-}
-.game.ctl-pedals .lanes {
-  pointer-events: none;
-}
-.game.ctl-pedals .lane {
-  width: 64px;
-  height: auto;
-  min-height: 0;
-  padding: 2px 0;
-  font-size: var(--text-xs);
 }
 
 /* Menu and results cards. */
@@ -2700,9 +2663,6 @@ p {
 :is(.standing, .say, .pausebtn, .speedo, .pad, .meter, .pill, .tip) {
   border: var(--ink-bold) solid var(--color-shadow);
   box-shadow: var(--ink-thin) var(--ink-thin) 0 var(--color-shadow);
-}
-.push {
-  border-color: var(--color-shadow);
 }
 .lane.car {
   border-color: var(--color-danger);

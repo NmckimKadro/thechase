@@ -8,7 +8,7 @@
 import {
   brakeDecel,
   carAhead,
-  cornerLimit,
+  turnLimit,
   createRace,
   playerCar,
   position,
@@ -20,8 +20,8 @@ import {
   type RaceConfig,
   type RaceState,
 } from './race';
-import { COUNTDOWN_SECONDS, SIM_DT } from './tuning';
-import { distanceToCorner, grooveAt } from './track';
+import { COUNTDOWN_SECONDS, LANE_CHANGE_RATE, SIM_DT, SWOOP } from './tuning';
+import { distanceToCorner, grooveAt, inCorner, turnProgress } from './track';
 
 export interface BotResult {
   /** Finishing position, or fieldSize + 1 if the race hit the time limit. */
@@ -51,6 +51,8 @@ function brakingDistance(v: number, limit: number, held: number): number {
   return d;
 }
 const CLOSE_GAP = 22;
+/** The swoop only moves into a lane with no slower car this close ahead. */
+const SWOOP_ROOM = 40;
 /** Superspeedways: the bot pulls out of line once this many cars push it. */
 const PACK_PULL_OUT = 2;
 
@@ -58,6 +60,8 @@ const PACK_PULL_OUT = 2;
 export interface BotOptions {
   /** Stay off the bottom lane through the turns. */
   highLine?: boolean;
+  /** Drive the old way: brake for every turn, no swoop. */
+  noSwoop?: boolean;
 }
 
 export function runBotRace(
@@ -80,36 +84,78 @@ export function runBotRace(
       setBrake(race, false);
       setPush(race, race.caution.greenAt - race.clock <= COUNTDOWN_SECONDS - LAUNCH_AT);
     } else if (race.phase === 'race') {
-      // Brake for the corner: hit the limit for this lane right at the entry.
+      const swoop = SWOOP.reach[race.track.kind] > 0 && !options.noSwoop;
+      const top = race.track.lanes - 1;
+      const groove = grooveAt(race.track, P.s);
+      // The lane for the turn ahead: the lowest groove lane (the bottom when
+      // every lane is equal); the top lane rides the wall where that's the groove.
+      const turnLane = groove ? (groove[0] ?? 0) : 0;
       const toCorner = distanceToCorner(race.track, P.s);
-      const limit = cornerLimit(race, P);
+      const corner = inCorner(race.track, P.s);
+      const settled = Math.abs(P.lane - P.laneTarget) < 0.05;
+      // Brake (lift) for the corner: hit the limit it'll have right at the entry.
+      const limit = corner
+        ? turnLimit(race, P)
+        : turnLimit(
+            race,
+            { ...P, lane: swoop ? turnLane : P.laneTarget, s: P.s + toCorner + 1 },
+            swoop ? 1 : 0,
+          );
       const brakeFor =
-        toCorner > 0 &&
-        (race.brake
-          ? P.v > limit + 0.3 // once on the brake, stay on it down to the limit
-          : P.v > limit + 1 && toCorner < brakingDistance(P.v, limit + 1, 0) + 6);
+        (corner && P.v > limit + 1.5) ||
+        (toCorner > 0 &&
+          (race.brake
+            ? P.v > limit + 0.3 // once on the brake, stay on it down to the limit
+            : P.v > limit + 1 && toCorner < brakingDistance(P.v, limit + 1, 0) + 6));
       setBrake(race, brakeFor);
       setPush(race, !brakeFor);
-      if (
-        options.highLine &&
-        P.laneTarget === 0 &&
-        Math.abs(P.lane - P.laneTarget) < 0.05 &&
-        toCorner > 0 &&
-        toCorner < 80 &&
-        !sideCar(race, 1)
-      ) {
-        shiftLane(race, 1);
-      }
-      // Into the groove for the next turn when the road is clear: the bot
-      // knows every track's fast lane, like a good player.
-      const groove = grooveAt(race.track, P.s);
-      const settled = Math.abs(P.lane - P.laneTarget) < 0.05;
-      if (groove && settled && toCorner > 0 && toCorner < 120 && !groove.includes(P.laneTarget)) {
-        const to = groove.reduce((a, b) =>
-          Math.abs(b - P.laneTarget) < Math.abs(a - P.laneTarget) ? b : a,
-        );
-        const dir = to > P.laneTarget ? 1 : -1;
-        if (!sideCar(race, P.laneTarget + dir)) shiftLane(race, dir);
+      if (swoop) {
+        // The swoop: up to the wall on the straight, down a lane at a time
+        // so the dive lands in the sweet window, back up past the middle.
+        const w = SWOOP.window[race.config.difficulty];
+        // Only swoop into a lane with room: nobody alongside, nobody slower just ahead.
+        const room = (L: number) =>
+          !sideCar(race, L) &&
+          !race.cars.some((o) => {
+            if (o === P || Math.abs(o.lane - L) > 0.6) return false;
+            const d = o.s - P.s;
+            return d > 0 && d < SWOOP_ROOM && o.v < P.v + 1;
+          });
+        const t = -toCorner / Math.max(1, P.v);
+        const drop = P.laneTarget - turnLane;
+        const lead = drop / LANE_CHANGE_RATE;
+        if (!corner && settled && drop > 0 && t >= w.sweetFrom + 0.03 - Math.max(0, lead - 0.6)) {
+          if (room(P.laneTarget - 1)) shiftLane(race, -1);
+        } else if (
+          corner &&
+          settled &&
+          P.laneTarget < top &&
+          turnProgress(race.track, P.s) >= SWOOP.riseFrom + 0.05
+        ) {
+          if (room(P.laneTarget + 1)) shiftLane(race, 1);
+        } else if (!corner && settled && P.laneTarget < top && t < w.from - 0.2) {
+          if (room(P.laneTarget + 1)) shiftLane(race, 1);
+        }
+      } else {
+        if (
+          options.highLine &&
+          P.laneTarget === 0 &&
+          settled &&
+          toCorner > 0 &&
+          toCorner < 80 &&
+          !sideCar(race, 1)
+        ) {
+          shiftLane(race, 1);
+        }
+        // Into the groove for the next turn when the road is clear: the bot
+        // knows every track's fast lane, like a good player.
+        if (groove && settled && toCorner > 0 && toCorner < 120 && !groove.includes(P.laneTarget)) {
+          const to = groove.reduce((a, b) =>
+            Math.abs(b - P.laneTarget) < Math.abs(a - P.laneTarget) ? b : a,
+          );
+          const dir = to > P.laneTarget ? 1 : -1;
+          if (!sideCar(race, P.laneTarget + dir)) shiftLane(race, dir);
+        }
       }
       const [ahead, gap] = carAhead(race, P);
       // Superspeedways: ride in line (pushing the car ahead) and pull out only

@@ -3,17 +3,19 @@
  * player has done the thing it asks for. Pure (it only reads the race), so it
  * can be tested with the sim alone.
  */
-import type { ControlScheme } from './controls';
 import { inCorner, playerCar, type RaceState } from '../sim';
 
 export type TutorialStep = 'gas' | 'brake' | 'lanes' | 'draft' | 'bump' | 'go';
-/** In race order: the draft and the bump come early, while you're still behind cars. */
+/**
+ * In race order: lanes before the turn (the swoop is lane changes), then the
+ * draft and the bump early, while you're still behind cars.
+ */
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   'gas',
+  'lanes',
   'brake',
   'draft',
   'bump',
-  'lanes',
   'go',
 ];
 
@@ -96,7 +98,7 @@ export function updateTutorial(t: Tutorial, race: RaceState): void {
     case 'brake':
       if (leftCorner) {
         if (!t.loose && ready) next(t, race);
-        else if (t.loose) t.note = 'Too fast. Brake a little earlier next time.';
+        else if (t.loose) t.note = 'Too fast. Drop a lane right as the turn starts.';
       }
       break;
     case 'lanes':
@@ -126,30 +128,23 @@ export function tutorialProgress(t: Tutorial): { step: number; of: number } | nu
 export const QUIET_DURING_LESSONS: readonly string[] = ['moved-over', 'block', 'grudge', 'lap'];
 
 /** The tip for the current step: a short title and one line of how. */
-export function tutorialTip(
-  t: Tutorial,
-  controls: ControlScheme = 'classic',
-): { title: string; body: string } {
-  const brakeOnly = controls === 'brake';
+export function tutorialTip(t: Tutorial): { title: string; body: string } {
   switch (currentStep(t)) {
     case 'gas':
-      return brakeOnly
-        ? {
-            title: 'Launch',
-            body: 'Hold Brake on the countdown and let go as the light goes green.',
-          }
-        : { title: 'Hold Gas', body: 'Press and hold Gas as the light goes green.' };
+      return {
+        title: 'Launch',
+        body: 'Hold Brake on the countdown and let go as the light goes green.',
+      };
     case 'brake':
       return {
-        title: 'Brake for the turn',
-        body: brakeOnly
-          ? 'Tap Brake to lift, hold it to brake. Get the speed bar under the white mark.'
-          : 'Brake until the speed bar is under the white mark, then back to Gas.',
+        title: 'Swoop the turn',
+        body: 'Drop a lane as the turn starts, drift up on the way out. Over the white mark? Tap Brake.',
       };
     case 'lanes':
-      return controls === 'classic'
-        ? { title: 'Change lanes', body: 'Tap High to move up a lane, Low to come back down.' }
-        : { title: 'Change lanes', body: 'Swipe right to move up a lane, left to come back down.' };
+      return {
+        title: 'Change lanes',
+        body: 'Swipe right to move up a lane, left to come back down.',
+      };
     case 'draft':
       return {
         title: 'Catch the draft',
@@ -158,9 +153,7 @@ export function tutorialTip(
     case 'bump':
       return {
         title: 'Bump them along',
-        body: brakeOnly
-          ? 'Stay on the bumper to push the car ahead. Not too hard.'
-          : 'Stay on the bumper with Gas held to push the car ahead. Not too hard.',
+        body: 'Stay on the bumper to push the car ahead. Not too hard.',
       };
     case 'go':
       return {

@@ -4,7 +4,7 @@
 
 ## Pillars
 
-1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other works the gas and brake. Everything else is timing, above all how much gas and brake to use into each corner.
+1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other holds the brake when it's needed. The car is always flat out, like Draftmasters; the skill is the line, above all timing the swoop down into each corner and back up out of it.
 2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 5, 10 or 15 minutes).
 3. **The career is the hook.** You start in a regional tour and work your way up to the top series. Rides, sponsors, rivals, driver ratings and team facilities give you a reason to race again.
 4. **Close racing.** Racing is bumper to bumper and three wide. Passing comes from the draft, the bump and picking your lane, not from raw speed.
@@ -26,7 +26,7 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 |---|---|---|
 | **Starting grid** | No qualifying. The game sets the grid from ratings (see below) | You see your starting spot and why before the race |
 | **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
-| **Green-flag runs** | Work through traffic and hit your brake points | Prototype mechanics, longer runs |
+| **Green-flag runs** | Work through traffic and hit your swoop into every turn | Prototype mechanics, longer runs |
 | **Cautions and restarts** | Incidents bring out the yellow; the caution laps are skipped and the field restarts double file like the start, odd spots inside and even spots outside | Pro and up |
 | **Final laps** | Draft, bump and nail your corners to the win | The prototype's whole scenario |
 
@@ -51,11 +51,12 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | Input | Action |
 |---|---|
 | **Low / High** (left thumb, or ← →) | Move down or up a groove. Each track has 3 or 4 lanes |
-| **Gas** (hold, right thumb, or Space) | Full speed. Let go and the car coasts down |
-| **Brake** (hold, right thumb, or Shift / S) | Slows the car hard. Use it before a corner, or to drop back out of a box |
-| **Corners** | Each lane has a corner speed limit: the bottom is shortest but carries the least speed, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there |
+| **Speed** | Always flat out. There's no Gas button |
+| **Brake** (right thumb, or Space / Shift / S) | A tap lifts, a hold brakes. For traffic, getting out of a box and the tight ends of short tracks |
+| **Corners** | Each lane has a corner speed limit: the bottom is shortest but carries the least speed, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there; in the top lane it pushes against the wall (no crash) |
+| **The swoop** | Drop a lane as a turn starts and the dive straightens it, so you carry flat-out speed in; drift back up past the middle of the turn to keep it on the way out. Dive late and you push up; dive early and you give up the straight. At some tracks (Crossroads, Tri-Peaks, Great Lakes, Music City, Granite State) the wall is a little faster down the straights, so the line is wall, bottom, wall |
 | **Draft** (automatic) | Sit behind a car in its lane for a little extra speed. It's strong on superspeedways (pack racing) and weak on short tracks, where the field strings out. No slingshot |
-| **Launch** | Hold Gas as the green flag drops for a jump |
+| **Launch** | Hold Brake on the countdown and let go as the green flag drops for a jump |
 
 **Spotter.** Every lane button shows *Clear* / *Car low* / *Car high*. Red arrows on screen show cars alongside, and a track map shows the whole field.
 

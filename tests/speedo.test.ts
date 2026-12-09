@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerLimit, createRace, playerCar, step, tuning } from '../src/sim';
+import { createRace, playerCar, step, tuning, turnLimit } from '../src/sim';
 import { speedoReading } from '../src/ui/speedo';
 
 function green() {
@@ -25,7 +25,8 @@ describe('speedometer', () => {
     const P = playerCar(race);
     const { straight } = race.track;
     P.s = race.track.length * 3 + straight - 20; // 20 units before turn 1
-    const limit = cornerLimit(race, P);
+    // Before the turn the mark is what a good swoop into it carries.
+    const limit = turnLimit(race, { ...P, s: P.s + 21 }, 1);
     P.v = limit - 2;
     const ok = speedoReading(race);
     expect(ok.state).toBe('ok');
@@ -34,7 +35,7 @@ describe('speedometer', () => {
     P.v = limit + tuning.CORNER_FEEL.pro.margin + 3;
     const over = speedoReading(race);
     expect(over.state).toBe('over');
-    expect(over.label).toBe('Brake for the turn');
+    expect(over.label).toBe('Lift for the turn');
     expect(over.fill).toBeGreaterThan(over.mark ?? 1);
   });
 

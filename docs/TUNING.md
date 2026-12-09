@@ -151,7 +151,7 @@ The prototype oval is 60% corners, so this is most of the lap.
 | Loose | Into a corner more than the margin over the limit (2.5 units/s, 1.5 on Legend): the car scrubs at 15 units/s² down to 0.95 × the limit, or at the full brake with Brake held. Caught with Brake within the catch window (Pro 0.3 s, Legend 0.2 s) it only scrubs to 0.985 × the limit |
 | Slide up | Loose for 0.45 s (scrubbing alone doesn't get there in time; a stab of Brake does): the car slides up a lane (contact on Pro if someone is there; on Rookie they make room) |
 
-Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so you have to brake or lift before the turn. The balance bot brakes when it's within its braking distance (with the brake building up) + 6 units of the corner, and stays on the brake down to the limit.
+Flat out on the gas (×1.06) is 6% over the bottom lane's limit, so without the swoop (below) you have to brake or lift before the turn. The balance bot brakes when it's within its braking distance (with the brake building up) + 6 units of the corner, and stays on the brake down to the limit.
 
 ## Skill gap in the corners (Dec 8)
 
@@ -216,6 +216,37 @@ Per track, 20 cars from P13, before → after (30 races a track; superspeedways 
 Tracks spread further apart than before (the groove suits some passing lines better than others), and 30 races a track is ±15 points of noise. The 5-lap test runs the prototype oval, which has no groove, and is unchanged.
 
 Full 25-lap races (60 seeds, `npm run balance:full`, which also runs the prototype oval) are the same as before: 20 cars Rookie 98.3%, Pro 41.7%, Legend 18.3%; 40 cars Rookie 71.7%, Pro 5.0%, Legend 0%.
+
+## The swoop (Dec 9)
+
+Nolan's call (Dec 9): racing is better when the brake isn't needed, like Draftmasters, and some tracks should have a fast line on the straights, like Indianapolis (wall on the straights, bottom in the turns). He picked "the swoop" over softer corners alone and over keeping a lift on Legend. Superspeedways don't change: no groove, all drafting. `SWOOP` in tuning.ts, `turnLimit`, `swoopShare` and `trackSwoop` in race.ts.
+
+| `SWOOP` | Value | |
+|---|---|---|
+| `window` (seconds to the turn, negative before it) | Rookie −1.4 / −0.95 to 0.15 / 0.5, Pro −1.0 / −0.7 to 0.05 / 0.3, Legend −0.8 / −0.5 to 0 / 0.2 | lanes dropped in the sweet part count in full, fading to nothing at the ends |
+| `reach` | short 0.5, intermediate 0.8, superspeedway 0 | share of the gap between the groove lane's corner limit and your flat-out speed that a full dive closes, in every lane |
+| `exitFrom` | 0.55 | from here through the turn the arc fades unless you drift up; over the limit the car only pushes (scrubs at `LINE.scrub`) |
+| `riseFrom` | 0.4 | lanes climbed from here count as drifting up |
+| `straightBonus` | 0.012 | the straightaway groove lane's speed (Crossroads, Tri-Peaks, Great Lakes, Music City, Granite State: the wall) |
+| `aiArc` | short Rookie 0.4, Pro 0.55, Legend 0.45; intermediate 0.4, 0.18, 0.3 | AI share of a full dive's arc, in any lane, as limit and pace |
+| `aiStraight` | Rookie 0.5, Pro 0.8, Legend 0.9 | AI share of the straight bonus, in any lane |
+
+One dropped lane in the sweet window is a full dive. The top lane carries the whole arc without a dive where the top is the groove (ride the wall). At intermediates a full dive leaves flat out within the loose margin of the limit, so no lift is needed; short tracks still want one. Moonshine Hill's `aiCorner` went 0.98 → 0.995 (Legend won 80% of 20).
+
+Lap time, a lone car, 6 laps, Pro (`npx vitest run tools/swoop-probe --silent=false`): the bot's swoop, the old way (brake for every turn in the groove), and flat out without touching the brake in the bottom or the top lane:
+
+| Track | Swoop | Brake | Flat, bottom | Flat, top |
+|---|---|---|---|---|
+| Crossroads | 17.82 | 18.48 | 18.48 | 18.48 |
+| Tri-Peaks | 16.53 | 16.83 | 17.12 | 17.12 |
+| Granite State | 7.88 | 8.22 | 8.13 | 8.20 |
+| Sunflower | 10.70 | 10.83 | 10.83 | 10.83 |
+| Blue Ridge | 5.67 | 5.90 | 5.75 | 5.88 |
+| Neon Valley, South Beach, Windy City, Palmetto (top groove) | same as flat in the top lane | | | |
+
+What didn't work: giving the AI a share of its own gap to flat out (Pro's AI pace is under the corner limit at Sunflower, so it gained nothing and the bot won 40%); AI arc from its own lane (top-groove tracks got harder, Legend 15% → 3%, since the player gains nothing there); AI losing its arc in traffic (full races got easier, 70%, the bot starts in traffic). The 5-lap test and full races pulled apart: a bot that swooped into lanes with a slower car just ahead lost time in the 5-lap pack, so the bot now only swoops into an open lane (no slower car within 40 units), which brought both into their targets at one AI share.
+
+BALANCE_TABLES
 
 ## Brake that builds up (Dec 8)
 
@@ -385,7 +416,7 @@ Nolan's call (Dec 4): cautions work like a normal race on every difficulty that 
 
 ## Wall
 
-Too fast into a corner in the top lane, there's no lane to slide into, so the car hits the wall (`DAMAGE.wallSpeed` ×0.75 speed, a 0.6 s wobble, 8% tire, 12 damage, counts as a contact). The balance bot brakes for its lane's limit and never hits it, so the balance numbers don't move: Rookie 84.0%, Pro 25.0%, Legend 8.0% before and after.
+Since the swoop (Dec 9) a car too fast in the top lane pushes against the wall and scrubs speed like any loose car; it no longer hits it (the old `DAMAGE.wall*` constants are gone). Going in hot costs time, not the race.
 
 ## Fans, rep and rivals
 

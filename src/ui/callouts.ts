@@ -53,11 +53,11 @@ export function calloutFor(
             seconds: 1.1,
           };
     case 'loose':
-      return { text: 'Too hot! Brake before the turn', seconds: 1.1 };
+      return { text: 'Too hot! Swoop in or lift', seconds: 1.1 };
     case 'slid-up':
       return { text: 'Slid up a lane', seconds: 0.9 };
     case 'wall':
-      return { text: 'Into the wall! Brake earlier up top', seconds: 1.1 };
+      return { text: 'Into the wall!', seconds: 1.1 };
     case 'grudge': {
       const car = race.cars[e.carId];
       return car ? { text: `#${car.num} won't forget that`, seconds: 1.1 } : null;

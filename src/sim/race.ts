@@ -12,6 +12,7 @@ import {
   inCorner,
   laneOffset,
   PROTOTYPE_OVAL,
+  turnProgress,
   turnRadius,
   turnSpeed,
   type Track,
@@ -43,6 +44,7 @@ import {
   LINE,
   CORNER_FEEL,
   GROOVE,
+  SWOOP,
   TUCK_IN_INSTANT,
   TUCK_IN_RATE,
 } from './tuning';
@@ -269,6 +271,13 @@ export interface RaceState {
    * Missing in races saved before it existed (read as 0).
    */
   cornerCap?: number;
+  /**
+   * The swoop into the turn ahead or the one you're in (SWOOP in tuning.ts):
+   * `dive` is the lanes dropped in the entry window, weighted by timing;
+   * `rise` the lanes climbed on the way out; `t` seconds since the turn
+   * started (negative before it). Missing in races saved before it existed.
+   */
+  swoop?: { dive: number; rise: number; t: number };
   /** Clock time Push was last pressed. */
   pressedAt: number;
   launched: boolean;
@@ -919,6 +928,112 @@ export function cornerLimit(race: RaceState, c: Car): number {
   return limit * race.track.aiCorner * rookie;
 }
 
+/** The player's flat-out speed without the draft (what the swoop's arc reaches for). */
+function playerFlatOut(race: RaceState): number {
+  const car = race.config.car ?? NEUTRAL_CAR;
+  return baseSpeed(race.track) * Math.min(PLAYER.push * car.speed, race.track.topSpeed);
+}
+
+/** True when the top lane is a groove lane through the turn at `s` (ride the wall). */
+function wallGroove(track: Track, s: number): boolean {
+  return grooveAt(track, s)?.includes(track.lanes - 1) ?? false;
+}
+
+/**
+ * How much of the swoop's arc the player carries right now, 0 to 1 (SWOOP):
+ * the dive into the turn, fading through the exit unless the car drifts up,
+ * or the whole arc riding the wall where the wall is the groove.
+ */
+export function swoopShare(race: RaceState, c: Car = playerCar(race)): number {
+  if (race.track.push > 0 || !inCorner(race.track, c.s)) return 0;
+  if (wallGroove(race.track, c.s) && c.lane >= race.track.lanes - 1.5) return 1;
+  const sw = race.swoop;
+  if (!sw) return 0;
+  const q = Math.min(1, sw.dive);
+  const f = turnProgress(race.track, c.s);
+  if (f <= SWOOP.exitFrom) return q;
+  const fade = 1 - (f - SWOOP.exitFrom) / (1 - SWOOP.exitFrom);
+  return Math.max(q * fade, Math.min(1, sw.rise));
+}
+
+/**
+ * The most speed a car can carry through the turn it's in: its lane's corner
+ * limit (`cornerLimit`), raised by the swoop. A full arc lifts every lane by
+ * what brings the turn's groove lane (the bottom when there's none) to the
+ * car's flat-out speed, so the groove stays the fast lane. The player gets the
+ * share `swoopShare` gives (or `share`, to ask what a full dive would give);
+ * AI cars get `SWOOP.aiArc` of their own lane's gap in any lane.
+ */
+export function turnLimit(race: RaceState, c: Car, share?: number): number {
+  const limit = cornerLimit(race, c);
+  const reach = SWOOP.reach[race.track.kind];
+  if (reach <= 0) return limit;
+  if (c.isPlayer) {
+    const q = share ?? swoopShare(race, c);
+    if (q <= 0) return limit;
+    const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
+    const ref = lane === c.lane ? limit : cornerLimit(race, { ...c, lane });
+    return limit + q * reach * Math.max(0, playerFlatOut(race) - ref);
+  }
+  return limit + aiArc(race, c);
+}
+
+/**
+ * The speed an AI car gains in a turn from the swoop, in its limit and its
+ * pace alike: `SWOOP.aiArc` of the arc a player would get with a full dive
+ * into the turn's groove (none where the groove already runs flat out).
+ */
+function aiArc(race: RaceState, c: Car): number {
+  const reach = SWOOP.reach[race.track.kind];
+  if (reach <= 0) return 0;
+  const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
+  const ref = cornerLimit(race, { ...c, isPlayer: true, lane });
+  const share = SWOOP.aiArc[race.track.kind][race.config.difficulty];
+  return share * reach * Math.max(0, playerFlatOut(race) - ref);
+}
+
+/** Speed × on a straight for the straightaway groove (SWOOP.straightBonus). */
+function straightGain(race: RaceState, c: Car): number {
+  const lanes = race.track.straightGroove;
+  if (!lanes || race.track.push > 0) return 1;
+  if (!c.isPlayer) return 1 + SWOOP.straightBonus * SWOOP.aiStraight[race.config.difficulty];
+  const fit = Math.max(0, ...lanes.map((L) => 1 - Math.abs(c.lane - L)));
+  return 1 + SWOOP.straightBonus * fit;
+}
+
+/**
+ * Keeps the player's swoop credit (SWOOP): lanes dropped in the entry window
+ * by how well they're timed, lanes climbed on the way out.
+ */
+function trackSwoop(race: RaceState, c: Car, dl: number, dt: number): void {
+  if (race.track.push > 0) return;
+  const w = SWOOP.window[race.config.difficulty];
+  const sw = (race.swoop ??= { dive: 0, rise: 0, t: -9 });
+  if (inCorner(race.track, c.s)) {
+    sw.t = sw.t < 0 ? 0 : sw.t + dt;
+  } else {
+    sw.t = -distanceToCorner(race.track, c.s) / Math.max(1, c.v);
+    if (sw.t < w.from) {
+      sw.dive = 0;
+      sw.rise = 0;
+    }
+  }
+  if (dl < 0) {
+    const t = sw.t;
+    const weight =
+      t < w.from || t > w.to
+        ? 0
+        : t < w.sweetFrom
+          ? (t - w.from) / (w.sweetFrom - w.from)
+          : t <= w.sweetTo
+            ? 1
+            : (w.to - t) / (w.to - w.sweetTo);
+    sw.dive += -dl * weight;
+  } else if (dl > 0 && turnProgress(race.track, c.s) >= SWOOP.riseFrom) {
+    sw.rise += dl;
+  }
+}
+
 /**
  * How hard the brake slows the car after it has been held `held` seconds:
  * a lift at first (half that in the draft, where the car ahead takes the
@@ -1056,19 +1171,27 @@ function stepRace(race: RaceState, dt: number): void {
     }
     if (c.isPlayer) target *= 1 - (player.damage / 100) * damageFor(race.config.difficulty).aero;
     if (c.spin > 0) target *= SPIN_SPEED;
+    const corner = inCorner(race.track, c.s);
+    if (!corner) target *= straightGain(race, c);
     // The racing line: the top of a corner carries more speed, the bottom is
     // shorter. AI drivers lift to their lane's limit. You have to do it
     // yourself with Gas and Brake: carry too much speed and the car scrubs,
     // then slides up a lane.
-    const corner = inCorner(race.track, c.s);
     if (corner) {
-      const limit = cornerLimit(race, c);
-      // The AI drives each turn's groove: its pace rises as its limit does.
-      if (!c.isPlayer) target *= grooveGain(race, c);
+      const limit = turnLimit(race, c);
+      // The AI drives each turn's groove and the swoop: its pace rises as its limit does.
+      if (!c.isPlayer) target = target * grooveGain(race, c) + aiArc(race, c);
       if (!c.isPlayer && target > limit) target = limit;
       if (c.isPlayer) {
         const feel = CORNER_FEEL[race.config.difficulty];
+        // Past the middle of a swoop turn the car only pushes: it scrubs down
+        // to the limit and never steps out.
+        const exit =
+          SWOOP.reach[race.track.kind] > 0 &&
+          turnProgress(race.track, c.s) > SWOOP.exitFrom &&
+          race.loose === 0;
         if (
+          !exit &&
           race.loose === 0 &&
           c.v > limit + looseMargin(race.track, race.config.difficulty) &&
           race.phase === 'race'
@@ -1083,7 +1206,10 @@ function stepRace(race: RaceState, dt: number): void {
         }
         const floor = race.looseCaught ? LINE.catchFloor : LINE.looseFloor;
         if (race.loose > 0 && c.v <= limit * (floor + 0.01)) race.loose = 0;
-        if (race.loose > 0) {
+        if (exit && c.v > limit) {
+          target = Math.min(target, limit);
+          if (!race.brake) decel = LINE.scrub;
+        } else if (race.loose > 0) {
           // Loose, the car scrubs below the limit.
           target = Math.min(target, limit * floor);
           decel = race.brake ? PLAYER.brakeDecel : LINE.scrub;
@@ -1109,7 +1235,7 @@ function stepRace(race: RaceState, dt: number): void {
         // Only the last few units/s under the limit come back slowly: a hard
         // brake out of a box still gets most of its speed back at once.
         race.cornerCap += feel.cornerGain * dt;
-        const floor = cornerLimit(race, c) - LINE.capBand;
+        const floor = turnLimit(race, c) - LINE.capBand;
         target = Math.min(target, Math.max(race.cornerCap, c.v, floor));
       }
     }
@@ -1134,7 +1260,9 @@ function stepRace(race: RaceState, dt: number): void {
     c.s += c.v * shortcut * dt;
     const ld = c.laneTarget - c.lane;
     const laneRate = race.track.push > 0 ? SUPER.laneChangeRate : LANE_CHANGE_RATE;
-    c.lane += Math.sign(ld) * Math.min(Math.abs(ld), laneRate * dt);
+    const dl = Math.sign(ld) * Math.min(Math.abs(ld), laneRate * dt);
+    c.lane += dl;
+    if (c.isPlayer && race.phase === 'race') trackSwoop(race, c, dl, dt);
   }
   slideUp(race, P, dt);
 
@@ -1598,15 +1726,6 @@ function holdGrudge(race: RaceState, c: Car): void {
  * scrapes the wall. It loses speed, wobbles, and takes damage (none
  * on Rookie, which has no damage effect).
  */
-function hitWall(race: RaceState, P: Car): void {
-  P.v *= DAMAGE.wallSpeed;
-  P.spin = Math.max(P.spin, DAMAGE.wallSpinSeconds);
-  race.loose = 0;
-  race.stats.contacts++;
-  race.events.push({ type: 'wall' });
-  addDamage(race, DAMAGE.wall);
-}
-
 /**
  * Loose in a corner for too long: the player's car slides up a lane, into
  * anyone who is there.
@@ -1618,10 +1737,9 @@ function slideUp(race: RaceState, P: Car, dt: number): void {
   const slide = LINE.slideSeconds * (race.track.handling ?? 1);
   if (before >= slide || race.loose < slide) return;
   const lane = P.laneTarget + 1;
-  if (!validLane(race, lane)) {
-    hitWall(race, P);
-    return;
-  }
+  // In the top lane the car pushes up against the wall and scrubs; it
+  // doesn't hit it (Nolan, Dec 9: going in hot costs time, not the race).
+  if (!validLane(race, lane)) return;
   const other = sideCar(race, lane);
   P.laneTarget = lane;
   race.events.push({ type: 'slid-up' });
