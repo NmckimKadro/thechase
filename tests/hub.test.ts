@@ -78,7 +78,7 @@ describe('career hub', () => {
   it('prices each shop and only lets you buy what you can afford', () => {
     const c = newCareer(1, 'pro', 'short');
     const rows = shopRows(c);
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
     for (const r of rows) expect(r.canBuy).toBe(r.cost !== null && r.cost <= c.money);
     const broke = shopRows({ ...c, money: 0 });
     expect(broke.every((r) => !r.canBuy)).toBe(true);
@@ -89,7 +89,7 @@ describe('career hub', () => {
     expect(shopLine(c)).toMatch(/^Free to run up to level 5\./);
     const big = {
       ...c,
-      shop: { ...c.shop, facilities: { engine: 8, chassis: 6, body: 5, fanZone: 5 } },
+      shop: { ...c.shop, facilities: { engine: 8, chassis: 6, body: 5 } },
     };
     expect(shopLine(big)).toMatch(/^Costs 2 CC a race to run\./);
     expect(costsLine({ salary: 0, bills: 0 })).toBe('Prize money');

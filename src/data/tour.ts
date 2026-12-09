@@ -8,7 +8,7 @@ import type { MakeId } from './makes';
 import { trackById } from './tracks';
 import type { Track } from '../sim';
 
-/** The four team facilities, each level 1 to 10 (see GAME_DESIGN.md, Management layer). */
+/** The three team shops, each level 1 to 10 (see GAME_DESIGN.md, Management layer). */
 export interface Facilities {
   /** Top speed. */
   engine: number;
@@ -16,8 +16,6 @@ export interface Facilities {
   chassis: number;
   /** Contact does less damage. */
   body: number;
-  /** Fans, prize money and sponsor offers. */
-  fanZone: number;
 }
 
 export interface Team {
@@ -80,11 +78,10 @@ export interface Series {
   pay: number;
 }
 
-const f = (engine: number, chassis: number, body: number, fanZone: number): Facilities => ({
+const f = (engine: number, chassis: number, body: number): Facilities => ({
   engine,
   chassis,
   body,
-  fanZone,
 });
 
 /** The player's team at the start of a career: a small outfit. */
@@ -103,7 +100,7 @@ export interface StarterTeam {
 }
 
 /**
- * The New career screen's team choice. Every one has 10 shop levels in all, so
+ * The New career screen's team choice. Every one has 8 shop levels in all, so
  * none is better, just different. Kettle Creek is the default (older saves).
  */
 export const STARTER_TEAMS: readonly StarterTeam[] = [
@@ -111,7 +108,7 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
     id: PLAYER_TEAM_ID,
     name: 'Cousin-in-Law Motorsports',
     make: 'crestline',
-    facilities: f(3, 3, 2, 2),
+    facilities: f(3, 3, 2),
     seat: '57', // Brother-In-Law Racing
     pitch: 'A bit of everything',
   },
@@ -119,7 +116,7 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
     id: 'low-gap',
     name: 'Van Halt Motorsports',
     make: 'crestline',
-    facilities: f(4, 2, 2, 2),
+    facilities: f(4, 2, 2),
     seat: '35', // Greg Van Alst
     pitch: 'Strong engine, the rest needs work',
   },
@@ -127,9 +124,9 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
     id: 'cardinal-hill',
     name: 'Kitchen Racing',
     make: 'kaze',
-    facilities: f(2, 2, 3, 3),
+    facilities: f(2, 2, 4),
     seat: '74', // a guess
-    pitch: 'Tough cars and a loyal crowd',
+    pitch: 'Tough cars that shrug off contact',
   },
 ];
 
@@ -138,7 +135,7 @@ const TEAMS: readonly Team[] = [
     id: 'kettle-creek',
     name: 'Cousin-in-Law Motorsports',
     make: 'crestline',
-    facilities: f(3, 3, 2, 2),
+    facilities: f(3, 3, 2),
     drivers: [PLAYER.number],
     seat: '57',
   },
@@ -146,7 +143,7 @@ const TEAMS: readonly Team[] = [
     id: 'ashby-motorsports',
     name: 'Venturetti Motorsports',
     make: 'kaze',
-    facilities: f(7, 6, 6, 5),
+    facilities: f(7, 6, 6),
     drivers: ['20', '25', '55'], // Venturini's numbers
     seat: '70',
   },
@@ -154,7 +151,7 @@ const TEAMS: readonly Team[] = [
     id: 'redline-works',
     name: 'Rev Up Racing',
     make: 'crestline',
-    facilities: f(6, 6, 5, 4),
+    facilities: f(6, 6, 5),
     drivers: ['2', '4', '6'], // Rev Racing
     seat: '33',
   },
@@ -162,7 +159,7 @@ const TEAMS: readonly Team[] = [
     id: 'bayou-speed',
     name: 'Peak Racing Group',
     make: 'crestline',
-    facilities: f(5, 6, 5, 5),
+    facilities: f(5, 6, 5),
     drivers: ['28', '18', '82'], // Pinnacle Racing Group
     seat: '30',
   },
@@ -170,7 +167,7 @@ const TEAMS: readonly Team[] = [
     id: 'northstar-racing',
     name: 'Kimball Racing',
     make: 'pioneer',
-    facilities: f(5, 5, 5, 4),
+    facilities: f(5, 5, 5),
     drivers: ['68', '69', '19'], // Kimmel Racing
     seat: '67',
   },
@@ -178,7 +175,7 @@ const TEAMS: readonly Team[] = [
     id: 'hollis-brothers',
     name: 'Turbo Motorsports',
     make: 'crestline',
-    facilities: f(4, 5, 4, 3),
+    facilities: f(4, 5, 4),
     drivers: ['17', '21', '27'],
     seat: '71',
   },
@@ -186,7 +183,7 @@ const TEAMS: readonly Team[] = [
     id: 'tri-county',
     name: 'Mulligan Racing',
     make: 'pioneer',
-    facilities: f(4, 4, 4, 4),
+    facilities: f(4, 4, 4),
     drivers: ['7', '31', '38'],
     seat: '73',
   },
@@ -194,7 +191,7 @@ const TEAMS: readonly Team[] = [
     id: 'switchback',
     name: 'Country Clubb Racing',
     make: 'pioneer',
-    facilities: f(3, 4, 3, 3),
+    facilities: f(3, 4, 3),
     drivers: ['86', '3', '47'], // Clubb Racing (86 and 03)
     seat: '40',
   },
@@ -202,7 +199,7 @@ const TEAMS: readonly Team[] = [
     id: 'prairie-fire',
     name: 'Slow Track Racing',
     make: 'pioneer',
-    facilities: f(3, 3, 3, 3),
+    facilities: f(3, 3, 3),
     drivers: ['10', '11'], // Fast Track Racing
     seat: '50',
   },
@@ -252,10 +249,14 @@ export function teamOf(series: Series, num: string): Team | undefined {
   return series.teams.find((t) => t.drivers.includes(num));
 }
 
-/** Team rating: the average facility level, 1 to 10. */
+/** Team rating: the average shop level, 1 to 10. */
 export function teamRating(team: Team): number {
-  const { engine, chassis, body, fanZone } = team.facilities;
-  return (engine + chassis + body + fanZone) / 4;
+  return shopAverage(team.facilities);
+}
+
+/** The average of a team's three shops. */
+export function shopAverage(f: Facilities): number {
+  return (f.engine + f.chassis + f.body) / 3;
 }
 
 export function raceTrack(race: SeasonRace): Track {

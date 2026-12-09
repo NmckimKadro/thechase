@@ -5,7 +5,7 @@
 import { LET_GO, TIER_NAMES, type TeamRow } from '../career/contracts';
 import { standings, type Season } from '../career/season';
 import { money } from '../data/purse';
-import type { Series } from '../data/tour';
+import { shopAverage, type Series } from '../data/tour';
 
 export interface BoardGroup {
   seriesId: string;
@@ -144,8 +144,7 @@ export function teamRecord(season: Season, lineup: readonly string[]): TeamRecor
 
 /** A team's shop as one number: the average level, to one decimal. */
 export function shopLevel(row: TeamRow): number {
-  const { engine, chassis, body, fanZone } = row.facilities;
-  return Math.round(((engine + chassis + body + fanZone) / 4) * 10) / 10;
+  return Math.round(shopAverage(row.facilities) * 10) / 10;
 }
 
 /** A team's drivers for the board: number, short name, stars. */

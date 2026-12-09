@@ -20,7 +20,7 @@ import { lapsFor } from '../data/race-length';
 import { PLAYER } from '../data/roster';
 import type { Track } from '../sim/track';
 import { goalText } from '../career/sponsor';
-import { FANS } from '../career/fans';
+import { FANS, STREAK } from '../career/fans';
 import { seriesTrack } from '../data/ladder';
 import { TRACK_TOWNS } from '../data/tracks';
 import { nextSetup, offSeason, standingsRows, type HubTab } from './hub';
@@ -111,8 +111,11 @@ export interface HomeView {
   hero: HomeHero;
   strip: StripNode[];
   table: HomeTable | null;
-  /** Fan support, 0 to 100, and the head count beside it ("1.1K fans"). */
-  fans: { pct: number; count: string } | null;
+  /**
+   * Fan support, 0 to 100, the head count beside it ("1.1K fans"), and a hot
+   * streak or wreck run when one is on ("Hot streak 4", "Wreck run 2").
+   */
+  fans: { pct: number; count: string; streak: { text: string; hot: boolean } | null } | null;
   /** The driver's face, for the driver box. */
   face: number | null;
   /** The driver's overall stars. */
@@ -145,6 +148,21 @@ export function shortCount(n: number): string {
  * first few hundred fans move it as much as the last fifty thousand: 100 fans
  * is empty, `FANS.appealFans` (full marks with sponsors) is full.
  */
+/** A hot streak or wreck run worth showing, or null. */
+export function streakLabel(streak: number): { text: string; hot: boolean } | null {
+  if (streak >= STREAK.hotFrom) return { text: `Hot streak ${streak}`, hot: true };
+  if (-streak >= STREAK.coldFrom) return { text: `Wreck run ${-streak}`, hot: false };
+  return null;
+}
+
+/** The results' words for a streak's fans: "hot streak of 4, +60", or null. */
+export function streakNote(streak: number, fans: number): string | null {
+  const n = Math.abs(fans).toLocaleString('en-US');
+  if (streak >= STREAK.hotFrom) return `hot streak of ${streak}, +${n}`;
+  if (-streak >= STREAK.coldFrom) return `${-streak} wrecks in a row, −${n}`;
+  return null;
+}
+
 export function fanPercent(fans: number): number {
   const x = Math.log10(Math.max(1, fans) / 100) / Math.log10(FANS.appealFans / 100);
   return Math.round(100 * Math.min(1, Math.max(0, x)));
@@ -244,7 +262,11 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       col: preseason ? ('stars' as const) : ('points' as const),
       rows: tableRows(rows),
     },
-    fans: { pct: fanPercent(career.fans.fans), count: `${shortCount(career.fans.fans)} fans` },
+    fans: {
+      pct: fanPercent(career.fans.fans),
+      count: `${shortCount(career.fans.fans)} fans`,
+      streak: streakLabel(career.fans.streak ?? 0),
+    },
     face: career.face,
     stars: overall(career.driver.ratings),
     deal: {

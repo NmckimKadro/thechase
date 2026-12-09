@@ -83,7 +83,7 @@ describe('career', () => {
     const c = newCareer(42, 'pro', 'short');
     const rich: Career = {
       ...c,
-      shop: { ...c.shop, facilities: { engine: 10, chassis: 10, body: 10, fanZone: 10 } },
+      shop: { ...c.shop, facilities: { engine: 10, chassis: 10, body: 10 } },
     };
     const setup = raceSetup(rich);
     if (!setup) throw new Error('no race');

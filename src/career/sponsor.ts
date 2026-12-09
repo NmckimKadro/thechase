@@ -106,7 +106,7 @@ const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 
 /**
  * Offers between seasons. `appeal` is 0 to 1: how attractive the driver is
- * (fans, fan zone, results). `pay` is the series' money scale. Seeded per
+ * (fans, rep, stars). `pay` is the series' money scale. Seeded per
  * career and year.
  */
 export function sponsorOffers(seed: number, year: number, appeal: number, pay = 1): SponsorDeal[] {

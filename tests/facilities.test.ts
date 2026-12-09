@@ -3,7 +3,6 @@ import {
   carSetup,
   MAX_LEVEL,
   newShop,
-  purseScale,
   seasonUpkeep,
   shopBills,
   TEAM_CAR,
@@ -12,11 +11,10 @@ import {
   upgradeCost,
   upgradeShop,
 } from '../src/career/facilities';
-import { earningsFor } from '../src/data/purse';
 import { createRace, NEUTRAL_CAR, playerCar, replayRace, runBotRace, step } from '../src/sim';
 
 const cost = (l: number) => upgradeCost(l) ?? Infinity;
-const even = (n: number) => ({ engine: n, chassis: n, body: n, fanZone: n });
+const even = (n: number) => ({ engine: n, chassis: n, body: n });
 
 describe('facilities and money', () => {
   it('costs more for each level and stops at 10', () => {
@@ -44,10 +42,6 @@ describe('facilities and money', () => {
     expect(top.grip).toBeGreaterThan(1);
     expect(top.damage).toBeLessThan(1);
     expect(top.draft).toBeGreaterThan(1);
-    expect(purseScale(even(1))).toBe(1);
-    expect(earningsFor(1, 20, 2, purseScale(even(10))).total).toBeGreaterThan(
-      earningsFor(1, 20, 2).total,
-    );
   });
 
   it('makes the car faster down the straight', () => {
@@ -93,7 +87,7 @@ describe('shop bills', () => {
   });
 
   it('scales with the series pay', () => {
-    expect(shopBills(even(10), 4)).toBe(Math.round(4 * 3.6 * 4));
+    expect(shopBills(even(10), 4)).toBe(Math.round(3 * 3.6 * 4));
   });
 });
 
@@ -105,7 +99,7 @@ describe('facility upkeep', () => {
     shop = r1.shop;
     // Season 2: two seasons idle, so the extra wear tips every shop over.
     const r2 = seasonUpkeep(shop, 2);
-    expect(r2.dropped).toEqual(['engine', 'chassis', 'body', 'fanZone']);
+    expect(r2.dropped).toEqual(['engine', 'chassis', 'body']);
     expect(r2.shop.facilities.engine).toBe(4);
     // Upgraded this season: wear clears, and no stale wear next time.
     const bought = upgradeShop(r2.shop, 1_000_000, 'engine', 3);
