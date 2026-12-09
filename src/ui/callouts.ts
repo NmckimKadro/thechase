@@ -29,11 +29,18 @@ export function calloutFor(
         ? { text: e.dir < 0 ? 'Car low! Hold it' : 'Car high! Hold it', seconds: 1 }
         : null;
     case 'contact':
-      return e.kind === 'side'
-        ? { text: 'Contact! You got squeezed', seconds: 1.2 }
-        : e.kind === 'dump'
-          ? { text: 'Too hard! That was a dump, not a bump', seconds: 1.4 }
-          : { text: 'You got hit from behind', seconds: 1.2 };
+      switch (e.kind) {
+        case 'rub':
+          return { text: 'Rubbed doors. Car there', seconds: 1 };
+        case 'side':
+          return { text: 'Contact! You got squeezed', seconds: 1.2 };
+        case 'bump':
+          return { text: 'Hard bump. Ease into it', seconds: 1.2 };
+        case 'dump':
+          return { text: 'Too hard! That was a dump, not a bump', seconds: 1.4 };
+        default:
+          return { text: 'You got hit from behind', seconds: 1.2 };
+      }
     case 'spin':
       // A spin brings out the yellow on Pro and up; the caution call covers it.
       if (race.caution) return null;

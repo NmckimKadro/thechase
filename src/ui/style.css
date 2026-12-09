@@ -484,6 +484,27 @@ p {
   color: var(--color-flag-deep);
   background: var(--color-flag);
 }
+.pill {
+  display: grid;
+  gap: 3px;
+}
+.draft-meter {
+  display: block;
+  height: 4px;
+  background: var(--color-line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.draft-meter b {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--color-flag);
+  transition: width var(--motion-fast);
+}
+.pill.yellow .draft-meter {
+  display: none;
+}
 
 .lanes {
   display: flex;

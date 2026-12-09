@@ -68,7 +68,7 @@ export function crowdFor(e: RaceEvent): number | null {
     case 'caution':
       return 0.5;
     case 'contact':
-      return e.kind === 'side' ? null : 0.45;
+      return e.kind === 'side' || e.kind === 'rub' || e.kind === 'bump' ? null : 0.45;
     case 'wall':
       return 0.55;
     case 'lap':
@@ -122,7 +122,7 @@ export function hapticFor(e: RaceEvent): number | number[] | null {
     case 'launch':
       return e.result === 'perfect' ? [20, 40, 20] : null;
     case 'contact':
-      return e.kind === 'side' ? 50 : 90;
+      return e.kind === 'rub' ? 30 : e.kind === 'side' || e.kind === 'bump' ? 50 : 90;
     case 'spin':
       return null;
     case 'loose':

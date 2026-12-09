@@ -253,7 +253,10 @@ export function createAudio(): Audio {
           tone(880, 0.4);
           break;
         case 'contact':
-          crunch(e.kind === 'side' ? 0.15 : 0.3, e.kind === 'side' ? 0.25 : 0.4);
+          {
+            const light = e.kind === 'side' || e.kind === 'rub' || e.kind === 'bump';
+            crunch(light ? 0.15 : 0.3, light ? 0.25 : 0.4);
+          }
           break;
         case 'blocked':
           if (e.reason === 'car') tone(220, 0.12, 'triangle', 0.1);

@@ -44,14 +44,15 @@ Before tire wear was spread over the race length (`tireWearLaps`), tires ran out
 | Constant | Value |
 |---|---|
 | Gas speed | ×1.06 |
-| Draft speed (behind a car, gap < 45) | ×1.04 at full strength, scaled by the track's draft strength (below) |
+| Draft speed (behind a car) | ×1.04 at full strength, scaled by the track's draft strength (below) and by the draft's strength at your gap (`DRAFT`: full up to 30 units center to center, fading to nothing at 55; superspeedways full to 40, gone at 80, about two and five lengths of air). The HUD's draft meter shows that strength in fifths; 0.3 or more counts as "in the draft" |
 | Gas (held) | Target ×1.06 |
 | Gas off (coasting) | Target ×0.7, slowing 8 units/s each second |
 | Brake (held) | Target ×0.6; overrides Gas and the draft. It builds up: a lift (12 units/s², 6 in the draft) for the first 0.15 s, then up to 42 units/s² over 0.2 s (`brakeDecel` in race.ts) |
 | Bump-draft (on the gas on a bumper) | ×1.03 |
 | Launch boost (perfect / good) | ×1.08 for 1.3 s / 0.9 s, doubled acceleration |
 | Start lineup | Double file, odd spots inside and even spots outside; no choice. The leader is 10 units short of the line at green |
-| Contact (Pro) | You ×0.72 speed, them ×0.92, 0.7 s wobble |
+| Rubbing doors (Pro: a lane change into a car) | You stay in your lane; you ×0.96 speed, them ×0.98, no wobble |
+| Sliding up into a car (loose, Pro) | You ×0.85 speed, them ×0.95, 0.4 s wobble |
 
 ## Contact and damage
 
@@ -65,8 +66,9 @@ Damage runs from 0 to 100 and builds with every hit over a race. It's always ful
 
 | Contact | Value |
 |---|---|
-| Side contact (bad lane change) | +14 damage |
-| Bump vs. dump | Closing faster than 20 units/s when you hit the car ahead is a dump; slower is a bump (bump-draft, no damage) |
+| Rubbing doors (bad lane change) | +4 damage |
+| Sliding up into a car | +8 damage |
+| Bump, hard bump, dump | Hitting the car ahead closing under 20 units/s is a bump (bump-draft, no damage). 20–35 is a hard bump: car hit ×0.95, you ×0.97, 2 + 0.3 × (closing − 20) damage, nobody spins. Over 35 is a dump |
 | Dump damage | 6 + 0.8 × closing speed |
 | Dump effect | Car hit ×0.8 speed (and spins for 0.9 s on Pro and Legend), hitter ×0.9 |
 | Who can dump | You can dump anyone. AI cars only dump you on Legend; elsewhere they lift in time |
@@ -90,6 +92,9 @@ Nolan's playtest (Dec 5): once you got to the front of a superspeedway race you 
 - A car within 4 units of the bumper ahead (`range`), on the gas, pushes it. A line pushes its front car harder the longer it is: +2%, +3.4%, +4.4%, +5% for 1, 2, 3 and 4 or more cars behind (`line`). This replaces the old bump boost (`PLAYER.bump`, `AI.bumpedBoost`) on these tracks.
 - Side draft: a car with another car's nose at its rear quarter in the next lane loses 1% (`sideDraft`). It's what lets a line alongside get by.
 - The lanes are nearly equal through the banking: the bottom lane keeps 30% of its usual shortcut (`laneShortcut`).
+- Momentum (`SUPER` in tuning.ts, Nolan, Dec 9, from a Draftmaster clip): above 0.9 × BASE every car gains speed at 5 units/s² and loses it at 4 (instead of 30 and 45), so a run from the draft or the push builds over a second or two and pulling out of line costs you slowly. Braking, coasting, the launch and contact still act at once.
+- Lane changes take about 0.75 s (1.35 lanes a second, against 3.5 elsewhere), so moving to another line is a commitment.
+- The pack's speed comes from the push, not from running side by side: a three-wide row is only slower because nobody is pushing it (Nolan, Dec 9). There's no side-by-side drag beyond the side draft.
 - AI cars run flat out at the track's cap (`AI.packSpread` 0), so the draft and the push decide it, not pace.
 - The AI: the second car in a line, with at least 2 cars pushing it (1 if it's behind the leader), pulls out to pass at 0.25 a second (1 a second behind the leader) and takes up to 4 cars behind it along (`followGap` 14 units), and that line stays together for 10 s. A car catching a leader who is out front alone, with a line going after it in the next lane, joins that line (`joinRate` 1.5 a second). Your pusher follows you when you pull out, unless it holds a grudge.
 - The balance bot rides in line on superspeedways and pulls out only with 2 cars pushing it.
@@ -659,3 +664,13 @@ Shops above level 5 now cost money to run, every race: `RUNNING_COST` in `facili
 | Premier titles won by the Pro bot | 15 of 15 seasons | 9 of 11 seasons |
 
 Money now runs tight at the top: keeping a maxed shop eats most of a Premier season's prize and sponsor money. The titles barely changed. Making higher series' cars better (the same shop worth less in the Premier Series) didn't change them either, so it's the driver side: a Pro bot with grown star ratings is too strong for Premier fields. Stronger AI drivers in the upper series came next (Dec 7, see Driver styles and ratings under AI).
+
+## Draft, momentum and contact (Dec 9)
+
+From Nolan's Draftmaster clip: the draft fades with the gap (`DRAFT`), superspeedways change lanes in about 0.75 s and carry momentum near top speed (`SUPER`), and a little contact isn't brutal any more (rubbing doors, hard bumps without a spin, softer slide-up hits; `DAMAGE`).
+
+Restart scenario (`npm run balance`, 1,000 seeds), before → after: Rookie 85.0% P1.56 → 86.0% P1.55, Pro 23.2% P2.84 → 22.4% P2.85, Legend 6.9% P3.98 → 6.8% P3.99. Rookie sat at the top of its 75–85% band before this change too.
+
+`npm run balance:pack` (20 seeds a cell, Pro and Legend, pole and mid-pack, 20 and 40 cars on all three superspeedways) moved only within noise (±11 points); lead changes rose a little (Sand Coast 20 cars Pro from the pole 6.3 → 7.5).
+
+`npm run balance:tracks` (30 seeds, ±9 points is noise): most cells moved within noise. The intermediates where the bot won most of the time came down: Sunflower Pro 80% → 53%, Windy City Pro 77% → 53%, Palmetto Pro 67% → 50%. Sand Coast Pro went 17% → 43%.
