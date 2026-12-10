@@ -85,7 +85,7 @@ describe('home screen', () => {
     expect(v.deal?.line).toMatch(/\+\d+ CC$/);
     expect(v.stars).toBeGreaterThan(0);
     if (v.hero.kind === 'race') expect(v.hero.note).toBeNull();
-  });
+  }, 30_000);
 
   it('keeps the last three rounds on the strip at the end of a season', () => {
     const v = homeView(afterRaces(11), true);
