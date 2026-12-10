@@ -1225,7 +1225,13 @@ export function startGame(): void {
 
   // Home: the screen the game opens on, and where every Back and Quit lands.
   const home = createHomeView(homeCard, {
-    race: raceCareer,
+    // Race opens Next race on its Setup page first (Nolan, Dec 9); Race there
+    // starts it. Superspeedways have no setup, so that shows the weekend.
+    race() {
+      homeCard.hidden = true;
+      hub.showSetup();
+      openHub();
+    },
     learn() {
       homeCard.hidden = true;
       tutorial = createTutorial();
