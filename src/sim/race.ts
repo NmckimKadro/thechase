@@ -185,6 +185,12 @@ export interface Car {
   rival?: boolean;
   /** AI: its setup step, -2 (low) to 2 (high), from its grid spot (`aiSetupStep`); missing is balanced. */
   setup?: number;
+  /**
+   * AI with equal cars (AI.equal): how cleanly it drives, 0 to 1, from its
+   * stars and the difficulty: its share of a full swoop and of the straight
+   * groove. Missing on older saves (they use the old pace model's tables).
+   */
+  skill?: number;
   style: DriverStyle;
 }
 
@@ -438,6 +444,7 @@ export function createRace(config: RaceConfig): RaceState {
       // Every car gets the same fields in the same order (one hidden class
       // keeps the per-tick loops fast).
       setup: 0,
+      skill: 0,
     };
     if (!isPlayer) {
       const traits = config.aiTraits?.[ai] ?? randomTraits(traitRng);
@@ -445,15 +452,23 @@ export function createRace(config: RaceConfig): RaceState {
       car.rating = clamp(traits.rating, 0.5, 5);
       car.style = traits.style;
       const r = nextFloat(rng);
-      car.pace =
-        config.difficulty === 'legend'
-          ? AI.legendPaceMin + r * AI.legendPaceSpread
-          : pro
-            ? AI.proPaceMin + r * AI.proPaceSpread
-            : AI.rookiePaceMin + r * AI.rookiePaceSpread;
-      car.pace += (config.starPace ?? AI.pacePerStar) * (car.rating - (config.starPar ?? 3));
-      if (car.style === 'aggressive') car.pace += AI.aggressivePace;
-      car.pace += traits.car ?? 0;
+      const equal = AI.equal[config.difficulty];
+      if (equal) {
+        // Equal cars: the same full-gas speed as yours, times its team's car.
+        // The driver shows in the corners (its swoop) and the straight groove.
+        car.pace = PLAYER.push * (1 + (traits.car ?? 0));
+        car.skill = aiSkill(car.rating, equal);
+      } else {
+        car.pace =
+          config.difficulty === 'legend'
+            ? AI.legendPaceMin + r * AI.legendPaceSpread
+            : pro
+              ? AI.proPaceMin + r * AI.proPaceSpread
+              : AI.rookiePaceMin + r * AI.rookiePaceSpread;
+        car.pace += (config.starPace ?? AI.pacePerStar) * (car.rating - (config.starPar ?? 3));
+        if (car.style === 'aggressive') car.pace += AI.aggressivePace;
+        car.pace += traits.car ?? 0;
+      }
       car.preferredLane = nextFloat(rng) < 0.5 ? 0 : 1;
       // Set up for a side of the track, it runs that side.
       car.setup = aiSetupStep(track, i, config.fieldSize);
@@ -995,7 +1010,28 @@ export function turnLimit(race: RaceState, c: Car, share?: number): number {
     const ref = lane === c.lane ? limit : cornerLimit(race, { ...c, lane });
     return (limit + q * reach * Math.max(0, playerFlatOut(race) - ref)) * f;
   }
+  if (c.skill) return equalLimit(race, c) * f;
   return (limit + aiArc(race, c)) * f;
+}
+
+/**
+ * An equal-car AI driver's turn speed (AI.equal): what you'd carry in the
+ * turn's groove lane in its car, plus its skill's share of a full swoop. It
+ * gets that in whatever lane it runs (it doesn't hop lanes to find it).
+ */
+function equalLimit(race: RaceState, c: Car): number {
+  // The same sum as yours (turnLimit): its own lane's limit, plus its skill's
+  // share of the arc measured from the groove lane, in its car.
+  const grip = (race.config.car ?? NEUTRAL_CAR).grip;
+  const me = { ...c, isPlayer: true };
+  const limit = cornerLimit(race, me) / grip;
+  const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
+  const ref = lane === c.lane ? limit : cornerLimit(race, { ...me, lane }) / grip;
+  const reach = SWOOP.reach[race.track.kind];
+  const flat = baseSpeed(race.track) * Math.min(c.pace, race.track.topSpeed);
+  const t = AI.equal[race.config.difficulty] ?? { trim: 0, perStar: 0 };
+  const trim = 1 - t.trim - t.perStar * (5 - c.rating);
+  return (limit + (c.skill ?? 0) * reach * Math.max(0, flat - ref)) * trim;
 }
 
 /**
@@ -1027,8 +1063,13 @@ function aiArc(race: RaceState, c: Car): number {
   if (reach <= 0) return 0;
   const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
   const ref = cornerLimit(race, { ...c, isPlayer: true, lane });
-  const share = SWOOP.aiArc[race.track.kind][race.config.difficulty];
+  const share = c.skill ? c.skill : SWOOP.aiArc[race.track.kind][race.config.difficulty];
   return share * reach * Math.max(0, playerFlatOut(race) - ref);
+}
+
+/** An equal-car AI driver's skill (0 to 1) from its stars (AI.equal). */
+function aiSkill(rating: number, e: { swoop: number; swoopPerStar: number }): number {
+  return clamp(e.swoop - e.swoopPerStar * (5 - rating), 0.05, 1);
 }
 
 /** Speed × on a straight for the straightaway groove (SWOOP.straightBonus). */
@@ -1036,7 +1077,9 @@ function straightGain(race: RaceState, c: Car): number {
   const lanes = race.track.straightGroove;
   // AI cars don't get it: they don't hold a lane for it, and giving them a
   // share in any lane made those tracks much harder (Music City Legend 0%).
-  if (!lanes || race.track.push > 0 || !c.isPlayer) return 1;
+  if (!lanes || race.track.push > 0) return 1;
+  // Equal-car AI holds the groove as well as it drives (its skill), in any lane.
+  if (!c.isPlayer) return c.skill ? 1 + SWOOP.straightBonus * c.skill : 1;
   const fit = Math.max(0, ...lanes.map((L) => 1 - Math.abs(c.lane - L)));
   return 1 + SWOOP.straightBonus * fit;
 }
@@ -1220,7 +1263,7 @@ function stepRace(race: RaceState, dt: number): void {
     if (corner) {
       const limit = turnLimit(race, c);
       // The AI drives each turn's groove and the swoop: its pace rises as its limit does.
-      if (!c.isPlayer)
+      if (!c.isPlayer && !c.skill)
         target = (target * grooveGain(race, c) + aiArc(race, c)) * carSetupFactor(race, c);
       if (!c.isPlayer && target > limit) target = limit;
       if (c.isPlayer) {

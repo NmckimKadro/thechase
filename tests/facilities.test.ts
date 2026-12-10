@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   carSetup,
+  FACILITY,
   MAX_LEVEL,
   newShop,
   seasonUpkeep,
@@ -115,7 +116,7 @@ describe('facility upkeep', () => {
     expect(shop.facilities).toEqual(even(1));
   });
 
-  it('gives AI cars pace from their team, measured from the front-runners', () => {
+  it('gives AI cars speed from their team, by the same rule as your engine shop', () => {
     const cars = [
       { team: 9, stars: 5 },
       { team: 9, stars: 4.5 },
@@ -125,10 +126,11 @@ describe('facility upkeep', () => {
       { team: 3, stars: 3 },
     ];
     const pace = teamCarPace(cars);
-    // The five best drivers' teams average 7: that's par.
-    expect(pace[2]).toBeCloseTo(0);
-    expect(pace[0]).toBeCloseTo(2 * TEAM_CAR.perLevel);
-    expect(pace[5]).toBeCloseTo(-4 * TEAM_CAR.perLevel);
+    // Level 5 is the neutral car, as for yours.
+    expect(pace[3]).toBeCloseTo(0);
+    expect(pace[0]).toBeCloseTo(4 * TEAM_CAR.perLevel);
+    expect(pace[5]).toBeCloseTo(-2 * TEAM_CAR.perLevel);
+    expect(TEAM_CAR.perLevel).toBe(FACILITY.speed);
     const run = (car: number) => {
       const race = createRace({
         seed: 4,

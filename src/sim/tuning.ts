@@ -118,6 +118,25 @@ export const AI = {
   moveOverAfterLegend: 2.2,
   legendPaceMin: 1.002,
   legendPaceSpread: 0.035,
+  /**
+   * Equal cars (Nolan, Dec 10: "why don't the AI cars have the same speed as
+   * me?"): AI cars get your full-gas speed times their own team's car, and
+   * drive the same turn sum as you (`equalLimit` in race.ts). Difficulty sets
+   * how sharp the drivers are, stars how cleanly each one drives:
+   * - `swoop`: share of a full swoop (and of the straight groove) at 5 stars,
+   *   `swoopPerStar` less for each star below (`Car.skill`);
+   * - turn speed ×(1 − `trim` − `perStar` × stars below 5): `trim` sets a
+   *   5-star driver against a clean swoop, `perStar` slows lesser drivers
+   *   where a turn runs flat.
+   */
+  equal: {
+    rookie: { swoop: 0.5, swoopPerStar: 0.15, trim: 0.025, perStar: 0.004 },
+    pro: { swoop: 0.8, swoopPerStar: 0.15, trim: 0.012, perStar: 0.004 },
+    legend: { swoop: 1, swoopPerStar: 0.1, trim: 0.004, perStar: 0.003 },
+  } as Record<
+    'rookie' | 'pro' | 'legend',
+    { swoop: number; swoopPerStar: number; trim: number; perStar: number } | null
+  >,
   /** Legend: blockers and aggressive drivers block, more often. */
   legendBlockRate: 0.6,
   /** Legend: a car you hit holds a grudge this long: it won't move over and it blocks you. */
