@@ -130,9 +130,9 @@ export const AI = {
    *   where a turn runs flat.
    */
   equal: {
-    rookie: { swoop: 0.5, swoopPerStar: 0.15, trim: 0.025, perStar: 0.004 },
-    pro: { swoop: 0.8, swoopPerStar: 0.15, trim: 0.012, perStar: 0.004 },
-    legend: { swoop: 1, swoopPerStar: 0.1, trim: 0.004, perStar: 0.003 },
+    rookie: { swoop: 0.35, swoopPerStar: 0.12, trim: 0.062, perStar: 0.004 },
+    pro: { swoop: 0.65, swoopPerStar: 0.15, trim: 0.027, perStar: 0.004 },
+    legend: { swoop: 0.85, swoopPerStar: 0.08, trim: 0.02, perStar: 0.002 },
   } as Record<
     'rookie' | 'pro' | 'legend',
     { swoop: number; swoopPerStar: number; trim: number; perStar: number } | null
@@ -285,7 +285,8 @@ export const SWOOP = {
    * AI cars don't swoop lane by lane (they'd hop lanes all race); they get
    * this share of a full dive's arc in any lane, in limit and pace, by track
    * kind and difficulty (sets the win-rate targets). They don't get the
-   * straight bonus.
+   * straight bonus. Since equal cars (AI.equal) only a race saved before
+   * them uses this; equal-car AI drives `equalLimit`.
    */
   aiArc: {
     short: { rookie: 0.4, pro: 0.25, legend: 0.2 },

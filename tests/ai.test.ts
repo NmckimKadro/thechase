@@ -10,7 +10,7 @@ import {
   type DriverTraits,
   type RaceState,
 } from '../src/sim';
-import { CAR_LENGTH } from '../src/sim/tuning';
+import { CAR_LENGTH, PLAYER } from '../src/sim/tuning';
 import { DRIVERS } from '../src/data/roster';
 
 function green(race: RaceState): RaceState {
@@ -40,7 +40,7 @@ describe('AI drivers', () => {
     expect(new Set(a).size).toBeGreaterThan(4);
   });
 
-  it('higher-rated drivers are quicker', () => {
+  it('higher-rated drivers are quicker (in the turns: equal cars share a top speed)', () => {
     const race = (rating: number) =>
       createRace({
         seed: 9,
@@ -52,7 +52,26 @@ describe('AI drivers', () => {
       }).cars.filter((c) => !c.isPlayer);
     const slow = race(1);
     const fast = race(5);
-    slow.forEach((c, i) => expect(fast[i]?.pace).toBeGreaterThan(c.pace));
+    slow.forEach((c, i) => {
+      expect(fast[i]?.pace).toBe(c.pace);
+      expect(fast[i]?.skill).toBeGreaterThan(c.skill ?? 0);
+    });
+  });
+
+  it('equal cars: an AI car tops out at your full-gas speed times its team car', () => {
+    const cars = createRace({
+      seed: 9,
+      difficulty: 'legend',
+      fieldSize: 3,
+      laps: 5,
+      playerSlot: 0,
+      aiTraits: [
+        { rating: 3, style: 'clean', car: 0 },
+        { rating: 3, style: 'clean', car: 0.006 },
+      ],
+    }).cars;
+    expect(cars[1]?.pace).toBeCloseTo(PLAYER.push);
+    expect(cars[2]?.pace).toBeCloseTo(PLAYER.push * 1.006);
   });
 
   it('every roster driver has a rating in half stars and a style', () => {
