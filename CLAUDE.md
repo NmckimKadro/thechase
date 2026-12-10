@@ -28,6 +28,7 @@ npm run balance:pack   # superspeedway pack racing: the bot from the pole and fr
 npm run balance:economy # bot careers on Pro: money and shop levels season by season (ECONOMY_CAREERS=n default 3, ECONOMY_SEASONS=n default 10; about 15 minutes)
 npx vitest run tools/skill-probe --silent=false   # lap time by brake aim, a lone car, Pro and Legend (PROBE_TRACKS=lone-pine,red-mesa to narrow)
 npx vitest run tools/swoop-probe --silent=false   # best lap per track: the bot's swoop, braking every turn, flat out low and flat out high
+LEAD_RACES=30 npx vitest run tools/lead-probe --silent=false   # the bot from P1-P3 on a top team in real career races: wins, laps led, lead at half and at the flag, times passed for the lead (LEAD_SERIES=regional, LEAD_DIFFS=pro, LEAD_SHOP=7, LEAD_STARS=3)
 SETUP_RACES=20 npx vitest run tools/setup-probe --silent=false   # the bot by car setup and crew chief, mid-pack and from the back (PROBE_TRACKS=windy-city,music-city)
 npm run build      # typecheck + production build into dist/ (api/ is built by Vercel)
 npm run typecheck && npm run lint
