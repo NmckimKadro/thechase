@@ -76,7 +76,7 @@ export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'home',
     target: '.btn.race',
-    text: 'When you are ready, tap Race. Good luck.',
+    text: 'When you are ready, tap Race. You can set up the car, then tap Race again to go. Good luck.',
     next: 'tap',
   },
 ];

@@ -1512,6 +1512,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       }
       tab = t;
     },
+    /** Next race on its Setup page (home's Race button comes here first). */
+    showSetup() {
+      this.setTab('race');
+      racePage = 'setup';
+    },
     /** The screen the hub shows (or would show when opened). */
     get tab(): HubTab {
       return tab;
