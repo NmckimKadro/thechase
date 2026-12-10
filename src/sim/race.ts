@@ -1015,23 +1015,16 @@ export function turnLimit(race: RaceState, c: Car, share?: number): number {
 }
 
 /**
- * An equal-car AI driver's turn speed (AI.equal): what you'd carry in the
- * turn's groove lane in its car, plus its skill's share of a full swoop. It
- * gets that in whatever lane it runs (it doesn't hop lanes to find it).
+ * An equal-car AI driver's turn speed (AI.equal): the AI corner model each
+ * track was tuned with (its lane's limit with the groove in any lane, the
+ * track's `aiCorner`), plus its skill's share of a full swoop, less `trim`
+ * and `perStar` (a person can't drive the ideal line every lap; lesser
+ * drivers lose a little more).
  */
 function equalLimit(race: RaceState, c: Car): number {
-  // The same sum as yours (turnLimit): its own lane's limit, plus its skill's
-  // share of the arc measured from the groove lane, in its car.
-  const grip = (race.config.car ?? NEUTRAL_CAR).grip;
-  const me = { ...c, isPlayer: true };
-  const limit = cornerLimit(race, me) / grip;
-  const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
-  const ref = lane === c.lane ? limit : cornerLimit(race, { ...me, lane }) / grip;
-  const reach = SWOOP.reach[race.track.kind];
-  const flat = baseSpeed(race.track) * Math.min(c.pace, race.track.topSpeed);
   const t = AI.equal[race.config.difficulty] ?? { trim: 0, perStar: 0 };
   const trim = 1 - t.trim - t.perStar * (5 - c.rating);
-  return (limit + (c.skill ?? 0) * reach * Math.max(0, flat - ref)) * trim;
+  return (cornerLimit(race, c) + aiArc(race, c)) * trim;
 }
 
 /**
@@ -1077,9 +1070,9 @@ function straightGain(race: RaceState, c: Car): number {
   const lanes = race.track.straightGroove;
   // AI cars don't get it: they don't hold a lane for it, and giving them a
   // share in any lane made those tracks much harder (Music City Legend 0%).
-  if (!lanes || race.track.push > 0) return 1;
-  // Equal-car AI holds the groove as well as it drives (its skill), in any lane.
-  if (!c.isPlayer) return c.skill ? 1 + SWOOP.straightBonus * c.skill : 1;
+  // AI cars don't get it: they don't hold a lane for it, and giving them a
+  // share in any lane made those tracks much harder (Music City Legend 0%).
+  if (!lanes || race.track.push > 0 || !c.isPlayer) return 1;
   const fit = Math.max(0, ...lanes.map((L) => 1 - Math.abs(c.lane - L)));
   return 1 + SWOOP.straightBonus * fit;
 }

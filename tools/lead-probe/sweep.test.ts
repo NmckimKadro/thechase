@@ -7,11 +7,13 @@
  */
 import { describe, it } from 'vitest';
 import { runBotRace, tuning, type Difficulty } from '../../src/sim';
+import { trackById } from '../../src/data/tracks';
 
 const DIFF = process.env.SWEEP as Difficulty | undefined;
 const SETS = (process.env.SWEEP_SETS ?? '').split(';').filter(Boolean);
 const N = Number(process.env.SWEEP_RACES ?? 80);
 const FULL = Number(process.env.SWEEP_FULL ?? 30);
+const TRACKS = process.env.SWEEP_TRACKS?.split(',') ?? [];
 
 describe.skipIf(!DIFF)('equal-car sweep', () => {
   it('sweep', () => {
@@ -32,8 +34,21 @@ describe.skipIf(!DIFF)('equal-car sweep', () => {
         if (r.position <= 5) f5++;
         fp += r.position;
       }
+      const per: string[] = [];
+      for (const id of TRACKS) {
+        const track = trackById(id);
+        const laps = Math.round(25000 / track.length);
+        let tw = 0, tp = 0;
+        const n = Math.max(1, Math.round(FULL / 3));
+        for (let i = 0; i < n; i++) {
+          const r = runBotRace({ seed: 9000 + i, difficulty: DIFF!, fieldSize: 20, laps, playerSlot: 12, track }, 1500);
+          if (r.position === 1) tw++;
+          tp += r.position;
+        }
+        per.push(`${id.slice(0, 6)} ${((tw / n) * 100).toFixed(0)}% P${(tp / n).toFixed(1)}`);
+      }
       lines.push(
-        `  ${set.padEnd(24)} ${((w / N) * 100).toFixed(0).padStart(3)}% P${(p / N).toFixed(2)}   ${((fw / FULL) * 100).toFixed(0).padStart(3)}% ${((f5 / FULL) * 100).toFixed(0).padStart(3)}% P${(fp / FULL).toFixed(2)}`,
+        `  ${set.padEnd(24)} ${((w / N) * 100).toFixed(0).padStart(3)}% P${(p / N).toFixed(2)}   ${((fw / FULL) * 100).toFixed(0).padStart(3)}% ${((f5 / FULL) * 100).toFixed(0).padStart(3)}% P${(fp / FULL).toFixed(2)}  ${per.join('  ')}`,
       );
     }
     console.log(lines.join('\n'));
