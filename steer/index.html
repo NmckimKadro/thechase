@@ -11,50 +11,7 @@
     <title>The Chase: steering test</title>
   </head>
   <body>
-    <main class="st" id="st">
-      <canvas id="view" aria-label="Chase camera view of the test race"></canvas>
-
-      <section class="st-top">
-        <p class="st-pos"><b id="pos">P8</b><span id="of">/12</span></p>
-        <p class="st-lap">Lap <b id="lap">1/5</b></p>
-        <p class="st-times">Last <b id="last">--.--</b> Best <b id="best">--.--</b></p>
-        <ol class="st-board" id="board" aria-label="Running order"></ol>
-      </section>
-      <button class="st-pause" id="btn-pause" aria-label="Pause"><i></i><i></i></button>
-      <p class="st-say" id="say" aria-live="polite"></p>
-
-      <section class="st-dash" aria-hidden="true">
-        <p class="st-mph"><b id="mph">0</b> mph</p>
-        <div class="st-meters">
-          <span>Draft</span>
-          <div class="st-meter"><i id="draft"></i></div>
-          <span>Car</span>
-          <div class="st-meter dmg"><i id="dmg"></i></div>
-        </div>
-      </section>
-
-      <div class="st-steer" id="steer-zone" aria-label="Steering: slide your thumb left or right">
-        <div class="st-knob-track" id="knob-track">
-          <span class="st-end low">Low</span><span class="st-end high">Wall</span>
-          <i class="st-knob" id="knob"></i>
-        </div>
-        <small id="steer-hint">Slide to steer</small>
-      </div>
-      <div class="st-steer-btns" id="steer-btns" hidden>
-        <button class="st-pad" id="btn-left" aria-label="Steer left">&lsaquo;</button>
-        <button class="st-pad" id="btn-right" aria-label="Steer right">&rsaquo;</button>
-      </div>
-      <div class="st-pedals">
-        <button class="st-pad brake" id="btn-brake">Brake</button>
-        <button class="st-pad gas" id="btn-gas">Gas</button>
-      </div>
-
-      <div class="st-overlay" id="overlay">
-        <div class="st-card" id="menu"></div>
-      </div>
-
-      <div class="st-rotate" id="rotate"><p>Turn your phone sideways</p></div>
-    </main>
+    <main id="st-host"></main>
     <script type="module" src="/src/steer/main.ts"></script>
   </body>
 </html>

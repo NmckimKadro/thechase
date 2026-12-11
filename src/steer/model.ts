@@ -197,6 +197,8 @@ export interface SteerEvent {
   kind: 'green' | 'lap' | 'loose' | 'push' | 'spin' | 'wall' | 'contact' | 'finished';
   car: number;
   value?: number;
+  /** For a contact: the other car's id. */
+  other?: number;
 }
 
 export interface SteerRace {
@@ -809,8 +811,8 @@ function contact(race: SteerRace): void {
         if (rub > 3) {
           a.damage = Math.min(100, a.damage + rub * 0.25);
           b.damage = Math.min(100, b.damage + rub * 0.25);
-          race.events.push({ kind: 'contact', car: a.id, value: rub });
-          race.events.push({ kind: 'contact', car: b.id, value: rub });
+          race.events.push({ kind: 'contact', car: a.id, value: rub, other: b.id });
+          race.events.push({ kind: 'contact', car: b.id, value: rub, other: a.id });
         }
       } else {
         // Nose to tail: the back car gives its speed to the front one.
@@ -829,8 +831,8 @@ function contact(race: SteerRace): void {
           if (close > 4) {
             back.damage = Math.min(100, back.damage + close * 0.6);
             front.damage = Math.min(100, front.damage + close * 0.3);
-            race.events.push({ kind: 'contact', car: back.id, value: close });
-            race.events.push({ kind: 'contact', car: front.id, value: close });
+            race.events.push({ kind: 'contact', car: back.id, value: close, other: front.id });
+            race.events.push({ kind: 'contact', car: front.id, value: close, other: back.id });
           }
         }
       }

@@ -1,34 +1,12 @@
-/* Free steering test page. Uses the game's tokens (applyTokens) only. */
-@font-face {
-  font-family: 'Jersey Body';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  size-adjust: 128%;
-  src: url('@fontsource/jersey-20/files/jersey-20-latin-400-normal.woff2') format('woff2');
+/* The steering race screen. Uses the game's tokens only. */
+.st[hidden] {
+  display: none;
 }
-
-* {
-  box-sizing: border-box;
-}
-html,
-body {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: var(--color-bg);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-button {
+.st button {
   font: inherit;
   color: inherit;
 }
-b,
+.st b,
 .st-pad,
 .st-card h2 {
   font-family: var(--font-display);
@@ -38,11 +16,19 @@ b,
 .st {
   position: fixed;
   inset: 0;
+  z-index: 50;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   --l: max(env(safe-area-inset-left), var(--space-3));
   --r: max(env(safe-area-inset-right), var(--space-3));
   --b: max(env(safe-area-inset-bottom), var(--space-3));
 }
-#view {
+.st-view {
   position: absolute;
   inset: 0;
   width: 100%;

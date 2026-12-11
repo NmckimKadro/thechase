@@ -5,7 +5,7 @@
  * looks loose. Reads the race, never writes to it.
  */
 import { drawBackdrop, drawProp, sceneFor } from '../render/scenery';
-import { drawCar, type Livery } from '../render/cars';
+import { drawCar, type CarBody, type Livery } from '../render/cars';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from '../render/palette';
 import { at } from '../render/world';
 import { alongside, CAR_LENGTH, CAR_WIDTH, type SCar, type SteerRace } from './model';
@@ -28,7 +28,17 @@ export interface SteerView {
   ): void;
 }
 
-export function createSteerView(canvas: HTMLCanvasElement): SteerView {
+/** How a car is painted: the game passes its roster's sponsors, numbers and body. */
+export interface CarLook {
+  livery: Livery;
+  num: string;
+  body?: CarBody;
+}
+
+export function createSteerView(
+  canvas: HTMLCanvasElement,
+  look?: (c: SCar) => CarLook | undefined,
+): SteerView {
   const ctxOrNull = canvas.getContext('2d', { alpha: false });
   if (!ctxOrNull) throw new Error('2D canvas not available');
   const ctx = ctxOrNull;
@@ -69,6 +79,8 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
   let mapFor: SteerRace | null = null;
 
   const livery = (c: SCar): Livery => {
+    const l = look?.(c);
+    if (l) return l.livery;
     if (c.isPlayer) return { primary: PLAYER_COLOR, secondary: SCENE.roofNumber, mark: 'chevron' };
     const primary = aiColor(c.id);
     return { primary, secondary: shade(primary, 0.5), mark: 'stripe' };
@@ -364,7 +376,19 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
         ctx.rotate(roll);
         ctx.translate(-base.X, -base.Y);
       }
-      drawCar(ctx, { s: v.s, lat: v.lat, livery: livery(c), num: c.num, damage: c.damage }, P3);
+      const l = look?.(c);
+      drawCar(
+        ctx,
+        {
+          s: v.s,
+          lat: v.lat,
+          livery: livery(c),
+          num: l?.num ?? c.num,
+          damage: c.damage,
+          ...(l?.body ? { body: l.body } : {}),
+        },
+        P3,
+      );
       if (base && !reduced) ctx.restore();
       if (c.input.brake > 0.2 && c.spin === 0) {
         // Brake lights: a red glow at each rear corner.

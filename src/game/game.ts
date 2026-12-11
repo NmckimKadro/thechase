@@ -30,6 +30,9 @@ import {
   DRIVERS,
   fieldFor,
   PLAYER,
+  driverByNumber,
+  carNumber,
+  activeBody,
   type Driver,
   setActiveRoster,
   setPlayerCar,
@@ -74,6 +77,9 @@ import {
 } from '../ui/tutorial';
 import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
+import { createSteerScreen, type SteerRun, type SteerStats } from '../steer/screen';
+import { steerLapSeconds, type SteerRace } from '../steer/model';
+import { sponsorLivery } from '../render/cars';
 import { packLevel, spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
 import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
@@ -230,6 +236,16 @@ export function startGame(): void {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const audio = createAudio();
+  /** The race screen: free steering (Nolan, Dec 10: it replaces the lane race everywhere). */
+  const steer = createSteerScreen(document.body, {
+    audio,
+    look(c) {
+      const d = driverByNumber(c.num);
+      return d
+        ? { livery: sponsorLivery(d.sponsor), num: carNumber(c.num), body: activeBody() }
+        : undefined;
+    },
+  });
   let spotWas: [SpotState, SpotState] = ['clear', 'clear'];
   let difficulty: Difficulty = settings.difficulty;
   let fieldSize: FieldSize = settings.fieldSize;
@@ -461,7 +477,8 @@ export function startGame(): void {
     else if (!tutorial && !careerGoal) applyQuickCar();
     fresh = false;
     tipShown = '';
-    tip.hidden = !tutorial;
+    // The race is driven on the steering screen; the lane tips don't apply.
+    tip.hidden = true;
     snapshot();
     loop.carry = 0;
     running = true;
@@ -474,6 +491,74 @@ export function startGame(): void {
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
     setBrakeHeld(false);
+    // The lane sim only holds the grid and takes the result: the race itself
+    // is the steering race.
+    running = false;
+    pauseBtn.hidden = true;
+    steer.run(steerRun(), {
+      done: steerDone,
+      quit() {
+        steer.close();
+        quit();
+      },
+      restart: steerRun,
+      quitLabel: careerGoal ? 'Back to career' : tutorial ? 'Quit to home' : 'Quit to menu',
+    });
+  }
+
+  // Checks without hands: `?bot` drives your car, `?laps=2` shortens the race.
+  const query = new URLSearchParams(location.search);
+  const DEV_BOT = query.has('bot');
+  const DEV_LAPS = Math.max(0, Math.floor(Number(query.get('laps')) || 0));
+  /** The steering race for the grid in `race`: same track, field, order and length in minutes. */
+  function steerRun(): SteerRun {
+    const power = race.track.power ?? 1;
+    const seconds = race.config.laps * race.track.lapSeconds;
+    const grid = race.cars.filter((c) => !c.isPlayer);
+    return {
+      track: race.track,
+      seed: race.config.seed,
+      laps: tutorial
+        ? 3
+        : DEV_LAPS || Math.max(3, Math.round(seconds / steerLapSeconds(race.track, power))),
+      field: race.cars.length,
+      playerSlot: race.playerIndex,
+      level: race.config.difficulty,
+      entries: grid.map((c) => ({ num: c.num, stars: driverByNumber(c.num)?.rating ?? 3 })),
+      playerNum: PLAYER.number,
+      power,
+      bot: DEV_BOT,
+    };
+  }
+
+  /** The steering race is over: write its result into the lane race and score it as before. */
+  function steerDone(sr: SteerRace, st: SteerStats) {
+    const byNum = new Map(race.cars.map((c) => [c.num, c]));
+    const L = race.track.length;
+    // The results count laps as the steering race ran them.
+    (race.config as { laps: number }).laps = sr.laps;
+    sr.order.forEach((sc, i) => {
+      const c = byNum.get(sc.num);
+      if (c) c.s = race.track.startLine + L * (race.config.laps + 1) - i * 0.01 * L;
+    });
+    const idOf = (num: string) => byNum.get(num)?.id;
+    const ids = (nums: string[]) => nums.map(idOf).filter((n): n is number => n !== undefined);
+    const stats = race.stats;
+    stats.passes = st.passes;
+    stats.lapsLed = st.lapsLed;
+    stats.leaders = ids(st.leaders);
+    stats.contacts = st.contacts;
+    stats.hits = ids(st.hits);
+    stats.wrecked = ids(st.wrecked);
+    stats.draftSeconds = st.draftSeconds;
+    stats.bestLap = st.bestLap;
+    stats.lastLap = st.lastLap;
+    stats.fieldBest = st.fieldBest;
+    race.player.damage = sr.player.damage;
+    race.phase = 'finished';
+    const pos = sr.order.indexOf(sr.player) + 1;
+    steer.close();
+    finish(pos, false);
   }
 
   /**
