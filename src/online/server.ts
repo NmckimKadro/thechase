@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto';
 import { cleanText, normalCode } from './shared.js';
 import { beats, weekIndex, weekOpen } from './week.js';
+import { paceTable, type RunCar, type RunRecord } from '../chase/run-log.js';
 
 export { cleanText, normalCode };
 
@@ -85,7 +86,70 @@ export const SCHEMA = [
     updated_at timestamptz not null default now(),
     primary key (player_id, week)
   )`,
+  // The race log: every finished race from every device, for tuning the AI track by track.
+  `create table if not exists runs (
+    id bigserial primary key,
+    device text not null,
+    at timestamptz not null default now(),
+    track text not null,
+    level text not null,
+    data text not null
+  )`,
 ];
+
+const num = (v: unknown, lo: number, hi: number) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : 0;
+};
+/** A posted run with every field checked and clamped, or null when it isn't one. */
+export function cleanRun(raw: unknown): RunRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const track = String(r.track ?? '');
+  const series = String(r.series ?? '');
+  const level = String(r.level ?? '');
+  const day = String(r.day ?? '');
+  if (!SLUG_RE.test(track) || !SLUG_RE.test(series) || !DAY_RE.test(day)) return null;
+  if (level !== 'rookie' && level !== 'pro' && level !== 'legend') return null;
+  const where = ['quick', 'career', 'weekly'].includes(String(r.where)) ? String(r.where) : 'quick';
+  const cars: RunCar[] = (Array.isArray(r.cars) ? r.cars : []).slice(0, FIELD_MAX).map((c) => {
+    const o = (c ?? {}) as Record<string, unknown>;
+    return {
+      place: num(o.place, 1, FIELD_MAX),
+      stars: num(o.stars, 0, 5),
+      best: num(o.best, 0, 600),
+      avg: num(o.avg, 0, 600),
+      gap: num(o.gap, -3600, 3600),
+    };
+  });
+  return {
+    v: 1,
+    day,
+    track,
+    series,
+    level: level,
+    where,
+    laps: num(r.laps, 1, 500),
+    field: num(r.field, 1, FIELD_MAX),
+    start: num(r.start, 1, FIELD_MAX),
+    finish: num(r.finish, 1, FIELD_MAX),
+    time: num(r.time, 0, 7200),
+    best: num(r.best, 0, 600),
+    avg: num(r.avg, 0, 600),
+    lapTimes: (Array.isArray(r.lapTimes) ? r.lapTimes : [])
+      .slice(0, 200)
+      .map((x) => num(x, 0, 600)),
+    fieldBest: num(r.fieldBest, 0, 600),
+    fieldMid: num(r.fieldMid, 0, 600),
+    margin: num(r.margin, -3600, 3600),
+    cautions: num(r.cautions, 0, 99),
+    contacts: num(r.contacts, 0, 9999),
+    damage: num(r.damage, 0, 100),
+    cars,
+  };
+}
+/** How many of the newest runs the pace table reads. */
+const PACE_RUNS = 3000;
 
 export class ApiError extends Error {
   constructor(
@@ -503,6 +567,30 @@ export async function handle(
       const boards: Board[] = [];
       for (const code of await crewsOf(db, me.id)) boards.push(await crewBoard(db, code, now));
       return { boards };
+    }
+    // A finished race for the race log. No sign-in: the device id only groups one player's runs.
+    case 'run': {
+      const device = String(body.device ?? '');
+      if (!ID_RE.test(device)) throw new ApiError(400, 'bad id');
+      const run = cleanRun(body.run);
+      if (!run) throw new ApiError(400, 'bad run');
+      await db.query('insert into runs (device, track, level, data) values ($1, $2, $3, $4)', [
+        device,
+        run.track,
+        run.level,
+        JSON.stringify(run),
+      ]);
+      return { ok: true };
+    }
+    // The race log read back: pace by track and difficulty, and the newest runs.
+    case 'pace': {
+      const { rows } = await db.query('select data from runs order by id desc limit $1', [
+        PACE_RUNS,
+      ]);
+      const runs = rows
+        .map((r) => cleanRun(JSON.parse(String(r.data)) as unknown))
+        .filter((r): r is RunRecord => r !== null);
+      return { count: runs.length, table: paceTable(runs), latest: runs.slice(0, 40) };
     }
     default:
       throw new ApiError(404, 'no such call');

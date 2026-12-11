@@ -97,6 +97,10 @@ export interface ChaseCar {
   lineAt: number;
   draftN: number;
   pushN: number;
+  /** Green laps timed: the best, their sum and how many (for the race log). */
+  best: number;
+  lapSum: number;
+  lapN: number;
 }
 
 export type ChaseEvent =
@@ -118,6 +122,8 @@ export interface ChaseStats {
   draftSeconds: number;
   bestLap: number;
   lastLap: number;
+  /** Every green lap you timed, in order. */
+  laps: number[];
   fieldBest: number;
   cautions: number;
   restartGains: number;
@@ -487,6 +493,9 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       lineAt: -1,
       draftN: 0,
       pushN: 0,
+      best: 0,
+      lapSum: 0,
+      lapN: 0,
     };
   });
   const player = cars[setup.playerSlot];
@@ -519,6 +528,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       draftSeconds: 0,
       bestLap: 0,
       lastLap: 0,
+      laps: [],
       fieldBest: 0,
       cautions: 0,
       restartGains: 0,
@@ -1102,7 +1112,11 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
     if (c.lap > before && race.green) {
       if (c.lineAt >= 0) {
         const lt = race.time - c.lineAt;
+        if (c.best === 0 || lt < c.best) c.best = lt;
+        c.lapSum += lt;
+        c.lapN++;
         if (c.player) {
+          st.laps.push(lt);
           st.lastLap = lt;
           if (st.bestLap === 0 || lt < st.bestLap) st.bestLap = lt;
         } else if (st.fieldBest === 0 || lt < st.fieldBest) st.fieldBest = lt;

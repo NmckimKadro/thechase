@@ -9,7 +9,7 @@ import { ApiError, handle, type Db } from '../src/online/server.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
@@ -28,6 +28,19 @@ const json = (status: number, body: unknown) =>
 
 export function OPTIONS(): Response {
   return new Response(null, { status: 204, headers: CORS });
+}
+
+/** The race log, readable in a browser: GET /api/chase?op=pace. */
+export async function GET(request: Request): Promise<Response> {
+  const op = new URL(request.url).searchParams.get('op') ?? '';
+  if (op !== 'pace') return json(404, { error: 'no such call' });
+  try {
+    return json(200, await handle(db(), op, {}));
+  } catch (e) {
+    if (e instanceof ApiError) return json(e.status, { error: e.message });
+    console.error(e);
+    return json(500, { error: 'server' });
+  }
 }
 
 export async function POST(request: Request): Promise<Response> {

@@ -56,6 +56,8 @@ import {
 import { createQuickView } from './quick-view';
 import { createChaseScreen, type ChaseRun } from '../chase/screen';
 import type { ChaseRace } from '../chase/sim';
+import { paceLine, runOf, type RunRecord } from '../chase/run-log';
+import { saveRun } from './run-log-save';
 import { sponsorLivery } from '../render/cars';
 import { lapsFor, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
@@ -129,6 +131,7 @@ import {
   loadOnline,
   OnlineError,
   addWeekRun,
+  postRun,
   postWeek,
   saveOnline,
   syncSkill,
@@ -566,8 +569,33 @@ export function startGame(): void {
     chaseLap = cr.t.len;
     chaseTop = cr.t.vmax;
     const pos = cr.order.indexOf(cr.player) + 1;
+    logRun(cr);
     chase.close();
     finish(pos, false);
+  }
+  /** The last race's log entry, for the results' pace line. */
+  let lastRun: RunRecord | null = null;
+  /** Keep the race in the race log, on the device and online (not lessons; hands-free runs aren't posted). */
+  function logRun(cr: ChaseRace) {
+    lastRun = null;
+    if (tutorial) return;
+    const inCareer = !!(career && careerGoal);
+    lastRun = runOf(cr, {
+      day: new Date().toISOString().slice(0, 10),
+      series:
+        inCareer && career
+          ? career.seriesId
+          : weekly
+            ? weekly.series.id
+            : quickSeries(settings.quickSeries).id,
+      level: race.config.difficulty,
+      where: inCareer ? 'career' : weekly ? 'weekly' : 'quick',
+      start: race.config.playerSlot + 1,
+      stars: (num) => driverByNumber(num)?.rating ?? 3,
+    });
+    saveRun(store, lastRun);
+    // Best effort: offline or no database just means this one isn't posted.
+    if (!DEV_BOT) postRun(online, lastRun).catch(() => undefined);
   }
   /** The last race's lap length and top speed, for the results' mph. */
   let chaseLap = 0;
@@ -715,7 +743,11 @@ export function startGame(): void {
     h.className = 'px';
     h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
     const p = document.createElement('p');
-    p.textContent = [`${moved} from P${startPos}.${extra}`, skillNote(skill)]
+    p.textContent = [
+      `${moved} from P${startPos}.${extra}`,
+      lastRun ? paceLine(lastRun) : '',
+      skillNote(skill),
+    ]
       .filter(Boolean)
       .join(' ');
     const row = document.createElement('div');
