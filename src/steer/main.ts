@@ -26,13 +26,19 @@ import {
 import { createSteerView } from './view';
 import { createAudio } from '../audio/audio';
 import { packLevel } from '../audio/cues';
+import { createSqueal } from './squeal';
 
 applyTokens();
 
 // Sound: the game's synthesized engine, pack, wind and crowd, and its spotter voice.
 const audio = createAudio();
-window.addEventListener('pointerdown', () => audio.unlock());
-window.addEventListener('keydown', () => audio.unlock());
+const squeal = createSqueal();
+const unlockSound = () => {
+  audio.unlock();
+  squeal.unlock();
+};
+window.addEventListener('pointerdown', unlockSound);
+window.addEventListener('keydown', unlockSound);
 
 type SteerMode = 'slide' | 'buttons' | 'tilt';
 type GasMode = 'auto' | 'pedal';
@@ -185,6 +191,7 @@ async function enableTilt() {
 }
 
 let rampSteer = 0;
+let brakeRamp = 0;
 /** "Car steers itself": the thumb picks where across the track to drive, -1 (bottom) to 1 (wall). */
 let aimAt = 0;
 /** `?bot` drives your car with the AI, for checking the page without hands. */
@@ -219,13 +226,16 @@ function readInputs(r: SteerRace) {
       steer = rampSteer;
     }
   }
-  const brake = input.brake || keys.has('ArrowDown') || keys.has('s') || keys.has(' ');
+  const brakeHeld = input.brake || keys.has('ArrowDown') || keys.has('s') || keys.has(' ');
+  // The brake builds up while held: a tap is a lift and a touch, a hold is full brakes.
+  brakeRamp = brakeHeld ? Math.min(1, brakeRamp + DT * 2.2) : 0;
+  const brake = brakeHeld ? 0.25 + 0.75 * brakeRamp : 0;
   const gasKey = keys.has('ArrowUp') || keys.has('w');
   const gas = opts.gas === 'auto' ? !brake : input.gas || gasKey;
   r.player.input = {
     steer,
     gas: gas ? 1 : 0,
-    brake: brake ? 1 : 0,
+    brake,
     ...(aimMode ? { aim: aimAt * (r.edge - 4) } : {}),
   };
   const shown = aimMode ? -aimAt : steer;
@@ -241,7 +251,6 @@ const hud = {
   last: $('last'),
   best: $('best'),
   mph: $('mph'),
-  feel: $('feel'),
   draft: $('draft'),
   dmg: $('dmg'),
   say: $('say'),
@@ -303,7 +312,6 @@ function updateHud(r: SteerRace, now: number) {
   hud.last.textContent = last ? last.toFixed(2) : '--.--';
   hud.best.textContent = laps.length ? Math.min(...laps).toFixed(2) : '--.--';
   hud.mph.textContent = String(Math.round(toMph(p.v)));
-  hud.feel.style.left = `${50 + p.balance * 50}%`;
   hud.draft.style.width = `${Math.round(p.draft * 100)}%`;
   hud.dmg.style.width = `${Math.round(100 - p.damage)}%`;
   if (r.tick % 15 === 0) updateBoard(r);
@@ -534,8 +542,11 @@ function frame(now: number) {
       if (n === 5) acc = 0;
     }
     view.draw(r, prev, paused ? 1 : acc / DT, dt);
-    if (paused || r.phase === 'done') audio.idle();
-    else {
+    if (paused || r.phase === 'done') {
+      audio.idle();
+      squeal.set(0, 0);
+    } else {
+      squeal.set(r.player.frontSlide, r.player.spin > 0 ? 1.5 : r.player.rearSlide);
       const p = r.player;
       const near = r.cars.filter((c) => c !== p).map((c) => Math.abs(gap(r, p, c)));
       audio.engine(p.v / r.feel.top, p.input.gas > 0, packLevel(near));

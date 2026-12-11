@@ -61,6 +61,7 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
     spark: boolean;
   }
   let bits: Bit[] = [];
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let mapPath: Path2D | null = null;
   let mapFor: SteerRace | null = null;
 
@@ -108,7 +109,7 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
       const was = dmgWas.get(c.id) ?? c.damage;
       dmgWas.set(c.id, c.damage);
       const hit = c.damage - was;
-      const sliding = Math.abs(c.slip) > 0.07 || c.spin > 0 || c.pushing > 30;
+      const sliding = c.rearSlide > 0.25 || c.frontSlide > 0.6 || c.spin > 0;
       const d = c.s - pS;
       const near = Math.abs(d - track.length * Math.round(d / track.length)) < 260;
       if (!near) continue;
@@ -309,7 +310,17 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
       // don't loom over the controls; the spotter marks them instead.
       if (!c.isPlayer && v.s < pS - 1)
         ctx.globalAlpha = 0.4 * Math.max(0, Math.min(1, (v.s - pS + 9) / 8));
+      // Body roll: the car leans away from the turn, more the harder it corners.
+      const base = P3(v.s - CAR_LENGTH / 2, v.lat, 0);
+      const roll = Math.max(-0.09, Math.min(0.09, (c.ay / Math.max(1, race.grip)) * 0.07));
+      if (base && !reduced) {
+        ctx.save();
+        ctx.translate(base.X, base.Y);
+        ctx.rotate(roll);
+        ctx.translate(-base.X, -base.Y);
+      }
       drawCar(ctx, { s: v.s, lat: v.lat, livery: livery(c), num: c.num, damage: c.damage }, P3);
+      if (base && !reduced) ctx.restore();
       if (c.input.brake > 0.2 && c.spin === 0) {
         // Brake lights: a red glow at each rear corner.
         ctx.fillStyle = SCENE.taillight;

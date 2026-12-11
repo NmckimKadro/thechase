@@ -44,37 +44,42 @@ export const STEER = {
   coast: 5,
   /** Full steering asks for this share of the grip on top of the curve. */
   steerReach: 1.25,
-  /** Most yaw a car can make at low speed, radians a second. */
-  maxYaw: 1.6,
-  /** Front and rear grip against the track's grip at the balanced setup. */
-  frontGrip: 1,
-  rearGrip: 1.04,
+  /** Wheelbase and the center of gravity's distance to each axle, units. */
+  wheelbase: 8,
+  cgA: 4,
+  cgB: 4,
+  /** Yaw inertia against a point mass at the axles (1 is a dumbbell). */
+  yawInertia: 0.85,
+  /** How fast a driver brings the nose back in line with the travel when catching a slide, per second. */
+  catchGain: 3,
+  /** How hard the driver (or AI) works the wheel to hold the yaw rate it wants, per second. */
+  yawGain: 8,
+  /** Most steering angle, radians (less at speed for the wheel). */
+  maxSteer: 0.3,
+  /** Slip angle at each tire's peak grip, radians (about 6 and 5 degrees). */
+  peakFront: 0.1,
+  peakRear: 0.09,
+  /** Front and rear grip against the track's grip at the balanced setup. A
+   * stock car is set up a touch tight: the front lets go first, which is safe. */
+  frontGrip: 1.06,
+  rearGrip: 1.12,
   /** Per setup step from -2 (tight) to +2 (loose): front grip up, rear grip down. */
-  setupFront: 0.022,
-  setupRear: 0.035,
-  /** Lifting moves weight forward: more front grip, less rear. */
-  liftFront: 0.05,
-  liftRear: 0.06,
-  /** Braking does the same, harder. */
-  brakeFront: 0.08,
-  brakeRear: 0.14,
-  /** Gas in a turn takes a little from the rear. */
-  gasRear: 0.03,
-  /** How fast a slide grows per share over the rear's grip, radians a second. */
-  slipGrow: 1.5,
-  /** How fast a slide settles once the rear grips again, radians a second. */
-  slipSettle: 0.45,
-  /** Extra settling per unit of steering against the slide. */
-  catchGain: 2.2,
-  /** Yaw the slide adds, per radian of slide, radians a second. */
-  slipYaw: 1.3,
-  /** A slide past this many radians is a spin. */
-  spinAt: 0.34,
-  spinSeconds: 2.2,
-  /** Speed lost to pushing, per unit of lateral demand over the front's grip. */
-  pushScrub: 0.35,
-  /** Speed lost to sliding, share of speed per radian per second. */
-  slipScrub: 0.9,
+  setupFront: 0.02,
+  setupRear: 0.03,
+  /** The tires' grip front to back (braking and drive), units a second a second. */
+  longGrip: 110,
+  /** Weight that moves to the front per share of that grip used braking, and to the rear on the gas. */
+  transfer: 0.35,
+  transferGas: 0.1,
+  /** Braking at the front: the rest is at the rear. */
+  brakeFront: 0.6,
+  /** A heavier loaded tire grips this much less per share of load (load sensitivity). */
+  loadSens: 0.5,
+  /** How much of a slide "car steers itself" catches for you (the AI catches all of it). */
+  aimCatch: 0.85,
+  /** Body past this angle to its travel, with the rear sliding, is a spin. */
+  spinAt: 0.6,
+  spinSeconds: 4,
   /** Draft: drag cut at its strongest, its reach in units, and dirty air's reach. */
   draftDrag: 0.14,
   draftReach: { short: 35, intermediate: 55, superspeedway: 85 },
@@ -151,8 +156,22 @@ export interface SCar {
   lat: number;
   th: number;
   v: number;
-  /** Rear slide, radians: positive means the rear is out in a left turn. */
+  /** Body heading against the track, radians (positive toward the wall), and yaw rate turning left. */
+  psi: number;
+  r: number;
+  /** Travel minus body heading: positive means the rear is out in a left turn. */
   slip: number;
+  /** How far past their peak the front and rear tires are (0 when gripping). */
+  frontSlide: number;
+  rearSlide: number;
+  /** The most side force the front can make right now, and the rear's side force (for the steering). */
+  frontMax: number;
+  rearForce: number;
+  /** How much turn the driver asks of the front against what it has (over 1: it can't). */
+  demand: number;
+  /** Acceleration along and across the travel, for the body's pitch and roll. */
+  ax: number;
+  ay: number;
   spin: number;
   damage: number;
   draft: number;
@@ -274,7 +293,16 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
       lat: i % 2 === 0 ? -edge * 0.4 : edge * 0.4,
       th: 0,
       v: pace,
+      psi: 0,
+      r: 0,
       slip: 0,
+      frontSlide: 0,
+      rearSlide: 0,
+      frontMax: 1,
+      rearForce: 0,
+      demand: 0,
+      ax: 0,
+      ay: 0,
       spin: 0,
       damage: 0,
       draft: 0,
@@ -422,124 +450,218 @@ function aiDrive(race: SteerRace, c: SCar): void {
   const dv = target - c.v;
   c.input.gas = dv > 0.5 ? 1 : dv > -0.5 ? 0.4 : 0;
   c.input.brake = dv < -1.5 ? clamp(-dv / 8, 0, 1) : 0;
+  // Asking more of the front than it has: lift until it bites again.
+  if (c.demand > 1.05) {
+    c.input.gas = 0;
+    c.input.brake = Math.max(c.input.brake, clamp((c.demand - 1.3) * 0.5, 0, 0.3));
+  }
 }
 
-/** The yaw rate a car asks for this tick, radians a second (positive turns left). */
-function yawWanted(race: SteerRace, c: SCar, k: number, A: number): number {
-  const v = Math.max(c.v, 8);
+/**
+ * The tire's grip curve: lateral force (as a share of the most it can give)
+ * against slip angle over the peak angle. It builds to the peak, then falls
+ * off to 80%: past the peak a tire slides and gives less, which is what makes
+ * a slide grow unless you catch it.
+ */
+export function tireCurve(x: number): number {
+  const ax = Math.abs(x);
+  const f = ax < 1 ? 2 * ax - ax * ax : 1 - 0.2 * Math.min(1, (ax - 1) / 1.5);
+  return Math.sign(x) * f;
+}
+
+/** Steering angle for a target yaw rate: what a driver (or the AI) dials in. */
+function steerFor(race: SteerRace, c: SCar, k: number, A: number, catchShare: number): number {
   const aim = c.ai ? c.ai.target : c.input.aim;
+  const v = Math.max(c.v, 12);
+  let rWant: number;
   if (aim !== undefined) {
     const look = 22 + c.v * 0.5;
     const thWant = Math.atan2(aim - c.lat, look);
-    // θ' = k v − r, so to bring θ to thWant: r = k v + gain (θ − thWant). The AI
-    // catches slides fully; aiming your thumb catches them halfway.
-    return k * c.v + 3.2 * (c.th - thWant) - c.slip * (c.ai ? 2.4 : 1.2);
+    // θ' = k v − (lateral accel)/v: to bring θ to thWant, turn at k v + gain (θ − thWant).
+    rWant = k * c.v + 3.2 * (c.th - thWant);
+  } else {
+    // A wheel in your hand: half assist does part of the turn for you.
+    const assist = ASSIST[race.assist];
+    rWant = assist * k * c.v + (c.input.steer * A * STEER.steerReach) / v;
   }
-  const assist = ASSIST[race.assist];
-  return assist * k * c.v + (c.input.steer * A * STEER.steerReach) / v;
+  // The front slip angle that asks for that turn, kept at or under the peak
+  // (a driver doesn't crank past where the front bites; it just won't turn more).
+  // Catching a slide: turn less than the track until the nose lines up with
+  // the travel again (that's the countersteer).
+  rWant += STEER.catchGain * (c.psi - c.th) * catchShare;
+  // Front force for the turn plus what it takes to bring the yaw rate there
+  // against the rear's pull: Iz r' = a Ff − b Fr.
+  const a = STEER.cgA;
+  const b = STEER.cgB;
+  const need = (STEER.yawInertia * a * b * STEER.yawGain * (rWant - c.r) + b * c.rearForce) / a;
+  const ask = need / Math.max(1, c.frontMax * 0.5);
+  c.demand = Math.abs(ask);
+  const share = Math.max(-0.98, Math.min(0.98, ask));
+  const alpha = Math.sign(share) * (1 - Math.sqrt(1 - Math.abs(share))) * STEER.peakFront;
+  // β is the body against its travel; steering with it is the countersteer.
+  const beta = c.psi - c.th;
+  return clamp(beta * catchShare + (STEER.cgA * c.r) / v + alpha, -STEER.maxSteer, STEER.maxSteer);
 }
 
+/**
+ * One car for one tick: a single-track (bicycle) model in track coordinates.
+ * The front and rear tires each make a side force from their own slip angle,
+ * up to a limit set by the weight on them (braking and lifting move weight to
+ * the front) and by what's left after the rear drives or either end brakes
+ * (the friction circle). The car's body (`psi`) and its travel (`th`) are
+ * separate, so a sliding car points one way and goes another.
+ */
 function drive(race: SteerRace, c: SCar): void {
-  const k = curveAt(race, c.s, c.lat);
-  const scale = 1 + c.lat * at(race.world, c.s).k;
   const top = race.feel.top * (1 - (STEER.damageSpeed * c.damage) / 100);
-  const A = gripAt(race, c.lat) * (1 - (STEER.damageGrip * c.damage) / 100);
   const inp = c.input;
+  const L = STEER.wheelbase;
+  const a = STEER.cgA;
+  const b = STEER.cgB;
+  const steps = 4;
+  const h = DT / steps;
+  const spinning = c.spin > 0;
+  const gas = spinning ? 0 : inp.gas;
+  const brakeIn = spinning ? 0.6 : inp.brake;
 
-  if (c.spin > 0) {
-    // Spinning: no control, the car slides on and bleeds speed.
-    c.spin = Math.max(0, c.spin - DT);
-    c.v = Math.max(0, c.v - 34 * DT);
-    c.slip += 4 * DT * Math.sign(c.slip || 1);
-    c.th *= 0.97;
-    if (c.spin === 0) {
-      c.slip = 0;
-      c.th = 0;
-    }
-  } else {
-    // Speed: thrust against drag, which the draft cuts.
+  for (let i = 0; i < steps; i++) {
+    const k = curveAt(race, c.s, c.lat);
+    const scale = 1 + c.lat * at(race.world, c.s).k;
+    const A = gripAt(race, c.lat) * (1 - (STEER.damageGrip * c.damage) / 100);
+    const v = Math.max(c.v, 1);
+
+    // Longitudinal: thrust at the rear, brakes split front and rear, air drag.
     const F = STEER.thrust * race.feel.top;
     const drag = (F / (top * top)) * (1 - STEER.draftDrag * c.draft * race.track.draft);
-    const brake = inp.brake * STEER.brake;
-    const offTrack = c.lat < -race.edge - 6 ? STEER.grassDrag : 0;
-    const acc = inp.gas * F - drag * c.v * c.v - brake - (1 - inp.gas) * STEER.coast - offTrack;
-    c.v = Math.max(0, c.v + acc * DT);
+    const drive = gas * F;
+    const brake = brakeIn * STEER.brake;
+    const offTrack = c.lat < -race.edge - 6 ? STEER.grassDrag * Math.min(1, c.v / 30) : 0;
+    const ax = drive - brake - (1 - gas) * STEER.coast - drag * c.v * c.v;
 
-    // Grip at each end, from setup, weight and air.
-    const lift = 1 - inp.gas;
-    const turning = Math.min(1, (Math.abs(k) * c.v * c.v) / A);
+    // Weight on each end, from what the tires do (not the air): braking loads
+    // the front, gas the rear a little. A lift alone barely moves it, so letting
+    // off only frees the car a touch.
+    const tire = drive - brake - (1 - gas) * STEER.coast;
+    const shift =
+      tire < 0
+        ? Math.min(0.2, (-tire / STEER.longGrip) * STEER.transfer)
+        : -(tire / STEER.longGrip) * STEER.transferGas;
+    const nF = 0.5 + shift;
+    const nR = 0.5 - shift;
     const setup = c.ai ? 0 : race.setup;
-    const front =
-      A *
-      (STEER.frontGrip + STEER.setupFront * setup) *
-      (1 + STEER.liftFront * lift + STEER.brakeFront * inp.brake) *
-      (1 - STEER.dirtyAir * c.dirty);
-    const rear =
-      A *
-      (STEER.rearGrip - STEER.setupRear * setup) *
-      (1 - STEER.liftRear * lift * turning - STEER.brakeRear * inp.brake * turning) *
-      (1 - STEER.gasRear * inp.gas * turning);
+    // Heavier loaded tires grip a little less per pound (load sensitivity).
+    const loadF = nF * (1 - STEER.loadSens * (nF - 0.5));
+    const loadR = nR * (1 - STEER.loadSens * (nR - 0.5));
+    const muF = STEER.frontGrip * (1 + STEER.setupFront * setup) * (1 - STEER.dirtyAir * c.dirty);
+    const muR = STEER.rearGrip * (1 - STEER.setupRear * setup);
+    let fMax = 2 * A * loadF * muF;
+    let rMax = 2 * A * loadR * muR;
+    // Friction circle: what the rear spends driving or braking it can't turn with.
+    const rLong = drive + brake * (1 - STEER.brakeFront);
+    const fLong = brake * STEER.brakeFront;
+    const uR = Math.min(0.95, rLong / (2 * nR * STEER.longGrip));
+    const uF = Math.min(0.95, fLong / (2 * nF * STEER.longGrip));
+    rMax *= Math.sqrt(1 - uR * uR);
+    fMax *= Math.sqrt(1 - uF * uF);
+    c.frontMax = fMax;
 
-    const v = Math.max(c.v, 8);
-    let r = yawWanted(race, c, k, A);
-    r = clamp(r, -STEER.maxYaw, STEER.maxYaw);
-    const want = r * c.v;
-    // The front can only turn the car as hard as it grips: past that it pushes.
-    c.pushing = 0;
-    if (Math.abs(want) > front) {
-      c.pushing = Math.abs(want) - front;
-      r = (Math.sign(want) * front) / v;
-      c.v = Math.max(0, c.v - STEER.pushScrub * c.pushing * DT);
+    // Steering.
+    let delta = 0;
+    if (!spinning) {
+      const catchShare = c.ai ? 1 : inp.aim !== undefined ? STEER.aimCatch : 0;
+      delta = steerFor(race, c, k, A, catchShare);
     }
-    const used = Math.abs(r * c.v);
-    // The rear: over its grip, the slide grows; under it, the slide settles,
-    // faster with the wheel turned against it.
-    if (used > rear) {
-      c.slip += Math.sign(r) * ((used - rear) / rear) * STEER.slipGrow * DT * 10;
-    } else if (c.slip !== 0) {
-      const against = c.ai
-        ? 1
-        : inp.aim !== undefined
-          ? 0.5
-          : Math.max(0, -Math.sign(c.slip) * inp.steer);
-      const settle = (STEER.slipSettle + STEER.catchGain * against) * DT;
-      c.slip = Math.abs(c.slip) <= settle ? 0 : c.slip - Math.sign(c.slip) * settle;
+    if (!c.ai && inp.aim === undefined && !spinning) {
+      // Hands on the wheel: steer is the angle, scaled for speed.
+      const assist = ASSIST[race.assist];
+      const maxD = STEER.maxSteer * Math.min(1, 25 / Math.max(25, c.v)) + 0.06;
+      const vv = Math.max(c.v, 12);
+      delta = clamp(
+        assist * ((L * k * c.v) / vv + (a * c.r) / vv) + inp.steer * maxD,
+        -STEER.maxSteer,
+        STEER.maxSteer,
+      );
     }
-    r += c.slip * STEER.slipYaw;
-    c.v = Math.max(0, c.v - STEER.slipScrub * Math.abs(c.slip) * c.v * DT);
-    const frontUse = Math.abs(want) / front;
-    const rearUse = used / rear + Math.abs(c.slip) * 3;
-    c.balance = rearUse >= frontUse ? Math.min(1, rearUse) : -Math.min(1, frontUse);
-    if (Math.abs(c.slip) > STEER.spinAt) {
-      c.spin = STEER.spinSeconds;
-      c.damage = Math.min(100, c.damage + 6);
-      race.events.push({ kind: 'spin', car: c.id });
+
+    // Slip angles (left positive): body slip β, yaw rate r turning left.
+    const vs = Math.max(v, 6);
+    const beta = c.psi - c.th;
+    const aF = clamp(delta - beta - (a * c.r) / vs, -1.4, 1.4);
+    const aR = clamp(-beta + (b * c.r) / vs, -1.4, 1.4);
+    const fy = fMax * 0.5 * tireCurve(aF / STEER.peakFront);
+    const ry = rMax * 0.5 * tireCurve(aR / STEER.peakRear);
+    c.rearForce = ry;
+    c.frontSlide = Math.max(0, Math.abs(aF) / STEER.peakFront - 1);
+    c.rearSlide = Math.max(0, Math.abs(aR) / STEER.peakRear - 1);
+
+    // Forces in the body frame (per unit mass), then turned into the travel frame.
+    const fxB = ax - fy * Math.sin(delta);
+    const fyB = fy * Math.cos(delta) + ry;
+    const along = fxB * Math.cos(beta) + fyB * Math.sin(beta);
+    const across = -fxB * Math.sin(beta) + fyB * Math.cos(beta);
+    c.ax = along;
+    c.ay = across;
+
+    c.v = Math.max(0, c.v + (along - offTrack) * h);
+    // Yaw: the front's force turns the nose in, the rear's holds the tail.
+    const yawAcc = (a * fy * Math.cos(delta) - b * ry) / (STEER.yawInertia * a * b);
+    c.r += yawAcc * h;
+    if (c.v < 8) c.r *= 1 - Math.min(1, h * 6);
+
+    const kv = k * c.v * Math.cos(c.th);
+    c.th += (kv - across / vs) * h;
+    c.psi += (kv - c.r) * h;
+    c.th = clamp(c.th, -1.3, 1.3);
+    c.lat += c.v * Math.sin(c.th) * h;
+    c.s += (c.v * Math.cos(c.th) * h) / scale;
+
+    // The wall: the car glances off, straightened along it.
+    const wall = race.edge - CAR_WIDTH / 2;
+    if (c.lat > wall) {
+      const hit = Math.sin(Math.max(0, c.th)) * c.v;
+      c.lat = wall;
+      c.th = -Math.abs(c.th) * 0.2;
+      // The car slaps the wall and straightens along it: body in line with its travel.
+      c.psi = c.th;
+      c.r = k * c.v;
+      c.v *= 1 - Math.min(0.45, hit / 80);
+      if (hit > 4) {
+        c.damage = Math.min(100, c.damage + hit * 0.8);
+        race.events.push({ kind: 'wall', car: c.id, value: hit });
+      }
     }
-    c.th += (k * c.v * Math.cos(c.th) - r) * DT;
-    c.th = clamp(c.th, -1.2, 1.2);
+    const inside = -race.edge - 14;
+    if (c.lat < inside) {
+      c.lat = inside;
+      c.th = Math.abs(c.th) * 0.2;
+    }
   }
 
-  c.lat += c.v * Math.sin(c.th) * DT;
-  c.s += (c.v * Math.cos(c.th) * DT) / scale;
-
-  // The wall: glance off it, harder hits cost more.
-  const wall = race.edge - CAR_WIDTH / 2;
-  if (c.lat > wall) {
-    const hit = Math.sin(Math.max(0, c.th)) * c.v;
-    c.lat = wall;
-    c.th = -Math.abs(c.th) * 0.25;
-    c.v *= 1 - Math.min(0.5, hit / 90);
-    if (hit > 4) {
-      c.damage = Math.min(100, c.damage + hit * 0.9);
-      race.events.push({ kind: 'wall', car: c.id, value: hit });
+  // A spin: the body is too far round to catch. Ride it out; once slow, the
+  // driver gets it pointed back down the track (a game's mercy).
+  const betaNow = c.psi - c.th;
+  if (!spinning && Math.abs(betaNow) > STEER.spinAt && c.rearSlide > 0.5) {
+    c.spin = STEER.spinSeconds;
+    c.damage = Math.min(100, c.damage + 4);
+    race.events.push({ kind: 'spin', car: c.id });
+  }
+  if (spinning) {
+    c.spin = Math.max(0, c.spin - DT);
+    if (c.v < 14 || c.spin === 0) {
+      const t = Math.min(1, DT * 2.5);
+      c.psi = c.psi - Math.round(c.psi / (2 * Math.PI)) * 2 * Math.PI;
+      c.psi += (0 - c.psi) * t;
+      c.th += (0 - c.th) * t;
+      c.r *= 1 - t;
+      if (Math.abs(c.psi) < 0.12) {
+        c.spin = 0;
+        c.psi = c.th;
+        c.r = curveAt(race, c.s, c.lat) * c.v;
+      }
     }
-    c.slip *= 0.5;
   }
-  const inside = -race.edge - 14;
-  if (c.lat < inside) {
-    c.lat = inside;
-    c.th = Math.abs(c.th) * 0.2;
-  }
+  c.slip = c.th - c.psi;
+  c.pushing = c.frontSlide * 30;
+  c.balance = clamp(c.rearSlide - c.frontSlide, -1, 1);
 }
 
 /** Draft and dirty air from the cars ahead. */
@@ -587,9 +709,20 @@ function contact(race: SteerRace): void {
         const dir = Math.sign(side) || 1;
         a.lat -= (dir * ol) / 2;
         b.lat += (dir * ol) / 2;
-        const rub = Math.abs(Math.sin(a.th) * a.v - Math.sin(b.th) * b.v);
-        a.th -= dir * 0.04;
-        b.th += dir * 0.04;
+        // Sideways speeds meet: the one leaning on the other shares its push,
+        // and both bounce off a little. Each body twists a touch from the hit.
+        const va = Math.sin(a.th) * a.v;
+        const vb = Math.sin(b.th) * b.v;
+        const rub = Math.abs(va - vb);
+        if ((va - vb) * dir > 0) {
+          const mid = (va + vb) / 2;
+          const na = mid - dir * Math.min(2, rub * 0.15);
+          const nb = mid + dir * Math.min(2, rub * 0.15);
+          a.th = Math.asin(clamp(na / Math.max(a.v, 5), -0.9, 0.9));
+          b.th = Math.asin(clamp(nb / Math.max(b.v, 5), -0.9, 0.9));
+          a.r += dir * rub * 0.004;
+          b.r -= dir * rub * 0.004;
+        }
         if (rub > 3) {
           a.damage = Math.min(100, a.damage + rub * 0.25);
           b.damage = Math.min(100, b.damage + rub * 0.25);
@@ -606,12 +739,10 @@ function contact(race: SteerRace): void {
         if (close > 0) {
           back.v -= close * 0.6;
           front.v += close * 0.45;
-          // Hit off center in a turn and the front car's rear steps out.
+          // Hit on a rear corner and the car ahead is turned: a shove on its
+          // low-side corner swings the nose up the track (a bump and run).
           const off = (front.lat - back.lat) / CAR_WIDTH;
-          const k = at(race.world, front.s).k;
-          if (Math.abs(off) > 0.25 && k > 0.001) {
-            front.slip += Math.sign(off || 1) * -close * 0.02 * Math.abs(off);
-          }
+          if (Math.abs(off) > 0.2) front.r -= Math.sign(off) * close * Math.abs(off) * 0.035;
           if (close > 4) {
             back.damage = Math.min(100, back.damage + close * 0.6);
             front.damage = Math.min(100, front.damage + close * 0.3);
@@ -650,12 +781,13 @@ export function stepSteer(race: SteerRace): void {
   air(race);
   for (const c of race.cars) {
     const before = Math.floor(progress(race, c) / race.world.length);
-    const wasLoose = Math.abs(c.slip) > 0.12;
-    const wasPush = c.pushing > 10;
+    const wasLoose = c.rearSlide > 0.5;
+    const wasPush = c.frontSlide > 0.5;
     drive(race, c);
-    if (c.isPlayer && !wasLoose && Math.abs(c.slip) > 0.12 && c.spin === 0)
+    if (c.isPlayer && !wasLoose && c.rearSlide > 0.5 && c.spin === 0)
       race.events.push({ kind: 'loose', car: c.id });
-    if (c.isPlayer && !wasPush && c.pushing > 10) race.events.push({ kind: 'push', car: c.id });
+    if (c.isPlayer && !wasPush && c.frontSlide > 0.5 && c.spin === 0)
+      race.events.push({ kind: 'push', car: c.id });
     const after = Math.floor(progress(race, c) / race.world.length);
     if (after > before && after >= 0) {
       c.lapTicks.push(race.tick);

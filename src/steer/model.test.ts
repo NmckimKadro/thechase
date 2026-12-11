@@ -14,24 +14,34 @@ import { at } from '../render/world';
 
 const TRACKS = ['lone-pine', 'cedar-hollow', 'blue-ridge', 'bayshore'];
 
-/** A plain human-like driver: hold a line with the thumb, brake for the turn ahead. */
+/** A plain human-like driver: hold a line, brake for the turn ahead. */
 function humanDrive(race: SteerRace, line: number, brakeShare: number) {
   const p = race.player;
   const target = line * race.edge;
-  const assist = race.assist === 'full' ? 1 : race.assist === 'half' ? 0.6 : 0;
-  const k = at(race.world, p.s).k;
-  // Steering: what the assist doesn't do, plus a pull toward the line.
-  const need = ((1 - assist) * k * p.v * p.v) / (race.grip * STEER.steerReach);
-  const steer = need + (p.lat - target) * 0.04 + p.th * 2 - p.slip * 1.5;
   let brake = 0;
   for (let d = 10; d < 240; d += 10) {
     const kk = at(race.world, p.s + d).k;
     if (kk > 1e-4) {
       const lim = Math.sqrt((race.grip * brakeShare) / kk);
-      if (p.v > lim + d * 0.25) brake = 1;
+      // A human squeezes the brake: harder the more over the speed they are.
+      brake = Math.max(brake, Math.min(1, (p.v - lim - d * 0.25) / 10));
     }
   }
-  p.input = { steer: Math.max(-1, Math.min(1, steer)), gas: brake ? 0 : 1, brake };
+  // It won't turn: lift until it does.
+  const gas = brake || p.demand > 1.05 ? 0 : 1;
+  if (race.assist === 'full') {
+    p.input = { steer: 0, aim: target, gas, brake };
+    return;
+  }
+  // Hands on the wheel: steer into the curve, toward the line, and against a slide.
+  const assist = race.assist === 'half' ? 0.6 : 0;
+  const k = at(race.world, p.s).k;
+  const curve =
+    STEER.wheelbase * k + STEER.peakFront * 0.6 * Math.min(1, (k * p.v * p.v) / race.grip);
+  const thWant = Math.atan2(target - p.lat, 22 + p.v * 0.5);
+  const delta = (1 - assist) * curve + 0.8 * (p.th - thWant) + 0.8 * (p.psi - p.th);
+  const maxD = STEER.maxSteer * Math.min(1, 25 / Math.max(25, p.v)) + 0.06;
+  p.input = { steer: Math.max(-1, Math.min(1, delta / maxD)), gas, brake };
 }
 
 function run(id: string, assist: Assist, setup = 0) {

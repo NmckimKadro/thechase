@@ -267,6 +267,19 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number, 
     deep: shade(col, 0.46),
   };
   const face = (pts: XY[], fill: string, stroke = true, r: number = RADIUS) => {
+    // A face seen nearly edge on is a sliver: rounding its corners throws
+    // spikes, so skip it (there's nothing to see anyway).
+    let area = 0;
+    let long = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const q = pts[(i + 1) % pts.length];
+      if (!p || !q) continue;
+      area += p[0] * q[1] - q[0] * p[1];
+      long = Math.max(long, Math.hypot(q[0] - p[0], q[1] - p[1]));
+    }
+    // Its thickness across the longest side, in sprite units.
+    if (Math.abs(area) / Math.max(1, long) < 1.2) return;
     roundedPath(g, pts, r);
     g.fillStyle = fill;
     g.fill();
@@ -300,7 +313,9 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number, 
 
   // The side you can see, when the car is off to one side or in a turn.
   const sg = Math.sign(S);
-  if (Math.abs(S) >= YAW_STEP) {
+  // Not before the third yaw step: nearer edge on, the far end of the side panel
+  // pokes up past the roof like a pole.
+  if (Math.abs(S) >= 3 * YAW_STEP) {
     const sx = sg * 50;
     const sd = sg * sh.deckW;
     const hood = sh.bed ? sh.deck * 0.94 : sh.deck * 0.82;
@@ -319,7 +334,8 @@ function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number, 
       );
     }
     // Door number, once there's enough side to read it.
-    if (Math.abs(S) >= 2 * YAW_STEP) {
+    // (Not before the third step: nearer edge on, the skewed number draws as spikes.)
+    if (Math.abs(S) >= 3 * YAW_STEP) {
       const zc = sh.bed ? (z2 + z4) / 2 : (z1 + z4) / 2;
       const hc = (sh.sill + sh.deck) / 2 + 0.1;
       const o = P(sx * 0.99, zc, hc);
