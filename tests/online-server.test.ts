@@ -209,3 +209,21 @@ describe('weekly crew race', () => {
     ]);
   });
 });
+
+describe('the server function', () => {
+  it('loads no game code at run time: its imports are spelled with .js and run-log only imports types', async () => {
+    const { readFileSync } = await import('node:fs');
+    const imports = (file: string) =>
+      [
+        ...readFileSync(file, 'utf8').matchAll(/^import (type )?[^;]*? from '(\.[^']*)';/gms),
+      ].filter((m) => !m[1]);
+    expect(imports('src/chase/run-log.ts')).toEqual([]);
+    for (const file of [
+      'api/chase.ts',
+      'src/online/server.ts',
+      'src/online/shared.ts',
+      'src/online/week.ts',
+    ])
+      for (const m of imports(file)) expect(m[2]).toMatch(/\.js$/);
+  });
+});

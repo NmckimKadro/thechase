@@ -5,7 +5,13 @@
  */
 import type { Difficulty } from '../sim';
 import type { ChaseRace } from './sim';
-import { SECTORS } from './trace';
+
+/**
+ * The lap is cut into this many equal pieces from the start line. It lives
+ * here because the server function loads this file: nothing in it may import
+ * the sim at run time (types only).
+ */
+export const SECTORS = 64;
 
 export interface RunCar {
   /** Where it finished, its stars, its best and average green lap, and seconds behind you at your flag (negative: ahead). */

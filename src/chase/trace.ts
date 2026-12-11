@@ -5,10 +5,10 @@
  * and for your car the line across the track, the pedals, where you braked,
  * the mistakes and your place lap by lap. Pure; `stepChase` feeds it.
  */
+import { SECTORS } from './run-log';
 import { DT, norm, type ChaseCar, type ChaseRace, type ChaseTrack } from './sim';
 
-/** The lap is cut into this many equal pieces from the start line. */
-export const SECTORS = 64;
+export { SECTORS };
 
 interface Lap {
   /** Speed summed per sector with the ticks counted, and the slowest speed in each turn. */
