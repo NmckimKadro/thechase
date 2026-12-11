@@ -812,14 +812,32 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 | Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
 | Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
 
-**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, `cornerK` 0.92, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow (2.45 mi, 1721 m, 12 arcs, radii 26 to 83 m): a lone AI lap is 54.5 s with no wall or grass, and the test driver from 13th of 24 finished 6th, 5th and 3rd on Pro.
+**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m, 12 arcs, radii 26 to 83 m.
 
-Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used).
+**The road course driver** (Nolan, Dec 11: the AI didn't flow through the esses and was far too slow; `src/chase/line.ts`, `driveRoad`, `CHASE.road`). The AI drives a racing line worked out from the outline: the path inside the track's width (`edge` 1.7 m in from each side) that bends the least, solved coarse to fine. It uses all the road, straightens the esses and the bus stop into one flowing path and gives up one corner for the next. Speed along it is what the tires hold on the line's own curve, `cornerK` 0.98 of the speed at full grip, times the driver's skill; the driver looks down the road and brakes at `planBrake` 8 m/s² with pedals that ease on and off. Off the line a car loses `offLine` 4% of corner speed a meter. Race craft: nose to tail through the turns (0.8 m off the bumper on a straight for the draft, 1.6 m in a turn); a pass starts within `passRoom` 12 m of the car ahead on a straight with the next slow corner 70 to 420 m off, when the driver is closing or held up in the draft; it goes to the inside of that corner and brakes later (`diveBrake` 9.5), or round the outside only with a real run; a driver right on the bumper can lunge late; drivers with `bold` over 0.75 cover the inside (`defendMove` 2 m) with a car in their tracks. A pass is dropped when the other car wins the corner.
+
+| Seneca Hollow, a lone car | Before | After |
+| --- | --- | --- |
+| Perfect driver (skill 1) | 54.5 s | 47.3 s |
+| Pro 3-star | about 56 s | 48.6 s |
+| Grass or wall | 0 | 0 |
+
+Races (`ROAD_RACES=4 npx vitest run tools/road-probe --silent=false`, Pro, 24 cars, 6 laps, a 4-star test driver): from the pole 4th, 4th, 4th, 8th; from 13th 14th, 18th, 18th, 14th; from last 14th, 13th, 14th, 12th. The field gains about 10 spots between them a lap, cars are side by side 10 to 12% of the time, and first to last is about a third of a lap after 6 laps.
+
+Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used). A road course's is its racing line's own lap times `road.lapOver` 1.08.
 
 **Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.
 
 **Contact** (arcade, Nolan Dec 11): light contact costs nothing. A knock turns a car from impulse 0.9, a big hit from 2.4, and damage starts at a hard hit, 3.5 (4.5 on superspeedways), or a wall hit over 3.5. A spin costs 8 damage and brings out the caution on Pro and Legend: 2.6 s to see it, then the field lines up double file in running order for a rolling 3-2-1 restart. Not on the leader's last lap. An AI car gets loose on its own about once every 230 s of green.
 
-**AI** (`CHASE.ai`): skill (share of the perfect lap) and pace by difficulty, Rookie 0.915 / 0.985, Pro 0.945 / 0.995, Legend 0.965 / 1.0, plus 1.2% skill and 0.2% pace a star around 3 stars.
+**AI** (`CHASE.ai`; raised Dec 11 after Nolan: he made a lot of mistakes and the field still couldn't catch him, even on Legend): skill (share of the perfect lap's corner speed) and pace by difficulty, plus 0.9% skill and 0.2% pace a star around 3 stars, capped at `skillCap` 1.02.
 
-**Measured** (`npx vitest run tools/chase-probe --silent=false`, Pro, 3 races a track, the test driver in your car from 13th of 24): a lone AI car hits no wall on any of the 20 tracks, and the test driver finishes 2nd to 13th in most races (three finishes of 17th to 24th in 60), with lone laps from 18.2 s (First State Speedway) to 32.5 s (Crossroads). Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
+| Difficulty | Skill before | Skill now | Pace |
+| --- | --- | --- | --- |
+| Rookie | 0.915 | 0.935 | 0.985 |
+| Pro | 0.945 | 0.97 | 0.995 |
+| Legend | 0.965 | 1.0 | 1.0 |
+
+Where the limit is (`LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false`, a lone car by skill): laps get quicker up to about skill 1.02 and then the car slides and loses time on most ovals. At Sunflower the lap is 24.30 s at 0.945, 23.95 at 0.965, 23.55 at 0.99 and 23.23 at 1.02, so the old Legend 3-star gave away 0.7 s a lap to a driver at the limit and the new one about 0.2 s. Superspeedway laps don't depend on skill (flat out).
+
+**Measured** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.

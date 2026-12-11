@@ -13,6 +13,7 @@ import type { Difficulty } from '../sim';
 import { turnsOf, type Track } from '../sim/track';
 import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../sim/shape';
 import { CHASE, TEMPLATES, type Template } from './tuning';
+import { indexAt, raceLine, sample, type RaceLine } from './line';
 
 export const DT = 1 / 60;
 
@@ -253,6 +254,11 @@ export function chaseLapSeconds(track: Track, power = 1): number {
   const hit = lapCache.get(key);
   if (hit !== undefined) return hit;
   const t = chaseTrack(track, power);
+  if (t.road) {
+    const lap = roadLine(t).lap * CHASE.road.lapOver;
+    lapCache.set(key, lap);
+    return lap;
+  }
   const step = 2;
   const n = Math.ceil(t.len / step);
   const ds = t.len / n;
@@ -277,6 +283,27 @@ export function chaseLapSeconds(track: Track, power = 1): number {
   const out = secs;
   lapCache.set(key, out);
   return out;
+}
+
+const lineCache = new Map<string, RaceLine>();
+/** A road course's racing line (see line.ts), worked out once per track and car class. */
+export function roadLine(t: ChaseTrack): RaceLine {
+  const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}`;
+  let line = lineCache.get(key);
+  if (!line) {
+    line = raceLine({
+      path: t.path,
+      len: t.len,
+      half: t.o - CHASE.road.edge,
+      grip: t.grip,
+      use: t.cornerK * t.cornerK,
+      vmax: t.vmax,
+      a0: t.a0,
+      brake: CHASE.road.planBrake,
+    });
+    lineCache.set(key, line);
+  }
+  return line;
 }
 
 export function norm(t: ChaseTrack, s: number): number {
@@ -381,6 +408,7 @@ export function limits(t: ChaseTrack): { lo: number; hi: number; loTrack: number
  */
 export function lineD(t: ChaseTrack, s: number, lane: number): number {
   const lim = limits(t);
+  if (t.road) return sample(roadLine(t), roadLine(t).d, norm(t, s)) * (1 - 0.25 * lane);
   const ti = turnInfo(t, s);
   if (t.pack) return clamp(lim.loTrack + 0.6 + lane * 3.3, lim.loTrack, lim.hi);
   const wide = t.W * 0.12 + lane * 2.6;
@@ -447,11 +475,11 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       done: false,
       place: i + 1,
       finishTime: 0,
-      skill: e.skill + (player ? 0 : (r() - 0.5) * 0.012),
+      skill: player ? e.skill : Math.min(CHASE.skillCap, e.skill + (r() - 0.5) * 0.012),
       pace: player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004,
       gripMul: player ? (setup.car?.grip ?? 1) : 1,
       damageMul: player ? (setup.car?.damage ?? 1) : 1,
-      lane: t.pack ? i % 2 : r() * 0.9,
+      lane: t.pack ? i % 2 : r() * (t.road ? 0.15 : 0.9),
       passD: null,
       passO: null,
       passT: 0,
@@ -522,6 +550,7 @@ function sideFree(race: ChaseRace, c: ChaseCar, d: number): boolean {
 /** The AI driver: where across the track to aim, and the pedals. Also the test bot in your car. */
 export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; brake: number } {
   const t = race.t;
+  if (t.road) return driveRoad(race, c);
   const lim = limits(t);
   const ti = turnInfo(t, c.s);
   const ahead = c.s + 6 + c.v * 0.3;
@@ -609,19 +638,148 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       brake = Math.max(brake, c.v - vc > 2 ? 0.85 : 0);
     }
   }
-  // A road course strings turns together: slow for the one after this, too.
-  if (t.road) {
-    const nx = turnInfo(t, c.s + (ti.u >= 0 ? (1 - ti.u) * ti.len : ti.dist + ti.len) + 0.5);
-    const away = (ti.u >= 0 ? (1 - ti.u) * ti.len : ti.dist + ti.len) + nx.dist;
-    const vn = speedFor(nx.r, 0);
-    if (c.v > vn && away < (c.v * c.v - vn * vn) / (2 * 7.5) + 2) {
-      gas = 0;
-      brake = Math.max(brake, c.v - vn > 2 ? 0.85 : 0);
-    }
-  }
   // Drifting out toward the wall off the corner: breathe it.
   if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
-  if (t.road && c.dRate < -0.4 && c.d + c.dRate * 0.9 < lim.lo) gas = 0;
+  return { dT, gas, brake };
+}
+
+/**
+ * The road course driver. It follows the racing line (line.ts) at the speed
+ * the tires carry it, looking down the road to brake in time and easing on and
+ * off the pedals. In traffic it runs nose to tail through the turns, and
+ * passes where road racers do: out of the draft down a straight, to the inside
+ * of the next slow corner, braking later than the car it is passing.
+ */
+function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; brake: number } {
+  const t = race.t;
+  const R = CHASE.road;
+  const L = roadLine(t);
+  const edge = t.o - R.edge;
+  if (!race.green) return { dT: c.gridD, gas: c.v < t.vmax * CHASE.paceSpeed ? 1 : 0, brake: 0 };
+  const ahead = c.s + 6 + c.v * 0.3;
+  const base = lineD(t, ahead, c.lane);
+  let dT = base;
+  const i0 = indexAt(L, c.s);
+  const apexDist = L.apexDist[i0] ?? 1e9;
+  const inside = L.apexSide[i0] ?? 1;
+  const onStraight = (L.vc[i0] ?? 0) > t.vmax * 1.15;
+  // Traffic: the nearest car ahead on my piece of road, and the nearest one behind.
+  let front: ChaseCar | null = null;
+  let frontGap = 1e9;
+  let backGap = 1e9;
+  for (const o of race.cars) {
+    if (o === c) continue;
+    const ds = gap(t, c, o);
+    if (ds > 0 && ds < 45 && Math.abs(o.d - c.d) < 2.3 && ds < frontGap) {
+      front = o;
+      frontGap = ds;
+    }
+    if (ds < 0 && -ds < backGap && Math.abs(o.d - c.d) < 2.6) backGap = -ds;
+  }
+  if (c.passT > 0) c.passT -= DT;
+  else c.passD = null;
+  let follow = 1e9;
+  if (front) {
+    const room = frontGap - CHASE.carLength;
+    const closing = c.v - front.v;
+    if (c.passD === null && room < R.passRoom) {
+      // Pull out where there is a straight to get alongside before the braking zone,
+      // or lunge from right behind when the corner is close. A wounded car is passed anywhere.
+      const run = onStraight && apexDist > R.passFrom[0] && apexDist < R.passFrom[1];
+      const lunge = room < 3 && apexDist > 25 && apexDist <= R.passFrom[0] && c.bold > 0.6;
+      const lame = front.spin || front.onGrass || closing > 7;
+      // A run: closing on its own, or held up in the draft (lifting to stay off the bumper).
+      const held = room < 5 && c.draft > 0.4 && c.gas < 0.8;
+      if ((run && (closing > 0.6 || held)) || lunge || lame) {
+        const inD = clamp(front.d + 2.7 * inside, -edge, edge);
+        const outD = clamp(front.d - 2.7 * inside, -edge, edge);
+        const inOk = Math.abs(inD - front.d) > 2.4 && sideFree(race, c, inD);
+        // Round the outside only with a real run.
+        const outOk =
+          (closing > 1.5 || lame) && Math.abs(outD - front.d) > 2.4 && sideFree(race, c, outD);
+        const pick = inOk ? inD : outOk ? outD : null;
+        const eager = lame ? 1 : (lunge ? R.lungeRate : R.passRate) * c.bold;
+        if (pick !== null && race.rand() < eager) {
+          c.passD = pick - front.d;
+          c.passO = front;
+          c.passT = 9;
+        }
+      }
+    }
+    if (c.passD === null) {
+      // Nose to tail: match the car ahead, a little closer on the straights for the draft.
+      const want = (onStraight ? 0.8 : 1.6) + Math.max(0, closing) * 0.7;
+      if (room < 14) follow = front.v + (room - want) * 0.9;
+    }
+  }
+  let passing = false;
+  if (c.passD !== null && c.passO) {
+    const o = c.passO;
+    const ds = gap(t, c, o);
+    // Clear, dropped, or beaten to the apex: back in line.
+    const beaten = apexDist > 1e8 || (!onStraight && ds > 3 && c.v < o.v);
+    if (ds < -7.5 || ds > 40 || beaten || o.done) {
+      c.passD = null;
+      c.passT = 0;
+    } else {
+      passing = true;
+      dT = clamp(o.d + c.passD, -edge, edge);
+    }
+  }
+  // Defend: with a car in my tracks down the straight, a bold driver takes the inside for the next corner.
+  if (
+    !passing &&
+    c.bold > R.defendBold &&
+    backGap < 9 &&
+    onStraight &&
+    apexDist > 50 &&
+    apexDist < 220
+  )
+    dT = clamp(base + inside * R.defendMove, -edge, edge);
+  // Never turn into a car that's alongside.
+  for (const o of race.cars) {
+    if (o === c) continue;
+    if (Math.abs(gap(t, c, o)) < 5.8) {
+      if (o.d > c.d && dT > o.d - 2.45) dT = Math.min(dT, o.d - 2.45);
+      else if (o.d <= c.d && dT < o.d + 2.45) dT = Math.max(dT, o.d + 2.45);
+    }
+  }
+  dT = clamp(dT, -edge - 0.3, edge + 0.3);
+  // The speed the line carries, for this driver and these tires; off the line it is less.
+  const off = Math.abs(c.d - sample(L, L.d, c.s));
+  const f = c.skill * Math.sqrt(gripOf(t, c) / t.grip) * (1 - R.offLine * clamp(off - 0.7, 0, 3.5));
+  const decel = passing ? R.diveBrake : R.planBrake;
+  let target = 1e9;
+  let far = 0;
+  const reach = Math.min(64, Math.ceil((c.v * c.v) / (2 * decel) / L.ds) + 3);
+  const u0 = c.s / L.ds - Math.floor(c.s / L.ds);
+  for (let j = 0; j <= reach; j++) {
+    const x = Math.max(0, (j - u0) * L.ds);
+    const vj = f * (L.vc[(i0 + j) % L.n] ?? 1e9);
+    const now = Math.sqrt(vj * vj + 2 * decel * x);
+    if (now < target) {
+      target = now;
+      far = x;
+    }
+  }
+  const e = c.v - Math.min(target, follow);
+  let gas: number;
+  let brake: number;
+  if (follow < target) {
+    gas = clamp(-e * 0.9, 0, 1);
+    brake = clamp((e - 0.6) * 0.5, 0, 1);
+  } else if (far > 1) {
+    // Braking for a corner down the road: squeeze on as the speed nears the curve, then hold it.
+    brake = clamp((decel / CHASE.brake) * clamp(e + 1, 0, 1) + 0.4 * Math.max(e, 0), 0, 1);
+    gas = clamp(-(e + 1) * 1.2, 0, 1);
+  } else {
+    gas = clamp(-e * 1.2, 0, 1);
+    brake = clamp(e * 0.4, 0, 1);
+  }
+  // Running out of road: breathe it. On the grass: ease back on.
+  if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > t.o - 1.15) gas = Math.min(gas, 0.2);
+  if (c.dRate < -0.4 && c.d + c.dRate * 0.9 < -t.o + 1.15) gas = Math.min(gas, 0.2);
+  if (c.onGrass) gas = Math.min(gas, 0.5);
   return { dT, gas, brake };
 }
 

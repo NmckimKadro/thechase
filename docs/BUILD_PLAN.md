@@ -227,6 +227,7 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Quick race and career races run it and score through the existing results and career
 - [x] Real track shapes and banking for all 20 tracks
 - [x] A road course (right turns): Seneca Hollow, a Watkins Glen parody, in Quick race
+- [x] Road course AI: a worked-out racing line, single file, draft and dive passes; AI skill raised on every difficulty; lap times back on the HUD
 - [ ] Road course polish: kerbs, hills, a place on the schedules, its own rating area
 - [ ] Win-rate targets by difficulty, measured and tuned
 - [ ] Car setup reworked for steering (or removed), rivals, the series' car bodies in 3D
