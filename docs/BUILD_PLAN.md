@@ -230,6 +230,7 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Road course AI: a worked-out racing line, single file, draft and dive passes; AI skill raised on every difficulty; lap times back on the HUD
 - [x] Race log: every run recorded on the device and online, pace by track at `/api/chase?op=pace`
 - [x] Seneca Hollow on the Truck, National and Premier schedules (weekend 14; Dec 11)
+- [x] Bump drafting on superspeedways: AI cars push, hold their line when pushed (`CHASE.pack`); smoothed banking, no humps between turns
 - [ ] Road course polish: kerbs, hills, its own rating area
 - [ ] Win-rate targets by difficulty, measured and tuned
 - [x] Car setup in the chase race (Dec 11): grip toward the wall, a setup that adds grip low or high, AI cars on the lane their setup suits; driving styles from the roster (`CHASE.setup`, `CHASE.styles`)

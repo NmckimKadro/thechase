@@ -241,6 +241,34 @@ export const CHASE = {
    * Mid-size ovals need nearly all of it, or the slower cars never lift there.
    */
   powerGrip: { short: 1, speedway: 1.6 },
+  /**
+   * Bump drafting on pack tracks (Nolan, Dec 11): an AI car lines up square on the bumper ahead from
+   * `tuck` m back and stays in the gas, lifting only when it is closing faster than `arrive` m/s with
+   * less than `arriveRoom` s of room; on a run of `run` m/s (`runPushed` with a pusher on its own bumper)
+   * it pulls out to pass about `pull` times a second, or at once round a car under `slow` of top speed;
+   * a car with no bumper ahead looks up to `seek` m ahead and `seekWide` m across for a free one, and one
+   * door to door with nothing to draft and no pusher lifts to drop in behind;
+   * cars count as alongside (don't turn in) only when they overlap by `overlap` m, and a car within
+   * `locked` m of the bumper ahead is pushing, not passing;
+   * the second car in a line, with a pusher behind it, pulls out on the leader about `breakaway` times a
+   * second and its line goes with it;
+   * a nose to tail touch slower than `softHit` m/s doesn't bounce the cars apart, turn them or count as contact.
+   */
+  pack: {
+    tuck: 22,
+    arrive: 1,
+    arriveRoom: 1.4,
+    run: 0.4,
+    runPushed: 1.4,
+    pull: 0.25,
+    slow: 0.93,
+    softHit: 3,
+    seek: 60,
+    seekWide: 7,
+    overlap: 0.4,
+    locked: 1.8,
+    breakaway: 0.25,
+  },
   skillPerStar: 0.009,
   /** No AI driver carries more than this: past it the car slides and loses time. */
   skillCap: 1.02,

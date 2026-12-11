@@ -656,12 +656,13 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   let brake = 0;
   if (!race.green) return { dT: c.gridD, gas: c.v < t.vmax * CHASE.paceSpeed ? 1 : 0, brake: 0 };
   // Traffic: the nearest car ahead on my line.
+  const P = CHASE.pack;
   let front: ChaseCar | null = null;
   let frontGap = 1e9;
   for (const o of race.cars) {
     if (o === c) continue;
     const ds = gap(t, c, o);
-    if (ds > 0 && ds < 40 && Math.abs(o.d - c.d) < 2.3 && ds < frontGap) {
+    if (ds > 0 && ds < (t.pack ? P.seek : 40) && Math.abs(o.d - c.d) < 2.3 && ds < frontGap) {
       front = o;
       frontGap = ds;
     }
@@ -671,8 +672,10 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   if (front) {
     const room = frontGap - CHASE.carLength;
     const closing = c.v - front.v;
+    // In a pack a car with a pusher on its bumper stays in line unless it has a real run.
+    const run = t.pack ? (c.pushed > 0.5 ? P.runPushed : P.run) : 0;
     if (
-      (!t.pack || closing > 0.4 || front.spin) &&
+      (!t.pack || (closing > run && room > P.locked) || front.spin) &&
       room < 10 + closing * 2 &&
       (closing > 0.15 || front.spin) &&
       c.passD === null
@@ -685,18 +688,88 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       const outOk = fits(outD, ti.dir < 0) && sideFree(race, c, outD);
       const preferIn = ti.u < 0.5;
       const pick = inOk && (preferIn || !outOk) ? inD : outOk ? outD : inOk ? inD : null;
-      if (pick !== null && race.rand() < 0.08 * c.bold + (front.spin ? 1 : 0)) {
+      // In a pack the default is to tuck in and push; pulling out is the exception.
+      const slow = front.v < t.vmax * P.slow;
+      const rate = t.pack && !slow ? P.pull * DT * c.bold : 0.08 * c.bold;
+      if (pick !== null && race.rand() < rate + (front.spin ? 1 : 0)) {
         c.passD = pick - front.d;
         c.passO = front;
         c.passT = 3;
       }
     }
-    if (c.passD === null) {
-      const want = t.pack ? 0.15 : 1.5 * c.room + Math.max(0, closing) * 0.9;
+    if (
+      t.pack &&
+      c.passD === null &&
+      room < P.locked &&
+      c.pushed > 0.5 &&
+      front.draft < 0.2 &&
+      race.rand() < P.breakaway * DT * c.bold
+    ) {
+      // Second in line with a pusher behind and only the leader ahead: pull out and take the line along.
+      const up = front.d + 2.7;
+      const down = front.d - 2.7;
+      const pick =
+        up <= lim.hi && sideFree(race, c, up)
+          ? up
+          : down >= lim.loTrack && sideFree(race, c, down)
+            ? down
+            : null;
+      if (pick !== null) {
+        c.passD = pick - front.d;
+        c.passO = front;
+        c.passT = 5;
+      }
+    }
+    if (c.passD === null && t.pack) {
+      // Bump drafting: line up square on the bumper ahead and stay in the gas; lift only to arrive gently.
+      if (room < P.tuck) dT = clamp(front.d, lim.loTrack, lim.hi);
+      if (closing > P.arrive && room < closing * P.arriveRoom) gas = 0;
+    } else if (c.passD === null) {
+      const want = 1.5 * c.room + Math.max(0, closing) * 0.9;
       if (room < want) {
         gas = 0;
-        if (closing > 0.8 && room < 1 + closing * 1.3 && !t.pack) brake = 0.8;
+        if (closing > 0.8 && room < 1 + closing * 1.3) brake = 0.8;
       }
+    }
+  }
+  if (t.pack && c.passD === null && !front) {
+    // Out in the air alone: find a bumper. The nearest car ahead with nobody behind it, a lane or two over.
+    let best: ChaseCar | null = null;
+    let bestCost = 1e9;
+    let beside: ChaseCar | null = null;
+    for (const o of race.cars) {
+      if (o === c || o.spin) continue;
+      const ds = gap(t, c, o);
+      const dd = Math.abs(o.d - c.d);
+      // A car door to door with its nose ahead of mine.
+      if (
+        ds > 0.5 &&
+        ds <= CHASE.carLength + 0.5 &&
+        dd < P.seekWide &&
+        (!beside || ds > gap(t, c, beside))
+      )
+        beside = o;
+      if (ds <= CHASE.carLength || ds > P.seek || dd > P.seekWide) continue;
+      const cost = ds + 3 * dd;
+      if (cost >= bestCost) continue;
+      let taken = false;
+      for (const x of race.cars) {
+        if (x === c || x === o) continue;
+        const back = gap(t, x, o);
+        if (back > 0 && back < CHASE.carLength + 6 && Math.abs(x.d - o.d) < 1.6) {
+          taken = true;
+          break;
+        }
+      }
+      if (taken) continue;
+      best = o;
+      bestCost = cost;
+    }
+    if (best) dT = clamp(best.d, lim.loTrack, lim.hi);
+    else if (beside && c.draft < 0.2 && c.pushed < 0.3) {
+      // Side by side with nobody to draft and nobody pushing: breathe, drop in behind and push instead.
+      gas = 0;
+      dT = clamp(beside.d, lim.loTrack, lim.hi);
     }
   }
   if (c.passD !== null && c.passO) {
@@ -718,10 +791,11 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       }
     }
   }
-  // Never turn into a car that's alongside.
+  // Never turn into a car that's alongside. In a pack a car on my bumper isn't alongside: hold the line for it.
+  const lap = t.pack ? CHASE.carLength - P.overlap : 5.8;
   for (const o of race.cars) {
     if (o === c) continue;
-    if (Math.abs(gap(t, c, o)) < 5.8) {
+    if (Math.abs(gap(t, c, o)) < lap) {
       if (o.d > c.d && dT > o.d - 2.45) dT = Math.min(dT, o.d - 2.45);
       else if (o.d <= c.d && dT < o.d + 2.45) dT = Math.max(dT, o.d + 2.45);
     }
@@ -1123,13 +1197,16 @@ function collide(race: ChaseRace): void {
           B.y += ey * pen;
           const vn = (B.vx - A.vx) * ex + (B.vy - A.vy) * ey;
           if (vn >= 0) continue;
-          const jn = -(1.15 * vn) / 2;
+          // A gentle touch in a pack doesn't bounce: the car behind stays on the bumper and pushes.
+          const along = Math.abs(ex * Math.cos(A.h) + ey * Math.sin(A.h));
+          const soft = t.pack && vn > -CHASE.pack.softHit && along > 0.8;
+          const jn = -((soft ? 1 : 1.15) * vn) / 2;
           A.vx -= ex * jn;
           A.vy -= ey * jn;
           B.vx += ex * jn;
           B.vy += ey * jn;
           // A knock off-center turns the car; a light one barely does.
-          if (jn > CHASE.knockFrom) {
+          if (jn > CHASE.knockFrom && !soft) {
             const big = jn > CHASE.bigHit;
             const k = (t.pack ? 0.06 : 0.09) * (big ? 2.2 : 1);
             const lm = big ? 3.6 : 1.4;
@@ -1142,7 +1219,7 @@ function collide(race: ChaseRace): void {
           const mine = A.player || B.player;
           const x = (ax + bx) / 2;
           const y = (ay + by) / 2;
-          if (mine && jn > 0.25) {
+          if (mine && jn > 0.25 && !soft) {
             const other = A.player ? B : A;
             const lastAt = race.touched.get(other.i);
             if (lastAt === undefined || race.time - lastAt > 1) {

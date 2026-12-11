@@ -4,6 +4,7 @@
  * over its own screens; it decides what a race is (track, field, laps) and
  * what happens when it ends.
  */
+import { bankAt } from './banking';
 import './chase.css';
 import * as T from 'three';
 import type { Difficulty, DriverStyle } from '../sim';
@@ -24,7 +25,6 @@ import {
   stepChase,
   tangent,
   toTrack,
-  turnInfo,
   type ChaseCar,
   type ChaseInput,
   type ChaseRace,
@@ -84,21 +84,6 @@ export interface ChaseScreen {
 
 /** Grass each side of a road course before the barrier. */
 const RUNOFF = CHASE.runoff;
-const smooth = (x: number) => {
-  x = x < 0 ? 0 : x > 1 ? 1 : x;
-  return x * x * (3 - 2 * x);
-};
-
-/** The banking at `s`, radians: it rolls in over the last stretch of the straight. */
-function bankAt(t: ChaseTrack, s: number): number {
-  const ti = turnInfo(t, s);
-  let k: number;
-  if (ti.u >= 0) {
-    const din = ti.u * ti.len;
-    k = 0.5 + 0.5 * smooth(Math.min(din, ti.len - din) / 30);
-  } else k = 0.5 - 0.5 * smooth(Math.min(ti.dist, ti.since) / 30);
-  return ((t.bank[0] + (t.bank[1] - t.bank[0]) * k) * Math.PI) / 180;
-}
 function heightAt(t: ChaseTrack, s: number, d: number): number {
   return Math.max(0, d + t.o + t.apron) * Math.tan(bankAt(t, s));
 }
