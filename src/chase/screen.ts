@@ -12,6 +12,7 @@ import type { Audio } from '../audio/audio';
 import { color, font } from '../ui/tokens';
 import { CHASE3D as K } from '../render/palette';
 import { CHASE } from './tuning';
+import { bodyMat, carObject, hullMat, shadowMat, type CarBody } from './car-model';
 import {
   aiEntry,
   chaseTrack,
@@ -55,6 +56,8 @@ export interface ChaseRun {
   cautions: boolean;
   /** The test driver takes your car (checks without hands). */
   bot?: boolean;
+  /** The series' car body (the regional stock car when left out). */
+  body?: CarBody;
 }
 
 export interface ChaseHandlers {
@@ -492,147 +495,6 @@ function buildWorld(t: ChaseTrack): T.Group {
   return world;
 }
 
-interface Geo {
-  p: number[];
-  c: number[];
-  i: number[];
-}
-type V3 = readonly [number, number, number];
-function quad(g: Geo, p: V3, u: V3, v: V3, col: string): void {
-  const n = g.p.length / 3;
-  const c = new T.Color(col);
-  g.p.push(
-    p[0],
-    p[1],
-    p[2],
-    p[0] + u[0],
-    p[1] + u[1],
-    p[2] + u[2],
-    p[0] + u[0] + v[0],
-    p[1] + u[1] + v[1],
-    p[2] + u[2] + v[2],
-    p[0] + v[0],
-    p[1] + v[1],
-    p[2] + v[2],
-  );
-  for (let k = 0; k < 4; k++) g.c.push(c.r, c.g, c.b);
-  g.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
-}
-function box(
-  g: Geo,
-  cx: number,
-  cy: number,
-  cz: number,
-  sx: number,
-  sy: number,
-  sz: number,
-  col: string,
-): void {
-  const x = sx / 2;
-  const y = sy / 2;
-  const z = sz / 2;
-  quad(g, [cx + x, cy - y, cz + z], [0, 0, -sz], [0, sy, 0], col);
-  quad(g, [cx - x, cy - y, cz - z], [0, 0, sz], [0, sy, 0], col);
-  quad(g, [cx - x, cy + y, cz + z], [sx, 0, 0], [0, 0, -sz], col);
-  quad(g, [cx - x, cy - y, cz - z], [sx, 0, 0], [0, 0, sz], col);
-  quad(g, [cx - x, cy - y, cz + z], [sx, 0, 0], [0, sy, 0], col);
-  quad(g, [cx + x, cy - y, cz - z], [-sx, 0, 0], [0, sy, 0], col);
-}
-function geoMesh(g: Geo, mat: T.Material): T.Mesh {
-  const b = new T.BufferGeometry();
-  b.setAttribute('position', new T.Float32BufferAttribute(g.p, 3));
-  b.setAttribute('color', new T.Float32BufferAttribute(g.c, 3));
-  b.setIndex(g.i);
-  b.computeVertexNormals();
-  return new T.Mesh(b, mat);
-}
-
-const bodyMat = new T.MeshLambertMaterial({ vertexColors: true });
-const hullMat = new T.MeshBasicMaterial({ color: K.ink, side: T.BackSide });
-const shadowMat = new T.MeshBasicMaterial({
-  color: K.ink,
-  transparent: true,
-  opacity: 0.3,
-  depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -2,
-  polygonOffsetUnits: -2,
-});
-
-/** One car: chunky body in the sponsor's paint, a black hull behind it for the outline, numbers. */
-function carObject(look: ChaseLook, style: number): T.Group {
-  const a = look.primary;
-  const b = look.secondary;
-  const grp = new T.Group();
-  const g: Geo = { p: [], c: [], i: [] };
-  box(g, 0, 0.47, 0, 5, 0.62, 2, a);
-  box(g, 2.3, 0.47, 0, 0.45, 0.64, 2.03, b);
-  box(g, -2.42, 0.98, 0, 0.14, 0.36, 1.9, K.ink);
-  if (style === 0) {
-    box(g, 1.25, 0.785, 0.35, 1.7, 0.02, 0.28, b);
-    box(g, 1.25, 0.785, -0.35, 1.7, 0.02, 0.28, b);
-  } else if (style === 1) box(g, 1.25, 0.785, 0, 1.7, 0.02, 0.7, b);
-  else box(g, 1.7, 0.785, 0, 0.8, 0.02, 1.96, b);
-  for (const sx of [1.55, -1.55])
-    for (const sz of [1, -1]) box(g, sx, 0.33, sz * 0.93, 0.82, 0.66, 0.26, K.tire);
-  box(g, -0.35, 1.03, 0, 2.4, 0.5, 1.72, K.glass);
-  box(g, -0.35, 1.3, 0, 2.0, 0.07, 1.62, a);
-  box(g, -2.5, 0.62, 0.8, 0.05, 0.13, 0.3, K.tail);
-  box(g, -2.5, 0.62, -0.8, 0.05, 0.13, 0.3, K.tail);
-  grp.add(geoMesh(g, bodyMat));
-  const hull: Geo = { p: [], c: [], i: [] };
-  box(hull, 0, 0.46, 0, 5.2, 0.76, 2.2, K.ink);
-  box(hull, -0.35, 1.06, 0, 2.58, 0.66, 1.9, K.ink);
-  grp.add(geoMesh(hull, hullMat));
-  const nt = tex(128, 64, (c) => {
-    c.fillStyle = a;
-    c.fillRect(0, 0, 128, 64);
-    c.fillStyle = b;
-    c.font = `62px ${font.display}`;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(look.num, 64, 36);
-  });
-  const at: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
-  const q = (p: V3, u: V3, v: V3) => {
-    const n = at.length / 3;
-    at.push(
-      p[0],
-      p[1],
-      p[2],
-      p[0] + u[0],
-      p[1] + u[1],
-      p[2] + u[2],
-      p[0] + u[0] + v[0],
-      p[1] + u[1] + v[1],
-      p[2] + u[2] + v[2],
-      p[0] + v[0],
-      p[1] + v[1],
-      p[2] + v[2],
-    );
-    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  };
-  // Rear, roof, both doors.
-  q([-2.515, 0.2, -0.5], [0, 0, 1.0], [0, 0.4, 0]);
-  q([-1.15, 1.345, 0.55], [1.6, 0, 0], [0, 0, -1.1]);
-  q([-0.95, 0.2, 1.008], [1.3, 0, 0], [0, 0.55, 0]);
-  q([0.35, 0.2, -1.008], [-1.3, 0, 0], [0, 0.55, 0]);
-  const ng = new T.BufferGeometry();
-  ng.setAttribute('position', new T.Float32BufferAttribute(at, 3));
-  ng.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  ng.setIndex(idx);
-  grp.add(new T.Mesh(ng, new T.MeshBasicMaterial({ map: nt })));
-  const sh = new T.Mesh(new T.PlaneGeometry(5.8, 2.7), shadowMat);
-  sh.rotation.x = -Math.PI / 2;
-  sh.position.y = 0.04;
-  grp.add(sh);
-  grp.matrixAutoUpdate = false;
-  return grp;
-}
-
 function disposeTree(o: T.Object3D): void {
   o.traverse((m) => {
     if (!(m instanceof T.Mesh)) return;
@@ -640,7 +502,8 @@ function disposeTree(o: T.Object3D): void {
     const mats: T.Material[] = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats) {
       if (mat === bodyMat || mat === hullMat || mat === shadowMat) continue;
-      if (mat instanceof T.MeshBasicMaterial && mat.map) mat.map.dispose();
+      if ((mat instanceof T.MeshBasicMaterial || mat instanceof T.MeshLambertMaterial) && mat.map)
+        mat.map.dispose();
       mat.dispose();
     }
   });
@@ -808,7 +671,11 @@ export function createChaseScreen(
       (c) => opts.look(c.num) ?? { primary: K.wall, secondary: K.ink, num: c.num },
     );
     carObjs = race.cars.map((c, i) => {
-      const o = carObject(looks[i] ?? { primary: K.wall, secondary: K.ink, num: c.num }, i % 3);
+      const o = carObject(
+        looks[i] ?? { primary: K.wall, secondary: K.ink, num: c.num },
+        run.body ?? 'stock',
+        i % 3,
+      );
       scene.add(o);
       return o;
     });

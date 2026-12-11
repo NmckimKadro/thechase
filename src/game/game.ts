@@ -38,6 +38,7 @@ import {
   STAR_PAR,
   HOUSE_SPONSOR,
   NO_SPONSOR,
+  activeBody,
 } from '../data/roster';
 import { trackById } from '../data/tracks';
 import { classTrack } from '../data/car-class';
@@ -531,6 +532,7 @@ export function startGame(): void {
       ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
       playerNum: PLAYER.number,
       power: race.track.power ?? 1,
+      body: activeBody(),
       bot: DEV_BOT,
     };
   }
