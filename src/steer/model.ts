@@ -77,6 +77,8 @@ export const STEER = {
   loadSens: 0.5,
   /** How much of a slide "car steers itself" catches for you (the AI catches all of it). */
   aimCatch: 0.85,
+  /** With the car steering itself, the most turn your aim can ask for, as a share of the grip. */
+  aimGrip: 0.85,
   /** Body past this angle to its travel, with the rear sliding, is a spin. */
   spinAt: 0.6,
   spinSeconds: 4,
@@ -479,6 +481,14 @@ function steerFor(race: SteerRace, c: SCar, k: number, A: number, catchShare: nu
     const thWant = Math.atan2(aim - c.lat, look);
     // θ' = k v − (lateral accel)/v: to bring θ to thWant, turn at k v + gain (θ − thWant).
     rWant = k * c.v + 3.2 * (c.th - thWant);
+    if (!c.ai) {
+      // Your thumb can swing the aim faster than the tires can follow: never
+      // ask for more turn than the grip gives, so a quick swipe changes line
+      // instead of throwing the rear out.
+      const most = (race.grip * STEER.aimGrip) / Math.max(c.v, 1);
+      const cap = Math.max(most, Math.abs(k * c.v));
+      rWant = clamp(rWant, -cap, cap);
+    }
   } else {
     // A wheel in your hand: half assist does part of the turn for you.
     const assist = ASSIST[race.assist];
@@ -645,8 +655,10 @@ function drive(race: SteerRace, c: SCar): void {
     race.events.push({ kind: 'spin', car: c.id });
   }
   if (spinning) {
-    c.spin = Math.max(0, c.spin - DT);
-    if (c.v < 14 || c.spin === 0) {
+    // The spin lasts until the car is pointed back down the track: the timer
+    // only says when to start pointing it (once slow, or after a while).
+    c.spin = Math.max(0.01, c.spin - DT);
+    if (c.v < 14 || c.spin <= 0.01) {
       const t = Math.min(1, DT * 2.5);
       c.psi = c.psi - Math.round(c.psi / (2 * Math.PI)) * 2 * Math.PI;
       c.psi += (0 - c.psi) * t;

@@ -95,9 +95,12 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
     const F = Math.min(W / 2, H * 0.9);
     const FY = Math.min(H * 0.9, F * 1.7);
     const HY = H * CAM.horizon;
-    camX += (pLat * 0.8 - camX) * Math.min(1, fdt * 6);
+    camX += (pLat * 0.9 - camX) * Math.min(1, fdt * 6);
     // The camera turns a little with the car, so you see it point where it's going.
-    camYaw += (P.th * 0.35 - camYaw) * Math.min(1, fdt * 4);
+    // Only a little, and only at speed: in a spin or stopped sideways the
+    // camera stays pointed down the track so the car never leaves the shot.
+    const yawWant = Math.max(-0.12, Math.min(0.12, P.th * 0.35)) * Math.min(1, P.v / 40);
+    camYaw += (yawWant - camYaw) * Math.min(1, fdt * 4);
 
     // Speed you can feel: the camera lags a gain in speed and closes in on a
     // lift, and a knock shakes it.
