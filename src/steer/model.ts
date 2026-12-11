@@ -80,7 +80,7 @@ export const STEER = {
   /** Steering lock when the driver (AI, or the car steering itself) is catching a slide: full opposite lock. */
   catchLock: 0.65,
   /** With the car steering itself, the most turn your aim can ask for, as a share of the grip. */
-  aimGrip: 0.85,
+  aimGrip: 1.6,
   /** Body past this angle to its travel, with the rear sliding, is a spin. */
   spinAt: 0.6,
   spinSeconds: 4,
