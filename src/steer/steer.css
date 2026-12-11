@@ -1,0 +1,404 @@
+/* The steering race screen. Uses the game's tokens only. */
+.st[hidden] {
+  display: none;
+}
+.st button {
+  font: inherit;
+  color: inherit;
+}
+.st b,
+.st-pad,
+.st-card h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.st {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  --l: max(env(safe-area-inset-left), var(--space-3));
+  --r: max(env(safe-area-inset-right), var(--space-3));
+  --b: max(env(safe-area-inset-bottom), var(--space-3));
+}
+.st-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.st-top {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--l);
+  background: var(--color-glass);
+  border: var(--ink-thin) solid var(--color-outline);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+.st-top p {
+  margin: 0;
+  line-height: 1.1;
+}
+.st-pos b {
+  font-size: var(--text-xl);
+  color: var(--color-flag);
+}
+.st-pos span {
+  color: var(--color-ink-muted);
+}
+.st-lap,
+.st-times {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.st-lap b,
+.st-times b {
+  color: var(--color-ink);
+  font-size: var(--text-md);
+}
+
+.st-board {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) 0 0;
+  border-top: var(--ink-thin) solid var(--color-line);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.st-board li {
+  display: flex;
+  gap: var(--space-2);
+  line-height: 1.15;
+}
+.st-board li b {
+  min-width: 2.2em;
+}
+.st-board li span {
+  margin-left: auto;
+  color: var(--color-ink);
+}
+.st-board li.you,
+.st-board li.you span {
+  color: var(--color-flag);
+}
+
+.st-pause {
+  position: absolute;
+  top: var(--space-3);
+  right: calc(var(--r) + 170px);
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border-radius: var(--radius-md);
+  border: var(--ink-thin) solid var(--color-outline);
+  background: var(--color-glass);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.st-pause i {
+  width: 5px;
+  height: 18px;
+  background: var(--color-ink);
+}
+
+.st-say {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xxl);
+  color: var(--color-flag);
+  text-shadow: 0 3px 0 var(--color-outline);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.st-dash {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(260px, 32vw);
+  background: var(--color-glass);
+  border: var(--ink-thin) solid var(--color-outline);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+.st-dash p {
+  margin: 0;
+  text-align: center;
+}
+.st-mph b {
+  font-size: var(--text-xl);
+  color: var(--color-ink);
+}
+.st-meters {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  gap: var(--space-2);
+  align-items: center;
+}
+.st-meter {
+  height: 8px;
+  background: var(--color-track);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.st-meter i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--color-draft);
+}
+.st-meter.dmg i {
+  background: var(--color-clear);
+}
+
+.st-steer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--l) + min(300px, 38vw) + var(--space-5));
+  height: 70%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 0 var(--b) var(--l);
+}
+.st-steer small {
+  color: var(--color-ink-muted);
+  text-shadow: 0 2px 0 var(--color-outline);
+  font-size: var(--text-xs);
+  margin-top: 4px;
+}
+.st-knob-track {
+  position: relative;
+  width: min(300px, 38vw);
+  height: 60px;
+  border-radius: 28px;
+  background: var(--color-glass);
+  border: var(--ink-thin) solid var(--color-outline);
+}
+.st-end {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.st-end.low {
+  left: 10px;
+}
+.st-end.high {
+  right: 10px;
+}
+.st-knob {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 52px;
+  height: 46px;
+  margin-left: -26px;
+  border-radius: 50%;
+  background: var(--color-flag);
+  border: var(--ink-bold) solid var(--color-outline);
+}
+.st-steer-btns {
+  position: absolute;
+  left: var(--l);
+  bottom: var(--b);
+  display: flex;
+  gap: var(--space-3);
+}
+.st-steer-btns[hidden],
+.st-steer[hidden],
+.st-pad[hidden] {
+  display: none;
+}
+
+.st-pedals {
+  position: absolute;
+  right: var(--r);
+  bottom: var(--b);
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+.st-pad {
+  min-width: 84px;
+  height: 84px;
+  border-radius: var(--radius-lg);
+  border: var(--ink-bold) solid var(--color-outline);
+  background: var(--color-glass);
+  font-size: var(--text-lg);
+  box-shadow: 0 4px 0 var(--color-outline);
+}
+.st-pad.gas {
+  background: var(--color-clear);
+  color: var(--color-ink-on-accent);
+  height: 110px;
+}
+.st-pad.brake {
+  background: var(--color-red);
+}
+.st-pad.on {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-outline);
+  filter: brightness(1.2);
+}
+.st-steer-btns .st-pad {
+  font-size: var(--text-hero);
+  line-height: 1;
+}
+
+.st-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--r) var(--space-2) var(--l);
+}
+.st-overlay[hidden] {
+  display: none;
+}
+.st-card {
+  width: min(760px, 100%);
+  max-height: 100%;
+  background: var(--color-field);
+  border: var(--ink-bold) solid var(--color-white);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 0 var(--color-navy);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.st-card h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--color-gold);
+  text-shadow: 0 3px 0 var(--color-navy);
+  line-height: 1;
+}
+.st-card p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.st-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.st-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.st-line label {
+  font-size: var(--text-sm);
+  color: var(--color-field-ink-muted);
+  white-space: nowrap;
+  min-width: 64px;
+}
+.st-line label + .st-seg + label {
+  min-width: 0;
+  margin-left: var(--space-2);
+}
+.st-seg {
+  display: flex;
+  gap: 4px;
+}
+.st-seg[hidden] {
+  display: none;
+}
+.st-seg button {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  white-space: nowrap;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: var(--ink-thin) solid var(--color-white);
+  background: var(--color-field-sunk);
+  font-size: var(--text-sm);
+}
+.st-seg button[aria-pressed='true'] {
+  background: var(--color-gold);
+  color: var(--color-navy);
+}
+.st-row {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  align-items: center;
+}
+.st-row .grow {
+  flex: 1;
+  color: var(--color-field-ink-muted);
+  font-size: var(--text-xs);
+}
+.st-go,
+.st-ghost {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  border: var(--ink-bold) solid var(--color-white);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  box-shadow: 0 4px 0 var(--color-navy);
+}
+.st-go {
+  background: var(--color-red);
+}
+.st-ghost {
+  background: var(--color-field-sunk);
+}
+.st-results {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  text-align: center;
+}
+.st-results div {
+  background: var(--color-field-sunk);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+}
+.st-results b {
+  display: block;
+  font-size: var(--text-xl);
+  color: var(--color-gold);
+}
+
+.st-rotate {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+@media (orientation: portrait) {
+  .st-rotate {
+    display: flex;
+  }
+}

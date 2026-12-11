@@ -35,6 +35,20 @@ export const SCENE = {
   shadow: 'rgba(0,0,0,.4)',
   tire: '#141618',
   taillight: '#ff3b30',
+  /** Steering test: tire smoke and the sparks off a wall or a hit. */
+  smoke: '#d9dde3',
+  spark: '#ffd24a',
+  /** Steering test: the rubbered-in groove (drawn twice, darker in its middle) and the wall's dark foot. */
+  groove: 'rgba(12,12,16,.11)',
+  wallFoot: '#5a5f66',
+  /** Steering race: the wall's painted cap, the walkway behind it, the stands and their crowd. */
+  wallCap: '#cf2a22',
+  seam: 'rgba(10,10,14,.16)',
+  concourse: '#3c3f47',
+  standRiser: '#23252f',
+  standRoof: '#15161d',
+  crowd: ['#8f3a34', '#a8904a', '#3d5f96', '#b4b4ac', '#6a4478', '#3a7250'],
+  standSeat: ['#2c2f42', '#33364c', '#292b3c'],
   diffuser: '#202327',
   /** Car art: the outline ink, window glass and the glare across it. */
   carInk: '#121317',

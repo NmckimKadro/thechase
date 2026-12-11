@@ -677,7 +677,9 @@ export function closeSeason(
     ? { ...career.teamShops, [key(career.seriesId, career.contract.teamId)]: upkeep.shop }
     : career.teamShops;
   const shop = leaving
-    ? (career.teamShops[key(sign.seriesId, sign.teamId)] ?? newShop(sign.facilities))
+    ? (career.teamShops[key(sign.seriesId, sign.teamId)] ??
+        // A new team's shops count as fresh the year you join, not stale since year 0.
+        { ...newShop(sign.facilities), upgradedIn: { engine: year, chassis: year, body: year } })
     : upkeep.shop;
   const contract: Contract = sign
     ? {

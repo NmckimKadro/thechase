@@ -1,0 +1,30 @@
+/* The steering test page's own base rules (the game has its own). */
+@font-face {
+  font-family: 'Jersey Body';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 128%;
+  src: url('@fontsource/jersey-20/files/jersey-20-latin-400-normal.woff2') format('woff2');
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
