@@ -1006,7 +1006,7 @@ export function swoopShare(race: RaceState, c: Car = playerCar(race)): number {
 export function turnLimit(race: RaceState, c: Car, share?: number): number {
   const limit = cornerLimit(race, c);
   const f = carSetupFactor(race, c);
-  const reach = SWOOP.reach[race.track.kind];
+  const reach = swoopReach(race.track);
   if (reach <= 0) return limit * f;
   if (c.isPlayer) {
     const q = share ?? swoopShare(race, c);
@@ -1038,7 +1038,7 @@ function equalLimit(race: RaceState, c: Car): number {
   const first = groove?.[0] ?? 0;
   const ref =
     first === lane ? limit : cornerLimit(race, { ...c, isPlayer: true, lane: first }) / grip;
-  const reach = SWOOP.reach[race.track.kind];
+  const reach = swoopReach(race.track);
   const flat = baseSpeed(race.track) * Math.min(c.pace, race.track.topSpeed);
   const t = AI.equal[race.config.difficulty] ?? { trim: 0, perStar: 0 };
   const trim = 1 - t.trim - t.perStar * (5 - c.rating);
@@ -1074,6 +1074,17 @@ function mainGroove(track: Track): number | null {
   return best;
 }
 
+/**
+ * How much of the gap to flat out a full swoop closes on this track
+ * (`SWOOP.reach`): by kind, with flat intermediates (banking up to
+ * `SWOOP.flatBanking`) their own, lower, so the brake comes back where the
+ * real tracks need it (Nolan, Dec 11).
+ */
+export function swoopReach(track: Track): number {
+  if (track.kind === 'intermediate' && track.banking <= SWOOP.flatBanking) return SWOOP.reach.flat;
+  return SWOOP.reach[track.kind];
+}
+
 /** The lane in `lanes` closest to `lane`. */
 function nearest(lanes: readonly number[], lane: number): number {
   let best = lanes[0] ?? 0;
@@ -1106,7 +1117,7 @@ export function setupLane(track: Track, step: number): number {
  * into the turn's groove (none where the groove already runs flat out).
  */
 function aiArc(race: RaceState, c: Car): number {
-  const reach = SWOOP.reach[race.track.kind];
+  const reach = swoopReach(race.track);
   if (reach <= 0) return 0;
   const lane = grooveAt(race.track, c.s)?.[0] ?? 0;
   const ref = cornerLimit(race, { ...c, isPlayer: true, lane });
@@ -1320,7 +1331,7 @@ function stepRace(race: RaceState, dt: number): void {
         // Past the middle of a swoop turn the car only pushes: it scrubs down
         // to the limit and never steps out.
         const exit =
-          SWOOP.reach[race.track.kind] > 0 &&
+          swoopReach(race.track) > 0 &&
           turnProgress(race.track, c.s) > SWOOP.exitFrom &&
           race.loose === 0;
         if (

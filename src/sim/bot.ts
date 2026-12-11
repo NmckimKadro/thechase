@@ -8,6 +8,7 @@
 import {
   brakeDecel,
   carAhead,
+  swoopReach,
   turnLimit,
   createRace,
   playerCar,
@@ -84,7 +85,7 @@ export function runBotRace(
       setBrake(race, false);
       setPush(race, race.caution.greenAt - race.clock <= COUNTDOWN_SECONDS - LAUNCH_AT);
     } else if (race.phase === 'race') {
-      const swoop = SWOOP.reach[race.track.kind] > 0 && !options.noSwoop;
+      const swoop = swoopReach(race.track) > 0 && !options.noSwoop;
       const top = race.track.lanes - 1;
       const groove = grooveAt(race.track, P.s);
       // The lane for the turn ahead: the lowest groove lane (the bottom when

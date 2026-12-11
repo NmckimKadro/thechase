@@ -279,7 +279,15 @@ export const SWOOP = {
     legend: { from: -0.8, sweetFrom: -0.5, sweetTo: 0, to: 0.2 },
   },
   /** Share of the gap to flat out the arc closes, by track kind (short tracks still want a lift). */
-  reach: { short: 0.5, intermediate: 0.8, superspeedway: 0 },
+  /**
+   * Share of the gap to flat out the arc closes, by track kind. The brake
+   * came back (Nolan, Dec 11): short tracks need a real brake, flat
+   * intermediates (banking up to `flatBanking`) a lift or a tap, banked
+   * intermediates stay a flat-out swoop (`swoopReach` in race.ts).
+   * Was short 0.5, every intermediate 0.8.
+   */
+  reach: { short: 0.15, flat: 0.45, intermediate: 0.8, superspeedway: 0 },
+  flatBanking: 14,
   exitFrom: 0.55,
   /** Lane rises from this far through a turn count as drifting up. */
   riseFrom: 0.4,
