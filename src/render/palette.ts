@@ -168,6 +168,13 @@ export const CHASE3D = {
   glass: '#1b2530',
   tire: '#1a1a1a',
   tail: '#ff3b30',
+  /** The car bodies (src/chase/car-model.ts): bumpers, lamps, the pickup's bed, wheels, the number roundel. */
+  chrome: '#c9cdd4',
+  lamp: '#fff1b8',
+  bed: '#2a2d33',
+  rim: '#5a5f68',
+  lug: '#ffd23f',
+  roundel: '#f6f5ef',
   smoke: '#ecece8',
   spark: '#ffd23f',
   mapTrack: '#6b717c',
