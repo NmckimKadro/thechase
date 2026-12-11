@@ -16,7 +16,7 @@ it('chase probe', { timeout: 600_000 }, () => {
   const rows: string[] = [];
   for (const track of TRACKS) {
     if (only && !only.includes(track.id)) continue;
-    const t = chaseTrack(track);
+    const t = chaseTrack(track, Number(process.env.CHASE_POWER ?? 1));
     const solo = createChaseRace({ track: t, seed: 1, laps: 4, entries: [{ num: '1', skill: 1, pace: 1 }], playerSlot: 0, cautions: false });
     let walls = 0;
     while (!solo.over && solo.tick < 60 * 400) {

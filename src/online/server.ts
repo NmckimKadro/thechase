@@ -164,6 +164,7 @@ export function cleanRun(raw: unknown): RunRecord | null {
     series,
     level: level,
     where,
+    ...(typeof r.build === 'string' && SLUG_RE.test(r.build) ? { build: r.build } : {}),
     laps: num(r.laps, 1, 500),
     field: num(r.field, 1, FIELD_MAX),
     start: num(r.start, 1, FIELD_MAX),

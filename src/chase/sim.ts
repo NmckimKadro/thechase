@@ -235,7 +235,14 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
         (tpl.grip / Math.pow(f, 0.6)) * (1 + (track.banking - tpl.banking) * CHASE.gripPerDegree),
         tpl.grip * CHASE.gripFloor,
         tpl.grip * CHASE.gripCeil,
-      );
+      ) *
+      // A slower series' car has less grip too, or it would never have to lift for a turn.
+      (track.kind === 'superspeedway'
+        ? 1
+        : Math.pow(
+            power,
+            track.kind === 'short' ? CHASE.powerGrip.short : CHASE.powerGrip.speedway,
+          ));
   let swept = 0;
   for (const p of path.pieces) if (p.kind === 'arc') swept += (p.dir * p.len) / p.r;
   return {

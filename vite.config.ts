@@ -50,6 +50,8 @@ function devApi(): Plugin {
 export default defineConfig({
   // Relative asset paths so the build works from any folder (preview hosts, Capacitor).
   base: './',
+  // The commit this build is from, stamped on every logged race.
+  define: { __BUILD__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev').slice(0, 7)) },
   plugins: [
     devApi(),
     // Installable web app: home screen icon, full screen, landscape, and offline play.
