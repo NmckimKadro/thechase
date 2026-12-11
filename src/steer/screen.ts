@@ -20,6 +20,7 @@ import {
   type Assist,
   type Level,
   type SCar,
+  type SteerCar,
   type SteerEntry,
   type SteerEvent,
   type SteerRace,
@@ -78,6 +79,7 @@ export interface SteerRun {
   entries?: SteerEntry[];
   playerNum?: string;
   power?: number;
+  car?: SteerCar;
   /** Drive your car with the AI (`?bot`, for checks without hands). */
   bot?: boolean;
 }
@@ -124,8 +126,8 @@ export interface RunHooks {
   done(race: SteerRace, stats: SteerStats): void;
   /** Quit from the pause card. */
   quit(): void;
-  /** Restart from the pause card: the race to run again. */
-  restart(): SteerRun;
+  /** Restart from the pause card: the race to run again. Without it there's no Restart. */
+  restart?: () => SteerRun;
   quitLabel?: string;
 }
 
@@ -284,9 +286,17 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
   window.addEventListener('keydown', (e) => {
     if (!open) return;
     keys.add(e.key);
-    if (e.key === 'Escape' || e.key === 'p') togglePause();
+    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') togglePause();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key));
+  /** Nothing held: a new race, or the window lost focus with a key down. */
+  const letGo = () => {
+    keys.clear();
+    slideId = null;
+    input.gas = input.brake = input.left = input.right = false;
+    for (const el of root.querySelectorAll('.st-pad.on')) el.classList.remove('on');
+  };
+  window.addEventListener('blur', letGo);
 
   // Tilt: the phone's roll in landscape, read from gravity.
   let tiltOn = false;
@@ -603,13 +613,13 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
       <div class="st-row">
         <span class="grow">Car steers Itself: your thumb picks where on the track to drive. Half and Off: your thumb is the steering wheel.</span>
         <button class="st-ghost" data-act="quit">${hooks.quitLabel ?? 'Quit'}</button>
-        <button class="st-ghost" data-act="restart">Restart</button>
+        ${hooks.restart ? '<button class="st-ghost" data-act="restart">Restart</button>' : ''}
         <button class="st-go" data-act="resume">Resume</button>
       </div>`);
     wireOptions(el);
     el.querySelector('[data-act="resume"]')?.addEventListener('click', resume);
     el.querySelector('[data-act="restart"]')?.addEventListener('click', () => {
-      if (hooks) begin(hooks.restart(), hooks);
+      if (hooks?.restart) begin(hooks.restart(), hooks);
     });
     el.querySelector('[data-act="quit"]')?.addEventListener('click', () => hooks?.quit());
   }
@@ -632,6 +642,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
   function begin(cfg: SteerRun, h: RunHooks) {
     run = cfg;
     hooks = h;
+    letGo();
     if (opts.steer === 'tilt') void enableTilt();
     const r = createSteerRace({
       track: cfg.track,
@@ -645,6 +656,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
       ...(cfg.entries ? { entries: cfg.entries } : {}),
       ...(cfg.playerNum ? { playerNum: cfg.playerNum } : {}),
       ...(cfg.power ? { power: cfg.power } : {}),
+      ...(cfg.car ? { car: cfg.car } : {}),
     });
     race = r;
     stats = newStats();
@@ -677,6 +689,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
     open = false;
     paused = true;
     race = null;
+    letGo();
     root.hidden = true;
     window.clearTimeout(doneTimer);
     audio.idle();

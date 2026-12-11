@@ -15,7 +15,6 @@ import {
   setPush,
   shiftLane,
   spotter,
-  toMph,
   step,
   tuning,
   type Difficulty,
@@ -48,7 +47,6 @@ import {
   DIFFICULTIES,
   gridTeam,
   LENGTHS,
-  TRACKS_AZ,
   quickDriver,
   quickRoster,
   quickSeries,
@@ -78,11 +76,11 @@ import {
 import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { createSteerScreen, type SteerRun, type SteerStats } from '../steer/screen';
-import { steerLapSeconds, type SteerRace } from '../steer/model';
+import { steerLapSeconds, toMph as steerMph, type SteerRace } from '../steer/model';
 import { sponsorLivery } from '../render/cars';
 import { packLevel, spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
-import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
+import { clearSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
   aiTraitsWithCars,
   closeSeason,
@@ -501,7 +499,8 @@ export function startGame(): void {
         steer.close();
         quit();
       },
-      restart: steerRun,
+      // A career race is run once: no restarting it for a better finish.
+      ...(careerGoal ? {} : { restart: steerRun }),
       quitLabel: careerGoal ? 'Back to career' : tutorial ? 'Quit to home' : 'Quit to menu',
     });
   }
@@ -515,6 +514,8 @@ export function startGame(): void {
     const power = race.track.power ?? 1;
     const seconds = race.config.laps * race.track.lapSeconds;
     const grid = race.cars.filter((c) => !c.isPlayer);
+    const traits = race.setup.aiTraits ?? [];
+    const car = race.config.car;
     return {
       track: race.track,
       seed: race.config.seed,
@@ -524,13 +525,21 @@ export function startGame(): void {
       field: race.cars.length,
       playerSlot: race.playerIndex,
       level: race.config.difficulty,
-      entries: grid.map((c) => ({ num: c.num, stars: driverByNumber(c.num)?.rating ?? 3 })),
+      entries: grid.map((c, i) => ({
+        num: c.num,
+        stars: driverByNumber(c.num)?.rating ?? 3,
+        car: traits[i]?.car ?? 0,
+      })),
+      // Your team's shops, your ratings and the crew chief, as speed, grip and toughness.
+      ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
       playerNum: PLAYER.number,
       power,
       bot: DEV_BOT,
     };
   }
 
+  /** The steering track's lap length, for the results' mph. */
+  let steerLap = 0;
   /** The steering race is over: write its result into the lane race and score it as before. */
   function steerDone(sr: SteerRace, st: SteerStats) {
     const byNum = new Map(race.cars.map((c) => [c.num, c]));
@@ -555,6 +564,8 @@ export function startGame(): void {
     stats.lastLap = st.lastLap;
     stats.fieldBest = st.fieldBest;
     race.player.damage = sr.player.damage;
+    race.clock = sr.clock;
+    steerLap = sr.world.length;
     race.phase = 'finished';
     const pos = sr.order.indexOf(sr.player) + 1;
     steer.close();
@@ -667,7 +678,7 @@ export function startGame(): void {
     const pay = earningsFor(pos, race.cars.length, st.lapsLed);
     const best = st.bestLap > 0 ? st.bestLap : 0;
     // The game's laps are shorter than the real thing, so show the average speed.
-    const bestMph = best > 0 ? toMph(race.track.length / best, race.track) : 0;
+    const bestMph = best > 0 && steerLap > 0 ? steerMph(steerLap / best) : 0;
     const tiles: [string, string, string][] = [
       [
         'Laps led',
@@ -1035,73 +1046,6 @@ export function startGame(): void {
     // The tutorial is the career's first step; a quick race goes back to the start.
     if (wasTutorial) showHome();
     else showStart();
-  }
-
-  /**
-   * A race saved when the app was closed: put it back, paused, so the player
-   * picks Resume (or Restart, or Quit).
-   */
-  function resumeSaved() {
-    // A career race keeps its series' version of the track (draft).
-    const next = career ? raceSetup(career) : null;
-    const saved = loadSavedRace(store, (id) =>
-      next && next.track.id === id ? next.track : TRACKS_AZ.find((t) => t.id === id),
-    );
-    if (!saved) return;
-    if (career && next && next.config.seed === saved.config.seed) {
-      careerGoal = next.goal;
-      setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
-      race = saved;
-      fresh = false;
-      snapshot();
-      running = true;
-      paused = false;
-      pauseBtn.hidden = false;
-      menu.hidden = true;
-      hudKey = '';
-      pause();
-      el('paused-sub').textContent =
-        `Picking up where you left off. ${el('paused-sub').textContent}`;
-      return;
-    }
-    // The weekly race (this week's or last week's, just ended).
-    const now = Date.now();
-    const wk = [weekIndex(now), weekIndex(now) - 1]
-      .map(weeklyRace)
-      .find((w) => w.seed === saved.config.seed && w.track.id === saved.track.id);
-    if (wk) {
-      weekly = wk;
-      saved.track = classTrack(wk.track, wk.series.carClass);
-      applyWeeklyCar(wk);
-      race = saved;
-      fresh = false;
-      snapshot();
-      running = true;
-      paused = false;
-      pauseBtn.hidden = false;
-      menu.hidden = true;
-      hudKey = '';
-      pause();
-      el('paused-sub').textContent =
-        `Picking up where you left off. ${el('paused-sub').textContent}`;
-      return;
-    }
-    // A quick race: the picked series' version of the track, and its field.
-    saved.track = classTrack(trackById(saved.track.id), quickSeries(settings.quickSeries).carClass);
-    const size = FIELD_SIZES.find((f) => f === saved.config.fieldSize);
-    if (size) setFieldSize(size);
-    setDifficulty(saved.config.difficulty);
-    setTrack(trackById(saved.track.id));
-    race = saved;
-    fresh = false;
-    snapshot();
-    running = true;
-    paused = false;
-    pauseBtn.hidden = false;
-    menu.hidden = true;
-    hudKey = '';
-    pause();
-    el('paused-sub').textContent = `Picking up where you left off. ${el('paused-sub').textContent}`;
   }
 
   // Career.
@@ -2155,7 +2099,8 @@ export function startGame(): void {
   setFieldSize(fieldSize);
   setTrack(track);
   setRaceLength(raceLength);
-  resumeSaved();
+  // A lane race saved by an older build can't be resumed on the steering screen.
+  clearSavedRace(store);
   if (!running) showStart();
   // C cycles the camera distance (a testing aid while the distance is being picked).
   window.addEventListener('keydown', (e) => {
@@ -2262,6 +2207,12 @@ export function startGame(): void {
         fpsFrames = 0;
         fpsSince = t;
       }
+    }
+    if (steer.open) {
+      // The steering screen has the race, the sound and the screen: this loop waits.
+      keepAwake(true);
+      requestAnimationFrame(frame);
+      return;
     }
     let alpha = 1;
     if (live()) {

@@ -188,6 +188,13 @@ export interface SCar {
   ai: AiBrain | null;
   /** The tick it crossed the line for each lap. */
   lapTicks: number[];
+  /** The highest lap index this car has reached (a shove back over the line doesn't count twice). */
+  lapsDone: number;
+  /** This car's top speed and grip against an even car. */
+  speed: number;
+  grip: number;
+  /** Damage it takes × this. */
+  tough: number;
   finished: number;
 }
 
@@ -227,6 +234,18 @@ export interface SteerRace {
 export interface SteerEntry {
   num: string;
   stars: number;
+  /** The team's car: pace away from an even car (0.01 is 1% more speed). */
+  car?: number;
+}
+
+/** Your car against an even one (the team's shops, your ratings, the crew chief). */
+export interface SteerCar {
+  /** Top speed × this. */
+  speed: number;
+  /** Tire grip × this. */
+  grip: number;
+  /** Damage taken × this. */
+  damage: number;
 }
 
 export interface SteerSetup {
@@ -244,6 +263,8 @@ export interface SteerSetup {
   playerNum?: string;
   /** The car class's power: every speed × it (the Premier car is 1). */
   power?: number;
+  /** Your car; an even car without it. */
+  car?: SteerCar;
 }
 
 /** A star of driver is worth this much of the grip an AI car dares use. */
@@ -275,7 +296,8 @@ export function steerLapSeconds(track: Track, power = 1): number {
   for (const k of world.k) kmax = Math.max(kmax, k);
   const feel = feelFor(big, kmax);
   // Straights near top speed, turns near the corner speed: about the mean of the two.
-  return world.length / (feel.top * power * (0.55 + 0.45 * feel.corner));
+  // (Measured: races ran about 1.25 times a straight estimate, in traffic.)
+  return (1.25 * world.length) / (feel.top * power * (0.55 + 0.45 * feel.corner));
 }
 
 const NUMBERS = [
@@ -368,6 +390,10 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
       input: { steer: 0, gas: 0, brake: 0 },
       ai: brain,
       lapTicks: [],
+      lapsDone: -1,
+      speed: isPlayer ? (cfg.car?.speed ?? 1) : 1 + (entry?.car ?? 0),
+      grip: isPlayer ? (cfg.car?.grip ?? 1) : 1,
+      tough: isPlayer ? (cfg.car?.damage ?? 1) : 1,
       finished: 0,
     });
   }
@@ -432,6 +458,11 @@ function cornerSpeed(race: SteerRace, s: number, lat: number, share: number): nu
   return Math.sqrt((gripAt(race, lat) * share) / k);
 }
 
+/** A car's own grip at lat: the track's × its car. */
+function carGrip(race: SteerRace, c: SCar, lat: number): number {
+  return gripAt(race, lat) * c.grip;
+}
+
 function aiDrive(race: SteerRace, c: SCar): void {
   const b = c.ai;
   if (!b) return;
@@ -488,7 +519,7 @@ function aiDrive(race: SteerRace, c: SCar): void {
   b.target = clamp(want, -e + CAR_WIDTH / 2 + 0.5, e - CAR_WIDTH / 2 - 0.5);
 
   // Speed: the slowest corner speed it can still brake for over the next stretch.
-  const share = b.margin * (1 - STEER.dirtyAir * c.dirty * 0.6);
+  const share = b.margin * c.grip * (1 - STEER.dirtyAir * c.dirty * 0.6);
   let target = race.feel.top * 1.2;
   const reach = (c.v * c.v) / (2 * STEER.brake * 0.7) + 30;
   for (let d = 0; d <= reach; d += 6) {
@@ -501,18 +532,23 @@ function aiDrive(race: SteerRace, c: SCar): void {
   if (ahead && aheadGap < CAR_LENGTH + 10)
     target = Math.min(
       target,
-      ahead.v + (b.passTime > 0 ? 1 : -0.5) + (aheadGap - CAR_LENGTH - 4) * 0.3,
+      // Never slower than a crawl while there's room: a stopped car ahead is driven around.
+      Math.max(
+        aheadGap > CAR_LENGTH + 2 ? 10 : 0,
+        ahead.v + (b.passTime > 0 ? 1 : -0.5) + (aheadGap - CAR_LENGTH - 4) * 0.3,
+      ),
     );
   const dv = target - c.v;
   c.input.gas = dv > 0.5 ? 1 : dv > -0.5 ? 0.4 : 0;
   c.input.brake = dv < -1.5 ? clamp(-dv / 8, 0, 1) : 0;
   // Asking more of the front than it has: lift until it bites again.
-  if (c.demand > 1.05) {
+  // (Not when nearly stopped: a car can't turn until it rolls, so it must keep its gas.)
+  if (c.demand > 1.05 && c.v > 18) {
     c.input.gas = 0;
     c.input.brake = Math.max(c.input.brake, clamp((c.demand - 1.3) * 0.5, 0, 0.3));
   }
   // The rear is sliding: off the brake, a breath of gas, and let the catch work.
-  if (c.rearSlide > 0.4 || Math.abs(c.psi - c.th) > 0.14) {
+  if (c.v > 18 && (c.rearSlide > 0.4 || Math.abs(c.psi - c.th) > 0.14)) {
     c.input.brake = 0;
     c.input.gas = Math.min(c.input.gas, 0.25);
   }
@@ -595,7 +631,7 @@ function steerFor(race: SteerRace, c: SCar, k: number, A: number, catchShare: nu
  * separate, so a sliding car points one way and goes another.
  */
 function drive(race: SteerRace, c: SCar): void {
-  const top = race.feel.top * (1 - (STEER.damageSpeed * c.damage) / 100);
+  const top = race.feel.top * c.speed * (1 - (STEER.damageSpeed * c.damage) / 100);
   const inp = c.input;
   const L = STEER.wheelbase;
   const a = STEER.cgA;
@@ -609,7 +645,7 @@ function drive(race: SteerRace, c: SCar): void {
   for (let i = 0; i < steps; i++) {
     const k = curveAt(race, c.s, c.lat);
     const scale = 1 + c.lat * at(race.world, c.s).k;
-    const A = gripAt(race, c.lat) * (1 - (STEER.damageGrip * c.damage) / 100);
+    const A = carGrip(race, c, c.lat) * (1 - (STEER.damageGrip * c.damage) / 100);
     const v = Math.max(c.v, 1);
 
     // Longitudinal: thrust at the rear, brakes split front and rear, air drag.
@@ -708,7 +744,7 @@ function drive(race: SteerRace, c: SCar): void {
       c.r = k * c.v;
       c.v *= 1 - Math.min(0.45, hit / 80);
       if (hit > 4) {
-        c.damage = Math.min(100, c.damage + hit * 0.8);
+        c.damage = Math.min(100, c.damage + hit * 0.8 * c.tough);
         race.events.push({ kind: 'wall', car: c.id, value: hit });
       }
     }
@@ -724,7 +760,7 @@ function drive(race: SteerRace, c: SCar): void {
   const betaNow = c.psi - c.th;
   if (!spinning && Math.abs(betaNow) > STEER.spinAt && c.rearSlide > 0.5) {
     c.spin = STEER.spinSeconds;
-    c.damage = Math.min(100, c.damage + 4);
+    c.damage = Math.min(100, c.damage + 4 * c.tough);
     race.events.push({ kind: 'spin', car: c.id });
   }
   if (spinning) {
@@ -809,8 +845,8 @@ function contact(race: SteerRace): void {
           b.r -= dir * rub * 0.004;
         }
         if (rub > 3) {
-          a.damage = Math.min(100, a.damage + rub * 0.25);
-          b.damage = Math.min(100, b.damage + rub * 0.25);
+          a.damage = Math.min(100, a.damage + rub * 0.25 * a.tough);
+          b.damage = Math.min(100, b.damage + rub * 0.25 * b.tough);
           race.events.push({ kind: 'contact', car: a.id, value: rub, other: b.id });
           race.events.push({ kind: 'contact', car: b.id, value: rub, other: a.id });
         }
@@ -829,8 +865,8 @@ function contact(race: SteerRace): void {
           const off = (front.lat - back.lat) / CAR_WIDTH;
           if (Math.abs(off) > 0.2) front.r -= Math.sign(off) * close * Math.abs(off) * 0.035;
           if (close > 4) {
-            back.damage = Math.min(100, back.damage + close * 0.6);
-            front.damage = Math.min(100, front.damage + close * 0.3);
+            back.damage = Math.min(100, back.damage + close * 0.6 * back.tough);
+            front.damage = Math.min(100, front.damage + close * 0.3 * front.tough);
             race.events.push({ kind: 'contact', car: back.id, value: close, other: front.id });
             race.events.push({ kind: 'contact', car: front.id, value: close, other: back.id });
           }
@@ -865,7 +901,6 @@ export function stepSteer(race: SteerRace): void {
   }
   air(race);
   for (const c of race.cars) {
-    const before = Math.floor(progress(race, c) / race.world.length);
     const wasLoose = c.rearSlide > 0.5;
     const wasPush = c.frontSlide > 0.5;
     drive(race, c);
@@ -873,17 +908,20 @@ export function stepSteer(race: SteerRace): void {
       race.events.push({ kind: 'loose', car: c.id });
     if (c.isPlayer && !wasPush && c.frontSlide > 0.5 && c.spin === 0)
       race.events.push({ kind: 'push', car: c.id });
-    const after = Math.floor(progress(race, c) / race.world.length);
-    if (after > before && after >= 0) {
-      c.lapTicks.push(race.tick);
-      if (after >= race.laps && !c.finished) {
-        c.finished = race.tick;
-        race.events.push({ kind: 'finished', car: c.id, value: finishPlace(race) });
-      } else if (!c.finished && after > 0)
-        race.events.push({ kind: 'lap', car: c.id, value: after + 1 });
-    }
   }
   contact(race);
+  // Laps, counted after contact has moved the cars: each line crossing once.
+  for (const c of race.cars) {
+    const after = Math.floor(progress(race, c) / race.world.length);
+    if (after <= c.lapsDone || after < 0) continue;
+    c.lapsDone = after;
+    c.lapTicks.push(race.tick);
+    if (after >= race.laps && !c.finished) {
+      c.finished = race.tick;
+      race.events.push({ kind: 'finished', car: c.id, value: finishPlace(race) });
+    } else if (!c.finished && after > 0)
+      race.events.push({ kind: 'lap', car: c.id, value: after + 1 });
+  }
   race.order = [...race.cars].sort((a, b) => {
     if (a.finished && b.finished) return a.finished - b.finished;
     if (a.finished || b.finished) return a.finished ? -1 : 1;
