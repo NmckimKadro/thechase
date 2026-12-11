@@ -14,6 +14,7 @@ import { turnsOf, type Track } from '../sim/track';
 import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../sim/shape';
 import { CHASE, TEMPLATES, type Template } from './tuning';
 import { indexAt, raceLine, sample, type RaceLine } from './line';
+import { newTrace, traceCar, traceLap, type Trace } from './trace';
 
 export const DT = 1 / 60;
 
@@ -159,6 +160,8 @@ export interface ChaseRace {
   restartFrom: number;
   /** Who you last touched and when, to tell whose spin was yours. */
   touched: Map<number, number>;
+  /** How the race was driven, for the race log (trace.ts). */
+  trace: Trace;
 }
 
 export interface ChaseSetup {
@@ -536,6 +539,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
     lastPlace: setup.playerSlot + 1,
     restartFrom: -1,
     touched: new Map(),
+    trace: newTrace(t, cars.length),
   };
 }
 
@@ -1108,10 +1112,12 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
     if (c.player && input && !c.done) stepCar(race, c, null, input);
     else stepCar(race, c, drive(race, c), null);
     c.lap = Math.max(0, Math.floor(c.prog / t.len));
+    traceCar(race, c);
     // Lap times, under green only.
     if (c.lap > before && race.green) {
+      const lt = c.lineAt >= 0 ? race.time - c.lineAt : 0;
+      traceLap(race, c, lt > 0 && (c.best === 0 || lt < c.best));
       if (c.lineAt >= 0) {
-        const lt = race.time - c.lineAt;
         if (c.best === 0 || lt < c.best) c.best = lt;
         c.lapSum += lt;
         c.lapN++;

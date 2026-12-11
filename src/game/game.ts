@@ -57,7 +57,7 @@ import {
 import { createQuickView } from './quick-view';
 import { createChaseScreen, type ChaseRun } from '../chase/screen';
 import type { ChaseRace } from '../chase/sim';
-import { paceLine, runOf, type RunRecord } from '../chase/run-log';
+import { paceLine, runOf, type RunRecord, type ViewStats } from '../chase/run-log';
 import { saveRun } from './run-log-save';
 import { sponsorLivery } from '../render/cars';
 import { lapsFor, type RaceLength } from '../data/race-length';
@@ -494,11 +494,19 @@ export function startGame(): void {
     interviewCard.hidden = true;
     setBrakeHeld(false);
     clearSavedRace(store);
+    runId = newRunId();
     chase.run(chaseRun(), {
       done: chaseDone,
-      quit() {
+      quit(cr, view) {
+        if (cr) logRun(cr, 'quit', view);
         chase.close();
         quit();
+      },
+      // The race log goes out lap by lap, so a race left early still counts.
+      lap: (cr, view) => logRun(cr, 'live', view),
+      left(cr, view) {
+        if (cr) logRun(cr, 'quit', view);
+        runId = newRunId();
       },
       // A career race is run once: no restarting it for a better finish.
       ...(careerGoal ? {} : { restart: chaseRun }),
@@ -538,7 +546,7 @@ export function startGame(): void {
   }
 
   /** The chase-view race is over: write its result into the lane race and score it as before. */
-  function chaseDone(cr: ChaseRace) {
+  function chaseDone(cr: ChaseRace, view: ViewStats) {
     const byNum = new Map(race.cars.map((c) => [c.num, c]));
     const L = race.track.length;
     // The results count laps as the race ran them.
@@ -571,18 +579,29 @@ export function startGame(): void {
     chaseLap = cr.t.len;
     chaseTop = cr.t.vmax;
     const pos = cr.order.indexOf(cr.player) + 1;
-    logRun(cr);
+    logRun(cr, 'done', view);
     chase.close();
     finish(pos, false);
   }
   /** The last race's log entry, for the results' pace line. */
   let lastRun: RunRecord | null = null;
-  /** Keep the race in the race log, on the device and online (not lessons; hands-free runs aren't posted). */
-  function logRun(cr: ChaseRace) {
-    lastRun = null;
+  /** This race's id in the race log: the same through its live, quit or done copies. */
+  let runId = '';
+  const newRunId = () =>
+    `r-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+  /**
+   * Keep the race in the race log, on the device and online: after every lap
+   * (live), when it is left early (quit) and at the flag (done). Not lessons;
+   * hands-free runs aren't posted.
+   */
+  function logRun(cr: ChaseRace, state: RunRecord['state'], view: ViewStats) {
+    if (state === 'done') lastRun = null;
     if (tutorial) return;
     const inCareer = !!(career && careerGoal);
-    lastRun = runOf(cr, {
+    const run = runOf(cr, {
+      id: runId,
+      state,
+      view,
       day: new Date().toISOString().slice(0, 10),
       series:
         inCareer && career
@@ -595,9 +614,12 @@ export function startGame(): void {
       start: race.config.playerSlot + 1,
       stars: (num) => driverByNumber(num)?.rating ?? 3,
     });
-    saveRun(store, lastRun);
+    if (state === 'done') lastRun = run;
+    // A race left before a lap was timed says nothing.
+    if (state !== 'done' && run.lapTimes.length === 0) return;
+    if (state !== 'live') saveRun(store, run);
     // Best effort: offline or no database just means this one isn't posted.
-    if (!DEV_BOT) postRun(online, lastRun).catch(() => undefined);
+    if (!DEV_BOT) postRun(online, run).catch(() => undefined);
   }
   /** The last race's lap length and top speed, for the results' mph. */
   let chaseLap = 0;

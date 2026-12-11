@@ -30,6 +30,7 @@ import {
   type ChaseRace,
   type ChaseTrack,
 } from './sim';
+import type { ViewStats } from './run-log';
 
 /** How a car is painted. */
 export interface ChaseLook {
@@ -61,10 +62,14 @@ export interface ChaseRun {
 }
 
 export interface ChaseHandlers {
-  done(race: ChaseRace): void;
-  quit(): void;
-  /** Restart race on the pause card, when the race may be run again. */
+  done(race: ChaseRace, view: ViewStats): void;
+  /** Leaving early, or restarting: the race as it stood. */
+  quit(race: ChaseRace | null, view: ViewStats): void;
+  /** You finished a lap (the race log is sent live). */
+  lap?(race: ChaseRace, view: ViewStats): void;
+  /** Restart race on the pause card, when the race may be run again; `left` hears about the race given up. */
   restart?: () => ChaseRun;
+  left?(race: ChaseRace | null, view: ViewStats): void;
   quitLabel: string;
 }
 
@@ -578,6 +583,14 @@ export function createChaseScreen(
   let last = 0;
   let raf = 0;
   let overAt = -1;
+  /** Frame rate this race, for the race log. */
+  let frames = 0;
+  let frameTime = 0;
+  let slowFrames = 0;
+  const viewStats = (): ViewStats => ({
+    fps: frameTime > 0 ? frames / frameTime : 0,
+    slow: frames > 0 ? slowFrames / frames : 0,
+  });
   let shake = 0;
   let camH = 0;
   let prev: { x: number; y: number; h: number }[] = [];
@@ -688,6 +701,7 @@ export function createChaseScreen(
     steerId = pedalId = null;
     camH = race.player.h;
     overAt = -1;
+    frames = frameTime = slowFrames = 0;
     acc = 0;
     msg = { text: '', until: 0, color: color.ink };
   }
@@ -734,7 +748,9 @@ export function createChaseScreen(
       inp.gas += Math.max(-6 * DT, Math.min(5 * DT, want - inp.gas));
       input = inp;
     }
+    const lapWas = p.lap;
     stepChase(r, input);
+    if (p.lap > lapWas && !r.over) handlers?.lap?.(r, viewStats());
     for (const e of r.events) {
       if (e.type === 'green') say('Green', 1.4, color.clear);
       else if (e.type === 'caution') say('Caution', 2.6, color.caution);
@@ -985,6 +1001,11 @@ export function createChaseScreen(
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now;
     if (!paused) {
+      if (dt > 0) {
+        frames++;
+        frameTime += dt;
+        if (dt > 1 / 45) slowFrames++;
+      }
       acc += dt;
       let n = 0;
       while (acc >= DT && n++ < 5) {
@@ -1078,7 +1099,7 @@ export function createChaseScreen(
     if (r.over && overAt >= 0 && now - overAt > 1300 && handlers) {
       const h = handlers;
       handlers = null;
-      h.done(r);
+      h.done(r, viewStats());
     }
   }
 
@@ -1105,6 +1126,7 @@ export function createChaseScreen(
   restartBtn.addEventListener('click', () => {
     const again = handlers?.restart;
     if (!again) return;
+    handlers?.left?.(race, viewStats());
     begin(again());
     finalSaid = false;
     resume();
@@ -1113,7 +1135,7 @@ export function createChaseScreen(
     const h = handlers;
     handlers = null;
     resume();
-    h?.quit();
+    h?.quit(race, viewStats());
   });
 
   const point = (e: PointerEvent) => {
