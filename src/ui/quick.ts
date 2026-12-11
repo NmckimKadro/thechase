@@ -10,7 +10,7 @@ import { LADDER, seriesById } from '../data/ladder';
 import { PLAYER, type Driver } from '../data/roster';
 import { PREMIER_SERIES } from '../data/series';
 import { teamOf, teamRating, type Series, type Team } from '../data/tour';
-import { TRACKS } from '../data/tracks';
+import { ALL_TRACKS } from '../data/tracks';
 import type { RaceLength } from '../data/race-length';
 import { FIELD_SIZES, type FieldSize } from '../game/settings';
 
@@ -69,7 +69,9 @@ export function shortTrackName(name: string): string {
 }
 
 /** Every track, A to Z. */
-export const TRACKS_AZ: readonly Track[] = [...TRACKS].sort((a, b) => a.name.localeCompare(b.name));
+export const TRACKS_AZ: readonly Track[] = [...ALL_TRACKS].sort((a, b) =>
+  a.name.localeCompare(b.name),
+);
 
 export function stepTrack(id: string, dir: 1 | -1): Track {
   const i = Math.max(

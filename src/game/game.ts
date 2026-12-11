@@ -15,7 +15,6 @@ import {
   setPush,
   shiftLane,
   spotter,
-  toMph,
   step,
   tuning,
   type Difficulty,
@@ -30,6 +29,8 @@ import {
   DRIVERS,
   fieldFor,
   PLAYER,
+  carNumber,
+  driverByNumber,
   type Driver,
   setActiveRoster,
   setPlayerCar,
@@ -45,7 +46,6 @@ import {
   DIFFICULTIES,
   gridTeam,
   LENGTHS,
-  TRACKS_AZ,
   quickDriver,
   quickRoster,
   quickSeries,
@@ -54,6 +54,9 @@ import {
   stepTrack,
 } from '../ui/quick';
 import { createQuickView } from './quick-view';
+import { createChaseScreen, type ChaseRun } from '../chase/screen';
+import type { ChaseRace } from '../chase/sim';
+import { sponsorLivery } from '../render/cars';
 import { lapsFor, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
 import { createBoard } from '../ui/board';
@@ -76,7 +79,7 @@ import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { packLevel, spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
-import { clearSavedRace, loadSavedRace, saveLastRace, saveRace } from './saved-race';
+import { clearSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
   aiTraitsWithCars,
   closeSeason,
@@ -230,6 +233,16 @@ export function startGame(): void {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   const audio = createAudio();
+  /** The race itself: the 3D chase view. It paints each car from the active roster. */
+  const chase = createChaseScreen(document.body, {
+    audio,
+    look(num) {
+      const d = num === PLAYER.number ? PLAYER : driverByNumber(num);
+      if (!d) return undefined;
+      const l = sponsorLivery(d.sponsor);
+      return { primary: l.primary, secondary: l.secondary, num: carNumber(num) };
+    },
+  });
   let spotWas: [SpotState, SpotState] = ['clear', 'clear'];
   let difficulty: Difficulty = settings.difficulty;
   let fieldSize: FieldSize = settings.fieldSize;
@@ -464,9 +477,11 @@ export function startGame(): void {
     tip.hidden = !tutorial;
     snapshot();
     loop.carry = 0;
-    running = true;
+    // The chase-view race runs it: the lane race only holds the grid and takes the result.
+    running = false;
     paused = false;
-    pauseBtn.hidden = false;
+    pauseBtn.hidden = true;
+    tip.hidden = true;
     hudKey = '';
     overlay.hidden = true;
     pausedCard.hidden = true;
@@ -474,7 +489,89 @@ export function startGame(): void {
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
     setBrakeHeld(false);
+    clearSavedRace(store);
+    chase.run(chaseRun(), {
+      done: chaseDone,
+      quit() {
+        chase.close();
+        quit();
+      },
+      // A career race is run once: no restarting it for a better finish.
+      ...(careerGoal ? {} : { restart: chaseRun }),
+      quitLabel: careerGoal ? 'Back to career' : tutorial ? 'Quit to home' : 'Quit to menu',
+    });
   }
+
+  // Checks without hands: `?bot` drives your car, `?laps=2` shortens the race.
+  const query = new URLSearchParams(location.search);
+  const DEV_BOT = query.has('bot');
+  const DEV_LAPS = Math.max(0, Math.floor(Number(query.get('laps')) || 0));
+  /** The chase-view race for the grid in `race`: same track, field, order and laps. */
+  function chaseRun(): ChaseRun {
+    const traits = race.setup.aiTraits ?? [];
+    const car = race.config.car;
+    return {
+      track: race.track,
+      seed: race.config.seed,
+      laps: tutorial ? 3 : DEV_LAPS || race.config.laps,
+      playerSlot: race.playerIndex,
+      level: race.config.difficulty,
+      cautions: !tutorial && race.config.difficulty !== 'rookie',
+      entries: race.cars
+        .filter((c) => !c.isPlayer)
+        .map((c, i) => ({
+          num: c.num,
+          stars: driverByNumber(c.num)?.rating ?? 3,
+          car: traits[i]?.car ?? 0,
+        })),
+      // Your team's shops, your ratings and the crew chief, as speed, grip and toughness.
+      ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
+      playerNum: PLAYER.number,
+      power: race.track.power ?? 1,
+      bot: DEV_BOT,
+    };
+  }
+
+  /** The chase-view race is over: write its result into the lane race and score it as before. */
+  function chaseDone(cr: ChaseRace) {
+    const byNum = new Map(race.cars.map((c) => [c.num, c]));
+    const L = race.track.length;
+    // The results count laps as the race ran them.
+    (race.config as { laps: number }).laps = cr.laps;
+    cr.order.forEach((cc, i) => {
+      const c = byNum.get(cc.num);
+      if (c) c.s = race.track.startLine + L * (cr.laps + 1) - i * 0.01 * L;
+    });
+    const ids = (idx: number[]) =>
+      idx
+        .map((i) => byNum.get(cr.cars[i]?.num ?? '')?.id)
+        .filter((n): n is number => n !== undefined);
+    const st = cr.stats;
+    const stats = race.stats;
+    stats.passes = st.passes;
+    stats.lapsLed = st.lapsLed;
+    stats.leaders = ids(st.leaders);
+    stats.contacts = st.contacts;
+    stats.hits = ids(st.hits);
+    stats.wrecked = ids(st.wrecked);
+    stats.draftSeconds = st.draftSeconds;
+    stats.bestLap = st.bestLap;
+    stats.lastLap = st.lastLap;
+    stats.fieldBest = st.fieldBest;
+    stats.cautions = st.cautions;
+    stats.restartGains = st.restartGains;
+    race.player.damage = cr.player.damage;
+    race.clock = cr.time;
+    race.phase = 'finished';
+    chaseLap = cr.t.len;
+    chaseTop = cr.t.vmax;
+    const pos = cr.order.indexOf(cr.player) + 1;
+    chase.close();
+    finish(pos, false);
+  }
+  /** The last race's lap length and top speed, for the results' mph. */
+  let chaseLap = 0;
+  let chaseTop = 1;
 
   /**
    * In a phone browser tab, go full screen and hold landscape when a race starts
@@ -582,7 +679,7 @@ export function startGame(): void {
     const pay = earningsFor(pos, race.cars.length, st.lapsLed);
     const best = st.bestLap > 0 ? st.bestLap : 0;
     // The game's laps are shorter than the real thing, so show the average speed.
-    const bestMph = best > 0 ? toMph(race.track.length / best, race.track) : 0;
+    const bestMph = best > 0 && chaseLap > 0 ? (chaseLap / best / chaseTop) * race.track.mph : 0;
     const tiles: [string, string, string][] = [
       [
         'Laps led',
@@ -952,71 +1049,9 @@ export function startGame(): void {
     else showStart();
   }
 
-  /**
-   * A race saved when the app was closed: put it back, paused, so the player
-   * picks Resume (or Restart, or Quit).
-   */
+  /** A race saved mid-way by an older version (the lane race) can't be picked up: drop it. */
   function resumeSaved() {
-    // A career race keeps its series' version of the track (draft).
-    const next = career ? raceSetup(career) : null;
-    const saved = loadSavedRace(store, (id) =>
-      next && next.track.id === id ? next.track : TRACKS_AZ.find((t) => t.id === id),
-    );
-    if (!saved) return;
-    if (career && next && next.config.seed === saved.config.seed) {
-      careerGoal = next.goal;
-      setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
-      race = saved;
-      fresh = false;
-      snapshot();
-      running = true;
-      paused = false;
-      pauseBtn.hidden = false;
-      menu.hidden = true;
-      hudKey = '';
-      pause();
-      el('paused-sub').textContent =
-        `Picking up where you left off. ${el('paused-sub').textContent}`;
-      return;
-    }
-    // The weekly race (this week's or last week's, just ended).
-    const now = Date.now();
-    const wk = [weekIndex(now), weekIndex(now) - 1]
-      .map(weeklyRace)
-      .find((w) => w.seed === saved.config.seed && w.track.id === saved.track.id);
-    if (wk) {
-      weekly = wk;
-      saved.track = classTrack(wk.track, wk.series.carClass);
-      applyWeeklyCar(wk);
-      race = saved;
-      fresh = false;
-      snapshot();
-      running = true;
-      paused = false;
-      pauseBtn.hidden = false;
-      menu.hidden = true;
-      hudKey = '';
-      pause();
-      el('paused-sub').textContent =
-        `Picking up where you left off. ${el('paused-sub').textContent}`;
-      return;
-    }
-    // A quick race: the picked series' version of the track, and its field.
-    saved.track = classTrack(trackById(saved.track.id), quickSeries(settings.quickSeries).carClass);
-    const size = FIELD_SIZES.find((f) => f === saved.config.fieldSize);
-    if (size) setFieldSize(size);
-    setDifficulty(saved.config.difficulty);
-    setTrack(trackById(saved.track.id));
-    race = saved;
-    fresh = false;
-    snapshot();
-    running = true;
-    paused = false;
-    pauseBtn.hidden = false;
-    menu.hidden = true;
-    hudKey = '';
-    pause();
-    el('paused-sub').textContent = `Picking up where you left off. ${el('paused-sub').textContent}`;
+    clearSavedRace(store);
   }
 
   // Career.
@@ -2177,6 +2212,12 @@ export function startGame(): void {
         fpsFrames = 0;
         fpsSince = t;
       }
+    }
+    // The chase-view race draws and steps itself.
+    if (chase.open) {
+      keepAwake(true);
+      requestAnimationFrame(frame);
+      return;
     }
     let alpha = 1;
     if (live()) {

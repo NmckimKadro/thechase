@@ -1,9 +1,10 @@
 /**
  * Track shapes beyond the stadium oval. A shape is a closed polygon of corner
- * points, each rounded off with its own radius (a fillet), traced
- * counterclockwise so every turn is a left. That one recipe gives stadiums,
- * tri-ovals, D-ovals, eggs, paperclips, triangles and rectangles, and it
- * always closes. `pieces` turns it into straights and arcs along the lap.
+ * points, each rounded off with its own radius (a fillet). Ovals are traced
+ * counterclockwise so every turn is a left; a road course can turn both ways
+ * (`dir` on each arc). That one recipe gives stadiums, tri-ovals, D-ovals,
+ * eggs, paperclips, triangles, rectangles and road courses, and it always
+ * closes. `pieces` turns it into straights and arcs along the lap.
  */
 export interface Corner {
   x: number;
@@ -25,6 +26,8 @@ export type Piece =
       a0: number;
       /** Which corner of the shape this arc rounds. */
       corner: number;
+      /** 1 turns left (the center is on the left), -1 right. */
+      dir: 1 | -1;
     };
 
 export interface Path {
@@ -49,7 +52,7 @@ export function pieces(corners: readonly Corner[]): Path {
     let th = dout - din;
     while (th <= -Math.PI) th += 2 * Math.PI;
     while (th > Math.PI) th -= 2 * Math.PI;
-    const t = c.r * Math.tan(th / 2);
+    const t = c.r * Math.tan(Math.abs(th) / 2);
     return { din, dout, th, t };
   });
   const out: Piece[] = [];
@@ -70,12 +73,13 @@ export function pieces(corners: readonly Corner[]): Path {
       out.push({ kind: 'straight', s0: s, len, x: sx, y: sy, dir: ta.dout });
       s += len;
     }
-    // Arc at corner i+1 (left turn: center is to the left of travel).
+    // Arc at corner i+1: the center is to the left of travel for a left turn, the right for a right.
+    const dir = tb.th >= 0 ? 1 : -1;
     const ex = b.x - Math.cos(tb.din) * tb.t;
     const ey = b.y - Math.sin(tb.din) * tb.t;
-    const cx = ex - Math.sin(tb.din) * b.r;
-    const cy = ey + Math.cos(tb.din) * b.r;
-    const alen = b.r * tb.th;
+    const cx = ex - dir * Math.sin(tb.din) * b.r;
+    const cy = ey + dir * Math.cos(tb.din) * b.r;
+    const alen = b.r * Math.abs(tb.th);
     out.push({
       kind: 'arc',
       s0: s,
@@ -85,6 +89,7 @@ export function pieces(corners: readonly Corner[]): Path {
       cy,
       a0: Math.atan2(ey - cy, ex - cx),
       corner: (i + 1) % n,
+      dir,
     });
     s += alen;
   }
@@ -116,15 +121,15 @@ export function pathPos(path: Path, s: number, offset = 0): [number, number] {
     const y = p.y + Math.sin(p.dir) * u;
     return [x + Math.sin(p.dir) * offset, y - Math.cos(p.dir) * offset];
   }
-  const a = p.a0 + u / p.r;
-  const rr = p.r + offset;
+  const a = p.a0 + (p.dir * u) / p.r;
+  const rr = p.r + p.dir * offset;
   return [p.cx + Math.cos(a) * rr, p.cy + Math.sin(a) * rr];
 }
 
-/** Curvature (1 / radius) at `s`; 0 on straights. */
+/** Curvature (1 / radius) at `s`: 0 on straights, negative through a right turn. */
 export function curvatureAt(path: Path, s: number): number {
   const p = pieceAt(path, s);
-  return p.kind === 'arc' ? 1 / p.r : 0;
+  return p.kind === 'arc' ? p.dir / p.r : 0;
 }
 
 /** Scale a shape so its lap is `length` long. */

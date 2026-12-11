@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import { ALL_TRACKS, SENECA_HOLLOW, TRACKS } from '../src/data/tracks';
+import {
+  aiEntry,
+  chaseLapSeconds,
+  chaseTrack,
+  createChaseRace,
+  pos,
+  toTrack,
+  stepChase,
+  type ChaseRace,
+} from '../src/chase/sim';
+
+function field(n: number) {
+  return Array.from({ length: n }, (_, i) => aiEntry(String(i + 1), 2.5 + (i % 5) * 0.5, 0, 'pro'));
+}
+function race(id: string, seed: number, laps = 3, n = 12): ChaseRace {
+  const track = TRACKS.find((t) => t.id === id);
+  if (!track) throw new Error(id);
+  return createChaseRace({
+    track: chaseTrack(track),
+    seed,
+    laps,
+    entries: field(n),
+    playerSlot: n - 1,
+    cautions: true,
+  });
+}
+/** Runs to the flag with the AI in every car (no hands). */
+function run(r: ChaseRace, maxSeconds = 600): ChaseRace {
+  for (let i = 0; i < maxSeconds * 60 && !r.over; i++) {
+    stepChase(r, null);
+    r.events.length = 0;
+  }
+  return r;
+}
+
+describe('the chase-view race', () => {
+  it('runs the same race from the same seed', () => {
+    const a = run(race('lone-pine', 7));
+    const b = run(race('lone-pine', 7));
+    expect(a.over).toBe(true);
+    expect(a.order.map((c) => c.num)).toEqual(b.order.map((c) => c.num));
+    expect(a.time).toBe(b.time);
+    expect(a.player.x).toBe(b.player.x);
+    const c = run(race('lone-pine', 8));
+    expect(c.time === a.time && c.player.x === a.player.x).toBe(false);
+  });
+
+  it('finishes on every track with every car classified', () => {
+    for (const t of TRACKS) {
+      const r = run(race(t.id, 3, 2, 10));
+      expect(r.over, t.id).toBe(true);
+      expect(new Set(r.order.map((c) => c.num)).size, t.id).toBe(10);
+      expect(r.player.place, t.id).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('laps close to the time the menus count laps from', () => {
+    for (const id of ['lone-pine', 'granite-falls', 'bayshore', 'tri-peaks', 'blue-ridge']) {
+      const track = TRACKS.find((t) => t.id === id);
+      if (!track) throw new Error(id);
+      const r = run(race(id, 5, 4, 2));
+      expect(r.stats.bestLap, id).toBeGreaterThan(0);
+      const est = chaseLapSeconds(track, 1);
+      expect(Math.abs(r.stats.bestLap - est) / est, id).toBeLessThan(0.08);
+    }
+  });
+
+  it("follows each track's own outline", () => {
+    for (const track of ALL_TRACKS) {
+      const t = chaseTrack(track);
+      // Round the lap and back: a point on the track maps to where it came from.
+      for (let s = 1; s < t.len; s += 7)
+        for (const d of [-t.o, 0, t.o]) {
+          const p = pos(t, s, d);
+          const back = toTrack(t, p.x, p.y);
+          expect(Math.abs(back.d - d), `${track.id} d at ${s}`).toBeLessThan(0.01);
+          const ds = Math.abs(back.s - s);
+          expect(Math.min(ds, t.len - ds), `${track.id} s at ${s}`).toBeLessThan(0.01);
+        }
+      // The inside edge never folds over on the tightest turn.
+      expect(t.R, track.id).toBeGreaterThan(t.o + t.apron + 12);
+    }
+    const peaks = TRACKS.find((x) => x.id === 'tri-peaks');
+    if (!peaks) throw new Error('tri-peaks');
+    expect(chaseTrack(peaks).turns.length).toBe(3);
+  });
+
+  it('runs a road course: right and left turns, clean laps, a full race', () => {
+    const t = chaseTrack(SENECA_HOLLOW);
+    expect(t.road).toBe(true);
+    expect(t.out).toBe(-1);
+    expect(t.turns.filter((u) => u.dir < 0).length).toBeGreaterThan(
+      t.turns.filter((u) => u.dir > 0).length,
+    );
+    const solo = createChaseRace({
+      track: t,
+      seed: 1,
+      laps: 2,
+      entries: [{ num: '1', skill: 1, pace: 1 }],
+      playerSlot: 0,
+    });
+    let walls = 0;
+    let grass = 0;
+    for (let i = 0; i < 60 * 300 && !solo.over; i++) {
+      stepChase(solo, null);
+      for (const e of solo.events) if (e.type === 'wall') walls++;
+      if (solo.player.onGrass) grass++;
+      solo.events.length = 0;
+    }
+    expect(solo.over).toBe(true);
+    expect(walls).toBe(0);
+    expect(grass).toBe(0);
+    const r = createChaseRace({
+      track: t,
+      seed: 4,
+      laps: 2,
+      entries: field(16),
+      playerSlot: 8,
+      cautions: true,
+    });
+    expect(run(r).over).toBe(true);
+  });
+
+  it('a spin brings out the caution, and the field restarts in order', () => {
+    const r = race('lone-pine', 11, 6);
+    for (let i = 0; i < 60 * 20; i++) {
+      stepChase(r, null);
+      r.events.length = 0;
+    }
+    const victim = r.order[3];
+    if (!victim) throw new Error('no car');
+    victim.w = 9;
+    victim.spin = true;
+    r.events.push({ type: 'spin', car: victim.i });
+    let caution = false;
+    let restart = false;
+    for (let i = 0; i < 60 * 30 && !restart; i++) {
+      stepChase(r, null);
+      for (const e of r.events) {
+        if (e.type === 'caution') caution = true;
+        if (e.type === 'restart') restart = true;
+      }
+      r.events.length = 0;
+    }
+    expect(caution).toBe(true);
+    expect(restart).toBe(true);
+    expect(r.stats.cautions).toBe(1);
+    expect(run(r).over).toBe(true);
+  });
+});

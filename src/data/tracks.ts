@@ -9,7 +9,7 @@
  * to them), so some ids don't match the names any more.
  */
 import { createOval, type OvalSpec, type Track } from '../sim';
-import { dOval, egg, oval, quadOval, rectangle, triangle, triOval } from './track-shapes';
+import { dOval, egg, glen, oval, quadOval, rectangle, triangle, triOval } from './track-shapes';
 
 /** Short tracks: tight, slow corners where the brake point is your edge. */
 const SHORT = {
@@ -407,13 +407,36 @@ export const TRACKS: readonly Track[] = [
   GRANITE_STATE,
 ];
 
+/**
+ * Watkins Glen: a road course (Nolan, Dec 11). Right and left turns, flat, heavy
+ * braking; only the chase-view race can run it. Not on any schedule yet.
+ */
+export const SENECA_HOLLOW = track({
+  ...MID,
+  id: 'seneca-hollow',
+  name: 'Seneca Hollow',
+  miles: 2.45,
+  lapSeconds: 48,
+  straight: 360,
+  radius: 150,
+  banking: 0,
+  mph: 165,
+  scenery: 'day',
+  shape: glen(),
+  road: true,
+});
+
+/** Road courses: in Quick race, not in `TRACKS` (the lane race's balance tests and the schedules). */
+export const ROAD_COURSES: readonly Track[] = [SENECA_HOLLOW];
+export const ALL_TRACKS: readonly Track[] = [...TRACKS, ...ROAD_COURSES];
+
 /** One of each kind: the quick race menu's first three. */
 export const QUICK_RACE_TRACKS: readonly Track[] = [STATE_LINE, SUNFLOWER, SAND_COAST];
 
 export const DEFAULT_TRACK_ID = 'lone-pine';
 
 export function trackById(id: string): Track {
-  return TRACKS.find((t) => t.id === id) ?? SUNFLOWER;
+  return ALL_TRACKS.find((t) => t.id === id) ?? SUNFLOWER;
 }
 
 /**
@@ -442,4 +465,5 @@ export const TRACK_TOWNS: Readonly<Record<string, string>> = {
   millbrook: 'North Wilkesboro, NC',
   'granite-falls': 'Loudon, NH',
   'the-handle': 'Westville, IN',
+  'seneca-hollow': 'Watkins Glen, NY',
 };

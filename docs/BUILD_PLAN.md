@@ -218,6 +218,21 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 ---
 
+## Phase 8: The chase-view race (Dec 11)
+
+Nolan picked a 3D chase-view race you steer to replace the lane race on track; the career stays.
+
+- [x] Port the race (physics, AI, cautions) into `src/chase/`, typed and seeded
+- [x] The 3D view, HUD, pedals and pause in the game
+- [x] Quick race and career races run it and score through the existing results and career
+- [x] Real track shapes and banking for all 20 tracks
+- [x] A road course (right turns): Seneca Hollow, a Watkins Glen parody, in Quick race
+- [ ] Road course polish: kerbs, hills, a place on the schedules, its own rating area
+- [ ] Win-rate targets by difficulty, measured and tuned
+- [ ] Car setup reworked for steering (or removed), rivals, the series' car bodies in 3D
+- [ ] First-race lessons, mid-race save, left-handed layout
+- [ ] Retire the lane race's on-track code
+
 ## Working with Claude Code
 
 - Take one phase at a time. Ask Claude Code to "work on the next unchecked task in Phase N".

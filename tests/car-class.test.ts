@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAR_CLASSES, classTrack } from '../src/data/car-class';
 import { lapsFor, RACE_MINUTES } from '../src/data/race-length';
+import { chaseLapSeconds } from '../src/chase/sim';
 import { SAND_COAST, STATE_LINE, SUNFLOWER } from '../src/data/tracks';
 import { baseSpeed, looseMargin, playerCar, runBotRace, toMph } from '../src/sim';
 
@@ -38,7 +39,7 @@ describe('car classes', () => {
       const stock = classTrack(track, CAR_CLASSES.stock);
       const premier = classTrack(track, CAR_CLASSES.premier);
       expect(lapsFor(stock, 'long')).toBeLessThan(lapsFor(premier, 'long'));
-      const minutes = (lapsFor(stock, 'long') * stock.lapSeconds) / 60;
+      const minutes = (lapsFor(stock, 'long') * chaseLapSeconds(stock, stock.power ?? 1)) / 60;
       expect(Math.abs(minutes - RACE_MINUTES.long)).toBeLessThan(1);
     }
   });

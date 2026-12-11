@@ -1,0 +1,1035 @@
+/**
+ * The chase-view race: free steering on a banked oval, seen from behind the
+ * car. Pure and deterministic like `src/sim/`: no DOM, a seeded RNG and a fixed
+ * 60 Hz step. Cars are bodies on a flat plane (the view adds the banking);
+ * every car, yours and the AI's, runs the same physics.
+ *
+ * The driving in short: the car turns as hard as you ask, up to a little past
+ * what the tires hold. Past that it slides, and a slide scrubs speed. Light
+ * contact costs nothing; a hard hit, a hard wall or a spin does damage, and a
+ * spin brings out the yellow.
+ */
+import type { Difficulty } from '../sim';
+import { turnsOf, type Track } from '../sim/track';
+import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../sim/shape';
+import { CHASE, TEMPLATES, type Template } from './tuning';
+
+export const DT = 1 / 60;
+
+/** A track as this race drives it: a stadium oval, sized from the game's track. */
+export interface ChaseTrack extends Template {
+  id: string;
+  name: string;
+  /** Speed shown at top speed. */
+  mph: number;
+  /** Banking in degrees: straights, turns. */
+  bank: [number, number];
+  /** The outline as straights and arcs, and its turns (doglegs and long sweeps aren't turns). */
+  path: Path;
+  turns: { s0: number; s1: number; r: number; dir: 1 | -1 }[];
+  /** A road course: turns both ways, flat, grass and a barrier on both sides. */
+  road: boolean;
+  /** Which side the outside of the circuit is: 1 the right of travel (counterclockwise), -1 the left. */
+  out: 1 | -1;
+  /** The lap, the start line, half the width. `R` is the tightest turn's radius. */
+  len: number;
+  sf: number;
+  o: number;
+}
+
+export interface ChaseEntry {
+  num: string;
+  /** Share of the corner speed this driver carries (1 is the limit). */
+  skill: number;
+  /** Top speed as a share of the track's. */
+  pace: number;
+}
+
+export interface ChaseCar {
+  i: number;
+  num: string;
+  player: boolean;
+  x: number;
+  y: number;
+  /** Heading, radians. */
+  h: number;
+  vx: number;
+  vy: number;
+  v: number;
+  /** Extra spin from a knock, and the steering's turn rate. */
+  w: number;
+  yaw: number;
+  /** Along the lap, across the track (0 the middle, up toward the wall). */
+  s: number;
+  d: number;
+  dRate: number;
+  /** Distance raced from the line, counting laps. */
+  prog: number;
+  lap: number;
+  slip: number;
+  spin: boolean;
+  gas: number;
+  brake: number;
+  /** The line the AI is steering for. */
+  dT: number;
+  gridD: number;
+  draft: number;
+  draftBy: number;
+  pushed: number;
+  /** 0 to 100. */
+  damage: number;
+  wallT: number;
+  onGrass: boolean;
+  done: boolean;
+  place: number;
+  finishTime: number;
+  skill: number;
+  pace: number;
+  gripMul: number;
+  damageMul: number;
+  lane: number;
+  passD: number | null;
+  passO: ChaseCar | null;
+  passT: number;
+  bold: number;
+  /** Clock at the last line crossing under green, or -1. */
+  lineAt: number;
+  draftN: number;
+  pushN: number;
+}
+
+export type ChaseEvent =
+  | { type: 'green'; restart: boolean }
+  | { type: 'caution' }
+  | { type: 'restart' }
+  | { type: 'spin'; car: number }
+  | { type: 'wall'; car: number; x: number; y: number; mag: number }
+  | { type: 'hit' | 'rub'; a: number; b: number; x: number; y: number; mag: number };
+
+export interface ChaseStats {
+  passes: number;
+  lapsLed: number;
+  /** Car indexes leading each time you crossed the line. */
+  leaders: number[];
+  contacts: number;
+  hits: number[];
+  wrecked: number[];
+  draftSeconds: number;
+  bestLap: number;
+  lastLap: number;
+  fieldBest: number;
+  cautions: number;
+  restartGains: number;
+}
+
+export interface ChaseInput {
+  /** 1 full left, -1 full right. */
+  steer: number;
+  gas: number;
+  brake: number;
+}
+
+export interface ChaseRace {
+  t: ChaseTrack;
+  n: number;
+  laps: number;
+  time: number;
+  tick: number;
+  green: boolean;
+  greenAt: number;
+  greenTime: number;
+  caution: number;
+  cautions: boolean;
+  cars: ChaseCar[];
+  order: ChaseCar[];
+  player: ChaseCar;
+  events: ChaseEvent[];
+  finished: number;
+  over: boolean;
+  rand: () => number;
+  stats: ChaseStats;
+  lastPlace: number;
+  restartFrom: number;
+  /** Who you last touched and when, to tell whose spin was yours. */
+  touched: Map<number, number>;
+}
+
+export interface ChaseSetup {
+  track: ChaseTrack;
+  seed: number;
+  laps: number;
+  /** The whole grid in order, your car included. */
+  entries: ChaseEntry[];
+  playerSlot: number;
+  /** Your car: top speed, grip and how easily it damages (1 is neutral). */
+  car?: { speed: number; grip: number; damage: number };
+  cautions?: boolean;
+}
+
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const wrapA = (a: number) => {
+  while (a > Math.PI) a -= 2 * Math.PI;
+  while (a < -Math.PI) a += 2 * Math.PI;
+  return a;
+};
+
+/** The game's track as this race drives it. `power` is the car class's (lower series are slower). */
+export function chaseTrack(track: Track, power = 1): ChaseTrack {
+  const road = !!track.road;
+  const tpl = road
+    ? TEMPLATES.road
+    : track.kind === 'superspeedway'
+      ? TEMPLATES.super
+      : track.kind === 'short'
+        ? TEMPLATES.short
+        : TEMPLATES.speedway;
+  const len = clamp(CHASE.lapBase + CHASE.lapPerMile * track.miles, tpl.lap[0], tpl.lap[1]);
+  // The track's own outline, scaled to the lap: a stadium oval of its straight and radius without one.
+  const path = pieces(scaleTo(track.shape ?? stadium(track.straight, track.radius), len));
+  // On a road course every arc is a turn; on an oval, doglegs and long sweeps aren't.
+  const turns: ChaseTrack['turns'] = road
+    ? path.pieces.flatMap((p) =>
+        p.kind === 'arc' ? [{ s0: p.s0, s1: p.s0 + p.len, r: p.r, dir: p.dir }] : [],
+      )
+    : turnsOf(path).map((u) => ({ s0: u.s0, s1: u.s1, r: u.r, dir: 1 as const }));
+  const R = Math.min(...turns.map((u) => u.r));
+  const f = R / tpl.R;
+  // A bigger turn of the same kind keeps its character: nearly the same speed through it.
+  const grip = road
+    ? tpl.grip
+    : clamp(
+        (tpl.grip / Math.pow(f, 0.6)) * (1 + (track.banking - tpl.banking) * CHASE.gripPerDegree),
+        tpl.grip * CHASE.gripFloor,
+        tpl.grip * CHASE.gripCeil,
+      );
+  let swept = 0;
+  for (const p of path.pieces) if (p.kind === 'arc') swept += (p.dir * p.len) / p.r;
+  return {
+    ...tpl,
+    id: track.id,
+    name: track.name,
+    R,
+    grip,
+    vmax: tpl.vmax * power,
+    a0: tpl.a0 * power,
+    mph: track.mph,
+    bank: road ? [0, 0] : [tpl.straightBank, Math.max(tpl.straightBank + 2, track.banking)],
+    path,
+    turns,
+    road,
+    out: swept >= 0 ? 1 : -1,
+    len: path.length,
+    // The line sits halfway down the frontstretch (at a tri-oval's dogleg).
+    sf: (turns[0]?.s0 ?? 0) / 2,
+    o: tpl.W / 2,
+  };
+}
+function stadium(L: number, r: number): Corner[] {
+  return [
+    { x: -L / 2 - r, y: -r, r },
+    { x: L / 2 + r, y: -r, r },
+    { x: L / 2 + r, y: r, r },
+    { x: -L / 2 - r, y: r, r },
+  ];
+}
+
+const lapCache = new Map<string, number>();
+/**
+ * About how long a green lap takes, for turning minutes into laps: a car alone
+ * at the turns' speeds, braking and pulling away between them.
+ */
+export function chaseLapSeconds(track: Track, power = 1): number {
+  const key = `${track.id}|${power}|${track.miles}`;
+  const hit = lapCache.get(key);
+  if (hit !== undefined) return hit;
+  const t = chaseTrack(track, power);
+  const step = 2;
+  const n = Math.ceil(t.len / step);
+  const ds = t.len / n;
+  const v: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const ti = turnInfo(t, (i + 0.5) * ds);
+    v.push(ti.u >= 0 ? Math.min(t.vmax, t.cornerK * Math.sqrt(t.grip * (ti.r + 3.5))) : t.vmax);
+  }
+  // Twice round, so the lap joins up: slow for the turn ahead, then pull away from the one behind.
+  for (let k = 2 * n - 1; k >= 0; k--) {
+    const a = v[k % n] ?? 0;
+    const b = v[(k + 1) % n] ?? 0;
+    v[k % n] = Math.min(a, Math.sqrt(b * b + 2 * 7.5 * ds));
+  }
+  for (let k = 0; k < 2 * n; k++) {
+    const a = v[k % n] ?? 0;
+    const pull = t.a0 * Math.max(0.05, 1 - (a / t.vmax) ** 2);
+    v[(k + 1) % n] = Math.min(v[(k + 1) % n] ?? 0, Math.sqrt(a * a + 2 * pull * ds));
+  }
+  let secs = 0;
+  for (const x of v) secs += ds / Math.max(x, 1);
+  const out = secs;
+  lapCache.set(key, out);
+  return out;
+}
+
+export function norm(t: ChaseTrack, s: number): number {
+  s %= t.len;
+  return s < 0 ? s + t.len : s;
+}
+/** The direction of travel at `s`. The lap runs counterclockwise from the start of the frontstretch. */
+export function tangent(t: ChaseTrack, s: number): number {
+  s = norm(t, s);
+  const p = pieceAt(t.path, s);
+  return p.kind === 'straight' ? p.dir : p.a0 + p.dir * ((s - p.s0) / p.r + Math.PI / 2);
+}
+/** x/y of the point `d` outside the centerline at `s`. */
+export function pos(t: ChaseTrack, s: number, d: number): { x: number; y: number } {
+  const [x, y] = pathPos(t.path, s, d);
+  return { x, y };
+}
+/** Where a point is on the track: distance round the lap and how far outside the centerline. */
+export function toTrack(t: ChaseTrack, x: number, y: number): { s: number; d: number } {
+  let best = Infinity;
+  let s = 0;
+  let d = 0;
+  for (const p of t.path.pieces) {
+    let u: number;
+    let off: number;
+    if (p.kind === 'straight') {
+      const c = Math.cos(p.dir);
+      const sn = Math.sin(p.dir);
+      u = (x - p.x) * c + (y - p.y) * sn;
+      off = (x - p.x) * sn - (y - p.y) * c;
+    } else {
+      let a = p.dir * (Math.atan2(y - p.cy, x - p.cx) - p.a0);
+      a -= Math.floor(a / (2 * Math.PI)) * 2 * Math.PI;
+      // Just before the arc counts as before it, not most of a circle on.
+      if (a > Math.PI + p.len / p.r / 2) a -= 2 * Math.PI;
+      u = a * p.r;
+      off = p.dir * (Math.hypot(x - p.cx, y - p.cy) - p.r);
+    }
+    // A point off either end of a piece belongs to a neighbor; the overshoot keeps the choice stable.
+    const past = u < 0 ? -u : u > p.len ? u - p.len : 0;
+    const score = Math.abs(off) + past * 4;
+    if (score < best) {
+      best = score;
+      s = p.s0 + clamp(u, 0, p.len);
+      d = off;
+    }
+  }
+  return { s, d };
+}
+export interface TurnInfo {
+  /** How far through a turn (0 to 1), or -1 between turns. */
+  u: number;
+  /** Between turns: the distance to the next one, and since the last. */
+  dist: number;
+  since: number;
+  /** This turn's (or the next one's) radius, length and direction (1 left, -1 right). */
+  r: number;
+  len: number;
+  dir: 1 | -1;
+  /** Between turns: the direction of the turn behind. */
+  from: 1 | -1;
+}
+export function turnInfo(t: ChaseTrack, s: number): TurnInfo {
+  s = norm(t, s);
+  const n = t.turns.length;
+  for (let i = 0; i <= n; i++) {
+    const u = t.turns[i % n];
+    if (!u) break;
+    const s0 = i === n ? u.s0 + t.len : u.s0;
+    if (i < n && s >= u.s0 && s < u.s1)
+      return {
+        u: (s - u.s0) / (u.s1 - u.s0),
+        dist: 0,
+        since: 0,
+        r: u.r,
+        len: u.s1 - u.s0,
+        dir: u.dir,
+        from: u.dir,
+      };
+    if (s < s0) {
+      const before = t.turns[(i + n - 1) % n];
+      return {
+        u: -1,
+        dist: s0 - s,
+        since: before ? norm(t, s - before.s1) : s,
+        r: u.r,
+        len: u.s1 - u.s0,
+        dir: u.dir,
+        from: before?.dir ?? u.dir,
+      };
+    }
+  }
+  return { u: -1, dist: 1e9, since: 1e9, r: t.R, len: 0, dir: 1, from: 1 };
+}
+export function limits(t: ChaseTrack): { lo: number; hi: number; loTrack: number } {
+  if (t.road) return { lo: -t.o + 1.15, hi: t.o - 1.15, loTrack: -t.o + 1.15 };
+  return { lo: -t.o - t.apron + 1.3, hi: t.o - 1.15, loTrack: -t.o + 1.3 };
+}
+/**
+ * The line a good driver runs: wide on the way in and out, down to the inside
+ * mid-turn. `lane` moves it out from there. For a right turn it is the mirror.
+ */
+export function lineD(t: ChaseTrack, s: number, lane: number): number {
+  const lim = limits(t);
+  const ti = turnInfo(t, s);
+  if (t.pack) return clamp(lim.loTrack + 0.6 + lane * 3.3, lim.loTrack, lim.hi);
+  const wide = t.W * 0.12 + lane * 2.6;
+  // Where the wide line sits for a left turn and for a right one.
+  const side = (dir: 1 | -1, q: number) =>
+    dir > 0 ? clamp(q, lim.loTrack, lim.hi) : clamp(-q, lim.loTrack, lim.hi);
+  if (ti.u >= 0) {
+    const low = (ti.dir > 0 ? lim.loTrack : -lim.hi) + 0.3 + lane * 2.6;
+    return side(ti.dir, wide + (low - wide) * Math.pow(Math.sin(Math.PI * ti.u), 0.9));
+  }
+  if (ti.from === ti.dir) return side(ti.dir, wide);
+  // Between a left and a right: cross the track on the way.
+  const k = ti.since / Math.max(1, ti.since + ti.dist);
+  const e = k * k * (3 - 2 * k);
+  return side(ti.from, wide) * (1 - e) + side(ti.dir, wide) * e;
+}
+
+function gap(t: ChaseTrack, from: ChaseCar, to: ChaseCar): number {
+  const ds = to.prog - from.prog;
+  return ds - Math.round(ds / t.len) * t.len;
+}
+
+function gridSpot(t: ChaseTrack, k: number): { s: number; d: number } {
+  return { s: t.sf - 12 - Math.floor(k / 2) * 8.5, d: k % 2 === 0 ? -2.2 : 2.2 };
+}
+
+export function createChaseRace(setup: ChaseSetup): ChaseRace {
+  const t = setup.track;
+  const r = rng(setup.seed);
+  const paceV = t.vmax * CHASE.paceSpeed;
+  const cars: ChaseCar[] = setup.entries.map((e, i) => {
+    const g = gridSpot(t, i);
+    const p = pos(t, g.s, g.d);
+    const player = i === setup.playerSlot;
+    return {
+      i,
+      num: e.num,
+      player,
+      x: p.x,
+      y: p.y,
+      h: tangent(t, g.s),
+      vx: paceV * Math.cos(tangent(t, g.s)),
+      vy: paceV * Math.sin(tangent(t, g.s)),
+      v: paceV,
+      w: 0,
+      yaw: 0,
+      s: norm(t, g.s),
+      d: g.d,
+      dRate: 0,
+      prog: g.s - t.sf,
+      lap: 0,
+      slip: 0,
+      spin: false,
+      gas: 1,
+      brake: 0,
+      dT: g.d,
+      gridD: g.d,
+      draft: 0,
+      draftBy: -1,
+      pushed: 0,
+      damage: 0,
+      wallT: 0,
+      onGrass: false,
+      done: false,
+      place: i + 1,
+      finishTime: 0,
+      skill: e.skill + (player ? 0 : (r() - 0.5) * 0.012),
+      pace: player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004,
+      gripMul: player ? (setup.car?.grip ?? 1) : 1,
+      damageMul: player ? (setup.car?.damage ?? 1) : 1,
+      lane: t.pack ? i % 2 : r() * 0.9,
+      passD: null,
+      passO: null,
+      passT: 0,
+      bold: 0.4 + r() * 0.6,
+      lineAt: -1,
+      draftN: 0,
+      pushN: 0,
+    };
+  });
+  const player = cars[setup.playerSlot];
+  if (!player) throw new Error('chase race: no car in the player slot');
+  return {
+    t,
+    n: cars.length,
+    laps: setup.laps,
+    time: 0,
+    tick: 0,
+    green: false,
+    greenAt: CHASE.countdown,
+    greenTime: 0,
+    caution: 0,
+    cautions: setup.cautions ?? true,
+    cars,
+    order: cars.slice(),
+    player,
+    events: [],
+    finished: 0,
+    over: false,
+    rand: r,
+    stats: {
+      passes: 0,
+      lapsLed: 0,
+      leaders: [],
+      contacts: 0,
+      hits: [],
+      wrecked: [],
+      draftSeconds: 0,
+      bestLap: 0,
+      lastLap: 0,
+      fieldBest: 0,
+      cautions: 0,
+      restartGains: 0,
+    },
+    lastPlace: setup.playerSlot + 1,
+    restartFrom: -1,
+    touched: new Map(),
+  };
+}
+
+function gripOf(t: ChaseTrack, c: ChaseCar): number {
+  return (
+    t.grip *
+    c.gripMul *
+    (1 - CHASE.dirtyAir * c.draft * (t.pack ? 0.3 : 1)) *
+    (1 - CHASE.damageGrip * c.damage)
+  );
+}
+
+function sideFree(race: ChaseRace, c: ChaseCar, d: number): boolean {
+  for (const o of race.cars) {
+    if (o === c) continue;
+    const ds = gap(race.t, c, o);
+    if (ds > -7 && ds < 12 && Math.abs(o.d - d) < 2.3) return false;
+  }
+  return true;
+}
+
+/** The AI driver: where across the track to aim, and the pedals. Also the test bot in your car. */
+export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; brake: number } {
+  const t = race.t;
+  const lim = limits(t);
+  const ti = turnInfo(t, c.s);
+  const ahead = c.s + 6 + c.v * 0.3;
+  let dT = lineD(t, ahead, c.lane);
+  let gas = 1;
+  let brake = 0;
+  if (!race.green) return { dT: c.gridD, gas: c.v < t.vmax * CHASE.paceSpeed ? 1 : 0, brake: 0 };
+  // Traffic: the nearest car ahead on my line.
+  let front: ChaseCar | null = null;
+  let frontGap = 1e9;
+  for (const o of race.cars) {
+    if (o === c) continue;
+    const ds = gap(t, c, o);
+    if (ds > 0 && ds < 40 && Math.abs(o.d - c.d) < 2.3 && ds < frontGap) {
+      front = o;
+      frontGap = ds;
+    }
+  }
+  if (c.passT > 0) c.passT -= DT;
+  else c.passD = null;
+  if (front) {
+    const room = frontGap - CHASE.carLength;
+    const closing = c.v - front.v;
+    if (
+      (!t.pack || closing > 0.4 || front.spin) &&
+      room < 10 + closing * 2 &&
+      (closing > 0.15 || front.spin) &&
+      c.passD === null
+    ) {
+      const inD = front.d - 2.7 * ti.dir;
+      const outD = front.d + 2.7 * ti.dir;
+      // Each side only has its own edge to mind.
+      const fits = (d: number, toLeft: boolean) => (toLeft ? d >= lim.loTrack - 0.2 : d <= lim.hi);
+      const inOk = fits(inD, ti.dir > 0) && sideFree(race, c, inD);
+      const outOk = fits(outD, ti.dir < 0) && sideFree(race, c, outD);
+      const preferIn = ti.u < 0.5;
+      const pick = inOk && (preferIn || !outOk) ? inD : outOk ? outD : inOk ? inD : null;
+      if (pick !== null && race.rand() < 0.08 * c.bold + (front.spin ? 1 : 0)) {
+        c.passD = pick - front.d;
+        c.passO = front;
+        c.passT = 3;
+      }
+    }
+    if (c.passD === null) {
+      const want = t.pack ? 0.15 : 1.5 + Math.max(0, closing) * 0.9;
+      if (room < want) {
+        gas = 0;
+        if (closing > 0.8 && room < 1 + closing * 1.3 && !t.pack) brake = 0.8;
+      }
+    }
+  }
+  if (c.passD !== null && c.passO) {
+    const ds = gap(t, c, c.passO);
+    if (ds < -8 || ds > 45) {
+      c.passD = null;
+      c.passT = 0;
+    } else dT = clamp(c.passO.d + c.passD, lim.loTrack, lim.hi);
+  }
+  // Never turn into a car that's alongside.
+  for (const o of race.cars) {
+    if (o === c) continue;
+    if (Math.abs(gap(t, c, o)) < 5.8) {
+      if (o.d > c.d && dT > o.d - 2.45) dT = Math.min(dT, o.d - 2.45);
+      else if (o.d <= c.d && dT < o.d + 2.45) dT = Math.max(dT, o.d + 2.45);
+    }
+  }
+  const offLine = c.passD !== null || Math.abs(dT - lineD(t, ahead, c.lane)) > 0.4;
+  dT = clamp(dT, lim.loTrack - 0.5, lim.hi - (offLine ? 0.8 : 0));
+  // Corner speed: what the tires hold on this arc, times the driver's skill.
+  const dC = (ti.u >= 0 ? c.d : dT) * ti.dir;
+  const speedFor = (r: number, out: number) =>
+    c.skill *
+    t.cornerK *
+    Math.sqrt(gripOf(t, c) * (r + Math.min(out, lim.hi) + (t.pack || offLine ? 0 : 3.5)));
+  const vc = speedFor(ti.r, dC);
+  if (ti.u >= 0) {
+    if (ti.u < 0.62) {
+      if (c.v > vc + 2.5) brake = Math.max(brake, 0.7);
+      else if (c.v > vc) gas = 0;
+    }
+  } else if (c.v > vc) {
+    const need = (c.v * c.v - vc * vc) / (2 * 7.5);
+    if (ti.dist < need + 2) {
+      gas = 0;
+      brake = Math.max(brake, c.v - vc > 2 ? 0.85 : 0);
+    }
+  }
+  // A road course strings turns together: slow for the one after this, too.
+  if (t.road) {
+    const nx = turnInfo(t, c.s + (ti.u >= 0 ? (1 - ti.u) * ti.len : ti.dist + ti.len) + 0.5);
+    const away = (ti.u >= 0 ? (1 - ti.u) * ti.len : ti.dist + ti.len) + nx.dist;
+    const vn = speedFor(nx.r, 0);
+    if (c.v > vn && away < (c.v * c.v - vn * vn) / (2 * 7.5) + 2) {
+      gas = 0;
+      brake = Math.max(brake, c.v - vn > 2 ? 0.85 : 0);
+    }
+  }
+  // Drifting out toward the wall off the corner: breathe it.
+  if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
+  if (t.road && c.dRate < -0.4 && c.d + c.dRate * 0.9 < lim.lo) gas = 0;
+  return { dT, gas, brake };
+}
+
+function stepCar(
+  race: ChaseRace,
+  c: ChaseCar,
+  ai: { dT: number; gas: number; brake: number } | null,
+  hands: ChaseInput | null,
+): void {
+  const t = race.t;
+  const fx = Math.cos(c.h);
+  const fy = Math.sin(c.h);
+  const nx = -fy;
+  const ny = fx;
+  let vf = c.vx * fx + c.vy * fy;
+  let vl = c.vx * nx + c.vy * ny;
+  const grip = gripOf(t, c) * (c.onGrass ? 0.55 : 1);
+  let gas = hands ? hands.gas : (ai?.gas ?? 0);
+  let brake = hands ? hands.brake : (ai?.brake ?? 0);
+  if (c.spin) {
+    gas = 0;
+    brake = 0.6;
+  }
+  c.gas = gas;
+  c.brake = brake;
+  if (ai) c.dT = ai.dT;
+  // Engine, drag, brake. The draft and a push from behind thin the air.
+  let vmax = t.vmax * c.pace * (1 - CHASE.damageSpeed * c.damage);
+  if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));
+  const air = 1 - t.draft * c.draft - t.push * c.pushed;
+  const q = (vf / vmax) * (vf / vmax);
+  let acc =
+    gas * t.a0 * (c.done ? 0.5 : 1) - t.a0 * q * air - (gas > 0.5 ? 0 : 0.8) - brake * CHASE.brake;
+  if (c.onGrass) acc -= vf * 0.25;
+  vf += acc * DT;
+  if (vf < 0 && !c.spin) vf = 0;
+  // Steering
+  let yawWant = 0;
+  if (!c.spin) {
+    const cap = Math.min(
+      Math.max(vf, 0) / 7,
+      ((hands ? CHASE.overHands : CHASE.overAi) * grip) / Math.max(vf, 6),
+    );
+    if (hands) {
+      // A touch of brake helps the car turn.
+      yawWant = hands.steer * cap * (1 + CHASE.brakeTurn * brake);
+      // Hands off on a straight: the car settles parallel to the wall.
+      if (Math.abs(hands.steer) < 0.03 && turnInfo(t, c.s).u < 0)
+        yawWant = clamp(wrapA(tangent(t, c.s) - c.h) * 1.5, -0.25, 0.25);
+    } else if (ai) {
+      // Chase a point down the road on the line asked for.
+      const look = 5 + c.v * 0.32;
+      const p = pos(t, c.s + look, ai.dT);
+      const dx = p.x - c.x;
+      const dy = p.y - c.y;
+      const ld = Math.hypot(dx, dy) || 1;
+      const err = wrapA(Math.atan2(dy, dx) - c.h);
+      yawWant = ((2 * Math.sin(err)) / ld) * Math.max(vf, 2);
+    }
+    yawWant = clamp(yawWant, -cap, cap);
+  }
+  c.yaw += clamp(yawWant - c.yaw, -5 * DT, 5 * DT);
+  if (c.spin) c.yaw = 0;
+  c.h = wrapA(c.h + (c.yaw + c.w) * DT);
+  // Tires pull the car's motion back in line with its nose, as far as grip allows.
+  const f2x = Math.cos(c.h);
+  const f2y = Math.sin(c.h);
+  const n2x = -f2y;
+  const n2y = f2x;
+  const wvx = fx * vf + nx * vl;
+  const wvy = fy * vf + ny * vl;
+  vf = wvx * f2x + wvy * f2y;
+  vl = wvx * n2x + wvy * n2y;
+  const sl0 = Math.abs(Math.atan2(vl, Math.max(Math.abs(vf), 1)));
+  // A slide you made yourself is caught before it becomes a spin; a knock isn't.
+  const caught = Math.abs(c.w) < 0.6 ? Math.max(0, sl0 - CHASE.slideHold) * 9 : 0;
+  const bite = (c.spin ? 0.45 : 1 + caught) * grip * DT;
+  vl -= clamp(vl, -bite, bite);
+  vf -=
+    Math.abs(vl) *
+    (c.spin ? 0.9 : CHASE.scrub + Math.max(0, sl0 - 0.1) * CHASE.slideScrub) *
+    DT *
+    Math.sign(vf);
+  c.vx = f2x * vf + n2x * vl;
+  c.vy = f2y * vf + n2y * vl;
+  c.slip = Math.atan2(vl, Math.max(Math.abs(vf), 1));
+  c.v = Math.hypot(c.vx, c.vy);
+  c.w *= Math.exp(-(c.spin ? 0.8 : 5) * DT);
+  if (!c.spin && Math.abs(c.slip) > 0.5 && c.v > 9) spinOut(race, c);
+  if (c.spin && c.v < 5) {
+    c.spin = false;
+    c.w = 0;
+    c.h = tangent(t, c.s);
+    c.vx = Math.cos(c.h) * 5;
+    c.vy = Math.sin(c.h) * 5;
+    c.yaw = 0;
+  }
+  c.x += c.vx * DT;
+  c.y += c.vy * DT;
+  // Track position, the wall, the grass.
+  const tc = toTrack(t, c.x, c.y);
+  const ta = tangent(t, tc.s);
+  const ox = Math.sin(ta);
+  const oy = -Math.cos(ta);
+  // The wall on the outside, grass inside; a road course has grass and a barrier on both sides.
+  const wall = t.road ? t.o + CHASE.runoff - 1.05 : t.o - 1.05;
+  const inner = -t.o - t.apron - 9;
+  c.onGrass = t.road ? Math.abs(tc.d) > t.o - 0.4 : tc.d < -t.o - t.apron + 0.6;
+  const side = tc.d > wall ? 1 : t.road && tc.d < -wall ? -1 : 0;
+  if (side !== 0) {
+    const wx = ox * side;
+    const wy = oy * side;
+    const over = Math.abs(tc.d) - wall;
+    c.x -= wx * over;
+    c.y -= wy * over;
+    const vo = c.vx * wx + c.vy * wy;
+    if (vo > 0) {
+      c.vx -= wx * vo * 1.15;
+      c.vy -= wy * vo * 1.15;
+      const cut = Math.min(0.35, 0.02 + vo * 0.045);
+      c.vx *= 1 - cut;
+      c.vy *= 1 - cut;
+      if (vo > 0.8) {
+        if (vo > CHASE.wallHard) hurt(c, (vo - CHASE.wallHard) * 4);
+        race.events.push({ type: 'wall', car: c.i, x: c.x + wx, y: c.y + wy, mag: vo });
+      }
+    }
+    // Riding the wall is slow.
+    c.vx *= CHASE.wallDrag;
+    c.vy *= CHASE.wallDrag;
+    c.wallT = 0.2;
+    if (!c.spin) c.h += wrapA(ta - c.h) * 0.25;
+    tc.d = wall * side;
+  } else if (!t.road && tc.d < inner) {
+    const over = inner - tc.d;
+    c.x += ox * over;
+    c.y += oy * over;
+    tc.d = inner;
+  }
+  if (c.wallT > 0) c.wallT -= DT;
+  let ds = tc.s - c.s;
+  ds -= Math.round(ds / t.len) * t.len;
+  c.prog += ds;
+  c.s = tc.s;
+  c.dRate = (tc.d - c.d) / DT;
+  c.d = tc.d;
+}
+
+function hurt(c: ChaseCar, amount: number): void {
+  c.damage = Math.min(100, c.damage + amount * c.damageMul);
+}
+
+function spinOut(race: ChaseRace, c: ChaseCar): void {
+  c.spin = true;
+  c.w = (c.w >= 0 ? 1 : -1) * Math.max(Math.abs(c.w), 3.2);
+  hurt(c, CHASE.spinDamage);
+  race.events.push({ type: 'spin', car: c.i });
+  // Your doing, if you touched it a moment ago.
+  const at = race.touched.get(c.i);
+  if (!c.player && at !== undefined && race.time - at < 1.5 && !race.stats.wrecked.includes(c.i))
+    race.stats.wrecked.push(c.i);
+}
+
+function collide(race: ChaseRace): void {
+  const cars = race.cars;
+  const t = race.t;
+  const co = CHASE.carLength * 0.31;
+  for (let a = 0; a < cars.length; a++)
+    for (let b = a + 1; b < cars.length; b++) {
+      const A = cars[a];
+      const B = cars[b];
+      if (!A || !B) continue;
+      const dx = B.x - A.x;
+      const dy = B.y - A.y;
+      if (dx * dx + dy * dy > 49) continue;
+      // Each car is three circles nose to tail.
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++) {
+          const ax = A.x + Math.cos(A.h) * co * i;
+          const ay = A.y + Math.sin(A.h) * co * i;
+          const bx = B.x + Math.cos(B.h) * co * j;
+          const by = B.y + Math.sin(B.h) * co * j;
+          let ex = bx - ax;
+          let ey = by - ay;
+          const dist = Math.hypot(ex, ey);
+          if (dist >= 2 || dist < 1e-6) continue;
+          ex /= dist;
+          ey /= dist;
+          const pen = (2 - dist) / 2;
+          A.x -= ex * pen;
+          A.y -= ey * pen;
+          B.x += ex * pen;
+          B.y += ey * pen;
+          const vn = (B.vx - A.vx) * ex + (B.vy - A.vy) * ey;
+          if (vn >= 0) continue;
+          const jn = -(1.15 * vn) / 2;
+          A.vx -= ex * jn;
+          A.vy -= ey * jn;
+          B.vx += ex * jn;
+          B.vy += ey * jn;
+          // A knock off-center turns the car; a light one barely does.
+          if (jn > CHASE.knockFrom) {
+            const big = jn > CHASE.bigHit;
+            const k = (t.pack ? 0.06 : 0.09) * (big ? 2.2 : 1);
+            const lm = big ? 3.6 : 1.4;
+            const ka = (ax - A.x) * -ey * jn - (ay - A.y) * -ex * jn;
+            const kb = (bx - B.x) * ey * jn - (by - B.y) * ex * jn;
+            A.w += clamp(ka * k, -lm, lm);
+            B.w += clamp(kb * k, -lm, lm);
+          }
+          const hard = t.pack ? CHASE.hardHitPack : CHASE.hardHit;
+          const mine = A.player || B.player;
+          const x = (ax + bx) / 2;
+          const y = (ay + by) / 2;
+          if (mine && jn > 0.25) {
+            const other = A.player ? B : A;
+            const lastAt = race.touched.get(other.i);
+            if (lastAt === undefined || race.time - lastAt > 1) {
+              race.stats.contacts++;
+              race.stats.hits.push(other.i);
+            }
+            race.touched.set(other.i, race.time);
+          }
+          if (jn > hard) {
+            hurt(A, (jn - hard) * 2.5);
+            hurt(B, (jn - hard) * 2.5);
+            race.events.push({ type: 'hit', a: A.i, b: B.i, x, y, mag: jn });
+          } else if (jn > 0.25) race.events.push({ type: 'rub', a: A.i, b: B.i, x, y, mag: jn });
+        }
+    }
+}
+
+function air(race: ChaseRace): void {
+  const t = race.t;
+  const reach = t.pack ? 55 : 32;
+  for (const c of race.cars) {
+    c.draftN = 0;
+    c.pushN = 0;
+    c.draftBy = -1;
+  }
+  for (const c of race.cars)
+    for (const o of race.cars) {
+      if (o === c) continue;
+      const ds = gap(t, c, o);
+      const dd = Math.abs(o.d - c.d);
+      if (ds > 0 && ds < reach && dd < 2.2) {
+        const k =
+          (1 - dd / 2.2) * clamp(1.15 - (ds - CHASE.carLength) / (reach - CHASE.carLength), 0, 1);
+        if (k > c.draftN) {
+          c.draftN = k;
+          c.draftBy = o.i;
+        }
+        if (ds < CHASE.carLength + 3 && dd < 1.4)
+          o.pushN = Math.max(o.pushN, 1 - (ds - CHASE.carLength) / 3);
+      }
+    }
+  for (const c of race.cars) {
+    c.draft += clamp(c.draftN - c.draft, -2.5 * DT, 1.6 * DT);
+    c.pushed += clamp(clamp(c.pushN, 0, 1) - c.pushed, -2 * DT, 2 * DT);
+  }
+}
+
+function lineUp(race: ChaseRace): void {
+  const t = race.t;
+  const lead = Math.floor((race.order[0]?.prog ?? 0) / t.len) + 1;
+  const paceV = t.vmax * CHASE.paceSpeed;
+  race.order.forEach((c, k) => {
+    const g = gridSpot(t, k);
+    const p = pos(t, g.s, g.d);
+    Object.assign(c, {
+      x: p.x,
+      y: p.y,
+      h: tangent(t, g.s),
+      vx: paceV * Math.cos(tangent(t, g.s)),
+      vy: paceV * Math.sin(tangent(t, g.s)),
+      v: paceV,
+      w: 0,
+      yaw: 0,
+      spin: false,
+      slip: 0,
+      s: norm(t, g.s),
+      d: g.d,
+      gridD: g.d,
+      dT: g.d,
+      prog: lead * t.len + (g.s - t.sf),
+      passD: null,
+      passT: 0,
+      draft: 0,
+      pushed: 0,
+      onGrass: false,
+      lineAt: -1,
+    });
+    c.lap = Math.max(0, Math.floor(c.prog / t.len));
+  });
+  race.green = false;
+  race.greenAt = race.time + CHASE.countdown;
+  race.restartFrom = race.player.place;
+  race.events.push({ type: 'restart' });
+}
+
+/** One 1/60 s tick. `input` drives your car; without it the AI does (the bot, and after the flag). */
+export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
+  const t = race.t;
+  const p = race.player;
+  const st = race.stats;
+  race.tick++;
+  race.time = race.tick * DT;
+  if (!race.green && race.time >= race.greenAt) {
+    race.green = true;
+    race.greenTime = race.time;
+    race.events.push({ type: 'green', restart: st.cautions > 0 });
+  }
+  air(race);
+  for (const c of race.cars) {
+    const before = c.lap;
+    if (c.player && input && !c.done) stepCar(race, c, null, input);
+    else stepCar(race, c, drive(race, c), null);
+    c.lap = Math.max(0, Math.floor(c.prog / t.len));
+    // Lap times, under green only.
+    if (c.lap > before && race.green) {
+      if (c.lineAt >= 0) {
+        const lt = race.time - c.lineAt;
+        if (c.player) {
+          st.lastLap = lt;
+          if (st.bestLap === 0 || lt < st.bestLap) st.bestLap = lt;
+        } else if (st.fieldBest === 0 || lt < st.fieldBest) st.fieldBest = lt;
+      }
+      c.lineAt = race.time;
+      if (c.player) {
+        const leader = race.order[0];
+        if (leader) st.leaders.push(leader.i);
+        if (leader === c) st.lapsLed++;
+      }
+    }
+  }
+  collide(race);
+  const live = race.green && race.caution === 0;
+  if (live && p.draft > 0.3) st.draftSeconds += DT;
+  // Now and then a car gets loose on its own in a turn.
+  if (
+    live &&
+    race.cautions &&
+    race.time - race.greenTime > 8 &&
+    race.rand() < DT / CHASE.looseEvery
+  ) {
+    const c = race.cars[Math.floor(race.rand() * race.n)];
+    if (c && !c.player && !c.done && !c.spin) {
+      const u = turnInfo(t, c.s).u;
+      if (u > 0.2 && u < 0.8) {
+        c.w = 3.3;
+        spinOut(race, c);
+      }
+    }
+  }
+  // A spin brings out the yellow: a moment to see it, then the field lines up for a rolling restart.
+  if (
+    live &&
+    race.cautions &&
+    race.finished === 0 &&
+    race.time - race.greenTime > 5 &&
+    Math.floor((race.order[0]?.prog ?? 0) / t.len) < race.laps - 1 &&
+    race.events.some((e) => e.type === 'spin')
+  ) {
+    race.caution = CHASE.cautionShow;
+    st.cautions++;
+    race.events.push({ type: 'caution' });
+  }
+  if (race.caution > 0) {
+    race.caution -= DT;
+    if (race.caution <= 0) {
+      race.caution = 0;
+      lineUp(race);
+    }
+  }
+  const order = race.cars
+    .slice()
+    .sort((a, b) =>
+      a.done && b.done ? a.place - b.place : a.done ? -1 : b.done ? 1 : b.prog - a.prog,
+    );
+  order.forEach((c, k) => {
+    if (!c.done) c.place = k + 1;
+  });
+  race.order = order;
+  // Spots gained under green, and in the seconds after a restart.
+  if (live && race.time - race.greenTime > 1 && p.place < race.lastPlace)
+    st.passes += race.lastPlace - p.place;
+  race.lastPlace = p.place;
+  if (race.restartFrom > 0 && race.green && race.time - race.greenTime > CHASE.restartWindow) {
+    st.restartGains += Math.max(0, race.restartFrom - p.place);
+    race.restartFrom = -1;
+  }
+  for (const c of order) {
+    if (!c.done && c.prog >= race.laps * t.len) {
+      c.done = true;
+      race.finished++;
+      c.place = race.finished;
+      c.finishTime = race.time;
+      if (c.player) race.over = true;
+    }
+  }
+}
+
+/** Skill and pace for an AI driver from their stars, the team's car and the difficulty. */
+export function aiEntry(num: string, stars: number, car: number, level: Difficulty): ChaseEntry {
+  const a = CHASE.ai[level];
+  return {
+    num,
+    skill: a.skill + (stars - 3) * CHASE.skillPerStar,
+    pace: a.pace + car + (stars - 3) * CHASE.pacePerStar,
+  };
+}
