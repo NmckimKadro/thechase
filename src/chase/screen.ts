@@ -580,6 +580,8 @@ export function createChaseScreen(
   const smoke: Puff[] = [];
   let open = false;
   let paused = false;
+  /** After Resume the race stays still until a thumb is back on the controls (or a drive key). */
+  let held = false;
   let bot = false;
   let acc = 0;
   let last = 0;
@@ -989,6 +991,8 @@ export function createChaseScreen(
       if (r.stats.cautions) label('RESTART', W / 2, H * 0.36 - 58, color.flag, 12, 'center');
       big(String(n), W / 2, H * 0.36, 72, color.flag, 'center');
       if (!bot) label('HOLD GAS FOR THE GREEN', W / 2, H * 0.36 + 20, color.ink, 11, 'center');
+    } else if (held) {
+      label('TOUCH THE CONTROLS TO GO', W / 2, H * 0.36, color.ink, 12, 'center');
     } else if (performance.now() < msg.until) {
       ctx.font = `34px ${font.display}`;
       const w = ctx.measureText(msg.text).width + 28;
@@ -1006,7 +1010,7 @@ export function createChaseScreen(
     if (!r || !renderer) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0);
     last = now;
-    if (!paused) {
+    if (!paused && !held) {
       if (dt > 0) {
         frames++;
         frameTime += dt;
@@ -1020,7 +1024,7 @@ export function createChaseScreen(
       }
       if (n >= 5) acc = 0;
     }
-    const alpha = paused ? 1 : acc / DT;
+    const alpha = paused || held ? 1 : acc / DT;
     const t = r.t;
     const p = r.player;
     let mine: Pose | null = null;
@@ -1114,6 +1118,7 @@ export function createChaseScreen(
     if (!open || paused || !r || r.over) return;
     paused = true;
     steerId = pedalId = null;
+    keys.clear();
     opts.audio.idle();
     subEl.textContent = r.green
       ? `Lap ${Math.min(r.laps, r.player.lap + 1)} of ${r.laps}, running P${r.player.place}.`
@@ -1124,6 +1129,8 @@ export function createChaseScreen(
     resumeBtn.focus({ preventScroll: true });
   }
   function resume(): void {
+    // Hands are off the controls after the pause card: wait for them, or the car coasts into the wall.
+    held = paused && !bot && !!race?.green && !race.over;
     paused = false;
     acc = 0;
     pauseEl.hidden = true;
@@ -1161,6 +1168,7 @@ export function createChaseScreen(
     } catch {
       // Capture is a nicety; the race drives without it.
     }
+    held = false;
     if (l.x < W * 0.5 && steerId === null) {
       steerId = e.pointerId;
       x0 = l.x;
@@ -1207,6 +1215,7 @@ export function createChaseScreen(
       return;
     }
     if (paused) return;
+    held = false;
     keys.add(e.code);
     if (DRIVE_KEYS.includes(e.code)) e.preventDefault();
   });
@@ -1235,6 +1244,7 @@ export function createChaseScreen(
       el.hidden = false;
       open = true;
       paused = false;
+      held = false;
       pauseEl.hidden = true;
       finalSaid = false;
       keys.clear();
