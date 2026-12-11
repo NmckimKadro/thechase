@@ -142,6 +142,17 @@ export const CHASE = {
     /** A car drifting toward the grass lifts, but only when it is this far off the line. */
     breathe: 1.2,
   },
+  /** Ovals that aren't pack tracks: the AI drives the least-bending line too (line.ts). */
+  oval: {
+    line: true,
+    /** The line stays this far off the wall side of the AI's usual limit. */
+    edge: 0.6,
+    planBrake: 7.5,
+    /** Corner speed lost per meter off the line. */
+    offLine: 0.01,
+    /** A real lap over the line's own sum, for race lengths. */
+    lapOver: 1.03,
+  },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,

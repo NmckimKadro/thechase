@@ -263,8 +263,8 @@ export function chaseLapSeconds(track: Track, power = 1): number {
   const hit = lapCache.get(key);
   if (hit !== undefined) return hit;
   const t = chaseTrack(track, power);
-  if (t.road) {
-    const lap = roadLine(t).lap * CHASE.road.lapOver;
+  if (t.road || (CHASE.oval.line && !t.pack)) {
+    const lap = roadLine(t).lap * (t.road ? CHASE.road.lapOver : CHASE.oval.lapOver);
     lapCache.set(key, lap);
     return lap;
   }
@@ -295,20 +295,22 @@ export function chaseLapSeconds(track: Track, power = 1): number {
 }
 
 const lineCache = new Map<string, RaceLine>();
-/** A road course's racing line (see line.ts), worked out once per track and car class. */
+/** A track's racing line (see line.ts), worked out once per track and car class: road courses, and ovals that aren't pack tracks. */
 export function roadLine(t: ChaseTrack): RaceLine {
   const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}`;
   let line = lineCache.get(key);
   if (!line) {
+    const lim = limits(t);
     line = raceLine({
       path: t.path,
       len: t.len,
-      half: t.o - CHASE.road.edge,
+      half: t.road ? t.o - CHASE.road.edge : lim.hi - CHASE.oval.edge,
+      inside: t.road ? t.o - CHASE.road.edge : -lim.loTrack,
       grip: t.grip,
       use: t.cornerK * t.cornerK,
       vmax: t.vmax,
       a0: t.a0,
-      brake: CHASE.road.planBrake,
+      brake: t.road ? CHASE.road.planBrake : CHASE.oval.planBrake,
     });
     lineCache.set(key, line);
   }
@@ -420,6 +422,13 @@ export function lineD(t: ChaseTrack, s: number, lane: number): number {
   if (t.road) return sample(roadLine(t), roadLine(t).d, norm(t, s)) * (1 - 0.25 * lane);
   const ti = turnInfo(t, s);
   if (t.pack) return clamp(lim.loTrack + 0.6 + lane * 3.3, lim.loTrack, lim.hi);
+  if (CHASE.oval.line) {
+    // The worked-out line; a lane out from it runs the same shape squeezed toward the wall.
+    const range = lim.hi - lim.loTrack;
+    const w = Math.min(lane * 2.6, range - 1);
+    const on = sample(roadLine(t), roadLine(t).d, norm(t, s)) - lim.loTrack;
+    return clamp(lim.loTrack + w + (on * (range - w)) / range, lim.loTrack, lim.hi);
+  }
   const wide = t.W * 0.12 + lane * 2.6;
   // Where the wide line sits for a left turn and for a right one.
   const side = (dir: 1 | -1, q: number) =>
@@ -633,6 +642,22 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   }
   const offLine = c.passD !== null || Math.abs(dT - lineD(t, ahead, c.lane)) > 0.4;
   dT = clamp(dT, lim.loTrack - 0.5, lim.hi - (offLine ? 0.8 : 0));
+  if (CHASE.oval.line && !t.pack) {
+    // The speed the line carries, looking down the road; a little less off it.
+    const L = roadLine(t);
+    const off = Math.abs(c.d - lineD(t, c.s, c.lane));
+    const f =
+      c.skill *
+      Math.sqrt(gripOf(t, c) / t.grip) *
+      (1 - CHASE.oval.offLine * clamp(off - 0.7, 0, 6));
+    const { target, far } = lineSpeed(L, c, f, CHASE.oval.planBrake);
+    const p = linePedals(c.v - target, far, CHASE.oval.planBrake);
+    gas = Math.min(gas, p.gas);
+    brake = Math.max(brake, p.brake);
+    // Drifting out toward the wall off the line: breathe it.
+    if (off > CHASE.road.breathe && c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
+    return { dT, gas, brake };
+  }
   // Corner speed: what the tires hold on this arc, times the driver's skill.
   const dC = (ti.u >= 0 ? c.d : dT) * ti.dir;
   const speedFor = (r: number, out: number) =>
@@ -655,6 +680,40 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   // Drifting out toward the wall off the corner: breathe it.
   if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
   return { dT, gas, brake };
+}
+
+/** The fastest a car can be going now and still make the line's speeds down the road, braking at `decel`; `far` is how far off the place that sets it is. */
+function lineSpeed(
+  L: RaceLine,
+  c: ChaseCar,
+  f: number,
+  decel: number,
+): { target: number; far: number } {
+  let target = 1e9;
+  let far = 0;
+  const i0 = indexAt(L, c.s);
+  const reach = Math.min(64, Math.ceil((c.v * c.v) / (2 * decel) / L.ds) + 3);
+  const u0 = c.s / L.ds - Math.floor(c.s / L.ds);
+  for (let j = 0; j <= reach; j++) {
+    const x = Math.max(0, (j - u0) * L.ds);
+    const vj = f * (L.vc[(i0 + j) % L.n] ?? 1e9);
+    const now = Math.sqrt(vj * vj + 2 * decel * x);
+    if (now < target) {
+      target = now;
+      far = x;
+    }
+  }
+  return { target, far };
+}
+/** Eased pedals for being `e` over the line's speed. */
+function linePedals(e: number, far: number, decel: number): { gas: number; brake: number } {
+  // Braking for a corner down the road: squeeze on as the speed nears the curve, then hold it.
+  if (far > 1)
+    return {
+      brake: clamp((decel / CHASE.brake) * clamp(e + 1, 0, 1) + 0.4 * Math.max(e, 0), 0, 1),
+      gas: clamp(-(e + 1) * 1.2, 0, 1),
+    };
+  return { gas: clamp(-e * 1.2, 0, 1), brake: clamp(e * 0.4, 0, 1) };
 }
 
 /**
@@ -763,33 +822,14 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
   const off = Math.abs(c.d - sample(L, L.d, c.s));
   const f = c.skill * Math.sqrt(gripOf(t, c) / t.grip) * (1 - R.offLine * clamp(off - 0.7, 0, 3.5));
   const decel = passing ? R.diveBrake : R.planBrake;
-  let target = 1e9;
-  let far = 0;
-  const reach = Math.min(64, Math.ceil((c.v * c.v) / (2 * decel) / L.ds) + 3);
-  const u0 = c.s / L.ds - Math.floor(c.s / L.ds);
-  for (let j = 0; j <= reach; j++) {
-    const x = Math.max(0, (j - u0) * L.ds);
-    const vj = f * (L.vc[(i0 + j) % L.n] ?? 1e9);
-    const now = Math.sqrt(vj * vj + 2 * decel * x);
-    if (now < target) {
-      target = now;
-      far = x;
-    }
-  }
+  const { target, far } = lineSpeed(L, c, f, decel);
   const e = c.v - Math.min(target, follow);
   let gas: number;
   let brake: number;
   if (follow < target) {
     gas = clamp(-e * 0.9, 0, 1);
     brake = clamp((e - 0.6) * 0.5, 0, 1);
-  } else if (far > 1) {
-    // Braking for a corner down the road: squeeze on as the speed nears the curve, then hold it.
-    brake = clamp((decel / CHASE.brake) * clamp(e + 1, 0, 1) + 0.4 * Math.max(e, 0), 0, 1);
-    gas = clamp(-(e + 1) * 1.2, 0, 1);
-  } else {
-    gas = clamp(-e * 1.2, 0, 1);
-    brake = clamp(e * 0.4, 0, 1);
-  }
+  } else ({ gas, brake } = linePedals(e, far, decel));
   // Running out of road: breathe it. On the grass: ease back on.
   // (Not on the line: tracking out to the edge there is the fast way round.)
   if (off > R.breathe) {

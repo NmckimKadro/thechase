@@ -843,4 +843,28 @@ Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from
 
 Where the limit is (`LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false`, a lone car by skill): laps get quicker up to about skill 1.02 and then the car slides and loses time on most ovals. At Sunflower the lap is 24.30 s at 0.945, 23.95 at 0.965, 23.55 at 0.99 and 23.23 at 1.02, so the old Legend 3-star gave away 0.7 s a lap to a driver at the limit and the new one about 0.2 s. Superspeedway laps don't depend on skill (flat out).
 
-**Measured** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
+**The oval driver's line** (Dec 11, from Nolan's logged race at The Handle on Legend: 22nd to 1st in three laps, won by 7.6 s, best lap 21.65 against the field's best 22.80, 94% of the lap flat out, no brake). The oval AI held one speed round each turn on a fixed wide-low-wide path. The least-bending line through the same width (`line.ts`, as on the road course) is 0.3 to 2.4 s a lap quicker on every oval that isn't a pack track, because it opens the turn up and keeps accelerating through the exit. Now those ovals drive it too (`CHASE.oval`: `line` on, `edge` 0.6 m off the wall-side limit, `planBrake` 7.5, `offLine` 1% of corner speed a meter, `lapOver` 1.03 for race lengths). A lane out from the line runs the same shape squeezed toward the wall. Superspeedways are unchanged (lanes and the draft). The player can also use the apron, which the AI's line doesn't: worth another 0.2 to 0.6 s on paper (`PLAN=1 npx vitest run tools/chase-probe/plan --silent=false`).
+
+| Lone car, skill 1.02 | Before | After | The line's own lap |
+| --- | --- | --- | --- |
+| Cedar Hollow | 19.17 | 18.15 | 17.61 |
+| Sunflower | 23.23 | 23.33 | 22.94 |
+| Queen City | 23.23 | 22.75 | 22.36 |
+| Neon Valley | 23.42 | 23.08 | 22.69 |
+| South Beach | 23.45 | 23.53 | 23.14 |
+| Windy City | 23.75 | 23.13 | 22.77 |
+| Music City | 22.52 | 21.55 | 21.19 |
+| Harbor Lights | 27.93 | 27.75 | 27.55 |
+| Red Mesa | 19.60 | 18.07 | 17.72 |
+| Palmetto | 22.37 | 21.20 | 20.84 |
+| First State | 18.02 | 18.03 | 17.67 |
+| Tri-Peaks | 30.17 | 28.88 | 28.55 |
+| Crossroads | 32.17 | 30.17 | 29.76 |
+| Blue Ridge | 21.05 | 19.67 | 19.04 |
+| Millbrook | 22.30 | 20.57 | 19.98 |
+| The Handle | 23.10 | 21.88 | 21.47 |
+| Granite Falls | 25.35 | 23.60 | 22.97 |
+
+No wall hits and no slides up to skill 1.02 on any of them (the lone car runs a seeded lane a little off the line, which is the gap to the line's own lap). Races after (Legend, 8 a track, the test driver at skill 0.985 from 13th of 24): finishes spread from 4th to 24th around the middle on every track, 0 to 3 cautions in the 8 races, little damage.
+
+**Measured before the line** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
