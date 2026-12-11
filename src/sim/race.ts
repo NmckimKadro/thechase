@@ -477,7 +477,7 @@ export function createRace(config: RaceConfig): RaceState {
       // Set up for a side of the track, it runs that side.
       car.setup = aiSetupStep(track, i, config.fieldSize);
       if (car.setup !== 0) car.preferredLane = setupLane(track, car.setup);
-      else if (equal && AI.equalOwnLane) car.preferredLane = mainGroove(track) ?? car.preferredLane;
+      else if (equal && ownLane(track)) car.preferredLane = mainGroove(track) ?? car.preferredLane;
     }
     cars.push(car);
   }
@@ -1033,7 +1033,7 @@ function equalLimit(race: RaceState, c: Car): number {
   // Your car's grip is taken back out: its own car is in its pace.
   const grip = (race.config.car ?? NEUTRAL_CAR).grip;
   const groove = grooveAt(race.track, c.s);
-  const lane = AI.equalOwnLane ? c.lane : groove ? nearest(groove, c.lane) : c.lane;
+  const lane = ownLane(race.track) ? c.lane : groove ? nearest(groove, c.lane) : c.lane;
   const limit = cornerLimit(race, { ...c, isPlayer: true, lane }) / grip;
   const first = groove?.[0] ?? 0;
   const ref =
@@ -1045,6 +1045,20 @@ function equalLimit(race: RaceState, c: Car): number {
   const calib = AI_TRACK[race.track.id] ?? 1;
   const share = c.boxed ? 0 : (c.skill ?? 0);
   return (limit + share * reach * Math.max(0, flat - ref)) * calib * trim;
+}
+
+/**
+ * Equal-car AI takes its turn speed from its own lane (as yours) where the
+ * groove is the same lane in every turn that has one, and runs that lane.
+ * Where it changes turn to turn it gets the nearest groove lane's speed in
+ * any lane: a car in one lane would be slow through half the lap, and
+ * changing lanes for every turn had it hopping all race.
+ */
+function ownLane(track: Track): boolean {
+  if (!AI.equalOwnLane) return false;
+  const firsts = new Set<number>();
+  for (const g of track.grooves ?? []) if (g && g.length < track.lanes) firsts.add(g[0] ?? 0);
+  return firsts.size <= 1;
 }
 
 /** The lane most turns' grooves start from, or null with no grooves or all lanes even. */
