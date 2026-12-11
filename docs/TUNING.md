@@ -799,3 +799,25 @@ Restart scenario (`npm run balance`, 1,000 seeds), before → after: Rookie 85.0
 `npm run balance:pack` (20 seeds a cell, Pro and Legend, pole and mid-pack, 20 and 40 cars on all three superspeedways) moved only within noise (±11 points); lead changes rose a little (Sand Coast 20 cars Pro from the pole 6.3 → 7.5).
 
 `npm run balance:tracks` (30 seeds, ±9 points is noise): most cells moved within noise. The intermediates where the bot won most of the time came down: Sunflower Pro 80% → 53%, Windy City Pro 77% → 53%, Palmetto Pro 67% → 50%. Sand Coast Pro went 17% → 43%.
+
+## The chase-view race (Dec 11)
+
+The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec 11). The lane race above still builds the grid and takes the result, so its numbers set starting spots and career scoring but no longer how a race drives. The numbers for the new race live in `src/chase/tuning.ts`.
+
+**Track templates** (`TEMPLATES`), sized to each track's real lap (`CHASE.lapBase` 300 m + `lapPerMile` 580 m a mile, clamped to the template's range). Grip is cornering m/s² at the template's size and banking; it moves `gripPerDegree` 1.2% per degree of banking and never drops below `gripFloor` 85%.
+
+| Kind | Straight / radius | Width | Top speed | Pull | Grip | Draft / push | Banking (turn / straight) | Lap range | Lap pace |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Short | 120 / 42 | 15 | 40 | 7.5 | 16 | 0.05 / 0 | 13 / 4 | 480 to 760 | 0.73 |
+| Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
+| Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
+
+Race lengths count laps from `chaseLapSeconds` (lap length over top speed × lap pace), within a second or two of a measured lap.
+
+**Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.
+
+**Contact** (arcade, Nolan Dec 11): light contact costs nothing. A knock turns a car from impulse 0.9, a big hit from 2.4, and damage starts at a hard hit, 3.5 (4.5 on superspeedways), or a wall hit over 3.5. A spin costs 8 damage and brings out the caution on Pro and Legend: 2.6 s to see it, then the field lines up double file in running order for a rolling 3-2-1 restart. Not on the leader's last lap. An AI car gets loose on its own about once every 230 s of green.
+
+**AI** (`CHASE.ai`): skill (share of the perfect lap) and pace by difficulty, Rookie 0.915 / 0.985, Pro 0.945 / 0.995, Legend 0.965 / 1.0, plus 1.2% skill and 0.2% pace a star around 3 stars.
+
+**Measured** (`npx vitest run tools/chase-probe --silent=false`, Pro, 3 races a track, the test driver in your car from 13th of 24): a lone AI car hits no wall on any of the 20 tracks, and the test driver mostly finishes 8th to 15th. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.

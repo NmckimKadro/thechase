@@ -32,6 +32,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "@types/three": "^0.128.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
@@ -54,6 +55,7 @@
     "@fontsource/jersey-10": "^5.3.0",
     "@fontsource/jersey-20": "^5.3.1",
     "@fontsource/silkscreen": "^5.3.1",
-    "@neondatabase/serverless": "^1.2.2"
+    "@neondatabase/serverless": "^1.2.2",
+    "three": "^0.128.0"
   }
 }
