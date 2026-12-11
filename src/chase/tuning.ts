@@ -235,6 +235,12 @@ export const CHASE = {
     pro: { skill: 0.97, pace: 0.995 },
     legend: { skill: 1, pace: 1 },
   } satisfies Record<Difficulty, { skill: number; pace: number }>,
+  /**
+   * Grip by the series' power (ovals that aren't pack tracks): grip x power^this. 2 would make every
+   * series slow for a turn by the Premier car's share; less leaves the slower cars a little easier.
+   * Mid-size ovals need nearly all of it, or the slower cars never lift there.
+   */
+  powerGrip: { short: 1, speedway: 1.6 },
   skillPerStar: 0.009,
   /** No AI driver carries more than this: past it the car slides and loses time. */
   skillCap: 1.02,

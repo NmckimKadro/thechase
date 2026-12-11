@@ -617,6 +617,7 @@ export function startGame(): void {
             : quickSeries(settings.quickSeries).id,
       level: race.config.difficulty,
       where: inCareer ? 'career' : weekly ? 'weekly' : 'quick',
+      build: typeof __BUILD__ === 'string' ? __BUILD__ : 'dev',
       start: race.config.playerSlot + 1,
       stars: (num) => driverByNumber(num)?.rating ?? 3,
     });

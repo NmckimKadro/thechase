@@ -893,4 +893,20 @@ Measured (`SPREAD=14 npx vitest run tools/chase-probe/spread --silent=false`, Le
 
 Average finish by setup, equal drivers: -2 12.6, -1 11.2, 0 11.4, +1 12.3, +2 13.9 (12 is the middle). By style: clean 12.5, blocker 12.3, rookie 12.6, aggressive 11.6. A lone car at skill 1.02 with the banking's grip: The Handle 21.38, Sunflower 22.73, Cedar Hollow 17.53, Crossroads 29.45; no wall hits on any track. `oval.lapOver` is 1 (the estimate is within a second of a measured lap).
 
+**Grip by series** (Nolan, Dec 11, from his logged South Beach race: pole to flag at 100% gas in the regional car; `CHASE.powerGrip`). A series' power scaled top speed and acceleration but not grip, so the regional and Truck cars were flat out at all 13 mid-size ovals. Grip is now × power^1.6 on mid-size ovals and × power^1 on short tracks (2 would be the Premier car's exact share; superspeedways and the road course are unchanged). Slowest speed of a lone lap as a share of the fastest, skill 1:
+
+| Track | Regional before | Regional | Truck | National | Premier |
+| --- | --- | --- | --- | --- | --- |
+| South Beach | 1.00 | 0.96 | 0.95 | 0.94 | 0.94 |
+| Sunflower | 1.00 | 0.97 | 0.96 | 0.96 | 0.95 |
+| Music City | 1.00 | 0.95 | 0.94 | 0.93 | 0.92 |
+| Red Mesa | 1.00 | 0.92 | 0.91 | 0.91 | 0.90 |
+| The Handle | 1.00 | 0.93 | 0.92 | 0.91 | 0.90 |
+| Harbor Lights | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Granite State | 0.78 | 0.71 | 0.70 | 0.68 | 0.67 |
+| Cedar Hollow | 0.84 | 0.78 | 0.76 | 0.75 | 0.74 |
+| Blue Ridge | 0.73 | 0.68 | 0.66 | 0.65 | 0.63 |
+
+Regional laps are longer for it (South Beach 26.0 to 27.0 s, Granite State 24.9 to 25.9 s); `lapsFor` counts laps from the new lap. `CHASE_POWER=0.84 CHASE_RACES=4 CHASE_LEVEL=legend npx vitest run tools/chase-probe/probe`: no wall hits on a lone lap at any track, 0 to 2 cautions a race. Harbor Lights stays flat out in every series.
+
 **Measured before the line** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.

@@ -62,6 +62,8 @@ export interface RunRecord {
   level: Difficulty;
   /** quick, career or weekly. */
   where: string;
+  /** The build that ran it (the commit's short id), so a log from an old copy of the game shows. */
+  build?: string;
   laps: number;
   field: number;
   start: number;
@@ -91,6 +93,7 @@ export interface RunMeta {
   series: string;
   level: Difficulty;
   where: string;
+  build?: string;
   start: number;
   /** Stars by car number. */
   stars: (num: string) => number;
@@ -173,6 +176,7 @@ export function runOf(race: ChaseRace, meta: RunMeta): RunRecord {
     series: meta.series,
     level: meta.level,
     where: meta.where,
+    ...(meta.build ? { build: meta.build } : {}),
     laps: race.laps,
     field: race.n,
     start: meta.start,

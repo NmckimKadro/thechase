@@ -24,7 +24,7 @@ it.skipIf(!process.env.SPREAD)('spread probe', { timeout: 1_800_000 }, () => {
   const all = { step: new Map<number, number[]>(), style: new Map<string, number[]>() };
   for (const track of TRACKS) {
     if (!only.includes(track.id)) continue;
-    const t = chaseTrack(track);
+    const t = chaseTrack(track, Number(process.env.CHASE_POWER ?? 1));
     const byStep = new Map<number, number[]>();
     const byStyle = new Map<string, number[]>();
     let sd = 0, sdN = 0, beside = 0, ticks = 0, walls = 0, cautions = 0, passes = 0, leadChanges = 0;
