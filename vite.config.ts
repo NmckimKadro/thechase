@@ -101,6 +101,8 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         // The chase-cam prototype ships with the build until its port replaces it.
         prototype: resolve(import.meta.dirname, 'prototype/index.html'),
+        // Free steering test (Nolan, 2026-12-11): played before any redesign.
+        steer: resolve(import.meta.dirname, 'steer/index.html'),
       },
     },
   },

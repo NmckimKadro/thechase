@@ -1,0 +1,290 @@
+/**
+ * Chase camera for the free steering test. The same 3D projection as the
+ * game's renderer (src/render/renderer.ts), cut down: road, walls, cars and a
+ * minimap. Cars are drawn turned by their heading and slide, so a loose car
+ * looks loose. Reads the race, never writes to it.
+ */
+import { drawBackdrop, sceneFor } from '../render/scenery';
+import { drawCar, type Livery } from '../render/cars';
+import { aiColor, PLAYER_COLOR, SCENE, shade } from '../render/palette';
+import { at } from '../render/world';
+import type { SCar, SteerRace } from './model';
+
+const CAM = { back: 40, height: 17, horizon: 0.32 };
+const NEAR = 0.8;
+const WALL_HEIGHT = 3.4;
+
+const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+export interface SteerView {
+  draw(
+    race: SteerRace,
+    prev: { s: Float64Array; lat: Float64Array },
+    alpha: number,
+    dt: number,
+  ): void;
+}
+
+export function createSteerView(canvas: HTMLCanvasElement): SteerView {
+  const ctxOrNull = canvas.getContext('2d', { alpha: false });
+  if (!ctxOrNull) throw new Error('2D canvas not available');
+  const ctx = ctxOrNull;
+  let W = 0;
+  let H = 0;
+  let dpr = 1;
+  const resize = () => {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  };
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  let camX = 0;
+  let camYaw = 0;
+  let mapPath: Path2D | null = null;
+  let mapFor: SteerRace | null = null;
+
+  const livery = (c: SCar): Livery => {
+    if (c.isPlayer) return { primary: PLAYER_COLOR, secondary: SCENE.roofNumber, mark: 'chevron' };
+    const primary = aiColor(c.id);
+    return { primary, secondary: shade(primary, 0.5), mark: 'stripe' };
+  };
+
+  function draw(
+    race: SteerRace,
+    prev: { s: Float64Array; lat: Float64Array },
+    alpha: number,
+    dt: number,
+  ) {
+    if (!W || !H) return;
+    const Wd = race.world;
+    const track = race.track;
+    const fdt = Math.min(0.05, dt);
+    const lerp = (a: number, b: number) => a + (b - a) * alpha;
+    const sOf = (c: SCar) => lerp(prev.s[c.id] ?? c.s, c.s);
+    const latOf = (c: SCar) => lerp(prev.lat[c.id] ?? c.lat, c.lat);
+    const P = race.player;
+    const pS = sOf(P);
+    const pLat = latOf(P);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const F = Math.min(W / 2, H * 0.9);
+    const FY = Math.min(H * 0.9, F * 1.7);
+    const HY = H * CAM.horizon;
+    camX += (pLat * 0.8 - camX) * Math.min(1, fdt * 6);
+    // The camera turns a little with the car, so you see it point where it's going.
+    camYaw += (P.th * 0.35 - camYaw) * Math.min(1, fdt * 4);
+
+    const pp = at(Wd, pS);
+    let camS = pS - CAM.back;
+    let cp = at(Wd, camS);
+    for (let i = 0; i < 4; i++) {
+      const g = Math.hypot(pp.x - cp.x, pp.y - cp.y);
+      if (Math.abs(CAM.back - g) < 0.05) break;
+      camS -= CAM.back - g;
+      cp = at(Wd, camS);
+    }
+    const camPX = cp.x + Math.sin(cp.h) * camX;
+    const camPY = cp.y - Math.cos(cp.h) * camX;
+    const aimX = pp.x + Math.sin(pp.h) * camX;
+    const aimY = pp.y - Math.cos(pp.h) * camX;
+    const camH = cp.h + wrapAngle(Math.atan2(aimY - camPY, aimX - camPX) - cp.h) - camYaw;
+    const fx = Math.cos(camH);
+    const fy = Math.sin(camH);
+
+    type C3 = [number, number, number];
+    const toCam = (s: number, o: number, h: number): C3 => {
+      const q = at(Wd, s);
+      const wx = q.x + Math.sin(q.h) * o - camPX;
+      const wy = q.y - Math.cos(q.h) * o - camPY;
+      return [wx * fy - wy * fx, wx * fx + wy * fy, h];
+    };
+    const project = (p: C3) => {
+      const sc = 0.9 / p[1];
+      return { X: W / 2 + p[0] * sc * F, Y: HY + (CAM.height - p[2]) * sc * FY, s: sc };
+    };
+    const clipped: C3[] = [];
+    const face = (pts: C3[], col: string) => {
+      clipped.length = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if (!a || !b) continue;
+        const ain = a[1] >= NEAR;
+        const bin = b[1] >= NEAR;
+        if (ain) clipped.push(a);
+        if (ain !== bin) {
+          const t = (NEAR - a[1]) / (b[1] - a[1]);
+          clipped.push([a[0] + (b[0] - a[0]) * t, NEAR, a[2] + (b[2] - a[2]) * t]);
+        }
+      }
+      if (clipped.length < 3) return;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      clipped.forEach((c, i) => {
+        const p = project(c);
+        if (i) ctx.lineTo(p.X, p.Y);
+        else ctx.moveTo(p.X, p.Y);
+      });
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const scene = sceneFor(track);
+    const sky = scene.sky;
+    const g = ctx.createLinearGradient(0, -H * 0.3, 0, HY);
+    g.addColorStop(0, sky.top);
+    g.addColorStop(0.6, sky.mid);
+    g.addColorStop(1, sky.horizon);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, HY + 1);
+    drawBackdrop(ctx, scene, W, HY, -camH * 300, dpr);
+    ctx.fillStyle = scene.grass;
+    ctx.fillRect(0, HY, W, H);
+
+    const E = race.edge;
+    const seg = track.length / Math.max(60, Math.round(track.length / 5));
+    const drawSegs = Math.min(Math.round(600 / seg), Math.round((track.length / seg) * 0.62));
+    const k0 = Math.floor((camS - 6) / seg);
+    const segs: { k: number; z: number }[] = [];
+    for (let j = 0; j < drawSegs; j++) {
+      const k = k0 + j;
+      const z = toCam((k + 0.5) * seg, 0, 0)[1];
+      if (z > -E - 60) segs.push({ k, z });
+    }
+    segs.sort((p, q) => q.z - p.z);
+    const nSeg = Math.round(track.length / seg);
+    const lineK = Math.floor(track.startLine / seg);
+    for (const { k } of segs) {
+      const s1 = k * seg;
+      const s2 = s1 + seg;
+      const alt = (k >> 1) & 1;
+      const band = (o1: number, o2: number, col: string) =>
+        face([toCam(s1, o1, 0), toCam(s1, o2, 0), toCam(s2, o2, 0), toCam(s2, o1, 0)], col);
+      if (alt) band(E + 0.3, E + 60, scene.grassAlt);
+      band(-E - 7, -E, alt ? SCENE.apronAlt : SCENE.apron);
+      band(-E, E + 0.3, alt ? scene.asphaltAlt : scene.asphalt);
+      band(-E - 0.3, -E + 0.4, SCENE.apronLine);
+      band(E - 0.5, E + 0.1, SCENE.wallLine);
+      // No lanes: a faint dashed center line only, so you can judge where you are.
+      if (alt) band(-0.2, 0.2, SCENE.laneLine);
+      if (((k % nSeg) + nSeg) % nSeg === lineK) {
+        const checks = Math.round(E);
+        const w = (2 * E) / checks;
+        const sm = s1 + seg / 2;
+        for (let c = 0; c < checks; c++)
+          for (let r = 0; r < 2; r++) {
+            const o1 = -E + c * w;
+            const a = r ? sm : s1;
+            const b = r ? s2 : sm;
+            face(
+              [toCam(a, o1, 0), toCam(a, o1 + w, 0), toCam(b, o1 + w, 0), toCam(b, o1, 0)],
+              (c + r) & 1 ? SCENE.checkerDark : SCENE.checkerLight,
+            );
+          }
+      }
+      const o = E + 0.3;
+      face(
+        [toCam(s1, o, 0), toCam(s2, o, 0), toCam(s2, o, WALL_HEIGHT), toCam(s1, o, WALL_HEIGHT)],
+        alt ? SCENE.wallAlt : SCENE.wall,
+      );
+      face(
+        [
+          toCam(s1, o, WALL_HEIGHT),
+          toCam(s2, o, WALL_HEIGHT),
+          toCam(s2, o, WALL_HEIGHT + 6),
+          toCam(s1, o, WALL_HEIGHT + 6),
+        ],
+        SCENE.fence,
+      );
+    }
+
+    // Cars, far to near, each turned by its heading and slide.
+    const L = track.length;
+    const visible = race.cars
+      .map((c) => {
+        const d = sOf(c) - pS;
+        return { c, s: pS + d - L * Math.round(d / L), lat: latOf(c) };
+      })
+      .filter((v) => v.c.isPlayer || v.s > camS + 22)
+      .map((v) => ({ ...v, z: toCam(v.s, v.lat, 0)[1] }))
+      .sort((p, q) => q.z - p.z);
+    for (const v of visible) {
+      const c = v.c;
+      const yaw = c.th - c.slip;
+      const cs = Math.cos(yaw);
+      const sn = Math.sin(yaw);
+      const P3 = (s: number, lat: number, h: number) => {
+        const dx = s - v.s;
+        const dy = lat - v.lat;
+        const p = toCam(v.s + dx * cs - dy * sn, v.lat + dx * sn + dy * cs, h);
+        if (p[1] < 1) return null;
+        return project(p);
+      };
+      const ghost = !c.isPlayer && v.s < pS - 1;
+      if (ghost) ctx.globalAlpha = 0.4;
+      drawCar(ctx, { s: v.s, lat: v.lat, livery: livery(c), num: c.num, damage: c.damage }, P3);
+      ctx.globalAlpha = 1;
+    }
+    const hz = ctx.createLinearGradient(0, HY, 0, HY + H * 0.1);
+    hz.addColorStop(0, `rgba(${sky.haze},.38)`);
+    hz.addColorStop(1, `rgba(${sky.haze},0)`);
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, HY, W, H * 0.1);
+
+    // Minimap, top right.
+    if (!mapPath || mapFor !== race) {
+      mapFor = race;
+      mapPath = new Path2D();
+      for (let s = 0; s <= L; s += 2) {
+        const q = at(Wd, s);
+        if (s) mapPath.lineTo(q.x, -q.y);
+        else mapPath.moveTo(q.x, -q.y);
+      }
+      mapPath.closePath();
+    }
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (let s = 0; s < L; s += 8) {
+      const q = at(Wd, s);
+      x0 = Math.min(x0, q.x);
+      x1 = Math.max(x1, q.x);
+      y0 = Math.min(y0, -q.y);
+      y1 = Math.max(y1, -q.y);
+    }
+    const mw = x1 - x0 + 40;
+    const mh = y1 - y0 + 40;
+    const ms = Math.min(130 / mw, 70 / mh);
+    ctx.save();
+    ctx.translate(W - 16 - (mw * ms) / 2, 14 + (mh * ms) / 2);
+    ctx.fillStyle = SCENE.mapBack;
+    ctx.fillRect((-mw * ms) / 2 - 6, (-mh * ms) / 2 - 6, mw * ms + 12, mh * ms + 12);
+    ctx.scale(ms, ms);
+    ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+    ctx.strokeStyle = SCENE.mapTrack;
+    ctx.lineWidth = 26;
+    ctx.stroke(mapPath);
+    for (const c of [...race.cars].sort((a) => (a.isPlayer ? 1 : -1))) {
+      const q = at(Wd, sOf(c));
+      const o = latOf(c);
+      const mx = q.x + Math.sin(q.h) * o;
+      const my = -(q.y - Math.cos(q.h) * o);
+      ctx.fillStyle = c.isPlayer ? SCENE.mapPlayer : livery(c).primary;
+      ctx.beginPath();
+      ctx.arc(mx, my, c.isPlayer ? 12 : 8, 0, 2 * Math.PI);
+      ctx.fill();
+      if (c.isPlayer) {
+        ctx.strokeStyle = SCENE.mapOutline;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  return { draw };
+}

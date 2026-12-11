@@ -1,0 +1,435 @@
+/**
+ * The free steering test page (/steer/). One race at a time on one of four
+ * tracks, with the options to try: how you steer, how much the car steers
+ * itself, auto gas or a Gas pedal, and the setup from tight to loose.
+ */
+import '@fontsource/jersey-10/latin-400.css';
+import './steer.css';
+import { applyTokens } from '../ui/tokens';
+import { trackById } from '../data/tracks';
+import {
+  createSteerRace,
+  currentLap,
+  drainSteerEvents,
+  DT,
+  lapTimes,
+  position,
+  stepSteer,
+  toMph,
+  type Assist,
+  type SteerEvent,
+  type SteerRace,
+} from './model';
+import { createSteerView } from './view';
+
+applyTokens();
+
+type SteerMode = 'slide' | 'buttons' | 'tilt';
+type GasMode = 'auto' | 'pedal';
+
+interface Options {
+  track: string;
+  steer: SteerMode;
+  assist: Assist;
+  gas: GasMode;
+  setup: number;
+  laps: number;
+  field: number;
+  flipTilt: boolean;
+}
+
+const KEY = 'thechase.steertest.v1';
+const DEFAULTS: Options = {
+  track: 'lone-pine',
+  steer: 'slide',
+  assist: 'full',
+  gas: 'auto',
+  setup: 0,
+  laps: 5,
+  field: 12,
+  flipTilt: false,
+};
+
+function load(): Options {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Options>;
+    return { ...DEFAULTS, ...raw };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+let opts = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(opts));
+
+const TRACK_CHOICES: [string, string][] = [
+  ['lone-pine', 'Sunflower 1.5 mi'],
+  ['cedar-hollow', 'State Line short'],
+  ['blue-ridge', 'Blue Ridge tight'],
+  ['bayshore', 'Sand Coast super'],
+];
+const SETUPS: [number, string][] = [
+  [-2, 'Tight'],
+  [-1, 'Bit tight'],
+  [0, 'Balanced'],
+  [1, 'Bit loose'],
+  [2, 'Loose'],
+];
+
+const $ = <T extends HTMLElement>(id: string) => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} missing`);
+  return el as T;
+};
+
+const canvas = $<HTMLCanvasElement>('view');
+const view = createSteerView(canvas);
+const overlay = $('overlay');
+const menu = $('menu');
+
+let race: SteerRace | null = null;
+let paused = true;
+const prev = { s: new Float64Array(64), lat: new Float64Array(64) };
+
+// ---- Input ----
+const input = { steer: 0, gas: false, brake: false, left: false, right: false, tilt: 0 };
+let slideId: number | null = null;
+let slideX0 = 0;
+const SLIDE_RANGE = 70;
+const zone = $('steer-zone');
+const knob = $('knob');
+
+zone.addEventListener('pointerdown', (e) => {
+  if (opts.steer !== 'slide') return;
+  slideId = e.pointerId;
+  slideX0 = e.clientX;
+  zone.setPointerCapture(e.pointerId);
+});
+zone.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== slideId) return;
+  // Slide left to turn left (down the track).
+  input.steer = Math.max(-1, Math.min(1, -(e.clientX - slideX0) / SLIDE_RANGE));
+});
+const endSlide = (e: PointerEvent) => {
+  if (e.pointerId !== slideId) return;
+  slideId = null;
+  input.steer = 0;
+};
+zone.addEventListener('pointerup', endSlide);
+zone.addEventListener('pointercancel', endSlide);
+
+function hold(id: string, on: (v: boolean) => void) {
+  const el = $(id);
+  const set = (v: boolean) => {
+    on(v);
+    el.classList.toggle('on', v);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    el.setPointerCapture(e.pointerId);
+    set(true);
+  });
+  el.addEventListener('pointerup', () => set(false));
+  el.addEventListener('pointercancel', () => set(false));
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+hold('btn-left', (v) => (input.left = v));
+hold('btn-right', (v) => (input.right = v));
+hold('btn-gas', (v) => (input.gas = v));
+hold('btn-brake', (v) => (input.brake = v));
+
+const keys = new Set<string>();
+window.addEventListener('keydown', (e) => {
+  keys.add(e.key);
+  if (e.key === 'Escape' || e.key === 'p') togglePause();
+});
+window.addEventListener('keyup', (e) => keys.delete(e.key));
+
+// Tilt: the phone's roll in landscape, read from gravity.
+function onMotion(e: DeviceMotionEvent) {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.y == null) return;
+  const angle = screen.orientation?.angle ?? 90;
+  const side = angle === 270 || angle === -90 ? -1 : 1;
+  const flip = opts.flipTilt ? -1 : 1;
+  // About 25 degrees of roll is full steering.
+  input.tilt = Math.max(-1, Math.min(1, (g.y * side * flip) / 4.2));
+}
+async function enableTilt() {
+  const D = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
+  if (typeof D.requestPermission === 'function') {
+    try {
+      if ((await D.requestPermission()) !== 'granted') return;
+    } catch {
+      return;
+    }
+  }
+  window.addEventListener('devicemotion', onMotion);
+}
+
+let rampSteer = 0;
+function readInputs(r: SteerRace) {
+  let steer = 0;
+  if (opts.steer === 'slide') steer = input.steer;
+  if (opts.steer === 'tilt') steer = input.tilt;
+  if (opts.steer === 'buttons') {
+    const want = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    rampSteer += Math.max(-DT * 7, Math.min(DT * 7, want - rampSteer));
+    steer = rampSteer;
+  }
+  const kl = keys.has('ArrowLeft') || keys.has('a');
+  const kr = keys.has('ArrowRight') || keys.has('d');
+  if (kl || kr) steer = (kl ? 1 : 0) - (kr ? 1 : 0);
+  const brake = input.brake || keys.has('ArrowDown') || keys.has('s') || keys.has(' ');
+  const gasKey = keys.has('ArrowUp') || keys.has('w');
+  const gas = opts.gas === 'auto' ? !brake : input.gas || gasKey;
+  r.player.input = { steer, gas: gas ? 1 : 0, brake: brake ? 1 : 0 };
+  knob.style.transform = `translateX(${-steer * 90}px)`;
+}
+
+// ---- HUD ----
+const hud = {
+  pos: $('pos'),
+  of: $('of'),
+  lap: $('lap'),
+  last: $('last'),
+  best: $('best'),
+  mph: $('mph'),
+  feel: $('feel'),
+  draft: $('draft'),
+  dmg: $('dmg'),
+  say: $('say'),
+};
+let sayUntil = 0;
+function say(text: string, seconds = 1.4) {
+  hud.say.textContent = text;
+  sayUntil = performance.now() + seconds * 1000;
+}
+
+function updateHud(r: SteerRace, now: number) {
+  const p = r.player;
+  hud.pos.textContent = `P${position(r, p)}`;
+  hud.of.textContent = `/${r.cars.length}`;
+  hud.lap.textContent = `${currentLap(r, p)}/${r.laps}`;
+  const laps = lapTimes(r, p);
+  const last = laps[laps.length - 1];
+  hud.last.textContent = last ? last.toFixed(2) : '--.--';
+  hud.best.textContent = laps.length ? Math.min(...laps).toFixed(2) : '--.--';
+  hud.mph.textContent = String(Math.round(toMph(p.v)));
+  hud.feel.style.left = `${50 + p.balance * 50}%`;
+  hud.draft.style.width = `${Math.round(p.draft * 100)}%`;
+  hud.dmg.style.width = `${Math.round(100 - p.damage)}%`;
+  if (r.phase === 'countdown') {
+    hud.say.textContent = String(Math.max(1, Math.ceil(3 - r.clock)));
+  } else if (now > sayUntil) hud.say.textContent = '';
+}
+
+const lastSaid = new Map<string, number>();
+function onEvent(r: SteerRace, e: SteerEvent) {
+  if (e.car !== r.player.id) return;
+  // Handling calls at most every 2.5 s each, so they don't chatter.
+  if (e.kind === 'loose' || e.kind === 'push' || e.kind === 'wall') {
+    const t = performance.now();
+    if (t - (lastSaid.get(e.kind) ?? -1e9) < 2500) return;
+    lastSaid.set(e.kind, t);
+  }
+  if (e.kind === 'green') say('Green!');
+  if (e.kind === 'loose') say('Loose!', 0.8);
+  if (e.kind === 'push') say('Tight!', 0.8);
+  if (e.kind === 'spin') say('Spun out', 1.6);
+  if (e.kind === 'wall') say('Wall!', 0.8);
+  if (e.kind === 'lap') say(`Lap ${e.value ?? ''}`, 1);
+  if (e.kind === 'finished') {
+    setTimeout(showResults, 1200);
+    say(`Finished P${position(r, r.player)}`, 3);
+  }
+  if (navigator.vibrate && (e.kind === 'wall' || e.kind === 'spin' || e.kind === 'contact'))
+    navigator.vibrate(e.kind === 'contact' ? 15 : 40);
+}
+
+// ---- Menus ----
+function seg<T extends string | number>(name: keyof Options, choices: [T, string][]): string {
+  return `<div class="st-seg" data-opt="${name}">${choices
+    .map(
+      ([v, label]) => `<button data-v="${v}" aria-pressed="${opts[name] === v}">${label}</button>`,
+    )
+    .join('')}</div>`;
+}
+
+function showMenu(mode: 'start' | 'pause') {
+  paused = true;
+  overlay.hidden = false;
+  menu.innerHTML = `
+    <h2>${mode === 'pause' ? 'Paused' : 'Steering test'}</h2>
+    <p>No lanes. Too fast for your line and the car pushes up (tight); lift or brake mid-turn and the rear steps out (loose). Steer against a slide to catch it.</p>
+    <div class="st-opts">
+      <div class="st-line"><label>Track</label>${seg('track', TRACK_CHOICES)}</div>
+      <div class="st-line">
+        <label>Steer by</label>${seg<SteerMode>('steer', [
+          ['slide', 'Thumb slide'],
+          ['buttons', 'Buttons'],
+          ['tilt', 'Tilt'],
+        ])}
+        <label>Car steers</label>${seg<Assist>('assist', [
+          ['full', 'Itself'],
+          ['half', 'Half'],
+          ['off', 'Off'],
+        ])}
+      </div>
+      <div class="st-line"><label>Setup</label>${seg('setup', SETUPS)}</div>
+      <div class="st-line">
+        <label>Gas</label>${seg<GasMode>('gas', [
+          ['auto', 'Auto'],
+          ['pedal', 'Pedal'],
+        ])}
+        <label>Laps</label>${seg('laps', [
+          [3, '3'],
+          [5, '5'],
+          [10, '10'],
+        ])}
+        <label>Cars</label>${seg('field', [
+          [8, '8'],
+          [12, '12'],
+          [20, '20'],
+        ])}
+      </div>
+    </div>
+    <div class="st-row">
+      <span class="grow">Car steers Itself: it follows the bend and your thumb moves you across the track. Off is real steering.</span>
+      ${seg<string>('flipTilt' as keyof Options, [['true', 'Flip tilt']])}
+      ${mode === 'pause' ? '<button class="st-ghost" id="btn-resume">Resume</button>' : ''}
+      <button class="st-go" id="btn-start">${mode === 'pause' ? 'Restart' : 'Race'}</button>
+    </div>`;
+  // Booleans are stored as booleans; the buttons carry strings.
+  const flip = menu.querySelector<HTMLElement>('[data-opt="flipTilt"]');
+  if (flip) flip.hidden = opts.steer !== 'tilt';
+  flip?.querySelector('button')?.setAttribute('aria-pressed', String(opts.flipTilt));
+  menu.querySelectorAll<HTMLElement>('.st-seg').forEach((group) => {
+    group.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      const name = group.dataset.opt as keyof Options;
+      const raw = b.dataset.v ?? '';
+      const cur = opts[name];
+      const value = typeof cur === 'number' ? Number(raw) : typeof cur === 'boolean' ? !cur : raw;
+      opts = { ...opts, [name]: value } as Options;
+      save();
+      group
+        .querySelectorAll('button')
+        .forEach((x) =>
+          x.setAttribute('aria-pressed', String(name === 'flipTilt' ? opts.flipTilt : x === b)),
+        );
+      if (flip) flip.hidden = opts.steer !== 'tilt';
+      applyControls();
+      if (race && (name === 'assist' || name === 'setup')) {
+        race.assist = opts.assist;
+        race.setup = opts.setup;
+      }
+    });
+  });
+  menu.querySelector('#btn-start')?.addEventListener('click', () => void start());
+  menu.querySelector('#btn-resume')?.addEventListener('click', resume);
+}
+
+function showResults() {
+  if (!race) return;
+  const r = race;
+  paused = true;
+  overlay.hidden = false;
+  const laps = lapTimes(r, r.player);
+  const best = laps.length ? Math.min(...laps).toFixed(2) : '--.--';
+  const fieldBest = Math.min(...r.cars.flatMap((c) => lapTimes(r, c)));
+  menu.innerHTML = `
+    <h2>Finished P${position(r, r.player)}</h2>
+    <div class="st-results">
+      <div>Your best lap<b>${best}</b></div>
+      <div>Field's best<b>${Number.isFinite(fieldBest) ? fieldBest.toFixed(2) : '--.--'}</b></div>
+      <div>Car<b>${Math.round(100 - r.player.damage)}%</b></div>
+    </div>
+    <div class="st-row">
+      <span class="grow">Tell Claude how the steering felt: too twitchy, too slow, which mode you liked.</span>
+      <button class="st-ghost" id="btn-opts">Options</button>
+      <button class="st-go" id="btn-again">Race again</button>
+    </div>`;
+  menu.querySelector('#btn-again')?.addEventListener('click', () => void start());
+  menu.querySelector('#btn-opts')?.addEventListener('click', () => showMenu('start'));
+}
+
+function applyControls() {
+  $('steer-zone').hidden = opts.steer !== 'slide';
+  $('steer-btns').hidden = opts.steer !== 'buttons';
+  $('btn-gas').hidden = opts.gas === 'auto';
+  $('steer-hint').textContent = 'Slide to steer';
+}
+
+async function start() {
+  if (opts.steer === 'tilt') await enableTilt();
+  race = createSteerRace({
+    track: trackById(opts.track),
+    seed: Math.floor(Math.random() * 1e9),
+    field: opts.field,
+    laps: opts.laps,
+    playerSlot: Math.floor(opts.field * 0.6),
+    setup: opts.setup,
+    assist: opts.assist,
+  });
+  if (prev.s.length < race.cars.length) {
+    prev.s = new Float64Array(race.cars.length);
+    prev.lat = new Float64Array(race.cars.length);
+  }
+  for (const c of race.cars) {
+    prev.s[c.id] = c.s;
+    prev.lat[c.id] = c.lat;
+  }
+  resume();
+}
+
+function resume() {
+  overlay.hidden = true;
+  paused = false;
+  last = performance.now();
+}
+
+function togglePause() {
+  if (!race) return;
+  if (paused) {
+    if (race.phase !== 'done') resume();
+  } else showMenu('pause');
+}
+$('btn-pause').addEventListener('click', togglePause);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && race && !paused) showMenu('pause');
+});
+
+// ---- Loop ----
+let last = performance.now();
+let acc = 0;
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (race) {
+    const r = race;
+    if (!paused) {
+      acc += dt;
+      let n = 0;
+      while (acc >= DT && n < 5) {
+        for (const c of r.cars) {
+          prev.s[c.id] = c.s;
+          prev.lat[c.id] = c.lat;
+        }
+        readInputs(r);
+        stepSteer(r);
+        for (const e of drainSteerEvents(r)) onEvent(r, e);
+        acc -= DT;
+        n++;
+      }
+      if (n === 5) acc = 0;
+    }
+    view.draw(r, prev, paused ? 1 : acc / DT, dt);
+    updateHud(r, now);
+  }
+  requestAnimationFrame(frame);
+}
+
+applyControls();
+// A race in the background behind the menu, so the page isn't empty.
+void start().then(() => showMenu('start'));
+requestAnimationFrame(frame);
