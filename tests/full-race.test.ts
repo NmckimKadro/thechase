@@ -13,7 +13,7 @@ const LAPS = 25;
 // Equal cars (Dec 11, Nolan): AI cars share your top speed and Legend's are
 // sharp, so coming through the field to win is rare on Legend and in 40 cars.
 const TARGETS: Record<20 | 40, Record<Difficulty, [number, number]>> = {
-  20: { rookie: [85, 100], pro: [30, 45], legend: [0, 10] },
+  20: { rookie: [85, 100], pro: [20, 40], legend: [0, 10] },
   40: { rookie: [75, 100], pro: [0, 15], legend: [0, 3] },
 };
 

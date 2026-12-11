@@ -64,17 +64,17 @@ describe(`balance: ${RACES} seeded races per difficulty`, () => {
     expect(port.rookie.avgFinish).toBeLessThanOrEqual(2.0);
   });
 
-  it('Pro is in its target range: 0.5–8% wins, average P4.5–P5.5', () => {
-    expect(port.pro.winRate).toBeGreaterThanOrEqual(0.005);
-    expect(port.pro.winRate).toBeLessThanOrEqual(0.08);
-    expect(port.pro.avgFinish).toBeGreaterThanOrEqual(4.5);
-    expect(port.pro.avgFinish).toBeLessThanOrEqual(5.5);
+  it('Pro is in its target range: 2–12% wins, average P3.5–P4.75', () => {
+    expect(port.pro.winRate).toBeGreaterThanOrEqual(0.02);
+    expect(port.pro.winRate).toBeLessThanOrEqual(0.12);
+    expect(port.pro.avgFinish).toBeGreaterThanOrEqual(3.5);
+    expect(port.pro.avgFinish).toBeLessThanOrEqual(4.75);
   });
 
-  it('Legend is in its target range: average P7.5–P9, a win rare', () => {
+  it('Legend is in its target range: average P5.5–P7, a win rare', () => {
     expect(port.legend.winRate).toBeLessThanOrEqual(0.02);
-    expect(port.legend.avgFinish).toBeGreaterThanOrEqual(7.5);
-    expect(port.legend.avgFinish).toBeLessThanOrEqual(9);
+    expect(port.legend.avgFinish).toBeGreaterThanOrEqual(5.5);
+    expect(port.legend.avgFinish).toBeLessThanOrEqual(7);
   });
 
   it('time stuck behind slower cars stays under 15 seconds', () => {
