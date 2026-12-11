@@ -812,6 +812,8 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 | Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
 | Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
 
+**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, `cornerK` 0.92, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow (2.45 mi, 1721 m, 12 arcs, radii 26 to 83 m): a lone AI lap is 54.5 s with no wall or grass, and the test driver from 13th of 24 finished 6th, 5th and 3rd on Pro.
+
 Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used).
 
 **Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.

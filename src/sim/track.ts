@@ -93,6 +93,8 @@ export interface Track {
   turns?: readonly Turn[];
   /** Racing surface, for the look: asphalt unless set. */
   surface?: Surface;
+  /** A road course: right and left turns, flat corners (the chase-view race only). */
+  road?: boolean;
   /**
    * The car class's power (data/car-class.ts): every speed in the race is
    * × this, so lower series run slower laps. 1 (the Premier car) when absent.
@@ -147,6 +149,7 @@ export interface OvalSpec {
   laneSpread?: number;
   shape?: readonly Corner[];
   surface?: Surface;
+  road?: boolean;
   /** The groove: one for every turn, or one per turn in the order of the shape's turns. */
   groove?: GrooveSpec | readonly GrooveSpec[];
   /** The straightaway groove, e.g. 'top' for the wall. */
@@ -230,6 +233,7 @@ export function createOval(spec: OvalSpec): Track {
     laneSpread: spec.laneSpread ?? 1,
     ...(spec.shape && turns ? { shape: spec.shape, turns } : {}),
     ...(spec.surface ? { surface: spec.surface } : {}),
+    ...(spec.road ? { road: true } : {}),
     ...(spec.groove ? { grooves: grooveList(spec.groove, spec.lanes, turns?.length ?? 1) } : {}),
     ...(spec.straightGroove && spec.straightGroove !== 'equal'
       ? { straightGroove: grooveLanes(spec.straightGroove, spec.lanes) ?? [] }

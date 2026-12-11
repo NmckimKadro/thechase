@@ -26,7 +26,11 @@ export interface ChaseTrack extends Template {
   bank: [number, number];
   /** The outline as straights and arcs, and its turns (doglegs and long sweeps aren't turns). */
   path: Path;
-  turns: { s0: number; s1: number; r: number }[];
+  turns: { s0: number; s1: number; r: number; dir: 1 | -1 }[];
+  /** A road course: turns both ways, flat, grass and a barrier on both sides. */
+  road: boolean;
+  /** Which side the outside of the circuit is: 1 the right of travel (counterclockwise), -1 the left. */
+  out: 1 | -1;
   /** The lap, the start line, half the width. `R` is the tightest turn's radius. */
   len: number;
   sf: number;
@@ -181,8 +185,10 @@ const wrapA = (a: number) => {
 
 /** The game's track as this race drives it. `power` is the car class's (lower series are slower). */
 export function chaseTrack(track: Track, power = 1): ChaseTrack {
-  const tpl =
-    track.kind === 'superspeedway'
+  const road = !!track.road;
+  const tpl = road
+    ? TEMPLATES.road
+    : track.kind === 'superspeedway'
       ? TEMPLATES.super
       : track.kind === 'short'
         ? TEMPLATES.short
@@ -190,15 +196,24 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
   const len = clamp(CHASE.lapBase + CHASE.lapPerMile * track.miles, tpl.lap[0], tpl.lap[1]);
   // The track's own outline, scaled to the lap: a stadium oval of its straight and radius without one.
   const path = pieces(scaleTo(track.shape ?? stadium(track.straight, track.radius), len));
-  const turns = turnsOf(path).map((u) => ({ s0: u.s0, s1: u.s1, r: u.r }));
+  // On a road course every arc is a turn; on an oval, doglegs and long sweeps aren't.
+  const turns: ChaseTrack['turns'] = road
+    ? path.pieces.flatMap((p) =>
+        p.kind === 'arc' ? [{ s0: p.s0, s1: p.s0 + p.len, r: p.r, dir: p.dir }] : [],
+      )
+    : turnsOf(path).map((u) => ({ s0: u.s0, s1: u.s1, r: u.r, dir: 1 as const }));
   const R = Math.min(...turns.map((u) => u.r));
   const f = R / tpl.R;
   // A bigger turn of the same kind keeps its character: nearly the same speed through it.
-  const grip = clamp(
-    (tpl.grip / Math.pow(f, 0.6)) * (1 + (track.banking - tpl.banking) * CHASE.gripPerDegree),
-    tpl.grip * CHASE.gripFloor,
-    tpl.grip * CHASE.gripCeil,
-  );
+  const grip = road
+    ? tpl.grip
+    : clamp(
+        (tpl.grip / Math.pow(f, 0.6)) * (1 + (track.banking - tpl.banking) * CHASE.gripPerDegree),
+        tpl.grip * CHASE.gripFloor,
+        tpl.grip * CHASE.gripCeil,
+      );
+  let swept = 0;
+  for (const p of path.pieces) if (p.kind === 'arc') swept += (p.dir * p.len) / p.r;
   return {
     ...tpl,
     id: track.id,
@@ -208,9 +223,11 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
     vmax: tpl.vmax * power,
     a0: tpl.a0 * power,
     mph: track.mph,
-    bank: [tpl.straightBank, Math.max(tpl.straightBank + 2, track.banking)],
+    bank: road ? [0, 0] : [tpl.straightBank, Math.max(tpl.straightBank + 2, track.banking)],
     path,
     turns,
+    road,
+    out: swept >= 0 ? 1 : -1,
     len: path.length,
     // The line sits halfway down the frontstretch (at a tri-oval's dogleg).
     sf: (turns[0]?.s0 ?? 0) / 2,
@@ -270,7 +287,7 @@ export function norm(t: ChaseTrack, s: number): number {
 export function tangent(t: ChaseTrack, s: number): number {
   s = norm(t, s);
   const p = pieceAt(t.path, s);
-  return p.kind === 'straight' ? p.dir : p.a0 + (s - p.s0) / p.r + Math.PI / 2;
+  return p.kind === 'straight' ? p.dir : p.a0 + p.dir * ((s - p.s0) / p.r + Math.PI / 2);
 }
 /** x/y of the point `d` outside the centerline at `s`. */
 export function pos(t: ChaseTrack, s: number, d: number): { x: number; y: number } {
@@ -291,12 +308,12 @@ export function toTrack(t: ChaseTrack, x: number, y: number): { s: number; d: nu
       u = (x - p.x) * c + (y - p.y) * sn;
       off = (x - p.x) * sn - (y - p.y) * c;
     } else {
-      let a = Math.atan2(y - p.cy, x - p.cx) - p.a0;
+      let a = p.dir * (Math.atan2(y - p.cy, x - p.cx) - p.a0);
       a -= Math.floor(a / (2 * Math.PI)) * 2 * Math.PI;
       // Just before the arc counts as before it, not most of a circle on.
       if (a > Math.PI + p.len / p.r / 2) a -= 2 * Math.PI;
       u = a * p.r;
-      off = Math.hypot(x - p.cx, y - p.cy) - p.r;
+      off = p.dir * (Math.hypot(x - p.cx, y - p.cy) - p.r);
     }
     // A point off either end of a piece belongs to a neighbor; the overshoot keeps the choice stable.
     const past = u < 0 ? -u : u > p.len ? u - p.len : 0;
@@ -315,47 +332,70 @@ export interface TurnInfo {
   /** Between turns: the distance to the next one, and since the last. */
   dist: number;
   since: number;
-  /** This turn's (or the next one's) radius and length. */
+  /** This turn's (or the next one's) radius, length and direction (1 left, -1 right). */
   r: number;
   len: number;
+  dir: 1 | -1;
+  /** Between turns: the direction of the turn behind. */
+  from: 1 | -1;
 }
 export function turnInfo(t: ChaseTrack, s: number): TurnInfo {
   s = norm(t, s);
   const n = t.turns.length;
-  for (let i = 0; i < n; i++) {
-    const u = t.turns[i];
-    if (!u) continue;
-    if (s >= u.s0 && s < u.s1)
-      return { u: (s - u.s0) / (u.s1 - u.s0), dist: 0, since: 0, r: u.r, len: u.s1 - u.s0 };
-    if (s < u.s0) {
+  for (let i = 0; i <= n; i++) {
+    const u = t.turns[i % n];
+    if (!u) break;
+    const s0 = i === n ? u.s0 + t.len : u.s0;
+    if (i < n && s >= u.s0 && s < u.s1)
+      return {
+        u: (s - u.s0) / (u.s1 - u.s0),
+        dist: 0,
+        since: 0,
+        r: u.r,
+        len: u.s1 - u.s0,
+        dir: u.dir,
+        from: u.dir,
+      };
+    if (s < s0) {
       const before = t.turns[(i + n - 1) % n];
-      const since = before ? norm(t, s - before.s1) : s;
-      return { u: -1, dist: u.s0 - s, since, r: u.r, len: u.s1 - u.s0 };
+      return {
+        u: -1,
+        dist: s0 - s,
+        since: before ? norm(t, s - before.s1) : s,
+        r: u.r,
+        len: u.s1 - u.s0,
+        dir: u.dir,
+        from: before?.dir ?? u.dir,
+      };
     }
   }
-  const first = t.turns[0];
-  const last = t.turns[n - 1];
-  if (!first || !last) return { u: -1, dist: 1e9, since: 1e9, r: t.R, len: 0 };
-  return {
-    u: -1,
-    dist: first.s0 + t.len - s,
-    since: s - last.s1,
-    r: first.r,
-    len: first.s1 - first.s0,
-  };
+  return { u: -1, dist: 1e9, since: 1e9, r: t.R, len: 0, dir: 1, from: 1 };
 }
 export function limits(t: ChaseTrack): { lo: number; hi: number; loTrack: number } {
+  if (t.road) return { lo: -t.o + 1.15, hi: t.o - 1.15, loTrack: -t.o + 1.15 };
   return { lo: -t.o - t.apron + 1.3, hi: t.o - 1.15, loTrack: -t.o + 1.3 };
 }
-/** The line a good driver runs: wide on the straight, down to the bottom mid-turn. */
+/**
+ * The line a good driver runs: wide on the way in and out, down to the inside
+ * mid-turn. `lane` moves it out from there. For a right turn it is the mirror.
+ */
 export function lineD(t: ChaseTrack, s: number, lane: number): number {
   const lim = limits(t);
   const ti = turnInfo(t, s);
   if (t.pack) return clamp(lim.loTrack + 0.6 + lane * 3.3, lim.loTrack, lim.hi);
-  const wide = t.W * 0.12;
-  const low = lim.loTrack + 0.3;
-  const d = ti.u >= 0 ? wide + (low - wide) * Math.pow(Math.sin(Math.PI * ti.u), 0.9) : wide;
-  return clamp(d + lane * 2.6, lim.loTrack, lim.hi);
+  const wide = t.W * 0.12 + lane * 2.6;
+  // Where the wide line sits for a left turn and for a right one.
+  const side = (dir: 1 | -1, q: number) =>
+    dir > 0 ? clamp(q, lim.loTrack, lim.hi) : clamp(-q, lim.loTrack, lim.hi);
+  if (ti.u >= 0) {
+    const low = (ti.dir > 0 ? lim.loTrack : -lim.hi) + 0.3 + lane * 2.6;
+    return side(ti.dir, wide + (low - wide) * Math.pow(Math.sin(Math.PI * ti.u), 0.9));
+  }
+  if (ti.from === ti.dir) return side(ti.dir, wide);
+  // Between a left and a right: cross the track on the way.
+  const k = ti.since / Math.max(1, ti.since + ti.dist);
+  const e = k * k * (3 - 2 * k);
+  return side(ti.from, wide) * (1 - e) + side(ti.dir, wide) * e;
 }
 
 function gap(t: ChaseTrack, from: ChaseCar, to: ChaseCar): number {
@@ -511,10 +551,12 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       (closing > 0.15 || front.spin) &&
       c.passD === null
     ) {
-      const inD = front.d - 2.7;
-      const outD = front.d + 2.7;
-      const inOk = inD >= lim.loTrack - 0.2 && sideFree(race, c, inD);
-      const outOk = outD <= lim.hi && sideFree(race, c, outD);
+      const inD = front.d - 2.7 * ti.dir;
+      const outD = front.d + 2.7 * ti.dir;
+      // Each side only has its own edge to mind.
+      const fits = (d: number, toLeft: boolean) => (toLeft ? d >= lim.loTrack - 0.2 : d <= lim.hi);
+      const inOk = fits(inD, ti.dir > 0) && sideFree(race, c, inD);
+      const outOk = fits(outD, ti.dir < 0) && sideFree(race, c, outD);
       const preferIn = ti.u < 0.5;
       const pick = inOk && (preferIn || !outOk) ? inD : outOk ? outD : inOk ? inD : null;
       if (pick !== null && race.rand() < 0.08 * c.bold + (front.spin ? 1 : 0)) {
@@ -549,11 +591,12 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   const offLine = c.passD !== null || Math.abs(dT - lineD(t, ahead, c.lane)) > 0.4;
   dT = clamp(dT, lim.loTrack - 0.5, lim.hi - (offLine ? 0.8 : 0));
   // Corner speed: what the tires hold on this arc, times the driver's skill.
-  const dC = ti.u >= 0 ? c.d : dT;
-  const vc =
+  const dC = (ti.u >= 0 ? c.d : dT) * ti.dir;
+  const speedFor = (r: number, out: number) =>
     c.skill *
     t.cornerK *
-    Math.sqrt(gripOf(t, c) * (ti.r + Math.min(dC, lim.hi) + (t.pack || offLine ? 0 : 3.5)));
+    Math.sqrt(gripOf(t, c) * (r + Math.min(out, lim.hi) + (t.pack || offLine ? 0 : 3.5)));
+  const vc = speedFor(ti.r, dC);
   if (ti.u >= 0) {
     if (ti.u < 0.62) {
       if (c.v > vc + 2.5) brake = Math.max(brake, 0.7);
@@ -566,8 +609,19 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       brake = Math.max(brake, c.v - vc > 2 ? 0.85 : 0);
     }
   }
+  // A road course strings turns together: slow for the one after this, too.
+  if (t.road) {
+    const nx = turnInfo(t, c.s + (ti.u >= 0 ? (1 - ti.u) * ti.len : ti.dist + ti.len) + 0.5);
+    const away = (ti.u >= 0 ? (1 - ti.u) * ti.len : ti.dist + ti.len) + nx.dist;
+    const vn = speedFor(nx.r, 0);
+    if (c.v > vn && away < (c.v * c.v - vn * vn) / (2 * 7.5) + 2) {
+      gas = 0;
+      brake = Math.max(brake, c.v - vn > 2 ? 0.85 : 0);
+    }
+  }
   // Drifting out toward the wall off the corner: breathe it.
   if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
+  if (t.road && c.dRate < -0.4 && c.d + c.dRate * 0.9 < lim.lo) gas = 0;
   return { dT, gas, brake };
 }
 
@@ -672,23 +726,27 @@ function stepCar(
   const ta = tangent(t, tc.s);
   const ox = Math.sin(ta);
   const oy = -Math.cos(ta);
-  const wall = t.o - 1.05;
+  // The wall on the outside, grass inside; a road course has grass and a barrier on both sides.
+  const wall = t.road ? t.o + CHASE.runoff - 1.05 : t.o - 1.05;
   const inner = -t.o - t.apron - 9;
-  c.onGrass = tc.d < -t.o - t.apron + 0.6;
-  if (tc.d > wall) {
-    const over = tc.d - wall;
-    c.x -= ox * over;
-    c.y -= oy * over;
-    const vo = c.vx * ox + c.vy * oy;
+  c.onGrass = t.road ? Math.abs(tc.d) > t.o - 0.4 : tc.d < -t.o - t.apron + 0.6;
+  const side = tc.d > wall ? 1 : t.road && tc.d < -wall ? -1 : 0;
+  if (side !== 0) {
+    const wx = ox * side;
+    const wy = oy * side;
+    const over = Math.abs(tc.d) - wall;
+    c.x -= wx * over;
+    c.y -= wy * over;
+    const vo = c.vx * wx + c.vy * wy;
     if (vo > 0) {
-      c.vx -= ox * vo * 1.15;
-      c.vy -= oy * vo * 1.15;
+      c.vx -= wx * vo * 1.15;
+      c.vy -= wy * vo * 1.15;
       const cut = Math.min(0.35, 0.02 + vo * 0.045);
       c.vx *= 1 - cut;
       c.vy *= 1 - cut;
       if (vo > 0.8) {
         if (vo > CHASE.wallHard) hurt(c, (vo - CHASE.wallHard) * 4);
-        race.events.push({ type: 'wall', car: c.i, x: c.x + ox, y: c.y + oy, mag: vo });
+        race.events.push({ type: 'wall', car: c.i, x: c.x + wx, y: c.y + wy, mag: vo });
       }
     }
     // Riding the wall is slow.
@@ -696,8 +754,8 @@ function stepCar(
     c.vy *= CHASE.wallDrag;
     c.wallT = 0.2;
     if (!c.spin) c.h += wrapA(ta - c.h) * 0.25;
-    tc.d = wall;
-  } else if (tc.d < inner) {
+    tc.d = wall * side;
+  } else if (!t.road && tc.d < inner) {
     const over = inner - tc.d;
     c.x += ox * over;
     c.y += oy * over;

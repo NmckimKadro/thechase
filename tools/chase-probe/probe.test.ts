@@ -4,7 +4,7 @@
  * (CHASE_RACES=n, default 3; CHASE_LEVEL=pro; PROBE_TRACKS=a,b to narrow).
  */
 import { it } from 'vitest';
-import { TRACKS } from '../../src/data/tracks';
+import { ALL_TRACKS as TRACKS } from '../../src/data/tracks';
 import { aiEntry, chaseLapSeconds, chaseTrack, createChaseRace, stepChase } from '../../src/chase/sim';
 import type { Difficulty } from '../../src/sim';
 

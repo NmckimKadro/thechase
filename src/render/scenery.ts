@@ -136,6 +136,7 @@ const PLACES: Record<string, { horizon: Horizon; infield: readonly Prop[] }> = {
   'first-state': { horizon: 'hills', infield: ['tower', 'hauler', 'billboard'] },
   'tri-peaks': { horizon: 'mountains', infield: ['tree', 'tree', 'billboard'] },
   crossroads: { horizon: 'flat', infield: ['tower', 'billboard', 'hauler'] },
+  'seneca-hollow': { horizon: 'woods', infield: ['tree', 'hauler', 'tree'] },
   'cedar-hollow': { horizon: 'mountains', infield: ['hauler', 'hauler', 'tree'] },
   'blue-ridge': { horizon: 'mountains', infield: ['hauler', 'tree', 'billboard'] },
   millbrook: { horizon: 'hills', infield: ['tree', 'tree', 'hauler'] },

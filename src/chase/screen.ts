@@ -11,6 +11,7 @@ import type { Track } from '../sim/track';
 import type { Audio } from '../audio/audio';
 import { color, font } from '../ui/tokens';
 import { CHASE3D as K } from '../render/palette';
+import { CHASE } from './tuning';
 import {
   aiEntry,
   chaseTrack,
@@ -71,6 +72,8 @@ export interface ChaseScreen {
   close(): void;
 }
 
+/** Grass each side of a road course before the barrier. */
+const RUNOFF = CHASE.runoff;
 const smooth = (x: number) => {
   x = x < 0 ? 0 : x > 1 ? 1 : x;
   return x * x * (3 - 2 * x);
@@ -199,17 +202,28 @@ function buildWorld(t: ChaseTrack): T.Group {
   );
   const ground = new T.Mesh(
     new T.PlaneGeometry(4000, 4000),
-    new T.MeshBasicMaterial({ map: grass }),
+    // Pushed back in depth: a flat road course lies almost on it.
+    new T.MeshBasicMaterial({
+      map: grass,
+      polygonOffset: true,
+      polygonOffsetFactor: 4,
+      polygonOffsetUnits: 8,
+    }),
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.06;
+  ground.position.y = t.road ? -0.15 : -0.06;
   world.add(ground);
-  world.add(strip(t, -o - t.apron - 0.45, -o - t.apron, flat(K.inner)));
-  world.add(strip(t, -o - t.apron, -o - 0.18, flat(K.apron)));
+  // The road's right edge: the wall on an oval, a painted line on a road course.
+  const hiEdge = t.road ? o - 0.18 : o;
+  if (!t.road) {
+    world.add(strip(t, -o - t.apron - 0.45, -o - t.apron, flat(K.inner)));
+    world.add(strip(t, -o - t.apron, -o - 0.18, flat(K.apron)));
+  } else world.add(strip(t, o - 0.18, o + 0.18, flat(K.line)));
   world.add(strip(t, -o - 0.18, -o + 0.18, flat(K.line)));
   if (!t.pack) {
     // The dark groove follows the line a good lap takes.
-    const g0 = (s: number) => Math.max(-o + 2.6, lineD(t, s, 0) + 0.4);
+    const g0 = (s: number) =>
+      Math.min(t.road ? o - 2.6 : 99, Math.max(-o + 2.6, lineD(t, s, 0) + (t.road ? 0 : 0.4)));
     world.add(strip(t, -o + 0.18, (s) => g0(s) - 2.3, flat(K.asphalt)));
     world.add(
       strip(
@@ -219,7 +233,7 @@ function buildWorld(t: ChaseTrack): T.Group {
         flat(K.groove),
       ),
     );
-    world.add(strip(t, (s) => g0(s) + 2.3, o, flat(K.asphalt)));
+    world.add(strip(t, (s) => g0(s) + 2.3, hiEdge, flat(K.asphalt)));
   } else {
     // Superspeedway: lanes, no groove.
     let a = -o + 0.18;
@@ -241,60 +255,71 @@ function buildWorld(t: ChaseTrack): T.Group {
     g.fillRect(0, 0, 512, 3);
     g.fillRect(0, 29, 512, 3);
   });
-  world.add(
-    strip(t, 0, 0, new T.MeshBasicMaterial({ map: wallT, side: T.DoubleSide }), {
-      u: 96,
-      pa: (s) => P3(t, s, o, 0),
-      pb: (s) => P3(t, s, o, 1.25),
-    }),
-  );
-  world.add(
-    strip(t, 0, 0, flat(K.wallTop), {
-      pa: (s) => P3(t, s, o, 1.25),
-      pb: (s) => P3(t, s, o + 0.5, 1.25),
-    }),
-  );
-  const fenceT = tex(64, 64, (g) => {
-    g.clearRect(0, 0, 64, 64);
-    g.fillStyle = K.fence;
-    g.fillRect(0, 0, 5, 64);
-    g.fillRect(0, 0, 64, 3);
-    g.strokeStyle = K.fenceWire;
-    g.lineWidth = 1;
-    for (let k = 8; k < 64; k += 8) {
-      g.beginPath();
-      g.moveTo(0, k);
-      g.lineTo(64, k);
-      g.moveTo(k, 0);
-      g.lineTo(k, 64);
-      g.stroke();
+  const wallMat = new T.MeshBasicMaterial({ map: wallT, side: T.DoubleSide });
+  if (t.road) {
+    // Grass either side, then a low barrier.
+    for (const side of [1, -1]) {
+      const d = side * (o + RUNOFF);
+      world.add(
+        strip(t, 0, 0, wallMat, { u: 96, pa: (s) => P3(t, s, d, 0), pb: (s) => P3(t, s, d, 1) }),
+      );
     }
-  });
-  world.add(
-    strip(
-      t,
-      0,
-      0,
-      new T.MeshBasicMaterial({
-        map: fenceT,
-        transparent: true,
-        side: T.DoubleSide,
-        depthWrite: false,
+  } else {
+    world.add(
+      strip(t, 0, 0, new T.MeshBasicMaterial({ map: wallT, side: T.DoubleSide }), {
+        u: 96,
+        pa: (s) => P3(t, s, o, 0),
+        pb: (s) => P3(t, s, o, 1.25),
       }),
-      { u: 7, pa: (s) => P3(t, s, o + 0.3, 1.25), pb: (s) => P3(t, s, o + 0.3, 5) },
-    ),
-  );
-  // The bank falls away to the ground outside the wall.
-  world.add(
-    strip(t, 0, 0, flat(K.berm), {
-      step: 8,
-      pa: (s) => P3(t, s, o + 0.5, 0),
-      pb: (s) => {
-        const p = pos(t, s, o + 36);
-        return new T.Vector3(p.x, 0, -p.y);
-      },
-    }),
-  );
+    );
+    world.add(
+      strip(t, 0, 0, flat(K.wallTop), {
+        pa: (s) => P3(t, s, o, 1.25),
+        pb: (s) => P3(t, s, o + 0.5, 1.25),
+      }),
+    );
+    const fenceT = tex(64, 64, (g) => {
+      g.clearRect(0, 0, 64, 64);
+      g.fillStyle = K.fence;
+      g.fillRect(0, 0, 5, 64);
+      g.fillRect(0, 0, 64, 3);
+      g.strokeStyle = K.fenceWire;
+      g.lineWidth = 1;
+      for (let k = 8; k < 64; k += 8) {
+        g.beginPath();
+        g.moveTo(0, k);
+        g.lineTo(64, k);
+        g.moveTo(k, 0);
+        g.lineTo(k, 64);
+        g.stroke();
+      }
+    });
+    world.add(
+      strip(
+        t,
+        0,
+        0,
+        new T.MeshBasicMaterial({
+          map: fenceT,
+          transparent: true,
+          side: T.DoubleSide,
+          depthWrite: false,
+        }),
+        { u: 7, pa: (s) => P3(t, s, o + 0.3, 1.25), pb: (s) => P3(t, s, o + 0.3, 5) },
+      ),
+    );
+    // The bank falls away to the ground outside the wall.
+    world.add(
+      strip(t, 0, 0, flat(K.berm), {
+        step: 8,
+        pa: (s) => P3(t, s, o + 0.5, 0),
+        pb: (s) => {
+          const p = pos(t, s, o + 36);
+          return new T.Vector3(p.x, 0, -p.y);
+        },
+      }),
+    );
+  }
   // Start line
   const chk = tex(
     32,
@@ -365,49 +390,50 @@ function buildWorld(t: ChaseTrack): T.Group {
     if (to < from) to += t.len;
     if (to - from < 60 || to - from > t.len) return;
     const top = heightAt(t, (from + to) / 2, o) + 2;
+    const st = (off: number) => t.out * (o + (t.road ? RUNOFF : 0) + off);
     const range = [from, to] as const;
     world.add(
       strip(t, 0, 0, crowdMat, {
         u: 40,
         range,
-        pa: (s) => flatAt(s, o + 13, top),
-        pb: (s) => flatAt(s, o + 25, top + 14),
+        pa: (s) => flatAt(s, st(13), top),
+        pb: (s) => flatAt(s, st(25), top + 14),
       }),
     );
     world.add(
       strip(t, 0, 0, flat(K.stand), {
         range,
-        pa: (s) => flatAt(s, o + 13, 0),
-        pb: (s) => flatAt(s, o + 13, top),
+        pa: (s) => flatAt(s, st(13), 0),
+        pb: (s) => flatAt(s, st(13), top),
       }),
     );
     world.add(
       strip(t, 0, 0, flat(K.pit), {
         range,
-        pa: (s) => flatAt(s, o + 25, top + 14),
-        pb: (s) => flatAt(s, o + 25.5, 0),
+        pa: (s) => flatAt(s, st(25), top + 14),
+        pb: (s) => flatAt(s, st(25.5), 0),
       }),
     );
   });
   // Infield along the frontstretch: pit road, its wall, haulers, the scoring pylon.
   const first = t.turns[0];
   const last = t.turns[t.turns.length - 1];
-  const inEdge = -o - t.apron;
-  const room = t.R - o - t.apron;
+  const inn = (off: number) => -t.out * (o + t.apron + (t.road ? RUNOFF + 1 : 0) + off);
+  const room = t.road ? 99 : t.R - o - t.apron;
   if (first && last && room > 16) {
     const range = [last.s1 - t.len + 18, first.s0 - 18] as const;
     world.add(
       strip(t, 0, 0, flat(K.pit), {
         range,
-        pa: (s) => flatAt(s, inEdge - 3, 0.02),
-        pb: (s) => flatAt(s, inEdge - 10, 0.02),
+        pa: (s) => flatAt(s, inn(3), 0.02),
+        pb: (s) => flatAt(s, inn(10), 0.02),
       }),
     );
     world.add(
       strip(t, 0, 0, flat(K.wall), {
         range,
-        pa: (s) => flatAt(s, inEdge - 10.4, 0),
-        pb: (s) => flatAt(s, inEdge - 10.4, 0.9),
+        pa: (s) => flatAt(s, inn(10.4), 0),
+        pb: (s) => flatAt(s, inn(10.4), 0.9),
       }),
     );
     if (room > 34) {
@@ -416,12 +442,12 @@ function buildWorld(t: ChaseTrack): T.Group {
           new T.BoxGeometry(11, 3.6, 3),
           new T.MeshLambertMaterial({ color: K.haulers[k % K.haulers.length] ?? K.wall }),
         );
-        const p = pos(t, s, inEdge - 17);
+        const p = pos(t, s, inn(17));
         m.position.set(p.x, 1.8, -p.y);
         m.rotation.y = tangent(t, s);
         world.add(m);
       }
-      const at = pos(t, t.sf, inEdge - 26);
+      const at = pos(t, t.sf, inn(26));
       const py = new T.Mesh(
         new T.BoxGeometry(1.8, 16, 1.8),
         new T.MeshLambertMaterial({ color: K.pylon }),
@@ -444,8 +470,10 @@ function buildWorld(t: ChaseTrack): T.Group {
   );
   const m4 = new T.Matrix4();
   for (let k = 0; k < 170; k++) {
-    const p = pos(t, r() * t.len, o + 44 + r() * 70);
-    const sc = 0.7 + r() * 0.9;
+    const p = pos(t, r() * t.len, t.out * (o + 44 + r() * 70));
+    // A road course folds back on itself: no tree where the track comes round again.
+    const clear = !t.road || Math.abs(toTrack(t, p.x, p.y).d) > o + RUNOFF + 6;
+    const sc = clear ? 0.7 + r() * 0.9 : 0;
     m4.makeScale(sc, sc, sc);
     m4.setPosition(p.x, 5 * sc, -p.y);
     trees.setMatrixAt(k, m4);

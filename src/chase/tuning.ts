@@ -33,7 +33,7 @@ export interface Template {
   lapPace: number;
 }
 
-export const TEMPLATES: Record<'short' | 'speedway' | 'super', Template> = {
+export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template> = {
   // Brake for every turn.
   short: {
     L: 120,
@@ -88,6 +88,24 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super', Template> = {
     lap: [1500, 1950],
     lapPace: 0.99,
   },
+  // Road courses: flat turns both ways, hard braking, grass either side. L and R aren't used.
+  road: {
+    L: 300,
+    R: 30,
+    W: 14,
+    apron: 0,
+    vmax: 50,
+    a0: 7,
+    grip: 19,
+    draft: 0.06,
+    push: 0,
+    pack: false,
+    cornerK: 0.92,
+    banking: 0,
+    straightBank: 0,
+    lap: [1200, 2400],
+    lapPace: 1,
+  },
 };
 
 export const CHASE = {
@@ -99,6 +117,8 @@ export const CHASE = {
   /** No track has less than this share of its kind's grip. */
   gripFloor: 0.85,
   gripCeil: 1.4,
+  /** Road courses: grass this wide on both sides before the barrier. */
+  runoff: 7,
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,

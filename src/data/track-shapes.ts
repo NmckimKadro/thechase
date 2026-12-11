@@ -87,3 +87,23 @@ export function triangle(): Corner[] {
 
 /** Rectangle: four flat 90° turns joined by two long straights and two short chutes. */
 export const rectangle = (): Corner[] => rect(943, 443, [159, 159, 159, 159]);
+
+/**
+ * A road course in the spirit of Watkins Glen, traced clockwise (so most turns
+ * are rights): a hard right off the frontstretch, the esses, the long back
+ * straight with a bus stop, a long carousel, then a left and a right to the line.
+ */
+export const glen = (): Corner[] => [
+  { x: -390, y: 0, r: 42 },
+  { x: 330, y: 0, r: 36 },
+  { x: 352, y: -100, r: 70 },
+  { x: 290, y: -180, r: 55 },
+  { x: 332, y: -262, r: 55 },
+  { x: 300, y: -335, r: 46 },
+  { x: -20, y: -335, r: 30 },
+  { x: -58, y: -297, r: 30 },
+  { x: -128, y: -297, r: 30 },
+  { x: -166, y: -335, r: 30 },
+  { x: -335, y: -335, r: 95 },
+  { x: -312, y: -165, r: 70 },
+];

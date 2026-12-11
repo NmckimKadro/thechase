@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRACKS } from '../src/data/tracks';
+import { ALL_TRACKS, SENECA_HOLLOW, TRACKS } from '../src/data/tracks';
 import {
   aiEntry,
   chaseLapSeconds,
@@ -68,7 +68,7 @@ describe('the chase-view race', () => {
   });
 
   it("follows each track's own outline", () => {
-    for (const track of TRACKS) {
+    for (const track of ALL_TRACKS) {
       const t = chaseTrack(track);
       // Round the lap and back: a point on the track maps to where it came from.
       for (let s = 1; s < t.len; s += 7)
@@ -85,6 +85,42 @@ describe('the chase-view race', () => {
     const peaks = TRACKS.find((x) => x.id === 'tri-peaks');
     if (!peaks) throw new Error('tri-peaks');
     expect(chaseTrack(peaks).turns.length).toBe(3);
+  });
+
+  it('runs a road course: right and left turns, clean laps, a full race', () => {
+    const t = chaseTrack(SENECA_HOLLOW);
+    expect(t.road).toBe(true);
+    expect(t.out).toBe(-1);
+    expect(t.turns.filter((u) => u.dir < 0).length).toBeGreaterThan(
+      t.turns.filter((u) => u.dir > 0).length,
+    );
+    const solo = createChaseRace({
+      track: t,
+      seed: 1,
+      laps: 2,
+      entries: [{ num: '1', skill: 1, pace: 1 }],
+      playerSlot: 0,
+    });
+    let walls = 0;
+    let grass = 0;
+    for (let i = 0; i < 60 * 300 && !solo.over; i++) {
+      stepChase(solo, null);
+      for (const e of solo.events) if (e.type === 'wall') walls++;
+      if (solo.player.onGrass) grass++;
+      solo.events.length = 0;
+    }
+    expect(solo.over).toBe(true);
+    expect(walls).toBe(0);
+    expect(grass).toBe(0);
+    const r = createChaseRace({
+      track: t,
+      seed: 4,
+      laps: 2,
+      entries: field(16),
+      playerSlot: 8,
+      cautions: true,
+    });
+    expect(run(r).over).toBe(true);
   });
 
   it('a spin brings out the caution, and the field restarts in order', () => {
