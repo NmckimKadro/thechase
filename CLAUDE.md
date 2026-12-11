@@ -31,7 +31,7 @@ npx vitest run tools/chase-probe --silent=false   # the chase-view race on all 2
 npx vitest run tools/skill-probe --silent=false   # lap time by brake aim, a lone car, Pro and Legend (PROBE_TRACKS=lone-pine,red-mesa to narrow)
 npx vitest run tools/swoop-probe --silent=false   # best lap per track: the bot's swoop, braking every turn, flat out low and flat out high
 ROAD_RACES=6 npx vitest run tools/road-probe --silent=false   # the road course driver: lone laps against the line's plan, then races from the pole, 13th and last (ROAD_LEVEL=pro, ROAD_K=0.95,1 sweeps the line's share of grip)
-RUN=/tmp/pace.json npx vitest run tools/road-probe/trace --silent=false   # a logged run (the file is GET /api/chase?op=pace) sector by sector against the line's plan and a lone AI car (RUN_SKILL=1.02)
+RUN=/tmp/pace.json npx vitest run tools/road-probe/trace --silent=false   # a logged run (the file is GET /api/chase?op=pace) sector by sector against the line's plan and a lone AI car, road courses and ovals (RUN_SKILL=1.02, RUN_TRACK=id, RUN_POWER=0.84 for the series' car)
 SWEEP=road.breathe VALUES=0.6,1.2 npx vitest run tools/road-probe/sweep --silent=false   # one road tuning number swept with a lone car (SKILLS=1,1.02; chase.x for CHASE.x)
 PLAN=1 npx vitest run tools/chase-probe/plan --silent=false   # every oval's least-bending line (with and without the apron) against a lone AI car (PROBE_TRACKS, PLAN_SKILL)
 SPREAD=6 npx vitest run tools/chase-probe/spread --silent=false   # setups and styles: how spread out the field runs, average finish by setup and by style (PROBE_TRACKS, SPREAD_LEVEL, SPREAD_FLAT=1 for one setup)

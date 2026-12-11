@@ -15,8 +15,9 @@ it.skipIf(process.env.RUN === undefined)('run trace', { timeout: 900_000 }, () =
   const out: string[] = [];
   for (const run of data.latest) {
     const track = ALL_TRACKS.find((x) => x.id === run.track);
-    if (!track || !run.drive || !track.road) continue;
-    const t = chaseTrack(track);
+    if (!track || !run.drive) continue;
+    if (process.env.RUN_TRACK && run.track !== process.env.RUN_TRACK) continue;
+    const t = chaseTrack(track, Number(process.env.RUN_POWER ?? 1));
     const L = roadLine(t);
     const solo = createChaseRace({ track: t, seed: 1, laps: 4, entries: [{ num: '1', skill, pace: 1 }], playerSlot: 0, cautions: false });
     while (!solo.over && solo.tick < 60 * 400) stepChase(solo, null);
