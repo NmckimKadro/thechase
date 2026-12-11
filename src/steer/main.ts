@@ -126,6 +126,8 @@ zone.addEventListener('pointerdown', (e) => {
   if (opts.steer !== 'slide') return;
   slideId = e.pointerId;
   zone.setPointerCapture(e.pointerId);
+  // The hint has done its job once the thumb is down.
+  $('steer-hint').hidden = true;
   // The knob jumps to the thumb: wherever you touch is where it is.
   input.steer = barValue(e.clientX);
 });
@@ -363,7 +365,7 @@ function showMenu(mode: 'start' | 'pause') {
   overlay.hidden = false;
   menu.innerHTML = `
     <h2>${mode === 'pause' ? 'Paused' : 'Steering test'}</h2>
-    <p>No lanes. Too fast for your line and the car pushes up (tight); lift or brake mid-turn and the rear steps out (loose). Steer against a slide to catch it.</p>
+    <p>No lanes. Too fast for your line and the front washes up the track (tight); brake hard mid-turn or get hit on a rear corner and the back steps out (loose). Steer against a slide to catch it, and listen for the tires.</p>
     <div class="st-opts">
       <div class="st-line"><label>Track</label>${seg('track', TRACK_CHOICES)}</div>
       <div class="st-line">

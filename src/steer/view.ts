@@ -4,7 +4,7 @@
  * minimap. Cars are drawn turned by their heading and slide, so a loose car
  * looks loose. Reads the race, never writes to it.
  */
-import { drawBackdrop, sceneFor } from '../render/scenery';
+import { drawBackdrop, drawProp, sceneFor } from '../render/scenery';
 import { drawCar, type Livery } from '../render/cars';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from '../render/palette';
 import { at } from '../render/world';
@@ -13,6 +13,9 @@ import { alongside, CAR_LENGTH, CAR_WIDTH, type SCar, type SteerRace } from './m
 const CAM = { back: 40, height: 17, horizon: 0.32 };
 const NEAR = 0.8;
 const WALL_HEIGHT = 3.4;
+/** Infield props every this many road segments, drawn until they'd loom too big. */
+const PROP_EVERY = 9;
+const PROP_MAX_SCALE = 2.2;
 
 const wrapAngle = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
@@ -109,7 +112,7 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
       const was = dmgWas.get(c.id) ?? c.damage;
       dmgWas.set(c.id, c.damage);
       const hit = c.damage - was;
-      const sliding = c.rearSlide > 0.25 || c.frontSlide > 0.6 || c.spin > 0;
+      const sliding = c.rearSlide > 0.3 || c.frontSlide > 1.2 || c.spin > 0;
       const d = c.s - pS;
       const near = Math.abs(d - track.length * Math.round(d / track.length)) < 260;
       if (!near) continue;
@@ -129,7 +132,7 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
       }
       if (hit > 0.5) {
         const atWall = c.lat > race.edge - 5;
-        for (let i = 0; i < 10; i++)
+        for (let i = 0; i < 6; i++)
           bits.push({
             s: c.s + (i % 5) - 2,
             lat: atWall ? race.edge - 0.5 : c.lat,
@@ -138,7 +141,7 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
             vl: (i % 2 ? -1 : 1) * (4 + (i % 3) * 3),
             vh: 6 + (i % 4) * 3,
             age: 0,
-            life: 0.45,
+            life: 0.32,
             spark: true,
           });
         if (c.isPlayer) shake = Math.min(1, shake + hit / 12);
@@ -228,6 +231,10 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
     ctx.fillRect(0, HY, W, H);
 
     const E = race.edge;
+    let kTop = 1e-6;
+    for (const kk of Wd.k) kTop = Math.max(kTop, kk);
+    // Infield grass reaches to the middle of the turns, less a margin.
+    const mow = Math.max(30, Math.min(120, 1 / kTop - E - 20));
     const seg = track.length / Math.max(60, Math.round(track.length / 5));
     const drawSegs = Math.min(Math.round(600 / seg), Math.round((track.length / seg) * 0.62));
     const k0 = Math.floor((camS - 6) / seg);
@@ -246,13 +253,21 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
       const alt = (k >> 1) & 1;
       const band = (o1: number, o2: number, col: string) =>
         face([toCam(s1, o1, 0), toCam(s1, o2, 0), toCam(s2, o2, 0), toCam(s2, o1, 0)], col);
+      // Mowed stripes outside the wall and on the infield.
       if (alt) band(E + 0.3, E + 60, scene.grassAlt);
+      if (alt) band(-E - 7.4 - mow, -E - 7.4, scene.grassAlt);
+      band(-E - 7.6, -E - 7, SCENE.wallLine);
       band(-E - 7, -E, alt ? SCENE.apronAlt : SCENE.apron);
       band(-E, E + 0.3, alt ? scene.asphaltAlt : scene.asphalt);
+      // The rubbered-in groove: darker where the cars run, low through the
+      // turns and up off them. No lanes on the track, only the groove.
+      const turn = Math.min(1, at(Wd, s1 + seg / 2).k / kTop);
+      const gc = (-0.42 * turn + 0.3 * (1 - turn)) * E;
+      const gw = E * (0.32 - 0.06 * turn);
+      band(gc - gw, gc + gw, SCENE.groove);
+      band(gc - gw * 0.45, gc + gw * 0.45, SCENE.groove);
       band(-E - 0.3, -E + 0.4, SCENE.apronLine);
       band(E - 0.5, E + 0.1, SCENE.wallLine);
-      // No lanes: a faint dashed center line only, so you can judge where you are.
-      if (alt) band(-0.2, 0.2, SCENE.laneLine);
       if (((k % nSeg) + nSeg) % nSeg === lineK) {
         const checks = Math.round(E);
         const w = (2 * E) / checks;
@@ -282,6 +297,33 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
         ],
         SCENE.fence,
       );
+      // The barrier's dark foot, fence posts, and props on the infield grass.
+      face(
+        [toCam(s1, o, 0), toCam(s2, o, 0), toCam(s2, o, 0.7), toCam(s1, o, 0.7)],
+        SCENE.wallFoot,
+      );
+      if (k % 4 === 0) {
+        const p = toCam(s1, o, WALL_HEIGHT);
+        if (p[1] > NEAR) {
+          const a = project(p);
+          const t = project([p[0], p[1], WALL_HEIGHT + 6]);
+          ctx.fillStyle = SCENE.fencePost;
+          const pw = Math.max(1, a.s * F * 0.3);
+          ctx.fillRect(a.X - pw / 2, t.Y, pw, a.Y - t.Y);
+        }
+      }
+      if (k % PROP_EVERY === 0 && scene.infield.length) {
+        const idx = Math.floor(k / PROP_EVERY);
+        const n = scene.infield.length;
+        const prop = scene.infield[((idx % n) + n) % n];
+        const po = -E - 7 - Math.min(22 + (Math.abs(idx * 7) % 5) * 6, mow - 6);
+        const p = toCam(s1, po, 0);
+        if (prop && p[1] > NEAR) {
+          const a = project(p);
+          if (a.s * F <= PROP_MAX_SCALE)
+            drawProp(ctx, scene, prop, a.X, a.Y, a.s * F, a.s * FY, Math.abs(idx));
+        }
+      }
     }
 
     // Cars, far to near, each turned by its heading and slide.
@@ -413,7 +455,7 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
     ctx.scale(ms, ms);
     ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
     ctx.strokeStyle = SCENE.mapTrack;
-    ctx.lineWidth = 26;
+    ctx.lineWidth = 4 / ms;
     ctx.stroke(mapPath);
     for (const c of [...race.cars].sort((a) => (a.isPlayer ? 1 : -1))) {
       const q = at(Wd, sOf(c));
@@ -422,11 +464,12 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
       const my = -(q.y - Math.cos(q.h) * o);
       ctx.fillStyle = c.isPlayer ? SCENE.mapPlayer : livery(c).primary;
       ctx.beginPath();
-      ctx.arc(mx, my, c.isPlayer ? 12 : 8, 0, 2 * Math.PI);
+      // Dots sized in screen pixels, whatever the track's size.
+      ctx.arc(mx, my, (c.isPlayer ? 4.5 : 3.2) / ms, 0, 2 * Math.PI);
       ctx.fill();
       if (c.isPlayer) {
         ctx.strokeStyle = SCENE.mapOutline;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 1.5 / ms;
         ctx.stroke();
       }
     }

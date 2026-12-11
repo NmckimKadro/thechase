@@ -38,6 +38,9 @@ export const SCENE = {
   /** Steering test: tire smoke and the sparks off a wall or a hit. */
   smoke: '#d9dde3',
   spark: '#ffd24a',
+  /** Steering test: the rubbered-in groove (drawn twice, darker in its middle) and the wall's dark foot. */
+  groove: 'rgba(12,12,16,.11)',
+  wallFoot: '#5a5f66',
   diffuser: '#202327',
   /** Car art: the outline ink, window glass and the glare across it. */
   carInk: '#121317',
