@@ -111,6 +111,14 @@ export const FEEL: Record<string, TrackFeel> = {
 export type Assist = 'full' | 'half' | 'off';
 export const ASSIST: Record<Assist, number> = { full: 1, half: 0.6, off: 0 };
 
+/** How good the other drivers are: a shift in the share of grip they dare use. */
+export type Level = 'rookie' | 'pro' | 'legend';
+export const LEVEL: Record<Level, number> = { rookie: -0.05, pro: 0, legend: 0.01 };
+
+/** The rolling start: the field paces two by two at this share of top speed. */
+export const PACE = 0.55;
+export const COUNTDOWN = 3;
+
 export interface Inputs {
   /** -1 to 1: positive turns left (down the track). */
   steer: number;
@@ -131,6 +139,8 @@ export interface AiBrain {
   /** Seconds left committed to a pass, and the side: -1 low, 1 high. */
   passTime: number;
   passSide: number;
+  /** The car it's passing, while committed. */
+  passing?: number | undefined;
 }
 
 export interface SCar {
@@ -196,6 +206,7 @@ export interface SteerSetup {
   playerSlot: number;
   setup: number;
   assist: Assist;
+  level?: Level;
 }
 
 const NUMBERS = [
@@ -234,6 +245,7 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
   const grip = (feel.corner * feel.top) ** 2 * kmax;
   const edge = ((track.lanes * track.laneWidth) / 2) * SIZE.width + 0.5;
   const rng = createRng(cfg.seed);
+  const pace = feel.top * PACE;
   const cars: SCar[] = [];
   const slot = Math.max(0, Math.min(cfg.field - 1, cfg.playerSlot));
   let ai = 0;
@@ -247,7 +259,8 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
           turnLine: -0.75 + nextFloat(rng) * 1.3,
           straightLine: -0.2 + nextFloat(rng) * 1.1,
           // The front of the grid is the better drivers, with some mixing.
-          margin: 0.985 - (i / cfg.field) * 0.03 - nextFloat(rng) * 0.015,
+          margin:
+            0.985 - (i / cfg.field) * 0.03 - nextFloat(rng) * 0.015 + LEVEL[cfg.level ?? 'pro'],
           target: 0,
           passTime: 0,
           passSide: 1,
@@ -256,10 +269,11 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
       id: i,
       num,
       isPlayer,
-      s: track.startLine - 16 - row * 20,
+      // Rolling start: placed so the front row reaches the line at the green.
+      s: track.startLine - 16 - row * 20 - pace * COUNTDOWN,
       lat: i % 2 === 0 ? -edge * 0.4 : edge * 0.4,
       th: 0,
-      v: 0,
+      v: pace,
       slip: 0,
       spin: 0,
       damage: 0,
@@ -358,12 +372,22 @@ function aiDrive(race: SteerRace, c: SCar): void {
   }
   b.passTime = Math.max(0, b.passTime - DT);
   if (ahead && b.passTime <= 0 && (ahead.v < c.v + 1 || aheadGap < 22)) {
-    const roomLow = ahead.lat - e > CAR_WIDTH * 1.3;
+    const roomLow = ahead.lat + e > CAR_WIDTH * 1.3;
     const roomHigh = e - ahead.lat > CAR_WIDTH * 1.3;
-    b.passSide = roomLow && (!roomHigh || nextFloat(race.rng) < 0.55) ? -1 : 1;
+    // Into a turn the bottom is the short way round; otherwise mix it up.
+    const lowFirst = turnShare > 0.3 ? 0.8 : 0.55;
+    b.passSide = roomLow && (!roomHigh || nextFloat(race.rng) < lowFirst) ? -1 : 1;
     b.passTime = 2.5 + nextFloat(race.rng) * 1.5;
+    b.passing = ahead.id;
   }
-  if (b.passTime > 0 && ahead) want = ahead.lat + b.passSide * CAR_WIDTH * 1.35;
+  const mark = b.passTime > 0 && b.passing !== undefined ? race.cars[b.passing] : undefined;
+  if (mark) {
+    want = mark.lat + b.passSide * CAR_WIDTH * 1.35;
+    // Stay committed while there's still a run or an overlap; done once clear.
+    const g = gap(race, c, mark);
+    if (g < -CAR_LENGTH - 2) b.passTime = 0;
+    else if (g < CAR_LENGTH + 8) b.passTime = Math.max(b.passTime, 0.5);
+  } else b.passing = undefined;
   for (const o of race.cars) {
     if (o === c) continue;
     const g = gap(race, c, o);
@@ -600,12 +624,15 @@ function contact(race: SteerRace): void {
   }
 }
 
-export const COUNTDOWN = 3;
-
 export function stepSteer(race: SteerRace): void {
   race.tick++;
   race.clock += DT;
   if (race.phase === 'countdown') {
+    // Pace laps: two by two at pace speed, nobody drives yet.
+    for (const c of race.cars) {
+      c.s += c.v * DT;
+      c.th = 0;
+    }
     if (race.clock >= COUNTDOWN) {
       race.phase = 'race';
       race.clock = 0;
@@ -663,6 +690,20 @@ export function lapTimes(race: SteerRace, c: SCar): number[] {
     out.push(((c.lapTicks[i] ?? 0) - (c.lapTicks[i - 1] ?? 0)) / 60);
   }
   return out;
+}
+
+/** Cars beside this one, for the spotter: one overlapping on the low side, the high side. */
+export function alongside(race: SteerRace, c: SCar): { low: boolean; high: boolean } {
+  let low = false;
+  let high = false;
+  for (const o of race.cars) {
+    if (o === c || Math.abs(gap(race, c, o)) > CAR_LENGTH + 4) continue;
+    const side = o.lat - c.lat;
+    if (Math.abs(side) > CAR_WIDTH * 1.8) continue;
+    if (side < 0) low = true;
+    else high = true;
+  }
+  return { low, high };
 }
 
 export function drainSteerEvents(race: SteerRace): SteerEvent[] {

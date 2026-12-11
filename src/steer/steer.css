@@ -81,6 +81,31 @@ b,
   font-size: var(--text-md);
 }
 
+.st-board {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) 0 0;
+  border-top: var(--ink-thin) solid var(--color-line);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.st-board li {
+  display: flex;
+  gap: var(--space-2);
+  line-height: 1.15;
+}
+.st-board li b {
+  min-width: 2.2em;
+}
+.st-board li span {
+  margin-left: auto;
+  color: var(--color-ink);
+}
+.st-board li.you,
+.st-board li.you span {
+  color: var(--color-flag);
+}
+
 .st-pause {
   position: absolute;
   top: var(--space-3);

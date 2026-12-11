@@ -8,7 +8,9 @@ import './steer.css';
 import { applyTokens } from '../ui/tokens';
 import { trackById } from '../data/tracks';
 import {
+  alongside,
   createSteerRace,
+  gap,
   currentLap,
   drainSteerEvents,
   DT,
@@ -17,12 +19,20 @@ import {
   stepSteer,
   toMph,
   type Assist,
+  type Level,
   type SteerEvent,
   type SteerRace,
 } from './model';
 import { createSteerView } from './view';
+import { createAudio } from '../audio/audio';
+import { packLevel } from '../audio/cues';
 
 applyTokens();
+
+// Sound: the game's synthesized engine, pack, wind and crowd, and its spotter voice.
+const audio = createAudio();
+window.addEventListener('pointerdown', () => audio.unlock());
+window.addEventListener('keydown', () => audio.unlock());
 
 type SteerMode = 'slide' | 'buttons' | 'tilt';
 type GasMode = 'auto' | 'pedal';
@@ -35,6 +45,7 @@ interface Options {
   setup: number;
   laps: number;
   field: number;
+  level: Level;
   flipTilt: boolean;
 }
 
@@ -47,6 +58,7 @@ const DEFAULTS: Options = {
   setup: 0,
   laps: 5,
   field: 12,
+  level: 'pro',
   flipTilt: false,
 };
 
@@ -175,7 +187,20 @@ async function enableTilt() {
 let rampSteer = 0;
 /** "Car steers itself": the thumb picks where across the track to drive, -1 (bottom) to 1 (wall). */
 let aimAt = 0;
+/** `?bot` drives your car with the AI, for checking the page without hands. */
+const BOT = new URLSearchParams(location.search).has('bot');
 function readInputs(r: SteerRace) {
+  if (BOT) {
+    r.player.ai ??= {
+      turnLine: -0.4,
+      straightLine: 0.3,
+      margin: 0.99,
+      target: r.player.lat,
+      passTime: 0,
+      passSide: 1,
+    };
+    return;
+  }
   const aimMode = opts.assist === 'full';
   const kl = keys.has('ArrowLeft') || keys.has('a');
   const kr = keys.has('ArrowRight') || keys.has('d');
@@ -220,7 +245,48 @@ const hud = {
   draft: $('draft'),
   dmg: $('dmg'),
   say: $('say'),
+  board: $('board'),
 };
+let boardKey = '';
+/** The leader, the cars just ahead and behind you, and you, with time gaps. */
+function updateBoard(r: SteerRace) {
+  const p = r.player;
+  const me = position(r, p);
+  const show = new Set([1, me - 1, me, me + 1].filter((n) => n >= 1 && n <= r.cars.length));
+  const speed = Math.max(p.v, 20);
+  const rows = [...show].map((n) => {
+    const c = r.order[n - 1];
+    if (!c) return '';
+    const laps = Math.round((c.s - p.s - gap(r, p, c)) / r.world.length);
+    const t = gap(r, p, c) / speed;
+    const behind =
+      laps !== 0
+        ? `${laps > 0 ? '−' : '+'}${Math.abs(laps)} lap`
+        : `${t > 0 ? '−' : '+'}${Math.abs(t).toFixed(1)}`;
+    return `<li class="${c.isPlayer ? 'you' : ''}"><b>P${n}</b>#${c.num}<span>${c.isPlayer ? 'You' : behind}</span></li>`;
+  });
+  const html = rows.join('');
+  if (html !== boardKey) {
+    boardKey = html;
+    hud.board.innerHTML = html;
+  }
+}
+const spotWas = { low: false, high: false };
+/** The spotter: "Car low" or "Car high" as one comes alongside, "Clear" when it's gone. */
+function spotter(r: SteerRace) {
+  if (r.phase !== 'race') return;
+  const now = alongside(r, r.player);
+  let call = '';
+  if (now.low && !spotWas.low) call = 'Car low';
+  else if (now.high && !spotWas.high) call = 'Car high';
+  else if ((spotWas.low || spotWas.high) && !now.low && !now.high) call = 'Clear';
+  if (call) {
+    say(call, 0.8);
+    audio.say(call);
+  }
+  spotWas.low = now.low;
+  spotWas.high = now.high;
+}
 let sayUntil = 0;
 function say(text: string, seconds = 1.4) {
   hud.say.textContent = text;
@@ -240,6 +306,8 @@ function updateHud(r: SteerRace, now: number) {
   hud.feel.style.left = `${50 + p.balance * 50}%`;
   hud.draft.style.width = `${Math.round(p.draft * 100)}%`;
   hud.dmg.style.width = `${Math.round(100 - p.damage)}%`;
+  if (r.tick % 15 === 0) updateBoard(r);
+  spotter(r);
   if (r.phase === 'countdown') {
     hud.say.textContent = String(Math.max(1, Math.ceil(3 - r.clock)));
   } else if (now > sayUntil) hud.say.textContent = '';
@@ -254,7 +322,14 @@ function onEvent(r: SteerRace, e: SteerEvent) {
     if (t - (lastSaid.get(e.kind) ?? -1e9) < 2500) return;
     lastSaid.set(e.kind, t);
   }
-  if (e.kind === 'green') say('Green!');
+  if (e.kind === 'green') {
+    say('Green!');
+    audio.event({ type: 'green' });
+  }
+  if (e.kind === 'wall') audio.event({ type: 'wall' });
+  if (e.kind === 'spin') audio.event({ type: 'spin', carId: e.car });
+  if (e.kind === 'contact')
+    audio.event({ type: 'contact', otherId: 0, kind: (e.value ?? 0) > 10 ? 'dump' : 'rub' });
   if (e.kind === 'loose') say('Loose!', 0.8);
   if (e.kind === 'push') say('Tight!', 0.8);
   if (e.kind === 'spin') say('Spun out', 1.6);
@@ -264,8 +339,6 @@ function onEvent(r: SteerRace, e: SteerEvent) {
     setTimeout(showResults, 1200);
     say(`Finished P${position(r, r.player)}`, 3);
   }
-  if (navigator.vibrate && (e.kind === 'wall' || e.kind === 'spin' || e.kind === 'contact'))
-    navigator.vibrate(e.kind === 'contact' ? 15 : 40);
 }
 
 // ---- Menus ----
@@ -297,7 +370,13 @@ function showMenu(mode: 'start' | 'pause') {
           ['off', 'Off'],
         ])}
       </div>
-      <div class="st-line"><label>Setup</label>${seg('setup', SETUPS)}</div>
+      <div class="st-line"><label>Setup</label>${seg('setup', SETUPS)}
+        <label>Field</label>${seg<Level>('level', [
+          ['rookie', 'Rookie'],
+          ['pro', 'Pro'],
+          ['legend', 'Legend'],
+        ])}
+      </div>
       <div class="st-line">
         <label>Gas</label>${seg<GasMode>('gas', [
           ['auto', 'Auto'],
@@ -395,7 +474,10 @@ async function start() {
     playerSlot: Math.floor(opts.field * 0.6),
     setup: opts.setup,
     assist: opts.assist,
+    level: opts.level,
   });
+  boardKey = '';
+  spotWas.low = spotWas.high = false;
   if (prev.s.length < race.cars.length) {
     prev.s = new Float64Array(race.cars.length);
     prev.lat = new Float64Array(race.cars.length);
@@ -429,6 +511,7 @@ document.addEventListener('visibilitychange', () => {
 // ---- Loop ----
 let last = performance.now();
 let acc = 0;
+let countdownWas = 0;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -451,6 +534,17 @@ function frame(now: number) {
       if (n === 5) acc = 0;
     }
     view.draw(r, prev, paused ? 1 : acc / DT, dt);
+    if (paused || r.phase === 'done') audio.idle();
+    else {
+      const p = r.player;
+      const near = r.cars.filter((c) => c !== p).map((c) => Math.abs(gap(r, p, c)));
+      audio.engine(p.v / r.feel.top, p.input.gas > 0, packLevel(near));
+    }
+    if (r.phase === 'countdown') {
+      const n = Math.ceil(3 - r.clock);
+      if (n !== countdownWas) audio.event({ type: 'countdown', n });
+      countdownWas = n;
+    }
     updateHud(r, now);
   }
   requestAnimationFrame(frame);

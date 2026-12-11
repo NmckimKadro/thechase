@@ -8,7 +8,7 @@ import { drawBackdrop, sceneFor } from '../render/scenery';
 import { drawCar, type Livery } from '../render/cars';
 import { aiColor, PLAYER_COLOR, SCENE, shade } from '../render/palette';
 import { at } from '../render/world';
-import type { SCar, SteerRace } from './model';
+import { alongside, CAR_LENGTH, CAR_WIDTH, type SCar, type SteerRace } from './model';
 
 const CAM = { back: 40, height: 17, horizon: 0.32 };
 const NEAR = 0.8;
@@ -43,6 +43,24 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
   resize();
   let camX = 0;
   let camYaw = 0;
+  /** Camera pull: it falls back as you gain speed and closes in under braking. */
+  let lag = 0;
+  let vWas = 0;
+  let shake = 0;
+  const dmgWas = new Map<number, number>();
+  /** Tire smoke and sparks, in track space. */
+  interface Bit {
+    s: number;
+    lat: number;
+    h: number;
+    vs: number;
+    vl: number;
+    vh: number;
+    age: number;
+    life: number;
+    spark: boolean;
+  }
+  let bits: Bit[] = [];
   let mapPath: Path2D | null = null;
   let mapFor: SteerRace | null = null;
 
@@ -77,13 +95,73 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
     // The camera turns a little with the car, so you see it point where it's going.
     camYaw += (P.th * 0.35 - camYaw) * Math.min(1, fdt * 4);
 
+    // Speed you can feel: the camera lags a gain in speed and closes in on a
+    // lift, and a knock shakes it.
+    if (fdt > 0) {
+      const accel = (P.v - vWas) / fdt;
+      lag += (Math.max(-7, Math.min(5, accel * 0.12)) - lag) * Math.min(1, fdt * 2.5);
+    }
+    vWas = P.v;
+    const back = CAM.back + lag;
+    // Smoke and sparks from what each car is doing.
+    for (const c of race.cars) {
+      const was = dmgWas.get(c.id) ?? c.damage;
+      dmgWas.set(c.id, c.damage);
+      const hit = c.damage - was;
+      const sliding = Math.abs(c.slip) > 0.07 || c.spin > 0 || c.pushing > 30;
+      const d = c.s - pS;
+      const near = Math.abs(d - track.length * Math.round(d / track.length)) < 260;
+      if (!near) continue;
+      if (sliding && bits.length < 220 && (race.tick + c.id) % 2 === 0) {
+        for (const side of [-1, 1])
+          bits.push({
+            s: c.s - 5,
+            lat: c.lat + side * 2.6,
+            h: 0.6,
+            vs: c.v * 0.55,
+            vl: c.v * Math.sin(c.th) * 0.5,
+            vh: 2.5,
+            age: 0,
+            life: 0.9,
+            spark: false,
+          });
+      }
+      if (hit > 0.5) {
+        const atWall = c.lat > race.edge - 5;
+        for (let i = 0; i < 10; i++)
+          bits.push({
+            s: c.s + (i % 5) - 2,
+            lat: atWall ? race.edge - 0.5 : c.lat,
+            h: 1 + (i % 3),
+            vs: c.v * (0.6 + (i % 4) * 0.1),
+            vl: (i % 2 ? -1 : 1) * (4 + (i % 3) * 3),
+            vh: 6 + (i % 4) * 3,
+            age: 0,
+            life: 0.45,
+            spark: true,
+          });
+        if (c.isPlayer) shake = Math.min(1, shake + hit / 12);
+      }
+    }
+    for (const b of bits) {
+      b.age += fdt;
+      b.s += b.vs * fdt;
+      b.lat += b.vl * fdt;
+      b.h = Math.max(0, b.h + b.vh * fdt);
+      b.vh -= (b.spark ? 30 : 0) * fdt;
+      b.vs *= 1 - Math.min(1, fdt * 2);
+    }
+    bits = bits.filter((b) => b.age < b.life);
+    shake = Math.max(0, shake - fdt * 2.5);
+    const jolt = shake * Math.sin(performance.now() / 22) * 1.2;
+
     const pp = at(Wd, pS);
-    let camS = pS - CAM.back;
+    let camS = pS - back;
     let cp = at(Wd, camS);
     for (let i = 0; i < 4; i++) {
       const g = Math.hypot(pp.x - cp.x, pp.y - cp.y);
-      if (Math.abs(CAM.back - g) < 0.05) break;
-      camS -= CAM.back - g;
+      if (Math.abs(back - g) < 0.05) break;
+      camS -= back - g;
       cp = at(Wd, camS);
     }
     const camPX = cp.x + Math.sin(cp.h) * camX;
@@ -103,7 +181,11 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
     };
     const project = (p: C3) => {
       const sc = 0.9 / p[1];
-      return { X: W / 2 + p[0] * sc * F, Y: HY + (CAM.height - p[2]) * sc * FY, s: sc };
+      return {
+        X: W / 2 + (p[0] + jolt) * sc * F,
+        Y: HY + (CAM.height - p[2] + jolt * 0.4) * sc * FY,
+        s: sc,
+      };
     };
     const clipped: C3[] = [];
     const face = (pts: C3[], col: string) => {
@@ -223,11 +305,65 @@ export function createSteerView(canvas: HTMLCanvasElement): SteerView {
         if (p[1] < 1) return null;
         return project(p);
       };
-      const ghost = !c.isPlayer && v.s < pS - 1;
-      if (ghost) ctx.globalAlpha = 0.4;
+      // Cars behind you fade out as they come up under the camera, so they
+      // don't loom over the controls; the spotter marks them instead.
+      if (!c.isPlayer && v.s < pS - 1)
+        ctx.globalAlpha = 0.4 * Math.max(0, Math.min(1, (v.s - pS + 9) / 8));
       drawCar(ctx, { s: v.s, lat: v.lat, livery: livery(c), num: c.num, damage: c.damage }, P3);
+      if (c.input.brake > 0.2 && c.spin === 0) {
+        // Brake lights: a red glow at each rear corner.
+        ctx.fillStyle = SCENE.taillight;
+        for (const side of [-1, 1]) {
+          const q = P3(v.s - CAR_LENGTH / 2 - 0.2, v.lat + side * CAR_WIDTH * 0.32, 2.3);
+          if (!q) continue;
+          const r = Math.max(1.5, q.s * F * 0.9);
+          ctx.fillRect(q.X - r, q.Y - r * 0.5, r * 2, r);
+        }
+      }
       ctx.globalAlpha = 1;
     }
+    for (const b of bits) {
+      const c3 = toCam(b.s, b.lat, b.h);
+      if (c3[1] < NEAR + 1) continue;
+      const q = project(c3);
+      const t = b.age / b.life;
+      if (b.spark) {
+        ctx.fillStyle = SCENE.spark;
+        ctx.globalAlpha = 1 - t;
+        const r = Math.max(0.8, Math.min(2.2, q.s * F * 0.25));
+        ctx.fillRect(q.X - r, q.Y - r, r * 2, r * 2);
+      } else {
+        ctx.fillStyle = SCENE.smoke;
+        const r = Math.min(W * 0.035, q.s * F * (0.8 + t * 2));
+        ctx.globalAlpha = 0.28 * (1 - t);
+        ctx.beginPath();
+        ctx.arc(q.X, q.Y, r, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Spotter marks beside your car: a car overlapping on that side.
+    const spot = alongside(race, race.player);
+    if (spot.low || spot.high) {
+      ctx.fillStyle = `rgb(${SCENE.spotterArrowSafe})`;
+      ctx.strokeStyle = SCENE.mapOutline;
+      ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        if (side < 0 ? !spot.low : !spot.high) continue;
+        const pc = toCam(pS, pLat + side * (CAR_WIDTH / 2 + 2.5), 1.5);
+        if (pc[1] < 1) continue;
+        const { X: x, Y: py } = project(pc);
+        ctx.beginPath();
+        ctx.moveTo(x + side * 16, py);
+        ctx.lineTo(x, py - 14);
+        ctx.lineTo(x, py + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     const hz = ctx.createLinearGradient(0, HY, 0, HY + H * 0.1);
     hz.addColorStop(0, `rgba(${sky.haze},.38)`);
     hz.addColorStop(1, `rgba(${sky.haze},0)`);

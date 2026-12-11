@@ -35,6 +35,9 @@ export const SCENE = {
   shadow: 'rgba(0,0,0,.4)',
   tire: '#141618',
   taillight: '#ff3b30',
+  /** Steering test: tire smoke and the sparks off a wall or a hit. */
+  smoke: '#d9dde3',
+  spark: '#ffd24a',
   diffuser: '#202327',
   /** Car art: the outline ink, window glass and the glare across it. */
   carInk: '#121317',
