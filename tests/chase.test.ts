@@ -150,3 +150,45 @@ describe('the chase-view race', () => {
     expect(run(r).over).toBe(true);
   });
 });
+
+describe('the race log', () => {
+  it('records laps, gaps and the margin, and sums runs up by track', async () => {
+    const { runOf, paceLine, paceTable, addRun, RUN_LOG_MAX } =
+      await import('../src/chase/run-log');
+    const sunflower = TRACKS.find((x) => x.id === 'lone-pine');
+    if (!sunflower) throw new Error('lone-pine');
+    const r = createChaseRace({
+      track: chaseTrack(sunflower),
+      seed: 2,
+      laps: 3,
+      entries: field(8),
+      playerSlot: 3,
+      cautions: false,
+    });
+    run(r);
+    const rec = runOf(r, {
+      day: '2026-12-11',
+      series: 'premier',
+      level: 'pro',
+      where: 'quick',
+      start: 4,
+      stars: () => 3,
+    });
+    expect(rec.cars).toHaveLength(7);
+    expect(rec.lapTimes.length).toBe(r.stats.laps.length);
+    expect(rec.best).toBeCloseTo(r.stats.bestLap, 1);
+    expect(rec.fieldBest).toBeGreaterThan(0);
+    expect(rec.fieldMid).toBeGreaterThanOrEqual(rec.fieldBest);
+    // Cars that beat you are ahead (negative gap), the rest behind.
+    for (const c of rec.cars) expect(c.gap < 0).toBe(c.place < rec.finish);
+    expect(rec.margin < 0).toBe(rec.finish === 1);
+    expect(paceLine(rec)).toMatch(/field/);
+    const table = paceTable([rec, rec]);
+    expect(table).toHaveLength(1);
+    expect(table[0]?.runs).toBe(2);
+    expect(table[0]?.vsBest).toBeCloseTo(rec.best - rec.fieldBest, 2);
+    let log: (typeof rec)[] = [];
+    for (let i = 0; i < RUN_LOG_MAX + 5; i++) log = addRun(log, rec);
+    expect(log).toHaveLength(RUN_LOG_MAX);
+  });
+});

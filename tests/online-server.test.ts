@@ -133,4 +133,43 @@ describe('weekly crew race', () => {
     await expect(run(1, week, 25, 21)).rejects.toMatchObject({ status: 400 });
     await expect(run(1, week, 1, 1)).rejects.toMatchObject({ status: 400 });
   });
+
+  it('keeps the race log and reads it back as pace by track', async () => {
+    const run = {
+      v: 1,
+      day: '2026-12-11',
+      track: 'lone-pine',
+      series: 'premier',
+      level: 'legend',
+      where: 'quick',
+      laps: 10,
+      field: 20,
+      start: 12,
+      finish: 1,
+      time: 240,
+      best: 23.1,
+      avg: 23.6,
+      lapTimes: [23.9, 23.1],
+      fieldBest: 23.5,
+      fieldMid: 23.9,
+      margin: -4.2,
+      cautions: 0,
+      contacts: 2,
+      damage: 3,
+      cars: [{ place: 2, stars: 4, best: 23.5, avg: 23.8, gap: 4.2 }],
+    };
+    await call('run', { device: who(1).id, run });
+    await call('run', { device: who(2).id, run: { ...run, best: 23.3, finish: 3, margin: 2 } });
+    await expect(
+      call('run', { device: who(1).id, run: { ...run, track: 'Not A Slug!' } }),
+    ).rejects.toThrow(ApiError);
+    const pace = (await call('pace', {})) as {
+      count: number;
+      table: { track: string; level: string; runs: number; vsBest: number }[];
+    };
+    expect(pace.count).toBe(2);
+    expect(pace.table).toEqual([
+      expect.objectContaining({ track: 'lone-pine', level: 'legend', runs: 2, vsBest: -0.3 }),
+    ]);
+  });
 });

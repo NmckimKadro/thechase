@@ -7,6 +7,7 @@
  */
 import type { KeyValueStore } from '../game/settings';
 import type { SkillProfile } from '../skill/skill';
+import type { RunRecord } from '../chase/run-log';
 import type { Board, NewRecord } from './server';
 import { beats, type WeekResult } from './week';
 
@@ -211,6 +212,11 @@ export async function syncSkill(o: Online, skill: SkillProfile): Promise<NewReco
     laps,
   });
   return r.records;
+}
+
+/** Post a finished race to the race log. Needs no crew or sign-in. */
+export async function postRun(o: Online, run: RunRecord): Promise<void> {
+  await call('run', { device: o.id, run });
 }
 
 /** Send your weekly race best. Returns the boards with it on. */

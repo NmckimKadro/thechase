@@ -29,3 +29,15 @@ One race a week, the same for everyone (Nolan, 2026-12-09): `weeklyRace(week)` i
 best lap) in `week_results`, accepts only the current week (2 h grace after it turns), and
 every board carries `week: { index, rows, last }` (last week's winner). Like laps, results
 are range-checked only.
+
+## Race log
+Every finished race is logged (Nolan, 2026-12-11: track every run and tune each track from
+them): `runOf` in `src/chase/run-log.ts` records the track, series, difficulty, start and
+finish, your every green lap, the field's best and middle best lap, the margin to the winner
+(or back to second) and each AI car's stars, best and average lap and gap at your flag. The
+device keeps the last 60 under `thechase.runs.v1`, and each run is posted with no sign-in
+(`op=run`, the device's random id only; every field is range-checked by `cleanRun`) into the
+`runs` table. `GET /api/chase?op=pace` reads it back: runs counted, a table by track and
+difficulty (your best lap less the field's best and less the middle car's, average margin and
+finish; `paceTable`) and the newest 40 runs. A negative lap gap means players are quicker
+than the AI there. The tutorial isn't logged and hands-free `?bot` runs aren't posted.
