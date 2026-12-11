@@ -17,9 +17,9 @@ export function chiefQuality(stars: number): number {
   return Math.min(1, Math.max(0, (stars - 0.5) / 4.5));
 }
 
-/** True when a track takes setups (not on superspeedways). */
+/** True when a track takes setups (not on superspeedways or road courses). */
 export function setupMatters(track: Track): boolean {
-  return track.push <= 0 && track.kind !== 'superspeedway';
+  return track.push <= 0 && track.kind !== 'superspeedway' && !track.road;
 }
 
 /**

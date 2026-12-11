@@ -11,17 +11,12 @@ import { driverIn, LADDER, seriesById } from '../data/ladder';
 import { PLAYER } from '../data/roster';
 import { raceTrack, type Series } from '../data/tour';
 import { nameOf, tableName } from './hub';
+import { kindShort } from './quick';
 
 /** "Sand Coast International Speedway" → "Sand Coast": the place, for one short line. */
 export function placeName(track: string): string {
   return track.replace(/( International)?( Motor)? (Speedway|Superspeedway|Raceway)$/, '');
 }
-
-const KIND_SHORT = {
-  short: 'Short',
-  intermediate: 'Intermediate',
-  superspeedway: 'Superspeedway',
-} as const;
 
 /** A series' short name for the switcher: "Regional", "Truck"... */
 export function seriesShort(series: Series): string {
@@ -86,7 +81,7 @@ export function weekRows(career: Career, series: Series): WeekRow[] {
       round: race.round,
       state: res ? 'done' : w === now ? 'next' : 'later',
       name: race.name,
-      track: t ? KIND_SHORT[t.kind] : '',
+      track: t ? kindShort(t) : '',
       winner: win ? (win === PLAYER.number ? 'You won' : `#${win} ${nameOf(win, series)}`) : null,
       mine: me > 1 ? `P${me}` : null,
     });
@@ -133,7 +128,7 @@ export function raceDetail(career: Career, series: Series, round: number): RaceD
   const base = {
     name: race.name,
     where: `Round ${round} of ${series.schedule.length} · Weekend ${race.weekend}`,
-    track: `${t.name}, ${KIND_SHORT[t.kind].toLowerCase()} track, ${t.miles} mi`,
+    track: `${t.name}, ${t.road ? 'road course' : `${kindShort(t).toLowerCase()} track`}, ${t.miles} mi`,
   };
   if (!res) {
     const mine = series.id === career.seriesId;

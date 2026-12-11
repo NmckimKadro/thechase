@@ -115,6 +115,13 @@ export const KIND_WORDS = {
   superspeedway: 'Superspeedway',
 } as const;
 
+/** The kind of track in words; a road course says so (it counts as an intermediate for ratings). */
+export const kindWords = (t: Pick<Track, 'kind' | 'road'>): string =>
+  t.road ? 'Road course' : KIND_WORDS[t.kind];
+/** The same in one word for tight rows. */
+export const kindShort = (t: Pick<Track, 'kind' | 'road'>): string =>
+  t.road ? 'Road course' : t.kind === 'short' ? 'Short' : KIND_WORDS[t.kind];
+
 export const LENGTHS: readonly RaceLength[] = ['short', 'medium', 'long'];
 export const LENGTH_WORDS: Record<RaceLength, string> = {
   short: 'Short',

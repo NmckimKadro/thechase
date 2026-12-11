@@ -910,3 +910,29 @@ Average finish by setup, equal drivers: -2 12.6, -1 11.2, 0 11.4, +1 12.3, +2 13
 Regional laps are longer for it (South Beach 26.0 to 27.0 s, Granite State 24.9 to 25.9 s); `lapsFor` counts laps from the new lap. `CHASE_POWER=0.84 CHASE_RACES=4 CHASE_LEVEL=legend npx vitest run tools/chase-probe/probe`: no wall hits on a lone lap at any track, 0 to 2 cautions a race. Harbor Lights stays flat out in every series.
 
 **Measured before the line** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
+
+### Bump drafting on pack tracks (`CHASE.pack`, Dec 11)
+
+Nolan: the AI never pushed the car ahead and wouldn't let him push them. Cause: an AI car lifted when it reached a bumper, pulled out to pass on any run, and steered 2.45 m away from a car on its own bumper (it counted as alongside).
+
+| Number | Value | What it does |
+| --- | --- | --- |
+| `tuck` | 22 m | from here back the AI lines up square on the car ahead |
+| `arrive`, `arriveRoom` | 1 m/s, 1.4 s | it lifts only when closing faster than this with less room than this |
+| `run`, `runPushed` | 0.4, 1.4 m/s | the run it needs to pull out; more with a pusher behind |
+| `pull` | 0.25 /s | how often it then pulls out (at once round a car under `slow` 0.93 of top speed) |
+| `locked` | 1.8 m | this close to the bumper it is pushing, not passing |
+| `breakaway` | 0.25 /s | second in line with a pusher: pulls out on the leader, its line follows |
+| `seek`, `seekWide` | 60 m, 7 m | how far a lone car looks for a free bumper |
+| `overlap` | 0.4 m | cars are alongside only when they overlap by this |
+| `softHit` | 3 m/s | a nose to tail touch slower than this doesn't bounce, turn the cars or count as contact |
+
+Legend, 40 cars, 8 laps, 3 races a track (`tools/chase-probe/push`), before and after:
+
+| Track | On a bumper | Line speed (of top speed) | Hard hits | Spins | Lead changes |
+| --- | --- | --- | --- | --- | --- |
+| Sand Coast | 3% to 26% | 98.2% to 103.4% | 25.3 to 6.3 | 0 to 0.7 | 16.0 to 2.3 |
+| Thunder Flats | 3% to 26% | about 98% to 103.8% | 28.0 to 9.7 | 0 to 0.3 | 15.0 to 3.7 |
+| Peach State | 3% to 28% | about 98% to 103.7% | 26.3 to 8.3 | 0.3 to 0 | 10.7 to 2.3 |
+
+Two cars locked together run 104.8% of a lone car's top speed, three about 106.5%. Lead changes fell because cars used to swap places by pulling out constantly; now a line stays together. Open: more passing between lines.

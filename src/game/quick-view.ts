@@ -19,7 +19,7 @@ import { starRow } from './hub-view';
 import type { FieldSize } from './settings';
 import {
   DIFFICULTY_WORDS,
-  KIND_WORDS,
+  kindWords,
   LENGTH_WORDS,
   TRACKS_AZ,
   driverTeam,
@@ -282,7 +282,7 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
         'qr-tname',
       ),
       trackMap(t),
-      h('p', 'qr-facts', `${KIND_WORDS[t.kind]} · ${t.miles} mi`),
+      h('p', 'qr-facts', `${kindWords(t)} · ${t.miles} mi`),
       h('p', 'qr-line', line),
       h('p', 'qr-count px', n > 0 ? `${n} of ${TRACKS_AZ.length}` : ''),
       st.setupOk

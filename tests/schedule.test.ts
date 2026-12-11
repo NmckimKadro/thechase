@@ -1,6 +1,8 @@
 import { TRACKS } from '../src/data/tracks';
 import { describe, expect, it } from 'vitest';
-import { newCareer, type Career } from '../src/career/career';
+import { newCareer, raceSetup, type Career } from '../src/career/career';
+import { setupMatters } from '../src/sim';
+import { kindWords } from '../src/ui/quick';
 import {
   currentWeekend,
   raceOn,
@@ -57,6 +59,32 @@ describe('shared calendar', () => {
   it('visits every track somewhere on the ladder', () => {
     const used = new Set(LADDER.flatMap((s) => s.schedule.map((r) => r.trackId)));
     for (const t of TRACKS) expect(used.has(t.id)).toBe(true);
+  });
+});
+
+describe('the road course', () => {
+  it('is on the Truck, National and Premier schedules, not the regional tour', () => {
+    for (const id of ['truck', 'national', 'premier']) {
+      const s = seriesById(id);
+      expect(s && raceOn(s, 14)?.trackId).toBe('seneca-hollow');
+    }
+    expect(REGIONAL_TOUR.schedule.some((r) => r.trackId === 'seneca-hollow')).toBe(false);
+    expect(LADDER.map((s) => s.schedule.length)).toEqual([11, 14, 17, 20]);
+  });
+
+  it('sets up as a career race with no car setup to pick', () => {
+    const truck = seriesById('truck');
+    if (!truck) throw new Error('no Truck Series');
+    const at = truck.schedule.findIndex((r) => r.trackId === 'seneca-hollow');
+    let c: Career = { ...newCareer(5, 'pro', 'short'), seriesId: 'truck' };
+    const results = truck.schedule.slice(0, at).map((r) => simulateRace(truck, r, 5, 1));
+    c = { ...c, season: { ...c.season, results } };
+    const setup = raceSetup(c);
+    if (!setup) throw new Error('no race to set up');
+    expect(setup.track.id).toBe('seneca-hollow');
+    expect(setup.track.road).toBe(true);
+    expect(setupMatters(setup.track)).toBe(false);
+    expect(kindWords(setup.track)).toBe('Road course');
   });
 });
 
