@@ -2,7 +2,7 @@
  * Balance numbers for the chase-view race (mirrored in docs/TUNING.md).
  * Distances are meters on the game's shrunken tracks, speeds meters a second.
  */
-import type { Difficulty } from '../sim';
+import type { Difficulty, DriverStyle } from '../sim';
 
 /** One kind of track: its shape before it's sized to the real lap, and how the cars run on it. */
 export interface Template {
@@ -31,6 +31,12 @@ export interface Template {
   lap: [number, number];
   /** A green lap's average speed as a share of top speed (for race lengths). */
   lapPace: number;
+  /**
+   * Progressive banking: grip added from the bottom of the track to the wall, as a share of
+   * (the width / the tightest radius). It pays for the longer way round up there, so a lap in
+   * a high lane takes about what a lap at the bottom does.
+   */
+  high: number;
 }
 
 export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template> = {
@@ -51,6 +57,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     straightBank: 4,
     lap: [480, 760],
     lapPace: 0.73,
+    high: 2,
   },
   // Lift and roll through.
   speedway: {
@@ -69,6 +76,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     straightBank: 5,
     lap: [820, 1500],
     lapPace: 0.9,
+    high: 3.4,
   },
   // Flat out: the draft and the push decide it.
   super: {
@@ -87,6 +95,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     straightBank: 9,
     lap: [1500, 1950],
     lapPace: 0.99,
+    high: 0,
   },
   // Road courses: flat turns both ways, hard braking, grass either side. L and R aren't used.
   road: {
@@ -105,6 +114,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     straightBank: 0,
     lap: [1200, 2400],
     lapPace: 1,
+    high: 0,
   },
 };
 
@@ -150,9 +160,40 @@ export const CHASE = {
     planBrake: 7.5,
     /** Corner speed lost per meter off the line. */
     offLine: 0.01,
-    /** A real lap over the line's own sum, for race lengths. */
-    lapOver: 1.03,
+    /** A real lap over the line's own sum, for race lengths (the banking's grip makes up the pedal lag). */
+    lapOver: 1,
   },
+  /**
+   * Car setup (ovals that aren't pack tracks): -2 built for the bottom to 2 built for the wall.
+   * `gain` is the grip added at the edge of the track on the setup's side at full tilt with a
+   * perfect crew chief (half of it with the worst); `loss` is what the worst chief costs on the
+   * far side on top of half the gain. AI cars: their chief's quality, and the lane they run:
+   * `lane` out from the line, `lanePerStep` more per step, a seeded `laneSpread`, at most `laneMax`.
+   */
+  setup: {
+    gain: 0.03,
+    loss: 0.04,
+    aiQuality: 0.6,
+    lane: 1.3,
+    lanePerStep: 0.55,
+    laneSpread: 0.4,
+    laneMax: 2.6,
+  },
+  /**
+   * Driving styles: how bold (passes, lunges, defending), the gap left to the car ahead (x),
+   * how late they brake (x the planned braking) and how much their corner skill moves lap to lap.
+   */
+  styles: {
+    clean: { bold: [0.35, 0.6], room: 1.2, late: 1, wobble: 0.003 },
+    aggressive: { bold: [0.8, 1], room: 0.7, late: 1.07, wobble: 0.006 },
+    blocker: { bold: [0.7, 0.9], room: 1, late: 1, wobble: 0.004 },
+    rookie: { bold: [0.3, 0.6], room: 1.3, late: 0.92, wobble: 0.012 },
+  } satisfies Record<
+    DriverStyle,
+    { bold: [number, number]; room: number; late: number; wobble: number }
+  >,
+  /** How far a blocker moves over on a car coming up behind. */
+  blockMove: 1.2,
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,

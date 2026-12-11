@@ -867,4 +867,30 @@ Where the limit is (`LIMIT=1 npx vitest run tools/chase-probe/limit --silent=fal
 
 No wall hits and no slides up to skill 1.02 on any of them (the lone car runs a seeded lane a little off the line, which is the gap to the line's own lap). Races after (Legend, 8 a track, the test driver at skill 0.985 from 13th of 24): finishes spread from 4th to 24th around the middle on every track, 0 to 3 cautions in the 8 races, little damage.
 
+**Car setup and driving styles in the chase race** (Nolan, Dec 11: "spread the AI out a little more", "different drivers will be a little different driving styles"; `CHASE.setup`, `CHASE.styles`, `Template.high`, `setupGrip`). On ovals that aren't pack tracks:
+
+- **Banking grip** (`high` by kind: short 2, speedway 3.4, none on superspeedways or road courses): grip rises from the bottom of the track to the wall by `high` × width / tightest radius. It pays for the longer way round, so a lap in a high lane takes about what a lap at the bottom does. An AI car a lane out also carries the speed of its wider arc.
+- **Setup**: -2 (built for the bottom) to 2 (built for the wall). At the edge of the track on the setup's side at full tilt it adds `gain` 3% grip with a perfect crew chief and half that with the worst; on the far side it costs half the gain plus `loss` 4% × (1 - quality). Your pick comes from the Setup page or the Quick race stepper (`config.setup`), with your chief's quality. AI cars draw a setup from the seed (each step as likely), quality `aiQuality` 0.6, and run the lane it suits: `lane` 1.3 lanes out from the line, `lanePerStep` 0.55 more per step, a seeded `laneSpread` 0.4, at most `laneMax` 2.6 (a lane is 2.6 m).
+- **Styles** (the roster's `style`, or drawn 45% clean, 25% aggressive, 15% blocker, 15% rookie):
+
+| Style | Boldness | Gap left ahead | Brakes | Lap to lap skill |
+| --- | --- | --- | --- | --- |
+| Clean | 0.35 to 0.6 | ×1.2 | as planned | ±0.3% |
+| Aggressive | 0.8 to 1 | ×0.7 | 7% later | ±0.6% |
+| Blocker | 0.7 to 0.9 | ×1 | as planned | ±0.4% |
+| Rookie | 0.3 to 0.6 | ×1.3 | 8% earlier | ±1.2% |
+
+A blocker moves `blockMove` 1.2 m over on a car coming up behind and to one side. Every AI driver's corner skill moves within its style's range each lap, so nobody laps the same twice.
+
+Measured (`SPREAD=14 npx vitest run tools/chase-probe/spread --silent=false`, Legend, 24 equal cars and drivers, 10 laps, 14 races each at Cedar Hollow, Sunflower, Crossroads and The Handle; `SPREAD_FLAT=1` is every car on one setup):
+
+| | One setup | Setups |
+| --- | --- | --- |
+| Cars' spread across the track mid-turn | 1.3 to 2.0 m | 2.1 to 2.6 m |
+| Share of the time a car has another alongside | 19 to 34% | 28 to 50% |
+| Wall touches a race | 2 to 5.5 | 2 to 3.5 |
+| Cautions a race | 0 to 0.3 | 0.1 to 0.4 |
+
+Average finish by setup, equal drivers: -2 12.6, -1 11.2, 0 11.4, +1 12.3, +2 13.9 (12 is the middle). By style: clean 12.5, blocker 12.3, rookie 12.6, aggressive 11.6. A lone car at skill 1.02 with the banking's grip: The Handle 21.38, Sunflower 22.73, Cedar Hollow 17.53, Crossroads 29.45; no wall hits on any track. `oval.lapOver` is 1 (the estimate is within a second of a measured lap).
+
 **Measured before the line** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.

@@ -9,7 +9,7 @@
  * contact costs nothing; a hard hit, a hard wall or a spin does damage, and a
  * spin brings out the yellow.
  */
-import type { Difficulty } from '../sim';
+import type { Difficulty, DriverStyle } from '../sim';
 import { turnsOf, type Track } from '../sim/track';
 import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../sim/shape';
 import { CHASE, TEMPLATES, type Template } from './tuning';
@@ -45,6 +45,8 @@ export interface ChaseEntry {
   skill: number;
   /** Top speed as a share of the track's. */
   pace: number;
+  /** How they race (drawn from the seed when left out). */
+  style?: DriverStyle;
 }
 
 export interface ChaseCar {
@@ -94,6 +96,16 @@ export interface ChaseCar {
   passO: ChaseCar | null;
   passT: number;
   bold: number;
+  /** The car's setup: -2 (built for the bottom) to 2 (built for the wall), and how well it was done, 0 to 1. */
+  setup: number;
+  setupQ: number;
+  /** How they race, and what that does: the gap they leave, how late they brake, how much their laps vary. */
+  style: DriverStyle;
+  room: number;
+  late: number;
+  wobble: number;
+  /** The driver's own corner skill; `skill` moves round it lap to lap. */
+  skill0: number;
   /** Clock at the last line crossing under green, or -1. */
   lineAt: number;
   draftN: number;
@@ -173,6 +185,8 @@ export interface ChaseSetup {
   playerSlot: number;
   /** Your car: top speed, grip and how easily it damages (1 is neutral). */
   car?: { speed: number; grip: number; damage: number };
+  /** Your car's setup: the step (-2 low to 2 high) and the crew chief's quality, 0 to 1. */
+  setup?: { step: number; quality: number };
   cautions?: boolean;
 }
 
@@ -429,7 +443,7 @@ export function lineD(t: ChaseTrack, s: number, lane: number): number {
   if (t.pack) return clamp(lim.loTrack + 0.6 + lane * 3.3, lim.loTrack, lim.hi);
   if (CHASE.oval.line) {
     // The worked-out line; a lane out from it runs the same shape squeezed toward the wall.
-    const range = lim.hi - lim.loTrack;
+    const range = lim.hi - CHASE.oval.edge - lim.loTrack;
     const w = Math.min(lane * 2.6, range - 1);
     const on = sample(roadLine(t), roadLine(t).d, norm(t, s)) - lim.loTrack;
     return clamp(lim.loTrack + w + (on * (range - w)) / range, lim.loTrack, lim.hi);
@@ -458,6 +472,36 @@ function gridSpot(t: ChaseTrack, k: number): { s: number; d: number } {
   return { s: t.sf - 12 - Math.floor(k / 2) * 8.5, d: k % 2 === 0 ? -2.2 : 2.2 };
 }
 
+/** A driving style from one seeded draw, for a field without a roster. */
+function drawStyle(u: number): DriverStyle {
+  return u < 0.45 ? 'clean' : u < 0.7 ? 'aggressive' : u < 0.85 ? 'blocker' : 'rookie';
+}
+/** Where a car set up at `step` likes to run: lanes out from the racing line. */
+function laneFor(step: number, u: number): number {
+  const L = CHASE.setup;
+  return clamp(L.lane + step * L.lanePerStep + (u - 0.5) * L.laneSpread, 0, L.laneMax);
+}
+/**
+ * What the setup does to grip where the car is running: more on the side it
+ * was built for, less on the other, by how well the crew chief did it.
+ */
+export function setupGrip(t: ChaseTrack, c: ChaseCar): number {
+  if (t.pack || t.road) return 1;
+  const lim = limits(t);
+  const range = lim.hi - lim.loTrack;
+  const up = clamp((c.d - (lim.loTrack + lim.hi) / 2) / (range / 2), -1, 1);
+  const L = CHASE.setup;
+  // The track itself: more banking, so more grip, the further up from the bottom.
+  const high = 1 + ((t.high * range) / t.R) * clamp((c.d - lim.loTrack) / range, 0, 1);
+  const m = (c.setup / 2) * up;
+  return (
+    high *
+    (m >= 0
+      ? 1 + L.gain * (0.5 + 0.5 * c.setupQ) * m
+      : 1 + (L.gain * 0.5 + L.loss * (1 - c.setupQ)) * m)
+  );
+}
+
 export function createChaseRace(setup: ChaseSetup): ChaseRace {
   const t = setup.track;
   const r = rng(setup.seed);
@@ -466,6 +510,16 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
     const g = gridSpot(t, i);
     const p = pos(t, g.s, g.d);
     const player = i === setup.playerSlot;
+    // The car's setup and the driver's style: yours as picked, the field's from the seed.
+    const lined = !t.pack && !t.road;
+    const step = !lined
+      ? 0
+      : player
+        ? clamp(Math.round(setup.setup?.step ?? 0), -2, 2)
+        : Math.floor(r() * 5) - 2;
+    const style = e.style ?? drawStyle(r());
+    const S = CHASE.styles[style];
+    const skill = player ? e.skill : Math.min(CHASE.skillCap, e.skill + (r() - 0.5) * 0.012);
     return {
       i,
       num: e.num,
@@ -498,15 +552,22 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       done: false,
       place: i + 1,
       finishTime: 0,
-      skill: player ? e.skill : Math.min(CHASE.skillCap, e.skill + (r() - 0.5) * 0.012),
+      skill,
       pace: player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004,
       gripMul: player ? (setup.car?.grip ?? 1) : 1,
       damageMul: player ? (setup.car?.damage ?? 1) : 1,
-      lane: t.pack ? i % 2 : r() * (t.road ? 0.15 : 0.9),
+      lane: t.pack ? i % 2 : t.road ? r() * 0.15 : laneFor(step, r()),
       passD: null,
       passO: null,
       passT: 0,
-      bold: 0.4 + r() * 0.6,
+      bold: clamp(S.bold[0] + r() * (S.bold[1] - S.bold[0]), 0, 1),
+      setup: step,
+      setupQ: player ? (setup.setup?.quality ?? 0) : CHASE.setup.aiQuality,
+      style,
+      room: S.room,
+      late: S.late,
+      wobble: S.wobble,
+      skill0: skill,
       lineAt: -1,
       draftN: 0,
       pushN: 0,
@@ -561,6 +622,7 @@ function gripOf(t: ChaseTrack, c: ChaseCar): number {
   return (
     t.grip *
     c.gripMul *
+    setupGrip(t, c) *
     (1 - CHASE.dirtyAir * c.draft * (t.pack ? 0.3 : 1)) *
     (1 - CHASE.damageGrip * c.damage)
   );
@@ -623,7 +685,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       }
     }
     if (c.passD === null) {
-      const want = t.pack ? 0.15 : 1.5 + Math.max(0, closing) * 0.9;
+      const want = t.pack ? 0.15 : 1.5 * c.room + Math.max(0, closing) * 0.9;
       if (room < want) {
         gas = 0;
         if (closing > 0.8 && room < 1 + closing * 1.3 && !t.pack) brake = 0.8;
@@ -636,6 +698,18 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       c.passD = null;
       c.passT = 0;
     } else dT = clamp(c.passO.d + c.passD, lim.loTrack, lim.hi);
+  }
+  // A blocker moves over on a car coming up behind and to one side.
+  if (c.style === 'blocker' && c.passD === null && !t.pack) {
+    for (const o of race.cars) {
+      if (o === c) continue;
+      const ds = gap(t, c, o);
+      const side = o.d - c.d;
+      if (ds < -4 && ds > -14 && o.v - c.v > 0.3 && Math.abs(side) > 0.8 && Math.abs(side) < 3.6) {
+        dT = clamp(dT + Math.sign(side) * CHASE.blockMove, lim.loTrack, lim.hi);
+        break;
+      }
+    }
   }
   // Never turn into a car that's alongside.
   for (const o of race.cars) {
@@ -651,12 +725,17 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     // The speed the line carries, looking down the road; a little less off it.
     const L = roadLine(t);
     const off = Math.abs(c.d - lineD(t, c.s, c.lane));
+    // A lane out from the line is a wider arc, and a wider arc carries more speed.
+    const k = sample(L, L.k, c.s);
+    const wider = Math.sqrt(1 + clamp((c.d - sample(L, L.d, c.s)) * k, -0.2, 0.4));
     const f =
       c.skill *
+      wider *
       Math.sqrt(gripOf(t, c) / t.grip) *
       (1 - CHASE.oval.offLine * clamp(off - 0.7, 0, 6));
-    const { target, far } = lineSpeed(L, c, f, CHASE.oval.planBrake);
-    const p = linePedals(c.v - target, far, CHASE.oval.planBrake);
+    const decel = CHASE.oval.planBrake * c.late;
+    const { target, far } = lineSpeed(L, c, f, decel);
+    const p = linePedals(c.v - target, far, decel);
     gas = Math.min(gas, p.gas);
     brake = Math.max(brake, p.brake);
     // Drifting out toward the wall off the line: breathe it.
@@ -786,7 +865,7 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
     }
     if (c.passD === null) {
       // Nose to tail: match the car ahead, a little closer on the straights for the draft.
-      const want = (onStraight ? 0.8 : 1.6) + Math.max(0, closing) * 0.7;
+      const want = (onStraight ? 0.8 : 1.6) * c.room + Math.max(0, closing) * 0.7;
       if (room < 14) follow = front.v + (room - want) * 0.9;
     }
   }
@@ -826,7 +905,7 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
   // The speed the line carries, for this driver and these tires; off the line it is less.
   const off = Math.abs(c.d - sample(L, L.d, c.s));
   const f = c.skill * Math.sqrt(gripOf(t, c) / t.grip) * (1 - R.offLine * clamp(off - 0.7, 0, 3.5));
-  const decel = passing ? R.diveBrake : R.planBrake;
+  const decel = (passing ? R.diveBrake : R.planBrake) * c.late;
   const { target, far } = lineSpeed(L, c, f, decel);
   const e = c.v - Math.min(target, follow);
   let gas: number;
@@ -1165,6 +1244,9 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
     if (c.lap > before && race.green) {
       const lt = c.lineAt >= 0 ? race.time - c.lineAt : 0;
       traceLap(race, c, lt > 0 && (c.best === 0 || lt < c.best));
+      // No driver laps the same twice: their skill moves a little each lap, more for some.
+      if (!c.player)
+        c.skill = Math.min(CHASE.skillCap, c.skill0 + (race.rand() * 2 - 1) * c.wobble);
       if (c.lineAt >= 0) {
         if (c.best === 0 || lt < c.best) c.best = lt;
         c.lapSum += lt;

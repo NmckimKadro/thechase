@@ -531,13 +531,19 @@ export function startGame(): void {
       cautions: !tutorial && race.config.difficulty !== 'rookie',
       entries: race.cars
         .filter((c) => !c.isPlayer)
-        .map((c, i) => ({
-          num: c.num,
-          stars: driverByNumber(c.num)?.rating ?? 3,
-          car: traits[i]?.car ?? 0,
-        })),
+        .map((c, i) => {
+          const d = driverByNumber(c.num);
+          return {
+            num: c.num,
+            stars: d?.rating ?? 3,
+            car: traits[i]?.car ?? 0,
+            // The roster's driving style carries into the race.
+            ...(d ? { style: d.style } : {}),
+          };
+        }),
       // Your team's shops, your ratings and the crew chief, as speed, grip and toughness.
       ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
+      ...(race.config.setup ? { setup: race.config.setup } : {}),
       playerNum: PLAYER.number,
       power: race.track.power ?? 1,
       body: activeBody(),

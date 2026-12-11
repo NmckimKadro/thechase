@@ -5,6 +5,8 @@ import {
   chaseLapSeconds,
   chaseTrack,
   createChaseRace,
+  limits,
+  setupGrip,
   pos,
   toTrack,
   stepChase,
@@ -210,5 +212,78 @@ describe('the race log', () => {
     let log: (typeof rec)[] = [];
     for (let i = 0; i < RUN_LOG_MAX + 5; i++) log = addRun(log, { ...rec, id: `r-${i}` });
     expect(log).toHaveLength(RUN_LOG_MAX);
+  });
+});
+
+describe('car setup and driving styles', () => {
+  const byId = (id: string) => {
+    const x = ALL_TRACKS.find((y) => y.id === id);
+    if (!x) throw new Error(id);
+    return x;
+  };
+  const t = chaseTrack(byId('lone-pine'));
+  const entries = Array.from({ length: 12 }, (_, i) => ({ num: String(i), skill: 1, pace: 1 }));
+
+  it('a setup adds grip on its own side of the track and costs some on the other', () => {
+    const r = createChaseRace({
+      track: t,
+      seed: 3,
+      laps: 2,
+      entries,
+      playerSlot: 0,
+      setup: { step: 2, quality: 0 },
+    });
+    const lim = limits(t);
+    const me = r.player;
+    const flat = { ...me, setup: 0 };
+    me.d = lim.hi;
+    flat.d = lim.hi;
+    expect(setupGrip(t, me)).toBeGreaterThan(setupGrip(t, flat));
+    me.d = lim.loTrack;
+    flat.d = lim.loTrack;
+    expect(setupGrip(t, me)).toBeLessThan(setupGrip(t, flat));
+    // A better crew chief: the same gain, less to lose on the far side.
+    expect(setupGrip(t, { ...me, setupQ: 1 })).toBeGreaterThan(setupGrip(t, me));
+  });
+
+  it('spreads the field: higher setups run higher lanes, and every style is drawn', () => {
+    const big = Array.from({ length: 40 }, (_, i) => ({ num: String(i), skill: 1, pace: 1 }));
+    const r = createChaseRace({ track: t, seed: 5, laps: 2, entries: big, playerSlot: 39 });
+    const ai = r.cars.filter((c) => !c.player);
+    const lane = (step: number) => {
+      const of = ai.filter((c) => c.setup === step);
+      return of.reduce((a, c) => a + c.lane, 0) / of.length;
+    };
+    expect(lane(2)).toBeGreaterThan(lane(0));
+    expect(lane(0)).toBeGreaterThan(lane(-2));
+    expect(new Set(ai.map((c) => c.style)).size).toBe(4);
+    // A roster's style is kept.
+    const named = createChaseRace({
+      track: t,
+      seed: 5,
+      laps: 2,
+      entries: [{ num: 'a', skill: 1, pace: 1, style: 'blocker' }, ...entries],
+      playerSlot: 1,
+    });
+    expect(named.cars[0]?.style).toBe('blocker');
+  });
+
+  it('has no setup on superspeedways or the road course', () => {
+    for (const id of ['bayshore', 'seneca-hollow']) {
+      const tr = chaseTrack(byId(id));
+      const r = createChaseRace({
+        track: tr,
+        seed: 1,
+        laps: 2,
+        entries,
+        playerSlot: 0,
+        setup: { step: 2, quality: 1 },
+      });
+      expect(
+        r.cars.every((c) => c.setup === 0),
+        id,
+      ).toBe(true);
+      expect(setupGrip(tr, r.player), id).toBe(1);
+    }
   });
 });
