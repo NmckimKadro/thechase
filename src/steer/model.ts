@@ -104,6 +104,12 @@ export const STEER = {
   rubDamage: 0.15,
   bumpFree: 8,
   bumpDamage: 0.4,
+  /** How far from the wall AI cars aim to stay. */
+  wallRoom: 2.5,
+  /** The share of the brake AI cars plan their corner entry with (the rest is in hand for braking while turning). */
+  aiBrakePlan: 0.55,
+  /** The most an AI car aims up the track from where it is, in a turn. */
+  aiEaseUp: 4,
   wallFree: 4,
   wallDamage: 0.6,
   damageGrip: 0.12,
@@ -523,17 +529,21 @@ function aiDrive(race: SteerRace, c: SCar): void {
           : Math.max(want, o.lat + CAR_WIDTH * 1.2);
     }
   }
-  b.target = clamp(want, -e + CAR_WIDTH / 2 + 0.5, e - CAR_WIDTH / 2 - 0.5);
+  // In a turn the car is on the edge of its grip: it can ease up the track but
+  // can't stop a quick move toward the wall, so it goes up a little at a time.
+  if (turnShare > 0.3 && want > c.lat + STEER.aiEaseUp) want = c.lat + STEER.aiEaseUp;
+  // Leave room at the wall: a car sent all the way up drifts into it.
+  b.target = clamp(want, -e + CAR_WIDTH / 2 + 0.5, e - CAR_WIDTH / 2 - STEER.wallRoom);
 
   // Speed: the slowest corner speed it can still brake for over the next stretch.
   const share = b.margin * c.grip * (1 - STEER.dirtyAir * c.dirty * 0.6);
   let target = race.feel.top * 1.2;
-  const reach = (c.v * c.v) / (2 * STEER.brake * 0.7) + 30;
+  const reach = (c.v * c.v) / (2 * STEER.brake * STEER.aiBrakePlan) + 30;
   for (let d = 0; d <= reach; d += 6) {
     const lat = d < 20 ? c.lat : b.target;
     const lim = cornerSpeed(race, c.s + d, lat, share);
     if (lim === Infinity) continue;
-    target = Math.min(target, Math.sqrt(lim * lim + 2 * STEER.brake * 0.7 * d));
+    target = Math.min(target, Math.sqrt(lim * lim + 2 * STEER.brake * STEER.aiBrakePlan * d));
   }
   // Don't drive into the back of the car ahead.
   if (ahead && aheadGap < CAR_LENGTH + 10)
@@ -593,14 +603,12 @@ function steerFor(race: SteerRace, c: SCar, k: number, A: number, catchShare: nu
     const thWant = Math.atan2(aim - c.lat, look);
     // θ' = k v − (lateral accel)/v: to bring θ to thWant, turn at k v + gain (θ − thWant).
     rWant = k * c.v + 3.2 * (c.th - thWant);
-    if (!c.ai) {
-      // Your thumb can swing the aim faster than the tires can follow: never
-      // ask for more turn than the grip gives, so a quick swipe changes line
-      // instead of throwing the rear out.
-      const most = (race.grip * STEER.aimGrip) / Math.max(c.v, 1);
-      const cap = Math.max(most, Math.abs(k * c.v));
-      rWant = clamp(rWant, -cap, cap);
-    }
+    // The aim can swing faster than the tires can follow (your thumb, or an AI
+    // car far off its line into a turn): never ask for more turn than the grip
+    // gives, so the car changes line instead of throwing the rear out.
+    const most = (race.grip * STEER.aimGrip) / Math.max(c.v, 1);
+    const cap = Math.max(most, Math.abs(k * c.v));
+    rWant = clamp(rWant, -cap, cap);
   } else {
     // A wheel in your hand: half assist does part of the turn for you.
     const assist = ASSIST[race.assist];
