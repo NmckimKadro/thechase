@@ -103,7 +103,7 @@ b,
 
 .st-say {
   position: absolute;
-  top: 18%;
+  top: 34%;
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
@@ -117,10 +117,10 @@ b,
 
 .st-dash {
   position: absolute;
-  bottom: var(--b);
+  top: var(--space-3);
   left: 50%;
   transform: translateX(-50%);
-  width: min(300px, 36vw);
+  width: min(260px, 32vw);
   background: var(--color-glass);
   border: var(--ink-thin) solid var(--color-outline);
   border-radius: var(--radius-md);
@@ -192,8 +192,8 @@ b,
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 46%;
-  height: 62%;
+  width: calc(var(--l) + min(300px, 38vw) + var(--space-5));
+  height: 70%;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -207,19 +207,32 @@ b,
 }
 .st-knob-track {
   position: relative;
-  width: min(240px, 30vw);
-  height: 56px;
+  width: min(300px, 38vw);
+  height: 60px;
   border-radius: 28px;
   background: var(--color-glass);
   border: var(--ink-thin) solid var(--color-outline);
 }
+.st-end {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.st-end.low {
+  left: 10px;
+}
+.st-end.high {
+  right: 10px;
+}
 .st-knob {
   position: absolute;
-  top: 6px;
+  top: 5px;
   left: 50%;
-  width: 44px;
-  height: 44px;
-  margin-left: -22px;
+  width: 52px;
+  height: 46px;
+  margin-left: -26px;
   border-radius: 50%;
   background: var(--color-flag);
   border: var(--ink-bold) solid var(--color-outline);

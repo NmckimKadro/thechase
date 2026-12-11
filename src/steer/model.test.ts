@@ -24,7 +24,7 @@ function humanDrive(race: SteerRace, line: number, brakeShare: number) {
   const need = ((1 - assist) * k * p.v * p.v) / (race.grip * STEER.steerReach);
   const steer = need + (p.lat - target) * 0.04 + p.th * 2 - p.slip * 1.5;
   let brake = 0;
-  for (let d = 10; d < 120; d += 10) {
+  for (let d = 10; d < 240; d += 10) {
     const kk = at(race.world, p.s + d).k;
     if (kk > 1e-4) {
       const lim = Math.sqrt((race.grip * brakeShare) / kk);
@@ -89,7 +89,7 @@ describe('free steering test', () => {
         humanDrive(race, 0, 1.02);
         const k = at(race.world, race.player.s).k;
         // Stab the brake mid-turn.
-        if (k > 0.009 && race.player.v > 60) race.player.input = { steer: 0, gas: 0, brake: 1 };
+        if (k > 0.0045 && race.player.v > 60) race.player.input = { steer: 0, gas: 0, brake: 1 };
       }
       stepSteer(race);
       for (const e of drainSteerEvents(race)) if (e.kind === 'loose' || e.kind === 'spin') loose++;

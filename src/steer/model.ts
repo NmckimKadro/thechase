@@ -20,6 +20,21 @@ export const CAR_WIDTH = 7;
 export const MPH_PER_UNIT = 172 / 88;
 
 /** Every number that shapes how the car drives, in one place for tuning. */
+/** The test's tracks are this much bigger than the game's, and this much wider (Nolan: more room to drive). */
+export const SIZE = { length: 2, width: 1.9 };
+
+/** The game's track, scaled up for the test. */
+export function bigTrack(t: Track): Track {
+  return {
+    ...t,
+    id: t.id,
+    straight: t.straight * SIZE.length,
+    radius: t.radius * SIZE.length,
+    length: t.length * SIZE.length,
+    startLine: t.startLine * SIZE.length,
+  };
+}
+
 export const STEER = {
   /** Thrust at full gas, as a share of top speed per second. */
   thrust: 0.34,
@@ -99,6 +114,8 @@ export const ASSIST: Record<Assist, number> = { full: 1, half: 0.6, off: 0 };
 export interface Inputs {
   /** -1 to 1: positive turns left (down the track). */
   steer: number;
+  /** Where across the track to drive (units from the centerline), when the car steers itself. */
+  aim?: number;
   gas: number;
   brake: number;
 }
@@ -209,13 +226,13 @@ const NUMBERS = [
 ];
 
 export function createSteerRace(cfg: SteerSetup): SteerRace {
-  const { track } = cfg;
+  const track = bigTrack(cfg.track);
   const world = worldFor(track);
   const feel = FEEL[track.id] ?? { top: 95, corner: 0.85 };
   let kmax = 0;
   for (const k of world.k) kmax = Math.max(kmax, k);
   const grip = (feel.corner * feel.top) ** 2 * kmax;
-  const edge = (track.lanes * track.laneWidth) / 2 + 0.5;
+  const edge = ((track.lanes * track.laneWidth) / 2) * SIZE.width + 0.5;
   const rng = createRng(cfg.seed);
   const cars: SCar[] = [];
   const slot = Math.max(0, Math.min(cfg.field - 1, cfg.playerSlot));
@@ -324,8 +341,8 @@ function aiDrive(race: SteerRace, c: SCar): void {
   // The line: its turn line through the corners, its straight line between, blended
   // by how much turn is just ahead so it swoops in and out.
   let bend = 0;
-  for (let d = 0; d <= 60; d += 15) bend = Math.max(bend, at(race.world, c.s + 25 + d).k);
-  const turnShare = clamp(bend * 95, 0, 1);
+  for (let d = 0; d <= 120; d += 20) bend = Math.max(bend, at(race.world, c.s + 50 + d).k);
+  const turnShare = clamp(bend * 95 * SIZE.length, 0, 1);
   let want = (b.straightLine * (1 - turnShare) + b.turnLine * turnShare) * e * 0.75;
 
   // Traffic: stuck behind a car, pick a side and go; stay off a car alongside.
@@ -386,11 +403,13 @@ function aiDrive(race: SteerRace, c: SCar): void {
 /** The yaw rate a car asks for this tick, radians a second (positive turns left). */
 function yawWanted(race: SteerRace, c: SCar, k: number, A: number): number {
   const v = Math.max(c.v, 8);
-  if (c.ai) {
+  const aim = c.ai ? c.ai.target : c.input.aim;
+  if (aim !== undefined) {
     const look = 22 + c.v * 0.5;
-    const thWant = Math.atan2(c.ai.target - c.lat, look);
-    // θ' = k v − r, so to bring θ to thWant: r = k v + gain (θ − thWant). Catch slides too.
-    return k * c.v + 3.2 * (c.th - thWant) - c.slip * 2.4;
+    const thWant = Math.atan2(aim - c.lat, look);
+    // θ' = k v − r, so to bring θ to thWant: r = k v + gain (θ − thWant). The AI
+    // catches slides fully; aiming your thumb catches them halfway.
+    return k * c.v + 3.2 * (c.th - thWant) - c.slip * (c.ai ? 2.4 : 1.2);
   }
   const assist = ASSIST[race.assist];
   return assist * k * c.v + (c.input.steer * A * STEER.steerReach) / v;
@@ -454,7 +473,11 @@ function drive(race: SteerRace, c: SCar): void {
     if (used > rear) {
       c.slip += Math.sign(r) * ((used - rear) / rear) * STEER.slipGrow * DT * 10;
     } else if (c.slip !== 0) {
-      const against = c.ai ? 1 : Math.max(0, -Math.sign(c.slip) * inp.steer);
+      const against = c.ai
+        ? 1
+        : inp.aim !== undefined
+          ? 0.5
+          : Math.max(0, -Math.sign(c.slip) * inp.steer);
       const settle = (STEER.slipSettle + STEER.catchGain * against) * DT;
       c.slip = Math.abs(c.slip) <= settle ? 0 : c.slip - Math.sign(c.slip) * settle;
     }
@@ -517,7 +540,7 @@ function air(race: SteerRace): void {
     const k = at(race.world, c.s).k;
     c.draft = Math.min(1, draft + pushed * (STEER.pushedDrag / STEER.draftDrag) * 0.5);
     // Dirty air only matters in the turns.
-    c.dirty = dirty * clamp(k * 95, 0, 1);
+    c.dirty = dirty * clamp(k * 95 * SIZE.length, 0, 1);
   }
 }
 
@@ -562,7 +585,7 @@ function contact(race: SteerRace): void {
           // Hit off center in a turn and the front car's rear steps out.
           const off = (front.lat - back.lat) / CAR_WIDTH;
           const k = at(race.world, front.s).k;
-          if (Math.abs(off) > 0.25 && k > 0.002) {
+          if (Math.abs(off) > 0.25 && k > 0.001) {
             front.slip += Math.sign(off || 1) * -close * 0.02 * Math.abs(off);
           }
           if (close > 4) {

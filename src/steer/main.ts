@@ -93,26 +93,33 @@ const prev = { s: new Float64Array(64), lat: new Float64Array(64) };
 // ---- Input ----
 const input = { steer: 0, gas: false, brake: false, left: false, right: false, tilt: 0 };
 let slideId: number | null = null;
-let slideX0 = 0;
-const SLIDE_RANGE = 70;
 const zone = $('steer-zone');
+const bar = $('knob-track');
 const knob = $('knob');
+const KNOB = 26;
 
+/** Where the thumb is along the bar: 1 at the left end (down the track), -1 at the right. */
+function barValue(x: number): number {
+  const r = bar.getBoundingClientRect();
+  const half = r.width / 2 - KNOB;
+  return Math.max(-1, Math.min(1, (r.left + r.width / 2 - x) / half));
+}
 zone.addEventListener('pointerdown', (e) => {
   if (opts.steer !== 'slide') return;
   slideId = e.pointerId;
-  slideX0 = e.clientX;
   zone.setPointerCapture(e.pointerId);
+  // The knob jumps to the thumb: wherever you touch is where it is.
+  input.steer = barValue(e.clientX);
 });
 zone.addEventListener('pointermove', (e) => {
   if (e.pointerId !== slideId) return;
-  // Slide left to turn left (down the track).
-  input.steer = Math.max(-1, Math.min(1, -(e.clientX - slideX0) / SLIDE_RANGE));
+  input.steer = barValue(e.clientX);
 });
 const endSlide = (e: PointerEvent) => {
   if (e.pointerId !== slideId) return;
   slideId = null;
-  input.steer = 0;
+  // As a steering wheel it springs back to center; as "where to drive" it stays put.
+  if (opts.assist !== 'full') input.steer = 0;
 };
 zone.addEventListener('pointerup', endSlide);
 zone.addEventListener('pointercancel', endSlide);
@@ -166,23 +173,39 @@ async function enableTilt() {
 }
 
 let rampSteer = 0;
+/** "Car steers itself": the thumb picks where across the track to drive, -1 (bottom) to 1 (wall). */
+let aimAt = 0;
 function readInputs(r: SteerRace) {
-  let steer = 0;
-  if (opts.steer === 'slide') steer = input.steer;
-  if (opts.steer === 'tilt') steer = input.tilt;
-  if (opts.steer === 'buttons') {
-    const want = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-    rampSteer += Math.max(-DT * 7, Math.min(DT * 7, want - rampSteer));
-    steer = rampSteer;
-  }
+  const aimMode = opts.assist === 'full';
   const kl = keys.has('ArrowLeft') || keys.has('a');
   const kr = keys.has('ArrowRight') || keys.has('d');
-  if (kl || kr) steer = (kl ? 1 : 0) - (kr ? 1 : 0);
+  const held = (input.left || kl ? 1 : 0) - (input.right || kr ? 1 : 0);
+  let steer = 0;
+  if (aimMode) {
+    // Slide and tilt set the spot directly; buttons and keys move it across.
+    if (opts.steer === 'slide') aimAt = -input.steer;
+    else if (opts.steer === 'tilt') aimAt = -input.tilt;
+    if (held) aimAt = Math.max(-1, Math.min(1, aimAt - held * DT * 1.4));
+  } else {
+    if (opts.steer === 'slide') steer = Math.sign(input.steer) * Math.abs(input.steer) ** 1.4;
+    if (opts.steer === 'tilt') steer = input.tilt;
+    if (opts.steer === 'buttons' || held) {
+      rampSteer += Math.max(-DT * 7, Math.min(DT * 7, held - rampSteer));
+      steer = rampSteer;
+    }
+  }
   const brake = input.brake || keys.has('ArrowDown') || keys.has('s') || keys.has(' ');
   const gasKey = keys.has('ArrowUp') || keys.has('w');
   const gas = opts.gas === 'auto' ? !brake : input.gas || gasKey;
-  r.player.input = { steer, gas: gas ? 1 : 0, brake: brake ? 1 : 0 };
-  knob.style.transform = `translateX(${-steer * 90}px)`;
+  r.player.input = {
+    steer,
+    gas: gas ? 1 : 0,
+    brake: brake ? 1 : 0,
+    ...(aimMode ? { aim: aimAt * (r.edge - 4) } : {}),
+  };
+  const shown = aimMode ? -aimAt : steer;
+  const half = bar.clientWidth / 2 - KNOB;
+  knob.style.transform = `translateX(${-shown * half}px)`;
 }
 
 // ---- HUD ----
@@ -293,7 +316,7 @@ function showMenu(mode: 'start' | 'pause') {
       </div>
     </div>
     <div class="st-row">
-      <span class="grow">Car steers Itself: it follows the bend and your thumb moves you across the track. Off is real steering.</span>
+      <span class="grow">Car steers Itself: your thumb picks where on the track to drive. Half and Off: your thumb is the steering wheel.</span>
       ${seg<string>('flipTilt' as keyof Options, [['true', 'Flip tilt']])}
       ${mode === 'pause' ? '<button class="st-ghost" id="btn-resume">Resume</button>' : ''}
       <button class="st-go" id="btn-start">${mode === 'pause' ? 'Restart' : 'Race'}</button>
@@ -319,6 +342,7 @@ function showMenu(mode: 'start' | 'pause') {
         );
       if (flip) flip.hidden = opts.steer !== 'tilt';
       applyControls();
+      if (name === 'assist') input.steer = opts.assist === 'full' ? -aimAt : 0;
       if (race && (name === 'assist' || name === 'setup')) {
         race.assist = opts.assist;
         race.setup = opts.setup;
@@ -357,7 +381,8 @@ function applyControls() {
   $('steer-zone').hidden = opts.steer !== 'slide';
   $('steer-btns').hidden = opts.steer !== 'buttons';
   $('btn-gas').hidden = opts.gas === 'auto';
-  $('steer-hint').textContent = 'Slide to steer';
+  $('steer-hint').textContent =
+    opts.assist === 'full' ? 'Put your thumb where you want to drive' : 'Slide to steer';
 }
 
 async function start() {
@@ -379,6 +404,8 @@ async function start() {
     prev.s[c.id] = c.s;
     prev.lat[c.id] = c.lat;
   }
+  aimAt = race.player.lat / (race.edge - 4);
+  input.steer = opts.assist === 'full' ? -aimAt : 0;
   resume();
 }
 
