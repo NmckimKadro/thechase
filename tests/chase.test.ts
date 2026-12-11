@@ -167,6 +167,9 @@ describe('the race log', () => {
     });
     run(r);
     const rec = runOf(r, {
+      id: 'r-test-1',
+      state: 'done',
+      view: { fps: 59.6, slow: 0.02 },
       day: '2026-12-11',
       series: 'premier',
       level: 'pro',
@@ -183,12 +186,28 @@ describe('the race log', () => {
     for (const c of rec.cars) expect(c.gap < 0).toBe(c.place < rec.finish);
     expect(rec.margin < 0).toBe(rec.finish === 1);
     expect(paceLine(rec)).toMatch(/field/);
+    // How it was driven: a speed and line for every sector of the best lap, every turn, the pedals.
+    const dr = rec.drive;
+    expect(dr.v).toHaveLength(dr.sectors);
+    expect(dr.d).toHaveLength(dr.sectors);
+    expect(dr.aiV).toHaveLength(dr.sectors);
+    expect(Math.min(...dr.v)).toBeGreaterThan(10);
+    expect(dr.turns).toHaveLength(r.t.turns.length);
+    for (const u of dr.turns) {
+      expect(u.you).toBeGreaterThan(10);
+      expect(u.ai).toBeGreaterThan(10);
+    }
+    expect(dr.gasShare + dr.coastShare + dr.brakeShare).toBeCloseTo(1, 1);
+    expect(dr.places.length).toBeGreaterThanOrEqual(rec.lapTimes.length);
+    expect(dr.fps).toBe(60);
+    // A live copy of the same race replaces itself in the log.
+    expect(addRun([{ ...rec, state: 'live' }], rec)).toHaveLength(1);
     const table = paceTable([rec, rec]);
     expect(table).toHaveLength(1);
     expect(table[0]?.runs).toBe(2);
     expect(table[0]?.vsBest).toBeCloseTo(rec.best - rec.fieldBest, 2);
     let log: (typeof rec)[] = [];
-    for (let i = 0; i < RUN_LOG_MAX + 5; i++) log = addRun(log, rec);
+    for (let i = 0; i < RUN_LOG_MAX + 5; i++) log = addRun(log, { ...rec, id: `r-${i}` });
     expect(log).toHaveLength(RUN_LOG_MAX);
   });
 });

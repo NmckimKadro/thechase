@@ -41,3 +41,15 @@ device keeps the last 60 under `thechase.runs.v1`, and each run is posted with n
 difficulty (your best lap less the field's best and less the middle car's, average margin and
 finish; `paceTable`) and the newest 40 runs. A negative lap gap means players are quicker
 than the AI there. The tutorial isn't logged and hands-free `?bot` runs aren't posted.
+
+What a run carries beyond the laps (`drive`, from `src/chase/trace.ts`, which `stepChase` feeds):
+your best lap cut into 64 sectors from the start line (speed, meters outside the centerline,
+share on full gas, share on the brake), the fastest AI lap's speed by sector, each turn's
+slowest speed for you and for that AI car and how far before it you braked, the shares of
+green time on full gas, coasting and braking, seconds sliding and on the grass, wall hits,
+your place at each lap's end, and the device's frame rate (average, and the share of frames
+under 45 a second). A race is posted after every lap you finish (`state: 'live'`), when you
+leave or restart it (`quit`) and at the flag (`done`) under one `id`, and the server keeps the
+newest copy (`runs.run_id`), so a race left after one lap still counts. The pace table adds
+average gas and brake shares, slide seconds and your turn speed less the AI's; margin and
+finish count finished races only.

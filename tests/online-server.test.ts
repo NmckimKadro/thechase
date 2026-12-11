@@ -157,9 +157,35 @@ describe('weekly crew race', () => {
       contacts: 2,
       damage: 3,
       cars: [{ place: 2, stars: 4, best: 23.5, avg: 23.8, gap: 4.2 }],
+      drive: {
+        sectors: 2,
+        v: [50, 30],
+        d: [1, -2],
+        gas: [1, 0.4],
+        brake: [0, 0.3],
+        aiV: [50, 28],
+        turns: [{ you: 30, ai: 28, brakeAt: 40 }],
+        gasShare: 0.7,
+        coastShare: 0.1,
+        brakeShare: 0.2,
+        slide: 1.5,
+        grass: 0,
+        walls: 0,
+        places: [12, 5, 1],
+        fps: 60,
+        slow: 0,
+      },
     };
-    await call('run', { device: who(1).id, run });
-    await call('run', { device: who(2).id, run: { ...run, best: 23.3, finish: 3, margin: 2 } });
+    // Posted lap by lap under one id: the last copy is the one kept.
+    await call('run', {
+      device: who(1).id,
+      run: { ...run, id: 'r-abc-1', state: 'live', best: 24 },
+    });
+    await call('run', { device: who(1).id, run: { ...run, id: 'r-abc-1', state: 'done' } });
+    await call('run', {
+      device: who(2).id,
+      run: { ...run, id: 'r-abc-2', state: 'quit', best: 23.3, finish: 3, margin: 2 },
+    });
     await expect(
       call('run', { device: who(1).id, run: { ...run, track: 'Not A Slug!' } }),
     ).rejects.toThrow(ApiError);
@@ -169,7 +195,17 @@ describe('weekly crew race', () => {
     };
     expect(pace.count).toBe(2);
     expect(pace.table).toEqual([
-      expect.objectContaining({ track: 'lone-pine', level: 'legend', runs: 2, vsBest: -0.3 }),
+      expect.objectContaining({
+        track: 'lone-pine',
+        level: 'legend',
+        runs: 2,
+        vsBest: -0.3,
+        // Margin and finish count finished races only.
+        margin: -4.2,
+        finish: 1,
+        gas: 0.7,
+        turns: 2,
+      }),
     ]);
   });
 });

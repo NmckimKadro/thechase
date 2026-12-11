@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto';
 import { cleanText, normalCode } from './shared.js';
 import { beats, weekIndex, weekOpen } from './week.js';
-import { paceTable, type RunCar, type RunRecord } from '../chase/run-log.js';
+import { paceTable, type RunCar, type RunDrive, type RunRecord } from '../chase/run-log.js';
 
 export { cleanText, normalCode };
 
@@ -95,12 +95,42 @@ export const SCHEMA = [
     level text not null,
     data text not null
   )`,
+  // A race is posted lap by lap under one id: the newest copy replaces the last.
+  `alter table runs add column if not exists run_id text`,
+  `create unique index if not exists runs_device_run on runs (device, run_id)`,
 ];
 
 const num = (v: unknown, lo: number, hi: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : 0;
 };
+const RUN_ID_RE = /^[a-z0-9-]{6,40}$/;
+const list = (v: unknown, max: number, lo: number, hi: number) =>
+  (Array.isArray(v) ? v : []).slice(0, max).map((x) => num(x, lo, hi));
+function cleanDrive(raw: unknown): RunDrive {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return {
+    sectors: num(d.sectors, 0, 128),
+    v: list(d.v, 128, 0, 150),
+    d: list(d.d, 128, -40, 40),
+    gas: list(d.gas, 128, 0, 1),
+    brake: list(d.brake, 128, 0, 1),
+    aiV: list(d.aiV, 128, 0, 150),
+    turns: (Array.isArray(d.turns) ? d.turns : []).slice(0, 40).map((u) => {
+      const o = (u ?? {}) as Record<string, unknown>;
+      return { you: num(o.you, 0, 150), ai: num(o.ai, 0, 150), brakeAt: num(o.brakeAt, 0, 500) };
+    }),
+    gasShare: num(d.gasShare, 0, 1),
+    coastShare: num(d.coastShare, 0, 1),
+    brakeShare: num(d.brakeShare, 0, 1),
+    slide: num(d.slide, 0, 7200),
+    grass: num(d.grass, 0, 7200),
+    walls: num(d.walls, 0, 9999),
+    places: list(d.places, 200, 1, FIELD_MAX),
+    fps: num(d.fps, 0, 480),
+    slow: num(d.slow, 0, 1),
+  };
+}
 /** A posted run with every field checked and clamped, or null when it isn't one. */
 export function cleanRun(raw: unknown): RunRecord | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -122,8 +152,13 @@ export function cleanRun(raw: unknown): RunRecord | null {
       gap: num(o.gap, -3600, 3600),
     };
   });
+  const id = RUN_ID_RE.test(String(r.id ?? '')) ? String(r.id) : '';
+  const state = r.state === 'live' || r.state === 'quit' ? r.state : 'done';
   return {
     v: 1,
+    id,
+    state,
+    lapsDone: num(r.lapsDone, 0, 500),
     day,
     track,
     series,
@@ -146,6 +181,7 @@ export function cleanRun(raw: unknown): RunRecord | null {
     contacts: num(r.contacts, 0, 9999),
     damage: num(r.damage, 0, 100),
     cars,
+    drive: cleanDrive(r.drive),
   };
 }
 /** How many of the newest runs the pace table reads. */
@@ -574,12 +610,11 @@ export async function handle(
       if (!ID_RE.test(device)) throw new ApiError(400, 'bad id');
       const run = cleanRun(body.run);
       if (!run) throw new ApiError(400, 'bad run');
-      await db.query('insert into runs (device, track, level, data) values ($1, $2, $3, $4)', [
-        device,
-        run.track,
-        run.level,
-        JSON.stringify(run),
-      ]);
+      await db.query(
+        `insert into runs (device, run_id, track, level, data) values ($1, $2, $3, $4, $5)
+         on conflict (device, run_id) do update set data = excluded.data, at = now()`,
+        [device, run.id || null, run.track, run.level, JSON.stringify(run)],
+      );
       return { ok: true };
     }
     // The race log read back: pace by track and difficulty, and the newest runs.
