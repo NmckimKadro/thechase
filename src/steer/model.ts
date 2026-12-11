@@ -99,6 +99,13 @@ export const STEER = {
   grassGrip: 0.55,
   grassDrag: 30,
   /** Damage takes this share of grip at 100. */
+  /** Contact only hurts past a free closing speed: a rub or a tap costs nothing (Nolan: a little bump is OK). */
+  rubFree: 6,
+  rubDamage: 0.15,
+  bumpFree: 8,
+  bumpDamage: 0.4,
+  wallFree: 4,
+  wallDamage: 0.6,
   damageGrip: 0.12,
   /** Damage cuts top speed by this share at 100. */
   damageSpeed: 0.06,
@@ -744,7 +751,7 @@ function drive(race: SteerRace, c: SCar): void {
       c.r = k * c.v;
       c.v *= 1 - Math.min(0.45, hit / 80);
       if (hit > 4) {
-        c.damage = Math.min(100, c.damage + hit * 0.8 * c.tough);
+        c.damage = Math.min(100, c.damage + (hit - STEER.wallFree) * STEER.wallDamage * c.tough);
         race.events.push({ kind: 'wall', car: c.id, value: hit });
       }
     }
@@ -845,8 +852,9 @@ function contact(race: SteerRace): void {
           b.r -= dir * rub * 0.004;
         }
         if (rub > 3) {
-          a.damage = Math.min(100, a.damage + rub * 0.25 * a.tough);
-          b.damage = Math.min(100, b.damage + rub * 0.25 * b.tough);
+          const hurt = Math.max(0, rub - STEER.rubFree) * STEER.rubDamage;
+          a.damage = Math.min(100, a.damage + hurt * a.tough);
+          b.damage = Math.min(100, b.damage + hurt * b.tough);
           race.events.push({ kind: 'contact', car: a.id, value: rub, other: b.id });
           race.events.push({ kind: 'contact', car: b.id, value: rub, other: a.id });
         }
@@ -865,8 +873,9 @@ function contact(race: SteerRace): void {
           const off = (front.lat - back.lat) / CAR_WIDTH;
           if (Math.abs(off) > 0.2) front.r -= Math.sign(off) * close * Math.abs(off) * 0.035;
           if (close > 4) {
-            back.damage = Math.min(100, back.damage + close * 0.6 * back.tough);
-            front.damage = Math.min(100, front.damage + close * 0.3 * front.tough);
+            const hurt = Math.max(0, close - STEER.bumpFree) * STEER.bumpDamage;
+            back.damage = Math.min(100, back.damage + hurt * back.tough);
+            front.damage = Math.min(100, front.damage + hurt * 0.5 * front.tough);
             race.events.push({ kind: 'contact', car: back.id, value: close, other: front.id });
             race.events.push({ kind: 'contact', car: front.id, value: close, other: back.id });
           }
