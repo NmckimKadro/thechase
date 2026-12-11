@@ -935,4 +935,6 @@ Legend, 40 cars, 8 laps, 3 races a track (`tools/chase-probe/push`), before and 
 | Thunder Flats | 3% to 26% | about 98% to 103.8% | 28.0 to 9.7 | 0 to 0.3 | 15.0 to 3.7 |
 | Peach State | 3% to 28% | about 98% to 103.7% | 26.3 to 8.3 | 0.3 to 0 | 10.7 to 2.3 |
 
+Follow-up the same day (`wake` 4.5 m): a car that pulled out lost the whole draft 2.2 m to the side, so its run died before it was alongside. On pack tracks the draft now reaches 4.5 m to each side, so a car pulling out keeps part of the tow until its nose is ahead, and a line a little behind the one beside it gets a little tow too. Six races a track: lead changes 5.5 (Sand Coast), 10.0 (Thunder Flats), 8.7 (Peach State), up from 2 to 4; on a bumper 22 to 24%; hard hits 16 to 19 a race (26 before any of this).
+
 Two cars locked together run 104.8% of a lone car's top speed, three about 106.5%. Lead changes fell because cars used to swap places by pulling out constantly; now a line stays together. Open: more passing between lines.

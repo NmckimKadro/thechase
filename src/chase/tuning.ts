@@ -252,6 +252,7 @@ export const CHASE = {
    * `locked` m of the bumper ahead is pushing, not passing;
    * the second car in a line, with a pusher behind it, pulls out on the leader about `breakaway` times a
    * second and its line goes with it;
+   * the draft reaches `wake` m to each side (2.2 elsewhere), so a car pulling out keeps some tow;
    * a nose to tail touch slower than `softHit` m/s doesn't bounce the cars apart, turn them or count as contact.
    */
   pack: {
@@ -268,6 +269,7 @@ export const CHASE = {
     overlap: 0.4,
     locked: 1.8,
     breakaway: 0.25,
+    wake: 4.5,
   },
   skillPerStar: 0.009,
   /** No AI driver carries more than this: past it the car slides and loses time. */
