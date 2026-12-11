@@ -6,6 +6,7 @@
  * state; things the UI should announce come out as events, never as text.
  */
 import { createRng, nextFloat, type Rng } from './rng';
+import { AI_TRACK } from './ai-calibration';
 import { aiSetupStep, chiefQuality, setupFactor, setupMatters, type LaneSetup } from './setup';
 import {
   distanceToCorner,
@@ -191,6 +192,8 @@ export interface Car {
    * groove. Missing on older saves (they use the old pace model's tables).
    */
   skill?: number;
+  /** Equal-car AI: a slower car just ahead in its lane, so no swoop this tick. */
+  boxed?: boolean;
   style: DriverStyle;
 }
 
@@ -445,6 +448,7 @@ export function createRace(config: RaceConfig): RaceState {
       // keeps the per-tick loops fast).
       setup: 0,
       skill: 0,
+      boxed: false,
     };
     if (!isPlayer) {
       const traits = config.aiTraits?.[ai] ?? randomTraits(traitRng);
@@ -473,6 +477,7 @@ export function createRace(config: RaceConfig): RaceState {
       // Set up for a side of the track, it runs that side.
       car.setup = aiSetupStep(track, i, config.fieldSize);
       if (car.setup !== 0) car.preferredLane = setupLane(track, car.setup);
+      else if (equal && AI.equalOwnLane) car.preferredLane = mainGroove(track) ?? car.preferredLane;
     }
     cars.push(car);
   }
@@ -1015,16 +1020,51 @@ export function turnLimit(race: RaceState, c: Car, share?: number): number {
 }
 
 /**
- * An equal-car AI driver's turn speed (AI.equal): the AI corner model each
- * track was tuned with (its lane's limit with the groove in any lane, the
- * track's `aiCorner`), plus its skill's share of a full swoop, less `trim`
- * and `perStar` (a person can't drive the ideal line every lap; lesser
- * drivers lose a little more).
+ * An equal-car AI driver's turn speed (AI.equal): the same sum as yours
+ * (`turnLimit`) as if it ran the turn's groove, in its own car: the lane's
+ * limit plus its skill's share of a full swoop. It gets that in whatever
+ * lane it runs (chasing the groove lane by lane had it hopping lanes all
+ * race). × the track's calibration (`AI_TRACK` in ai-calibration.ts: a
+ * perfect AI laps a lone track as fast as the bot's clean swoop), less
+ * `trim` and `perStar` (a person can't drive the ideal line every lap;
+ * lesser drivers lose a little more).
  */
 function equalLimit(race: RaceState, c: Car): number {
+  // Your car's grip is taken back out: its own car is in its pace.
+  const grip = (race.config.car ?? NEUTRAL_CAR).grip;
+  const groove = grooveAt(race.track, c.s);
+  const lane = AI.equalOwnLane ? c.lane : groove ? nearest(groove, c.lane) : c.lane;
+  const limit = cornerLimit(race, { ...c, isPlayer: true, lane }) / grip;
+  const first = groove?.[0] ?? 0;
+  const ref =
+    first === lane ? limit : cornerLimit(race, { ...c, isPlayer: true, lane: first }) / grip;
+  const reach = SWOOP.reach[race.track.kind];
+  const flat = baseSpeed(race.track) * Math.min(c.pace, race.track.topSpeed);
   const t = AI.equal[race.config.difficulty] ?? { trim: 0, perStar: 0 };
   const trim = 1 - t.trim - t.perStar * (5 - c.rating);
-  return (cornerLimit(race, c) + aiArc(race, c)) * trim;
+  const calib = AI_TRACK[race.track.id] ?? 1;
+  const share = c.boxed ? 0 : (c.skill ?? 0);
+  return (limit + share * reach * Math.max(0, flat - ref)) * calib * trim;
+}
+
+/** The lane most turns' grooves start from, or null with no grooves or all lanes even. */
+function mainGroove(track: Track): number | null {
+  const count = new Map<number, number>();
+  for (const g of track.grooves ?? []) {
+    if (!g || g.length >= track.lanes) continue;
+    const L = g[0] ?? 0;
+    count.set(L, (count.get(L) ?? 0) + 1);
+  }
+  let best: number | null = null;
+  for (const [L, n] of count) if (best === null || n > (count.get(best) ?? 0)) best = L;
+  return best;
+}
+
+/** The lane in `lanes` closest to `lane`. */
+function nearest(lanes: readonly number[], lane: number): number {
+  let best = lanes[0] ?? 0;
+  for (const L of lanes) if (Math.abs(L - lane) < Math.abs(best - lane)) best = L;
+  return best;
 }
 
 /**
@@ -1212,6 +1252,8 @@ function stepRace(race: RaceState, dt: number): void {
     const [ahead, gap] = carAhead(race, c);
     c.draft = ahead ? draftStrength(race, gap) : 0;
     c.drafting = c.draft >= DRAFT.on;
+    // Equal-car AI, like you: no swoop with a slower car just ahead in its lane.
+    if (c.skill) c.boxed = !!ahead && gap < AI.equalRoom && ahead.v < c.v + 1;
     let target: number;
     // Less power pulls less; the brakes are the same in every class, so a
     // slower car stops sooner and its brake point is easier to hit.

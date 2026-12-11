@@ -137,6 +137,10 @@ export const AI = {
     'rookie' | 'pro' | 'legend',
     { swoop: number; swoopPerStar: number; trim: number; perStar: number } | null
   >,
+  /** Equal-car AI doesn't swoop with a slower car this close ahead in its lane (the bot's rule). */
+  equalRoom: 40,
+  /** Equal-car AI: turn speed from its own lane (as yours), and it prefers the track's main groove lane. */
+  equalOwnLane: true as boolean,
   /** Legend: blockers and aggressive drivers block, more often. */
   legendBlockRate: 0.6,
   /** Legend: a car you hit holds a grudge this long: it won't move over and it blocks you. */
