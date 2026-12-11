@@ -76,6 +76,8 @@ export interface SteerRun {
   field: number;
   playerSlot: number;
   level: Level;
+  /** Spins bring out the yellow (Pro and Legend). */
+  cautions?: boolean;
   entries?: SteerEntry[];
   playerNum?: string;
   power?: number;
@@ -104,6 +106,7 @@ export interface SteerStats {
   /** Times you spun and hit the wall. */
   spins: number;
   walls: number;
+  cautions: number;
 }
 
 const newStats = (): SteerStats => ({
@@ -119,6 +122,7 @@ const newStats = (): SteerStats => ({
   fieldBest: 0,
   spins: 0,
   walls: 0,
+  cautions: 0,
 });
 
 export interface RunHooks {
@@ -448,7 +452,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
     if (r.tick % 15 === 0) updateBoard(r);
     spotter(r);
     if (r.phase === 'countdown') {
-      hud.say.textContent = String(Math.max(1, Math.ceil(3 - r.clock)));
+      hud.say.textContent = String(Math.max(1, Math.ceil(3 - r.count)));
     } else if (now > sayUntil) hud.say.textContent = '';
   }
 
@@ -457,7 +461,11 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
   /** Cars you touched, by id, and the tick: a spin soon after is your doing. */
   const touched = new Map<number, number>();
   function track(r: SteerRace) {
-    if (r.phase !== 'race') return;
+    // Under the yellow nothing counts, and the restart order isn't a pass.
+    if (r.phase !== 'race' || r.yellow > 0) {
+      posWas = 0;
+      return;
+    }
     const p = r.player;
     const pos = position(r, p);
     if (posWas && pos < posWas && p.spin === 0) stats.passes += posWas - pos;
@@ -466,6 +474,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
   }
   function trackEvent(r: SteerRace, e: SteerEvent) {
     const p = r.player;
+    if (e.kind === 'caution') stats.cautions++;
     if (e.kind === 'spin' && e.car !== p.id) {
       const at = touched.get(e.car);
       const c = r.cars[e.car];
@@ -507,9 +516,13 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
       if (t - (lastSaid.get(e.kind) ?? -1e9) < 2500) return;
       lastSaid.set(e.kind, t);
     }
+    if (e.kind === 'caution') {
+      say('Caution', 2.4);
+      audio.event({ type: 'caution', carId: e.car });
+    }
     if (e.kind === 'green') {
       say('Green!');
-      audio.event({ type: 'green' });
+      audio.event({ type: 'green', restart: (e.value ?? 0) > 0 });
     }
     if (e.kind === 'wall') audio.event({ type: 'wall' });
     if (e.kind === 'spin') audio.event({ type: 'spin', carId: e.car });
@@ -653,6 +666,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
       setup: opts.setup,
       assist: opts.assist,
       level: cfg.level,
+      cautions: cfg.cautions ?? false,
       ...(cfg.entries ? { entries: cfg.entries } : {}),
       ...(cfg.playerNum ? { playerNum: cfg.playerNum } : {}),
       ...(cfg.power ? { power: cfg.power } : {}),
@@ -734,7 +748,7 @@ export function createSteerScreen(host: HTMLElement, options: ScreenOptions): St
         audio.engine(p.v / r.feel.top, p.input.gas > 0, packLevel(near));
       }
       if (r.phase === 'countdown') {
-        const n = Math.ceil(3 - r.clock);
+        const n = Math.ceil(3 - r.count);
         if (n !== countdownWas) audio.event({ type: 'countdown', n });
         countdownWas = n;
       }

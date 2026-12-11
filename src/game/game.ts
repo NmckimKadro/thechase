@@ -76,7 +76,7 @@ import {
 import { color } from '../ui/tokens';
 import { createAudio } from '../audio/audio';
 import { createSteerScreen, type SteerRun, type SteerStats } from '../steer/screen';
-import { steerLapSeconds, toMph as steerMph, type SteerRace } from '../steer/model';
+import { toMph as steerMph, type SteerRace } from '../steer/model';
 import { sponsorLivery } from '../render/cars';
 import { packLevel, spotterCall, type SpotState } from '../audio/cues';
 import { advance, createFixedStep } from './loop';
@@ -512,19 +512,17 @@ export function startGame(): void {
   /** The steering race for the grid in `race`: same track, field, order and length in minutes. */
   function steerRun(): SteerRun {
     const power = race.track.power ?? 1;
-    const seconds = race.config.laps * race.track.lapSeconds;
     const grid = race.cars.filter((c) => !c.isPlayer);
     const traits = race.setup.aiTraits ?? [];
     const car = race.config.car;
     return {
       track: race.track,
       seed: race.config.seed,
-      laps: tutorial
-        ? 3
-        : DEV_LAPS || Math.max(3, Math.round(seconds / steerLapSeconds(race.track, power))),
+      laps: tutorial ? 3 : DEV_LAPS || race.config.laps,
       field: race.cars.length,
       playerSlot: race.playerIndex,
       level: race.config.difficulty,
+      cautions: !tutorial && race.config.difficulty !== 'rookie',
       entries: grid.map((c, i) => ({
         num: c.num,
         stars: driverByNumber(c.num)?.rating ?? 3,
@@ -563,6 +561,7 @@ export function startGame(): void {
     stats.bestLap = st.bestLap;
     stats.lastLap = st.lastLap;
     stats.fieldBest = st.fieldBest;
+    stats.cautions = st.cautions;
     race.player.damage = sr.player.damage;
     race.clock = sr.clock;
     steerLap = sr.world.length;
@@ -2122,6 +2121,14 @@ export function startGame(): void {
   if (import.meta.env.DEV) {
     Object.assign(window, {
       chaseDev: {
+        /** Turn a car round in the steering race (the last one, or yours), to check a caution. */
+        spin(you = false) {
+          const r = steer.race;
+          const c = you ? r?.player : r?.order[r.order.length - 1];
+          if (!c) return;
+          c.psi = c.th + 1;
+          c.rearSlide = 1;
+        },
         start: showStart,
         home: showHome,
         newCareer: openNewCareer,

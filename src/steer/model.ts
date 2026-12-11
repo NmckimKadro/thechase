@@ -140,6 +140,12 @@ export const LEVEL: Record<Level, number> = { rookie: -0.05, pro: 0, legend: 0.0
 /** The rolling start: the field paces two by two at this share of top speed. */
 export const PACE = 0.55;
 export const COUNTDOWN = 3;
+/**
+ * Cautions: a spin brings out the yellow. The field slows for `hold` seconds, then
+ * lines up two by two in running order for a rolling restart, one lap further on.
+ * None in the first `quiet` seconds after a green or with fewer than `lapsLeft` laps to run.
+ */
+export const CAUTION = { hold: 2.5, quiet: 12, lapsLeft: 3 };
 
 export interface Inputs {
   /** -1 to 1: positive turns left (down the track). */
@@ -203,6 +209,8 @@ export interface SCar {
   lapTicks: number[];
   /** The highest lap index this car has reached (a shove back over the line doesn't count twice). */
   lapsDone: number;
+  /** Laps that weren't run at speed (under caution): no lap time. */
+  untimed: number[];
   /** This car's top speed and grip against an even car. */
   speed: number;
   grip: number;
@@ -214,7 +222,7 @@ export interface SCar {
 export type Phase = 'countdown' | 'race' | 'done';
 
 export interface SteerEvent {
-  kind: 'green' | 'lap' | 'loose' | 'push' | 'spin' | 'wall' | 'contact' | 'finished';
+  kind: 'green' | 'caution' | 'lap' | 'loose' | 'push' | 'spin' | 'wall' | 'contact' | 'finished';
   car: number;
   value?: number;
   /** For a contact: the other car's id. */
@@ -232,7 +240,16 @@ export interface SteerRace {
   laps: number;
   tick: number;
   phase: Phase;
+  /** Race time in seconds, from the first green. */
   clock: number;
+  /** Seconds into the countdown to a green. */
+  count: number;
+  /** Whether spins bring out the yellow, how many have, and the seconds left before the field lines up. */
+  withCautions: boolean;
+  cautions: number;
+  yellow: number;
+  /** The tick of the last green. */
+  greenTick: number;
   cars: SCar[];
   player: SCar;
   /** Setup, -2 (tight) to 2 (loose). */
@@ -270,6 +287,8 @@ export interface SteerSetup {
   setup: number;
   assist: Assist;
   level?: Level;
+  /** Spins bring out the yellow and a restart (Pro and Legend in the game). */
+  cautions?: boolean;
   /** The AI cars in grid order (the game's rosters). Without it, made-up numbers by grid spot. */
   entries?: SteerEntry[];
   /** The number on your car. */
@@ -404,6 +423,7 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
       ai: brain,
       lapTicks: [],
       lapsDone: -1,
+      untimed: [],
       speed: isPlayer ? (cfg.car?.speed ?? 1) : 1 + (entry?.car ?? 0),
       grip: isPlayer ? (cfg.car?.grip ?? 1) : 1,
       tough: isPlayer ? (cfg.car?.damage ?? 1) : 1,
@@ -422,6 +442,11 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
     tick: 0,
     phase: 'countdown',
     clock: 0,
+    count: 0,
+    withCautions: cfg.cautions ?? false,
+    cautions: 0,
+    yellow: 0,
+    greenTick: 0,
     cars,
     player,
     setup: cfg.setup,
@@ -545,6 +570,8 @@ function aiDrive(race: SteerRace, c: SCar): void {
     if (lim === Infinity) continue;
     target = Math.min(target, Math.sqrt(lim * lim + 2 * STEER.brake * STEER.aiBrakePlan * d));
   }
+  // Under the yellow: back off.
+  if (race.yellow > 0) target = Math.min(target, race.feel.top * 0.6);
   // Don't drive into the back of the car ahead.
   if (ahead && aheadGap < CAR_LENGTH + 10)
     target = Math.min(
@@ -777,6 +804,7 @@ function drive(race: SteerRace, c: SCar): void {
     c.spin = STEER.spinSeconds;
     c.damage = Math.min(100, c.damage + 4 * c.tough);
     race.events.push({ kind: 'spin', car: c.id });
+    callCaution(race);
   }
   if (spinning) {
     // The spin lasts until the car is pointed back down the track: the timer
@@ -902,10 +930,12 @@ export function stepSteer(race: SteerRace): void {
       c.s += c.v * DT;
       c.th = 0;
     }
-    if (race.clock >= COUNTDOWN) {
+    race.count += DT;
+    if (race.count >= COUNTDOWN) {
       race.phase = 'race';
-      race.clock = 0;
-      race.events.push({ kind: 'green', car: race.player.id });
+      if (race.cautions === 0) race.clock = 0;
+      race.greenTick = race.tick;
+      race.events.push({ kind: 'green', car: race.player.id, value: race.cautions });
     }
     return;
   }
@@ -945,6 +975,52 @@ export function stepSteer(race: SteerRace): void {
     return progress(race, b) - progress(race, a);
   });
   if (race.player.finished && race.phase === 'race') race.phase = 'done';
+  if (race.yellow > 0 && race.phase === 'race') {
+    race.yellow -= DT;
+    if (race.yellow <= 0) lineUp(race);
+  }
+}
+
+/** A spin: the yellow comes out, unless the race is nearly run or only just went green. */
+function callCaution(race: SteerRace): void {
+  if (!race.withCautions || race.yellow > 0 || race.phase !== 'race') return;
+  if (race.tick - race.greenTick < CAUTION.quiet * 60) return;
+  if (race.cars.some((c) => c.finished)) return;
+  const lead = race.order[0];
+  if (!lead || race.laps - (lead.lapsDone + 1) < CAUTION.lapsLeft) return;
+  race.yellow = CAUTION.hold;
+  race.cautions++;
+  race.events.push({ kind: 'caution', car: race.player.id, value: race.cautions });
+}
+
+/**
+ * The restart: the field two by two in running order, rolling to the line, with the
+ * leader's lap counted as run. Lapped cars get their laps back (short races: a mercy).
+ */
+function lineUp(race: SteerRace): void {
+  const L = race.world.length;
+  const pace = race.feel.top * PACE;
+  const lap = (race.order[0]?.lapsDone ?? 0) + 1;
+  race.order.forEach((c, i) => {
+    c.s = race.track.startLine + lap * L - 16 - Math.floor(i / 2) * 20 - pace * COUNTDOWN;
+    c.lat = i % 2 === 0 ? -race.edge * 0.4 : race.edge * 0.4;
+    c.th = c.psi = c.r = c.slip = c.frontSlide = c.rearSlide = c.spin = 0;
+    c.v = pace;
+    c.input = { steer: 0, gas: 0, brake: 0 };
+    if (c.ai) {
+      c.ai.target = c.lat;
+      c.ai.passTime = 0;
+      c.ai.passing = undefined;
+    }
+    // The laps it didn't run, and the one it takes the green on, have no time.
+    for (let n = c.lapTicks.length; n <= lap; n++) c.untimed.push(n);
+    while (c.lapTicks.length < lap) c.lapTicks.push(race.tick);
+    c.lapTicks.length = lap;
+    c.lapsDone = lap - 1;
+  });
+  race.yellow = 0;
+  race.count = 0;
+  race.phase = 'countdown';
 }
 
 function finishPlace(race: SteerRace): number {
@@ -959,6 +1035,7 @@ export function position(race: SteerRace, c: SCar): number {
 export function lapTimes(race: SteerRace, c: SCar): number[] {
   const out: number[] = [];
   for (let i = 1; i < c.lapTicks.length; i++) {
+    if (c.untimed.includes(i)) continue;
     out.push(((c.lapTicks[i] ?? 0) - (c.lapTicks[i - 1] ?? 0)) / 60);
   }
   return out;

@@ -43,6 +43,7 @@ const config = (): SteerRun => ({
   field: opts.field,
   playerSlot: Math.floor(opts.field * 0.6),
   level: opts.level,
+  cautions: opts.level !== 'rookie',
   bot: BOT,
 });
 
