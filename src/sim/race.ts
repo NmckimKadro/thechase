@@ -285,6 +285,8 @@ export interface RaceState {
    * Missing in races saved before it existed (read as false).
    */
   looseCaught?: boolean;
+  /** How far over the limit the car went loose, as a share of the limit (scrubs further). */
+  looseOver?: number;
   /**
    * Speed you braked down to for the turn ahead or the one you're in: until
    * the turn ends it only climbs at CORNER_FEEL.cornerGain, so an early brake
@@ -1342,14 +1344,25 @@ function stepRace(race: RaceState, dt: number): void {
         ) {
           race.loose = dt;
           race.looseCaught = false;
+          // The hotter in, the further it scrubs down (Nolan, Dec 11: braking
+          // right has to beat overcooking it).
+          race.looseOver = Math.min(LINE.overMax, (c.v - limit) / limit);
           race.events.push({ type: 'loose' });
         }
         // A stab of Brake soon after the car steps out catches it.
         if (race.loose > 0 && !race.looseCaught && race.brake && race.loose <= feel.catchWindow) {
           race.looseCaught = true;
         }
-        const floor = race.looseCaught ? LINE.catchFloor : LINE.looseFloor;
-        if (race.loose > 0 && c.v <= limit * (floor + 0.01)) race.loose = 0;
+        const floor =
+          (race.looseCaught ? LINE.catchFloor : LINE.looseFloor) -
+          LINE.overCost * (race.looseOver ?? 0);
+        if (race.loose > 0 && c.v <= limit * (floor + 0.01)) {
+          race.loose = 0;
+          race.looseOver = 0;
+          // Like a brake point: the speed a slide cost comes back slowly
+          // until the turn ends (CORNER_FEEL.cornerGain).
+          race.cornerCap = c.v;
+        }
         if (exit && c.v > limit) {
           target = Math.min(target, limit);
           if (!race.brake) decel = LINE.scrub;

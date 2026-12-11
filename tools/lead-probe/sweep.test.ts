@@ -35,20 +35,24 @@ describe.skipIf(!DIFF)('equal-car sweep', () => {
         fp += r.position;
       }
       const per: string[] = [];
+      let allW = 0;
+      let allP = 0;
       for (const id of TRACKS) {
         const track = trackById(id);
         const laps = Math.round(25000 / track.length);
         let tw = 0, tp = 0;
-        const n = Math.max(1, Math.round(FULL / 3));
+        const n = Number(process.env.SWEEP_PER ?? Math.max(1, Math.round(FULL / 3)));
         for (let i = 0; i < n; i++) {
           const r = runBotRace({ seed: 9000 + i, difficulty: DIFF!, fieldSize: 20, laps, playerSlot: 12, track }, 1500);
           if (r.position === 1) tw++;
           tp += r.position;
         }
         per.push(`${id.slice(0, 6)} ${((tw / n) * 100).toFixed(0)}% P${(tp / n).toFixed(1)}`);
+        allW += tw / n;
+        allP += tp / n;
       }
       lines.push(
-        `  ${set.padEnd(24)} ${((w / N) * 100).toFixed(0).padStart(3)}% P${(p / N).toFixed(2)}   ${((fw / FULL) * 100).toFixed(0).padStart(3)}% ${((f5 / FULL) * 100).toFixed(0).padStart(3)}% P${(fp / FULL).toFixed(2)}  ${per.join('  ')}`,
+        `  ${set.padEnd(24)} ${((w / N) * 100).toFixed(0).padStart(3)}% P${(p / N).toFixed(2)}   ${((fw / FULL) * 100).toFixed(0).padStart(3)}% ${((f5 / FULL) * 100).toFixed(0).padStart(3)}% P${(fp / FULL).toFixed(2)}  tracks ${((allW / Math.max(1, TRACKS.length)) * 100).toFixed(0)}% P${(allP / Math.max(1, TRACKS.length)).toFixed(1)}\n    ${per.join('  ')}`,
       );
     }
     console.log(lines.join('\n'));

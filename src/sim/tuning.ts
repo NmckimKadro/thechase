@@ -130,9 +130,9 @@ export const AI = {
    *   where a turn runs flat.
    */
   equal: {
-    rookie: { swoop: 0.35, swoopPerStar: 0.12, trim: 0.062, perStar: 0.004 },
-    pro: { swoop: 0.65, swoopPerStar: 0.15, trim: 0.027, perStar: 0.004 },
-    legend: { swoop: 0.85, swoopPerStar: 0.08, trim: 0.02, perStar: 0.002 },
+    rookie: { swoop: 0.35, swoopPerStar: 0.12, trim: 0.07, perStar: 0.004 },
+    pro: { swoop: 0.65, swoopPerStar: 0.15, trim: 0.012, perStar: 0.004 },
+    legend: { swoop: 0.85, swoopPerStar: 0.08, trim: 0.005, perStar: 0.002 },
   } as Record<
     'rookie' | 'pro' | 'legend',
     { swoop: number; swoopPerStar: number; trim: number; perStar: number } | null
@@ -214,6 +214,13 @@ export const LINE = {
   /** Loose, the car scrubs at `scrub` units/s² down to looseFloor × the limit. */
   scrub: 15,
   looseFloor: 0.95,
+  /**
+   * The brake back (Nolan, Dec 11): a car that goes loose scrubs a further
+   * `overCost` × how far over the limit it went in (as a share of the
+   * limit, up to `overMax`), so braking right beats overcooking it.
+   */
+  overCost: 1,
+  overMax: 0.15,
   /** A slide caught in time (CORNER_FEEL.catchWindow) only scrubs to this share of the limit. */
   catchFloor: 0.985,
   /** Braking within this many units of a turn (or in it) counts as braking for it (CORNER_FEEL.cornerGain). */
