@@ -99,6 +99,7 @@ const SIDE_WORDS: Record<-1 | 0 | 1, string> = {
 
 /** What most of the field sets up for: "Most cars set up high." */
 export function packLine(track: Track, difficulty: Difficulty = 'pro'): string {
+  if (track.road) return 'No setups on a road course: it comes down to braking and the line.';
   if (!setupMatters(track)) return 'No setups here: it all comes down to the draft.';
   // On Legend the groove is yours to find, so the pack doesn't give it away.
   if (difficulty === 'legend')
@@ -168,6 +169,7 @@ export function chiefSetupLine(chiefStars: number): string {
 
 /** Where the groove is, in a word or two ("Top", "Changes by turn"); Legend: find it yourself. */
 export function grooveWord(track: Track, difficulty: Difficulty): string {
+  if (track.road) return 'One racing line';
   if (!setupMatters(track)) return 'None, all draft';
   if (difficulty === 'legend') return 'Find it yourself';
   const turns = (track.grooves ?? []).filter((g): g is readonly number[] => !!g && g.length > 0);

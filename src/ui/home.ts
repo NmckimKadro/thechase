@@ -4,6 +4,7 @@
  * the season) and one list of everything else, each row showing its key
  * number. Pure, so it's tested without a page; `src/game/home-view.ts` draws it.
  */
+import { kindShort, kindWords } from './quick';
 import {
   careerBoard,
   careerVerdict,
@@ -24,12 +25,6 @@ import { FANS, STREAK } from '../career/fans';
 import { seriesTrack } from '../data/ladder';
 import { TRACK_TOWNS } from '../data/tracks';
 import { nextSetup, offSeason, standingsRows, type HubTab } from './hub';
-
-const KIND_WORDS = {
-  short: 'Short track',
-  intermediate: 'Intermediate',
-  superspeedway: 'Superspeedway',
-} as const;
 
 const ordinal = (n: number) => {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
@@ -177,8 +172,6 @@ export function tableRows<T extends { me: boolean }>(rows: T[], size = 5): T[] {
   return first ? [first, ...rows.slice(end - (size - 1), end)] : rows.slice(0, size);
 }
 
-const KIND_SHORT = { short: 'Short', intermediate: 'Intermediate', superspeedway: 'Superspeedway' };
-
 // Quick race lives on the start screen, not here (Nolan, 2026-12-08).
 const FRESH_BUTTONS: HomeButton[] = [];
 const CAREER_BUTTONS: HomeButton[] = [
@@ -231,8 +224,8 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
             ? `P${at}`
             : null
         : state === 'next' && setup
-          ? `${TRACK_TOWNS[race.trackId] ?? KIND_SHORT[setup.track.kind]} · start P${setup.gridSpot}`
-          : (TRACK_TOWNS[race.trackId] ?? KIND_SHORT[seriesTrack(series, race).kind]),
+          ? `${TRACK_TOWNS[race.trackId] ?? kindShort(setup.track)} · start P${setup.gridSpot}`
+          : (TRACK_TOWNS[race.trackId] ?? kindShort(seriesTrack(series, race))),
     };
   });
 
@@ -303,7 +296,7 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
       kind: 'race',
       name: setup.round.name,
       track: tr,
-      detail: `${KIND_WORDS[tr.kind]} · ${lapsFor(tr, career.length)} laps · start P${setup.gridSpot}`,
+      detail: `${kindWords(tr)} · ${lapsFor(tr, career.length)} laps · start P${setup.gridSpot}`,
       goal: `${goalText(setup.goal)}: ${money(setup.goal.bonus)}`,
       note: !career.sponsor
         ? 'Sign a sponsor first.'

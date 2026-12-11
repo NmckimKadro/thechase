@@ -3,6 +3,7 @@
  * career alone. Pure, so it's tested without a page; `src/game/hub-view.ts`
  * turns it into buttons and rows.
  */
+import { kindWords } from './quick';
 import { shortName } from '../career/identity';
 import {
   carTeam,
@@ -70,12 +71,6 @@ export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'sponsor', label: 'Pick your sponsor' },
 ];
 
-const KIND_WORDS = {
-  short: 'Short track',
-  intermediate: 'Intermediate',
-  superspeedway: 'Superspeedway',
-} as const;
-
 export const RATING_LABELS: Record<RatingKey, string> = {
   short: 'Short tracks',
   intermediate: 'Intermediates',
@@ -129,10 +124,10 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
   return {
     name: setup.round.name,
     track: t.name,
-    detail: `${KIND_WORDS[t.kind]}, ${t.miles} mi. ${laps} laps.`,
+    detail: `${kindWords(t)}, ${t.miles} mi. ${laps} laps.`,
     grid: `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}.`,
     facts: [
-      { label: 'Track', value: KIND_WORDS[t.kind] },
+      { label: 'Track', value: kindWords(t) },
       { label: 'Length', value: `${t.miles} mi` },
       { label: 'Laps', value: String(laps) },
       { label: 'You start', value: `${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}` },

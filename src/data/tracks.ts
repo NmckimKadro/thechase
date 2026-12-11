@@ -409,7 +409,7 @@ export const TRACKS: readonly Track[] = [
 
 /**
  * Watkins Glen: a road course (Nolan, Dec 11). Right and left turns, flat, heavy
- * braking; only the chase-view race can run it. Not on any schedule yet.
+ * braking; only the chase-view race can run it. On the Truck, National and Premier schedules (weekend 14).
  */
 export const SENECA_HOLLOW = track({
   ...MID,
@@ -426,7 +426,7 @@ export const SENECA_HOLLOW = track({
   road: true,
 });
 
-/** Road courses: in Quick race, not in `TRACKS` (the lane race's balance tests and the schedules). */
+/** Road courses: in Quick race and the three higher series' schedules, not in `TRACKS` (the lane race's balance tests). */
 export const ROAD_COURSES: readonly Track[] = [SENECA_HOLLOW];
 export const ALL_TRACKS: readonly Track[] = [...TRACKS, ...ROAD_COURSES];
 
