@@ -6,7 +6,7 @@
  */
 import './chase.css';
 import * as T from 'three';
-import type { Difficulty } from '../sim';
+import type { Difficulty, DriverStyle } from '../sim';
 import type { Track } from '../sim/track';
 import type { Audio } from '../audio/audio';
 import { color, font } from '../ui/tokens';
@@ -48,10 +48,12 @@ export interface ChaseRun {
   playerSlot: number;
   level: Difficulty;
   /** The AI cars in grid order (your car's slot is skipped): number, stars, team car pace. */
-  entries: { num: string; stars: number; car: number }[];
+  entries: { num: string; stars: number; car: number; style?: DriverStyle }[];
   playerNum: string;
   /** Your car: top speed, grip, how easily it damages. */
   car?: { speed: number; grip: number; damage: number };
+  /** Your car's setup: step (-2 low to 2 high) and the crew chief's quality. */
+  setup?: { step: number; quality: number };
   /** The series' car: lower series are slower. */
   power: number;
   cautions: boolean;
@@ -650,7 +652,10 @@ export function createChaseScreen(
 
   function begin(run: ChaseRun): void {
     const t = chaseTrack(run.track, run.power);
-    const entries = run.entries.map((e) => aiEntry(e.num, e.stars, e.car, run.level));
+    const entries = run.entries.map((e) => ({
+      ...aiEntry(e.num, e.stars, e.car, run.level),
+      ...(e.style ? { style: e.style } : {}),
+    }));
     entries.splice(run.playerSlot, 0, { num: run.playerNum, skill: 0.985, pace: 1 });
     race = createChaseRace({
       track: t,
@@ -660,6 +665,7 @@ export function createChaseScreen(
       playerSlot: run.playerSlot,
       cautions: run.cautions,
       ...(run.car ? { car: run.car } : {}),
+      ...(run.setup ? { setup: run.setup } : {}),
     });
     bot = !!run.bot;
     if (world) {

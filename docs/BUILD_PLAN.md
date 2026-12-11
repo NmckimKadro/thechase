@@ -231,7 +231,8 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Race log: every run recorded on the device and online, pace by track at `/api/chase?op=pace`
 - [ ] Road course polish: kerbs, hills, a place on the schedules, its own rating area
 - [ ] Win-rate targets by difficulty, measured and tuned
-- [ ] Car setup reworked for steering (or removed), rivals, the series' car bodies in 3D
+- [x] Car setup in the chase race (Dec 11): grip toward the wall, a setup that adds grip low or high, AI cars on the lane their setup suits; driving styles from the roster (`CHASE.setup`, `CHASE.styles`)
+- [ ] Rivals in the chase race
 - [ ] First-race lessons, mid-race save, left-handed layout
 - [ ] Retire the lane race's on-track code
 

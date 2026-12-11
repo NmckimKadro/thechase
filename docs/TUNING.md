@@ -816,15 +816,18 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 
 **The road course driver** (Nolan, Dec 11: the AI didn't flow through the esses and was far too slow; `src/chase/line.ts`, `driveRoad`, `CHASE.road`). The AI drives a racing line worked out from the outline: the path inside the track's width (`edge` 1.7 m in from each side) that bends the least, solved coarse to fine. It uses all the road, straightens the esses and the bus stop into one flowing path and gives up one corner for the next. Speed along it is what the tires hold on the line's own curve, `cornerK` 0.98 of the speed at full grip, times the driver's skill; the driver looks down the road and brakes at `planBrake` 8 m/s² with pedals that ease on and off. Off the line a car loses `offLine` 4% of corner speed a meter. Race craft: nose to tail through the turns (0.8 m off the bumper on a straight for the draft, 1.6 m in a turn); a pass starts within `passRoom` 12 m of the car ahead on a straight with the next slow corner 70 to 420 m off, when the driver is closing or held up in the draft; it goes to the inside of that corner and brakes later (`diveBrake` 9.5), or round the outside only with a real run; a driver right on the bumper can lunge late; drivers with `bold` over 0.75 cover the inside (`defendMove` 2 m) with a car in their tracks. A pass is dropped when the other car wins the corner.
 
-| Seneca Hollow, a lone car | Before | After |
-| --- | --- | --- |
-| Perfect driver (skill 1) | 54.5 s | 47.3 s |
-| Pro 3-star | about 56 s | 48.6 s |
-| Grass or wall | 0 | 0 |
+| Seneca Hollow, a lone car | Before | Racing line | No lift on the line (below) |
+| --- | --- | --- | --- |
+| Best Legend driver (skill 1.02) | | 46.9 s | 44.3 s |
+| Perfect driver (skill 1) | 54.5 s | 47.3 s | 44.8 s |
+| Pro 3-star (0.97) | about 56 s | 48.6 s | 45.6 s |
+| Grass or wall | 0 | 0 | 0 |
 
-Races (`ROAD_RACES=4 npx vitest run tools/road-probe --silent=false`, Pro, 24 cars, 6 laps, a 4-star test driver): from the pole 4th, 4th, 4th, 8th; from 13th 14th, 18th, 18th, 14th; from last 14th, 13th, 14th, 12th. The field gains about 10 spots between them a lap, cars are side by side 10 to 12% of the time, and first to last is about a third of a lap after 6 laps.
+**From the first logged race** (Nolan, Dec 11, Seneca Hollow, Legend, 39 cars: 18th to 1st, won by 13.3 s, best lap 44.30 against the field's best 46.63). The line's own plan is 44.19 s, so the AI was 2.7 s off its plan. The cause: a car drifting toward the grass lifted to 20% gas, and tracking out to the edge on corner exit is where the line goes, so every AI car lifted off every corner. Now a car only lifts for the grass when it is more than `breathe` 1.2 m off the line (passing, pushed wide). A lone car drives within 0.1 to 0.6 s of the plan with no grass; `lapOver` went from 1.08 to 1.03 to match. Sliding was not the gap: a lone car driven past the limit (skill 1.06 to 1.15, 3 to 20 s of slide a lap) laps 43.75 to 44.0, about what Nolan did with 14.8 s of slide. `RUN=/tmp/pace.json npx vitest run tools/road-probe/trace --silent=false` prints a logged run sector by sector against the plan and a lone AI car.
 
-Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used). A road course's is its racing line's own lap times `road.lapOver` 1.08.
+Races (`ROAD_RACES=4 npx vitest run tools/road-probe --silent=false`, 24 cars, 6 laps, a 4-star test driver). Pro before: from the pole 4th, 4th, 4th, 8th; from 13th 14th, 18th, 18th, 14th; from last 14th, 13th, 14th, 12th. Pro after: pole 3rd, 3rd, 3rd, 7th; 13th 17th, 21st, 11th, 13th; last 13th, 20th, 11th, 21st. Legend after: pole 4th, 5th, 3rd, 4th; 13th 19th, 16th, 16th, 14th; last 17th, 15th, 14th, 19th. The field gains 5 to 8 spots between them a lap, cars are side by side 6 to 11% of the time, under a second of grass a race, and first to last is about a third of a lap after 6 laps.
+
+Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used). A road course's is its racing line's own lap times `road.lapOver` 1.03.
 
 **Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.
 
@@ -840,4 +843,54 @@ Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from
 
 Where the limit is (`LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false`, a lone car by skill): laps get quicker up to about skill 1.02 and then the car slides and loses time on most ovals. At Sunflower the lap is 24.30 s at 0.945, 23.95 at 0.965, 23.55 at 0.99 and 23.23 at 1.02, so the old Legend 3-star gave away 0.7 s a lap to a driver at the limit and the new one about 0.2 s. Superspeedway laps don't depend on skill (flat out).
 
-**Measured** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
+**The oval driver's line** (Dec 11, from Nolan's logged race at The Handle on Legend: 22nd to 1st in three laps, won by 7.6 s, best lap 21.65 against the field's best 22.80, 94% of the lap flat out, no brake). The oval AI held one speed round each turn on a fixed wide-low-wide path. The least-bending line through the same width (`line.ts`, as on the road course) is 0.3 to 2.4 s a lap quicker on every oval that isn't a pack track, because it opens the turn up and keeps accelerating through the exit. Now those ovals drive it too (`CHASE.oval`: `line` on, `edge` 0.6 m off the wall-side limit, `planBrake` 7.5, `offLine` 1% of corner speed a meter, `lapOver` 1.03 for race lengths). A lane out from the line runs the same shape squeezed toward the wall. Superspeedways are unchanged (lanes and the draft). The player can also use the apron, which the AI's line doesn't: worth another 0.2 to 0.6 s on paper (`PLAN=1 npx vitest run tools/chase-probe/plan --silent=false`).
+
+| Lone car, skill 1.02 | Before | After | The line's own lap |
+| --- | --- | --- | --- |
+| Cedar Hollow | 19.17 | 18.15 | 17.61 |
+| Sunflower | 23.23 | 23.33 | 22.94 |
+| Queen City | 23.23 | 22.75 | 22.36 |
+| Neon Valley | 23.42 | 23.08 | 22.69 |
+| South Beach | 23.45 | 23.53 | 23.14 |
+| Windy City | 23.75 | 23.13 | 22.77 |
+| Music City | 22.52 | 21.55 | 21.19 |
+| Harbor Lights | 27.93 | 27.75 | 27.55 |
+| Red Mesa | 19.60 | 18.07 | 17.72 |
+| Palmetto | 22.37 | 21.20 | 20.84 |
+| First State | 18.02 | 18.03 | 17.67 |
+| Tri-Peaks | 30.17 | 28.88 | 28.55 |
+| Crossroads | 32.17 | 30.17 | 29.76 |
+| Blue Ridge | 21.05 | 19.67 | 19.04 |
+| Millbrook | 22.30 | 20.57 | 19.98 |
+| The Handle | 23.10 | 21.88 | 21.47 |
+| Granite Falls | 25.35 | 23.60 | 22.97 |
+
+No wall hits and no slides up to skill 1.02 on any of them (the lone car runs a seeded lane a little off the line, which is the gap to the line's own lap). Races after (Legend, 8 a track, the test driver at skill 0.985 from 13th of 24): finishes spread from 4th to 24th around the middle on every track, 0 to 3 cautions in the 8 races, little damage.
+
+**Car setup and driving styles in the chase race** (Nolan, Dec 11: "spread the AI out a little more", "different drivers will be a little different driving styles"; `CHASE.setup`, `CHASE.styles`, `Template.high`, `setupGrip`). On ovals that aren't pack tracks:
+
+- **Banking grip** (`high` by kind: short 2, speedway 3.4, none on superspeedways or road courses): grip rises from the bottom of the track to the wall by `high` × width / tightest radius. It pays for the longer way round, so a lap in a high lane takes about what a lap at the bottom does. An AI car a lane out also carries the speed of its wider arc.
+- **Setup**: -2 (built for the bottom) to 2 (built for the wall). At the edge of the track on the setup's side at full tilt it adds `gain` 3% grip with a perfect crew chief and half that with the worst; on the far side it costs half the gain plus `loss` 4% × (1 - quality). Your pick comes from the Setup page or the Quick race stepper (`config.setup`), with your chief's quality. AI cars draw a setup from the seed (each step as likely), quality `aiQuality` 0.6, and run the lane it suits: `lane` 1.3 lanes out from the line, `lanePerStep` 0.55 more per step, a seeded `laneSpread` 0.4, at most `laneMax` 2.6 (a lane is 2.6 m).
+- **Styles** (the roster's `style`, or drawn 45% clean, 25% aggressive, 15% blocker, 15% rookie):
+
+| Style | Boldness | Gap left ahead | Brakes | Lap to lap skill |
+| --- | --- | --- | --- | --- |
+| Clean | 0.35 to 0.6 | ×1.2 | as planned | ±0.3% |
+| Aggressive | 0.8 to 1 | ×0.7 | 7% later | ±0.6% |
+| Blocker | 0.7 to 0.9 | ×1 | as planned | ±0.4% |
+| Rookie | 0.3 to 0.6 | ×1.3 | 8% earlier | ±1.2% |
+
+A blocker moves `blockMove` 1.2 m over on a car coming up behind and to one side. Every AI driver's corner skill moves within its style's range each lap, so nobody laps the same twice.
+
+Measured (`SPREAD=14 npx vitest run tools/chase-probe/spread --silent=false`, Legend, 24 equal cars and drivers, 10 laps, 14 races each at Cedar Hollow, Sunflower, Crossroads and The Handle; `SPREAD_FLAT=1` is every car on one setup):
+
+| | One setup | Setups |
+| --- | --- | --- |
+| Cars' spread across the track mid-turn | 1.3 to 2.0 m | 2.1 to 2.6 m |
+| Share of the time a car has another alongside | 19 to 34% | 28 to 50% |
+| Wall touches a race | 2 to 5.5 | 2 to 3.5 |
+| Cautions a race | 0 to 0.3 | 0.1 to 0.4 |
+
+Average finish by setup, equal drivers: -2 12.6, -1 11.2, 0 11.4, +1 12.3, +2 13.9 (12 is the middle). By style: clean 12.5, blocker 12.3, rookie 12.6, aggressive 11.6. A lone car at skill 1.02 with the banking's grip: The Handle 21.38, Sunflower 22.73, Cedar Hollow 17.53, Crossroads 29.45; no wall hits on any track. `oval.lapOver` is 1 (the estimate is within a second of a measured lap).
+
+**Measured before the line** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.

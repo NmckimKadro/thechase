@@ -32,6 +32,8 @@ export interface LineSpec {
   /** The lap, and how far either side of the centerline the line may use. */
   len: number;
   half: number;
+  /** How far inside the centerline it may go, when that isn't `half` (an oval's apron). */
+  inside?: number;
   /** Grip (m/s²), the share of it the line plans to use, top speed, the engine's pull and planned braking. */
   grip: number;
   use: number;
@@ -51,6 +53,7 @@ function relax(
   nx: Float64Array,
   ny: Float64Array,
   d: Float64Array,
+  lo: number,
   half: number,
   sweeps: number,
 ): void {
@@ -72,7 +75,7 @@ function relax(
       const B = (px(b) - 2 * ix + px(e)) * ux + (py(b) - 2 * iy + py(e)) * uy;
       const C = (ix - 2 * px(e) + px(f)) * ux + (iy - 2 * py(e) + py(f)) * uy;
       const best = (2 * B - A - C) / 6;
-      d[i] = best < -half ? -half : best > half ? half : best;
+      d[i] = best < lo ? lo : best > half ? half : best;
     }
 }
 
@@ -107,7 +110,7 @@ export function raceLine(spec: LineSpec): RaceLine {
       nx[i] = x1 - x0;
       ny[i] = y1 - y0;
     }
-    relax(cx, cy, nx, ny, d, spec.half, level === 0 ? 3000 : 700);
+    relax(cx, cy, nx, ny, d, -(spec.inside ?? spec.half), spec.half, level === 0 ? 3000 : 700);
   }
   const ds = spec.len / n;
   const X = new Float64Array(n);
