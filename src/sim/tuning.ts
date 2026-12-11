@@ -217,7 +217,10 @@ export const LINE = {
   /**
    * The brake back (Nolan, Dec 11): a car that goes loose scrubs a further
    * `overCost` × how far over the limit it went in (as a share of the
-   * limit, up to `overMax`), so braking right beats overcooking it.
+   * limit, up to `overMax`), so braking right beats overcooking it. Scaled
+   * by how far the track's swoop falls short of a banked intermediate's
+   * (`swoopReach`): all of it at none, about 80% on short tracks, 45% on flat
+   * intermediates, nothing on banked ones.
    */
   overCost: 1,
   overMax: 0.15,

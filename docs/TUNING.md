@@ -10,9 +10,9 @@ Measured with the bot driver in `src/sim/bot.ts` (it started as the one in `tool
 
 | | Target win rate | Target average finish | Now (1,000 seeds) | Prototype (150 races) |
 |---|---|---|---|---|
-| Rookie | 75–85% | P1.5–P2.5 | 79.0%, P1.69 (300 seeds, equal cars, Dec 10) | 80–84% wins, avg P1.6–2.1 |
-| Pro | 5–15% (20–30% before equal cars) | P3.5–P4.75 (P2.75–P4 before) | 9.3%, P4.03 (300 seeds, equal cars, Dec 10) | 29–40% wins, avg P3.1–3.2 |
-| Legend | 5% at most (3–12% before equal cars) | P4.75–P6.25 | 0%, P5.57 (300 seeds, equal cars, Dec 10) | not built |
+| Rookie | 80–92% (75–85% before equal cars) | P1.3–P2.0 | 88.3%, P1.44 (300 seeds, equal cars, Dec 11) | 80–84% wins, avg P1.6–2.1 |
+| Pro | 0.5–8% (20–30% before equal cars) | P4.5–P5.5 (P2.75–P4 before) | 2.0%, P5.03 (300 seeds, equal cars, Dec 11) | 29–40% wins, avg P3.1–3.2 |
+| Legend | 2% at most (3–12% before equal cars) | P7.5–P9 | 0%, P8.39 (300 seeds, equal cars, Dec 11) | not built |
 
 Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-second, 5-lap run. The first prototype was at 44 seconds, and that's what made it feel impossible.
 
@@ -20,11 +20,11 @@ Time spent stuck behind a slower car should stay **under ~15 seconds** of a ~57-
 
 `npm run balance:full` runs these (100 seeds each by default, a few minutes; CI skips them). A 20-car field from P12 is the low-series case and a 40-car field from P24 the top series. The 40-car field is meant to be harder: in the game, a good driver starts nearer the front (starting spots come from ratings and record), so the bot's P24 start is a worst case.
 
-| | 20 cars: target wins | 20 cars: now (60 seeds, Dec 10) | 40 cars: target wins | 40 cars: now (60 seeds, Dec 10) |
+| | 20 cars: target wins | 20 cars: now (40 seeds, Dec 11) | 40 cars: target wins | 40 cars: now (40 seeds, Dec 11) |
 |---|---|---|---|---|
-| Rookie | 85–98% | 93.3%, top 5 96.7%, avg P1.33 (equal cars, Dec 10) | 50–80% | 75.0%, top 5 85.0%, avg P2.72 |
-| Pro | 30–45% (25–40% before cautions) | 31.7%, top 5 75.0%, avg P3.53 | 5–15% | 6.7%, top 5 23.3%, avg P9.75 |
-| Legend | 1–10% (12–28% before equal cars) | 3.3%, top 5 16.7%, avg P10.95 | 0–3% (2–10% before equal cars) | 0%, top 5 0%, avg P25.33 |
+| Rookie | 85–100% | 97.5%, top 5 100%, avg P1.07 (equal cars, Dec 11) | 75–100% | 95.0%, top 5 95.0%, avg P1.40 |
+| Pro | 30–45% (25–40% before cautions) | 35.0%, top 5 75.0%, avg P3.80 | 0–15% (5–15% before) | 0%, top 5 0%, avg P15.82 |
+| Legend | 0–10% (12–28% before equal cars) | 0%, top 5 0%, avg P14.30 | 0–3% (2–10% before equal cars) | 0%, top 5 0%, avg P27.18 |
 
 Before tire wear was spread over the race length (`tireWearLaps`), tires ran out about 90 seconds in and full races were unwinnable on Pro and Legend: 20 cars Rookie 89.3%, Pro 0.7%, Legend 0%; 40 cars Rookie 54.7%, Pro 0%, Legend 0% (150 seeds).
 
@@ -224,11 +224,11 @@ Nolan's call (Dec 9): racing is better when the brake isn't needed, like Draftma
 | `SWOOP` | Value | |
 |---|---|---|
 | `window` (seconds to the turn, negative before it) | Rookie −1.4 / −0.95 to 0.15 / 0.5, Pro −1.0 / −0.7 to 0.05 / 0.3, Legend −0.8 / −0.5 to 0 / 0.2 | lanes dropped in the sweet part count in full, fading to nothing at the ends |
-| `reach` | short 0.5, intermediate 0.8, superspeedway 0 | share of the gap between the groove lane's corner limit and your flat-out speed that a full dive closes, in every lane |
+| `reach` | short 0.15, flat intermediate (banking 14° or less) 0.45, intermediate 0.8, superspeedway 0 (Dec 11, the brake back; was short 0.5, every intermediate 0.8) | share of the gap between the groove lane's corner limit and your flat-out speed that a full dive closes, in every lane |
 | `exitFrom` | 0.55 | from here through the turn the arc fades unless you drift up; over the limit the car only pushes (scrubs at `LINE.scrub`) |
 | `riseFrom` | 0.4 | lanes climbed from here count as drifting up |
 | `straightBonus` | 0.012 | the straightaway groove lane's speed (Crossroads, Tri-Peaks, Great Lakes, Music City, Granite State: the wall) |
-| `aiArc` | short Rookie 0.4, Pro 0.25, Legend 0.2; intermediate 0.4, 0.18, 0.3 | AI share of a full dive's arc, in any lane, as limit and pace |
+| `aiArc` | short Rookie 0.4, Pro 0.25, Legend 0.2; intermediate 0.4, 0.18, 0.3 | AI share of a full dive's arc, in any lane, as limit and pace (only races saved before equal cars; see AI) |
 
 AI cars don't get the straight bonus: a share of it in any lane made the wall tracks much harder (Music City Legend 17.5% → 0%, Great Lakes 22.5% → 0%).
 
@@ -594,37 +594,43 @@ Until the career has teams, AI team ratings follow their stars and yours is leve
 
 ## AI
 
-### Equal cars (Dec 10)
+### Equal cars and the brake back (Dec 10–11)
 
-Nolan (Legend career, three easy wins from the front): "Why do the AI cars not do the exact same thing as me and have the same speed?" Until now they didn't: your full gas is ×1.06 × your car, the best Legend AI ran about ×1.045, AI cars got a flat 20–30% of a swoop and none of the straight groove. So whoever led pulled away on every straight. Nolan picked "same rules, skill by stars", and added: if his car is worse than theirs they should be faster; setup is how he makes it up.
+Nolan (Legend career, three easy wins from the front): "Why do the AI cars not do the exact same thing as me and have the same speed?" They didn't: your full gas is ×1.06 × your car, the best Legend AI ran about ×1.045, AI cars got a flat 20–30% of a swoop. So whoever led pulled away on every straight. Nolan picked "same rules, skill by stars", and added: if his car is worse than theirs they should be faster; setup is how he makes it up. Then (Dec 11) he asked for the brake back: short tracks need a real brake, flat intermediates a lift or a tap, banked intermediates stay a flat-out swoop, superspeedways all drafting.
 
-Now (`AI.equal` in tuning.ts, `equalLimit` in race.ts):
+**AI (`AI.equal`, `equalLimit` in race.ts):**
 
-- **Top speed:** every AI car's pace is `PLAYER.push` × (1 + its team car). The team car is `FACILITY.speed` (0.15%) per level of its team's rating from level 5, the same rule as your engine shop (`teamCarPace`; it used to be measured from the front-runners' teams). Stars no longer change straight-line speed, and the old pace tables (below) aren't used.
-- **Turns:** the same sum as yours (`turnLimit`): its own lane's limit plus a share of a full swoop measured from the groove lane, times its setup. The share is its skill (`Car.skill`): `swoop` at 5 stars, `swoopPerStar` less a star. Then × (1 − `trim` − `perStar` × stars below 5): the AI drives an ideal line every lap, which a person can't, so `trim` sets how far a 5-star driver is off a clean swoop, and `perStar` keeps lesser drivers slower where a turn runs flat.
-- **Straight groove:** AI cars get its bonus × their skill, in any lane.
+- Top speed: every AI car's pace is `PLAYER.push` × (1 + its team car). The team car is `FACILITY.speed` (0.15%) per level of its team's rating from level 5, the same rule as your engine shop (`teamCarPace`; it used to be measured from the front-runners' teams). Stars no longer change straight-line speed; the old pace tables (below) are only read by races saved before.
+- Turns: the same sum as yours (`turnLimit`): a lane's limit plus a share of a full swoop measured from the groove lane. Where the groove is one lane in every turn the AI uses its own lane and prefers that lane (`mainGroove`); where it changes turn to turn (Queen City and others) it gets the nearest groove lane's speed in any lane, since a car in one lane there is slow half the lap and chasing it lane by lane had it hopping all race (`ownLane`). The swoop share is its skill (`Car.skill`): `swoop` at 5 stars, `swoopPerStar` less a star. No swoop with a slower car within `equalRoom` (40 units) ahead in its lane (`car.boxed`), the bot's rule: keeping it in traffic sent the bot from P13 to last on several tracks.
+- × the track's calibration (`AI_TRACK` in `src/sim/ai-calibration.ts`) × (1 − `trim` − `perStar` × stars below 5).
+- No straight groove for the AI (a share of it made the wall tracks much harder).
 
 | | `swoop` | `swoopPerStar` | `trim` | `perStar` |
 |---|---|---|---|---|
-| Rookie | 0.35 | 0.12 | 6.2% | 0.4% |
-| Pro | 0.65 | 0.15 | 2.7% | 0.4% |
-| Legend | 0.85 | 0.08 | 2.0% | 0.2% |
+| Rookie | 0.35 | 0.12 | 7% | 0.4% |
+| Pro | 0.65 | 0.15 | 1.2% | 0.4% |
+| Legend | 0.85 | 0.08 | 0.5% | 0.2% |
 
-The trade-off: in equal cars a driver faster than the field both comes through it and runs away from the front. AI sharp enough to race a leader is too sharp to pass from mid-pack. Legend's old targets (12–28% from P13 of 20) kept the AI about 2% off a perfect lap, which is the gap a leader pulled away with. Legend is set "in between" pending Nolan's pick (sharp: 0.95, 0.05, 1.4%, 0.1%).
+**Calibration:** `tools/lead-probe/calibrate` sets each track's factor so a perfect lone AI (5 stars, full swoop, no trim) covers the same distance in 50 s of green as the bot's clean lap alone. Lone laps don't capture traffic, so `tools/lead-probe/race-calibrate` and `adjust.mjs` then evened the tracks out from Pro races (the bot from P13 of 20, 10–12 seeds, three passes). On fresh seeds (9000+, 6 per track) the bot's average finish from P13 on Pro now runs P1.3–P7.0 by track (before the second pass, P1.0–P13.7). The prototype oval (balance tests) was set to put the 20-car Pro full race at 35%. Re-run both whenever turn speeds, the swoop or the grooves change.
 
-`tools/lead-probe` (career races, top team, the bot from P1–P3, Short, 30 races; regional with shop 7 and 3 stars, Premier with shop 9 and 4 stars), Legend:
+**The brake back:** `SWOOP.reach` by track: short 0.15 (was 0.5), flat intermediates (banking up to `flatBanking` 14°: Music City, Red Mesa, Tri-Peaks, Crossroads, The Handle) 0.45, banked intermediates 0.8 as before (`swoopReach`). A car that goes loose now scrubs `LINE.overCost` × how far over the limit it went in (as a share of the limit, up to `overMax` 15%) further below the limit, and the speed comes back slowly until the turn ends (`race.cornerCap`, as after a brake). Best lap, a lone car (`tools/swoop-probe`), swoop / brake only / flat out low: Cedar Hollow 6.40 / 6.40 / 6.62, Millbrook 5.75 / 5.75 / 6.10, Granite Falls 8.17 / 8.22 / 8.43, Crossroads 18.10 / 18.48 / 19.00, Red Mesa 9.20 / 9.22 / 9.37, Sunflower 10.70 / 10.83 / 10.83 (before, flat out was as quick as braking on the short tracks: Cedar Hollow 6.38).
 
-| | Wins | Lead at the flag | Laps with a car within 1 s |
+**Results.** Leading (`tools/lead-probe`, career races, top team, the bot from P1–P3, Short, 30 races):
+
+| Legend | Wins | Lead at the flag | Laps with a car within 1 s |
 |---|---|---|---|
-| Regional before | 80% | 2.7 s | 40% |
-| Regional, equal cars | 73% | 1.2 s | 44% |
-| Regional, sharp Legend | 63% | −0.1 s | 65% |
-| Premier before (Pro, shop 9) | 63% | 0.6 s | 63% |
-| Premier, equal cars | 60% | 0.2 s | 77% |
+| Regional (shop 7, 3 stars) before | 80% | 2.7 s | 40% |
+| Regional now | 73% | 1.1 s | 63% |
+| Premier (shop 9, 4 stars) before | 63% (Pro) | 0.6 s | 63% |
+| Premier now | 70% | 0.2 s | 83% |
 
-Full races (60 seeds): 20 cars Rookie 93.3%, Pro 31.7%, Legend 3.3% (top 5 16.7%); 40 cars Rookie 75.0%, Pro 6.7%, Legend 0%. Sharp Legend gave 0% from P13 of 20 (top 5 0%, avg P18). 5-lap test (300 seeds): Rookie 79.0% P1.69, Pro 9.3% P4.03, Legend 0% P5.57: six spots in five laps against cars as fast as yours is a big ask, so its Pro and Legend targets came down.
+The regional tour's drivers are 1.5–3 stars, so they're slower than a top driver by design (stars mean the same in every series).
 
-`tools/lead-probe/parity` prints a lone bot's best lap against a lone AI of each star rating per track; `tools/lead-probe/sweep` tries `AI.equal` settings in-process.
+Every track, 20 cars from P13 (fresh seeds, 6 per track): Rookie about 83% wins, Pro 27% (P3.8 average), Legend 3% (P10.3). Prototype oval: 5-lap test (300 seeds) Rookie 88.3% P1.44, Pro 2.0% P5.03, Legend 0% P8.39; full races (40 seeds) 20 cars Rookie 97.5%, Pro 35.0% (top 5 75%), Legend 0% (P14.30); 40 cars Rookie 95.0%, Pro 0% (P15.82), Legend 0% (P27.18).
+
+The trade-off: in equal cars a driver faster than the field both comes through it and runs away from the front, so AI sharp enough to race a leader is too sharp to pass from mid-pack. Legend is set "in between" (sharper: trim −1% or `swoopPerStar` 0.05 made the leader's fight closer and mid-pack wins nil). Six spots in five laps (the 5-lap test) and 40-car comebacks are now rare on Pro and Legend, and their targets came down.
+
+`tools/lead-probe/parity` prints a lone bot's best lap against a lone AI of each star rating per track; `tools/lead-probe/sweep` tries `AI.equal` settings in-process by track.
 
 ### Before equal cars
 

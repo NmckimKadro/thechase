@@ -1346,7 +1346,9 @@ function stepRace(race: RaceState, dt: number): void {
           race.looseCaught = false;
           // The hotter in, the further it scrubs down (Nolan, Dec 11: braking
           // right has to beat overcooking it).
-          race.looseOver = Math.min(LINE.overMax, (c.v - limit) / limit);
+          // Only where the brake is meant to matter: none on banked tracks.
+          const brakeShare = Math.max(0, 1 - swoopReach(race.track) / SWOOP.reach.intermediate);
+          race.looseOver = Math.min(LINE.overMax, (c.v - limit) / limit) * brakeShare;
           race.events.push({ type: 'loose' });
         }
         // A stab of Brake soon after the car steps out catches it.
@@ -1358,10 +1360,10 @@ function stepRace(race: RaceState, dt: number): void {
           LINE.overCost * (race.looseOver ?? 0);
         if (race.loose > 0 && c.v <= limit * (floor + 0.01)) {
           race.loose = 0;
-          race.looseOver = 0;
-          // Like a brake point: the speed a slide cost comes back slowly
+          // Like a brake point: the speed a hot entry cost comes back slowly
           // until the turn ends (CORNER_FEEL.cornerGain).
-          race.cornerCap = c.v;
+          if (race.looseOver) race.cornerCap = c.v;
+          race.looseOver = 0;
         }
         if (exit && c.v > limit) {
           target = Math.min(target, limit);

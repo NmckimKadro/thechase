@@ -16,9 +16,13 @@ import {
 } from '../src/sim';
 import { trackById } from '../src/data/tracks';
 import { BASE_SPEED, PLAYER } from '../src/sim/tuning';
-
+/**
+ * The player alone, flat out, `before` units before turn 1 in `lane`. A banked
+ * intermediate: since the brake came back (Dec 11) the flat ones (Crossroads,
+ * where these were written) want a lift, so a dive from the wall goes loose.
+ */
 /** The player alone, flat out, `before` units before turn 1 in `lane`. */
-function approach(before: number, lane: number, trackId = 'crossroads'): RaceState {
+function approach(before: number, lane: number, trackId = 'harbor-lights'): RaceState {
   const race = createRace({
     seed: 1,
     difficulty: 'pro',
