@@ -100,7 +100,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     draft: 0.06,
     push: 0,
     pack: false,
-    cornerK: 0.92,
+    cornerK: 0.98,
     banking: 0,
     straightBank: 0,
     lap: [1200, 2400],
@@ -119,6 +119,27 @@ export const CHASE = {
   gripCeil: 1.4,
   /** Road courses: grass this wide on both sides before the barrier. */
   runoff: 7,
+  /** The road course driver (line.ts, `driveRoad`). */
+  road: {
+    /** The racing line stays this far inside the track's edge. */
+    edge: 1.7,
+    /** Braking the line plans on, m/s², and what a car diving inside brakes at. */
+    planBrake: 8,
+    diveBrake: 9.5,
+    /** Corner speed lost per meter off the line. */
+    offLine: 0.04,
+    /** A pass starts within this room of the car ahead, with the next slow corner this far off. */
+    passRoom: 12,
+    passFrom: [70, 420] as [number, number],
+    /** The chance each tick a driver of full boldness takes the chance: a run, and a late lunge. */
+    passRate: 0.015,
+    lungeRate: 0.004,
+    /** Drivers bolder than this defend the inside, moving this far off the line. */
+    defendBold: 0.75,
+    defendMove: 2,
+    /** A real lap over the line's own sum (pedal lag, scrub), for race lengths. */
+    lapOver: 1.08,
+  },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,
@@ -156,10 +177,12 @@ export const CHASE = {
   restartWindow: 10,
   /** AI drivers: a 3-star's corner skill and top speed by difficulty, and what a star adds. */
   ai: {
-    rookie: { skill: 0.915, pace: 0.985 },
-    pro: { skill: 0.945, pace: 0.995 },
-    legend: { skill: 0.965, pace: 1 },
+    rookie: { skill: 0.935, pace: 0.985 },
+    pro: { skill: 0.97, pace: 0.995 },
+    legend: { skill: 1, pace: 1 },
   } satisfies Record<Difficulty, { skill: number; pace: number }>,
-  skillPerStar: 0.012,
+  skillPerStar: 0.009,
+  /** No AI driver carries more than this: past it the car slides and loses time. */
+  skillCap: 1.02,
   pacePerStar: 0.002,
 };

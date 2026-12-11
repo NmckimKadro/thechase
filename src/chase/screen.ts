@@ -1018,6 +1018,21 @@ export function createChaseScreen(
     ctx.fillStyle = color.flag;
     ctx.fillRect(p.x - 2.6 / sc, p.y - 2.6 / sc, 5.2 / sc, 5.2 / sc);
     ctx.restore();
+    // Lap times under the map: the last lap (green when it's your best) and your best.
+    const st = r.stats;
+    const lt = (v: number) => (v > 0 ? v.toFixed(2) : '--.--');
+    panel(mx, Tp + mh + 6, mw, 26);
+    label('LAST', mx + 8, Tp + mh + 23, color.inkMuted, 9);
+    big(
+      lt(st.lastLap),
+      mx + 72,
+      Tp + mh + 25,
+      18,
+      st.lastLap > 0 && st.lastLap <= st.bestLap ? color.clear : color.ink,
+      'right',
+    );
+    label('BEST', mx + 80, Tp + mh + 23, color.inkMuted, 9);
+    big(lt(st.bestLap), mx + mw - 6, Tp + mh + 25, 18, color.flag, 'right');
     // Pause
     const pb = pauseBox();
     panel(pb.x, pb.y, pb.w, pb.h);
