@@ -77,6 +77,8 @@ export const STEER = {
   loadSens: 0.5,
   /** How much of a slide "car steers itself" catches for you (the AI catches all of it). */
   aimCatch: 0.85,
+  /** Steering lock when the driver (AI, or the car steering itself) is catching a slide: full opposite lock. */
+  catchLock: 0.65,
   /** With the car steering itself, the most turn your aim can ask for, as a share of the grip. */
   aimGrip: 0.85,
   /** Body past this angle to its travel, with the rear sliding, is a spin. */
@@ -219,6 +221,12 @@ export interface SteerRace {
   order: SCar[];
 }
 
+/** An AI car on the grid: its number and its driver's stars (1 to 5). */
+export interface SteerEntry {
+  num: string;
+  stars: number;
+}
+
 export interface SteerSetup {
   track: Track;
   seed: number;
@@ -228,6 +236,44 @@ export interface SteerSetup {
   setup: number;
   assist: Assist;
   level?: Level;
+  /** The AI cars in grid order (the game's rosters). Without it, made-up numbers by grid spot. */
+  entries?: SteerEntry[];
+  /** The number on your car. */
+  playerNum?: string;
+  /** The car class's power: every speed × it (the Premier car is 1). */
+  power?: number;
+}
+
+/** A star of driver is worth this much of the grip an AI car dares use. */
+export const STAR_MARGIN = 0.012;
+
+/**
+ * How a track drives. The four test tracks were tuned by hand; the rest come
+ * from the track itself: top speed from its mph, and the tightest turn's
+ * speed from its radius and banking (v² = g R (μ + tan θ) / (1 − μ tan θ)).
+ */
+export function feelFor(track: Track, kmax: number): TrackFeel {
+  const tuned = FEEL[track.id];
+  if (tuned) return tuned;
+  const top = track.mph * 0.55;
+  const feet = MPH_PER_UNIT * 1.4667;
+  const R = feet / Math.max(kmax, 1e-6);
+  const bank = (track.banking * Math.PI) / 180;
+  const mu = 1.05;
+  const cornerSpeed = Math.sqrt((32.2 * R * (mu + Math.tan(bank))) / (1 - mu * Math.tan(bank)));
+  const corner = Math.max(0.52, Math.min(1, cornerSpeed / feet / top));
+  return { top, corner: track.kind === 'superspeedway' ? Math.max(corner, 0.95) : corner };
+}
+
+/** About how long a lap takes, for turning race minutes into laps. */
+export function steerLapSeconds(track: Track, power = 1): number {
+  const big = bigTrack(track);
+  const world = worldFor(big);
+  let kmax = 0;
+  for (const k of world.k) kmax = Math.max(kmax, k);
+  const feel = feelFor(big, kmax);
+  // Straights near top speed, turns near the corner speed: about the mean of the two.
+  return world.length / (feel.top * power * (0.55 + 0.45 * feel.corner));
 }
 
 const NUMBERS = [
@@ -260,9 +306,10 @@ const NUMBERS = [
 export function createSteerRace(cfg: SteerSetup): SteerRace {
   const track = bigTrack(cfg.track);
   const world = worldFor(track);
-  const feel = FEEL[track.id] ?? { top: 95, corner: 0.85 };
   let kmax = 0;
   for (const k of world.k) kmax = Math.max(kmax, k);
+  const base = feelFor(track, kmax);
+  const feel = { top: base.top * (cfg.power ?? 1), corner: base.corner };
   const grip = (feel.corner * feel.top) ** 2 * kmax;
   const edge = ((track.lanes * track.laneWidth) / 2) * SIZE.width + 0.5;
   const rng = createRng(cfg.seed);
@@ -273,15 +320,20 @@ export function createSteerRace(cfg: SteerSetup): SteerRace {
   for (let i = 0; i < cfg.field; i++) {
     const row = Math.floor(i / 2);
     const isPlayer = i === slot;
-    const num = isPlayer ? '88' : (NUMBERS[ai++ % NUMBERS.length] ?? '0');
+    const entry = isPlayer ? undefined : cfg.entries?.[ai];
+    const num = isPlayer
+      ? (cfg.playerNum ?? '88')
+      : (entry?.num ?? NUMBERS[ai % NUMBERS.length] ?? '0');
+    if (!isPlayer) ai++;
+    // A roster driver's nerve comes from their stars; otherwise from the grid spot.
+    const nerve = entry ? (5 - entry.stars) * STAR_MARGIN : (i / cfg.field) * 0.03;
     const brain: AiBrain | null = isPlayer
       ? null
       : {
           turnLine: -0.75 + nextFloat(rng) * 1.3,
           straightLine: -0.2 + nextFloat(rng) * 1.1,
           // The front of the grid is the better drivers, with some mixing.
-          margin:
-            0.985 - (i / cfg.field) * 0.03 - nextFloat(rng) * 0.015 + LEVEL[cfg.level ?? 'pro'],
+          margin: 0.985 - nerve - nextFloat(rng) * 0.015 + LEVEL[cfg.level ?? 'pro'],
           target: 0,
           passTime: 0,
           passSide: 1,
@@ -457,6 +509,21 @@ function aiDrive(race: SteerRace, c: SCar): void {
     c.input.gas = 0;
     c.input.brake = Math.max(c.input.brake, clamp((c.demand - 1.3) * 0.5, 0, 0.3));
   }
+  // The rear is sliding: off the brake, a breath of gas, and let the catch work.
+  if (c.rearSlide > 0.4 || Math.abs(c.psi - c.th) > 0.14) {
+    c.input.brake = 0;
+    c.input.gas = Math.min(c.input.gas, 0.25);
+  }
+  c.input.brake = Math.min(c.input.brake, trailBrake(race, c));
+}
+
+/**
+ * How much brake the tires have left while turning (the friction circle): all
+ * of it in a straight line, less the harder the car is cornering.
+ */
+function trailBrake(race: SteerRace, c: SCar): number {
+  const use = Math.min(1, Math.abs(c.ay) / Math.max(1, gripAt(race, c.lat)));
+  return Math.max(0.15, Math.sqrt(1 - use * use));
 }
 
 /**
@@ -510,7 +577,11 @@ function steerFor(race: SteerRace, c: SCar, k: number, A: number, catchShare: nu
   const alpha = Math.sign(share) * (1 - Math.sqrt(1 - Math.abs(share))) * STEER.peakFront;
   // β is the body against its travel; steering with it is the countersteer.
   const beta = c.psi - c.th;
-  return clamp(beta * catchShare + (STEER.cgA * c.r) / v + alpha, -STEER.maxSteer, STEER.maxSteer);
+  return clamp(
+    beta * catchShare + (STEER.cgA * c.r) / v + alpha,
+    -STEER.catchLock,
+    STEER.catchLock,
+  );
 }
 
 /**

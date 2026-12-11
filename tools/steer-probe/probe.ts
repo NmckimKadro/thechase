@@ -2,13 +2,14 @@
  * Free steering probe: races with the bot in your car and counts how much
  * racing happens. Run: npx tsx tools/steer-probe/probe.ts [races] [laps]
  */
-import { trackById } from '../../src/data/tracks';
+import { trackById, TRACKS } from '../../src/data/tracks';
 import { createSteerRace, stepSteer, drainSteerEvents, position, lapTimes, type Level } from '../../src/steer/model';
 
 const RACES = Number(process.argv[2] ?? 6);
 const LAPS = Number(process.argv[3] ?? 10);
 const level = (process.env.LEVEL ?? 'pro') as Level;
-for (const id of ['lone-pine', 'cedar-hollow', 'blue-ridge', 'bayshore']) {
+const IDS = process.env.TRACK_IDS === 'all' ? TRACKS.map((t) => t.id) : (process.env.TRACK_IDS?.split(',') ?? ['lone-pine', 'cedar-hollow', 'blue-ridge', 'bayshore']);
+for (const id of IDS) {
   let passes = 0, leads = 0, finish = 0, contacts = 0, spins = 0, walls = 0, best = 0, fieldBest = 0, gained = 0;
   for (let n = 0; n < RACES; n++) {
     const race = createSteerRace({ track: trackById(id), seed: 1000 + n, field: 12, laps: LAPS, playerSlot: 7, setup: 0, assist: 'full', level });
