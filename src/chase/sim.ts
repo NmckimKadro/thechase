@@ -791,8 +791,11 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
     brake = clamp(e * 0.4, 0, 1);
   }
   // Running out of road: breathe it. On the grass: ease back on.
-  if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > t.o - 1.15) gas = Math.min(gas, 0.2);
-  if (c.dRate < -0.4 && c.d + c.dRate * 0.9 < -t.o + 1.15) gas = Math.min(gas, 0.2);
+  // (Not on the line: tracking out to the edge there is the fast way round.)
+  if (off > R.breathe) {
+    if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > t.o - 1.15) gas = Math.min(gas, 0.2);
+    if (c.dRate < -0.4 && c.d + c.dRate * 0.9 < -t.o + 1.15) gas = Math.min(gas, 0.2);
+  }
   if (c.onGrass) gas = Math.min(gas, 0.5);
   return { dT, gas, brake };
 }

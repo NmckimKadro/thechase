@@ -31,6 +31,8 @@ npx vitest run tools/chase-probe --silent=false   # the chase-view race on all 2
 npx vitest run tools/skill-probe --silent=false   # lap time by brake aim, a lone car, Pro and Legend (PROBE_TRACKS=lone-pine,red-mesa to narrow)
 npx vitest run tools/swoop-probe --silent=false   # best lap per track: the bot's swoop, braking every turn, flat out low and flat out high
 ROAD_RACES=6 npx vitest run tools/road-probe --silent=false   # the road course driver: lone laps against the line's plan, then races from the pole, 13th and last (ROAD_LEVEL=pro, ROAD_K=0.95,1 sweeps the line's share of grip)
+RUN=/tmp/pace.json npx vitest run tools/road-probe/trace --silent=false   # a logged run (the file is GET /api/chase?op=pace) sector by sector against the line's plan and a lone AI car (RUN_SKILL=1.02)
+SWEEP=road.breathe VALUES=0.6,1.2 npx vitest run tools/road-probe/sweep --silent=false   # one road tuning number swept with a lone car (SKILLS=1,1.02; chase.x for CHASE.x)
 LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false   # a lone car's lap by AI skill on every oval: where the limit is (PROBE_TRACKS, LIMIT_SKILLS)
 SETUP_RACES=20 npx vitest run tools/setup-probe --silent=false   # the bot by car setup and crew chief, mid-pack and from the back (PROBE_TRACKS=windy-city,music-city)
 npm run build      # typecheck + production build into dist/ (api/ is built by Vercel)

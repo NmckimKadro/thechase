@@ -816,15 +816,18 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 
 **The road course driver** (Nolan, Dec 11: the AI didn't flow through the esses and was far too slow; `src/chase/line.ts`, `driveRoad`, `CHASE.road`). The AI drives a racing line worked out from the outline: the path inside the track's width (`edge` 1.7 m in from each side) that bends the least, solved coarse to fine. It uses all the road, straightens the esses and the bus stop into one flowing path and gives up one corner for the next. Speed along it is what the tires hold on the line's own curve, `cornerK` 0.98 of the speed at full grip, times the driver's skill; the driver looks down the road and brakes at `planBrake` 8 m/s² with pedals that ease on and off. Off the line a car loses `offLine` 4% of corner speed a meter. Race craft: nose to tail through the turns (0.8 m off the bumper on a straight for the draft, 1.6 m in a turn); a pass starts within `passRoom` 12 m of the car ahead on a straight with the next slow corner 70 to 420 m off, when the driver is closing or held up in the draft; it goes to the inside of that corner and brakes later (`diveBrake` 9.5), or round the outside only with a real run; a driver right on the bumper can lunge late; drivers with `bold` over 0.75 cover the inside (`defendMove` 2 m) with a car in their tracks. A pass is dropped when the other car wins the corner.
 
-| Seneca Hollow, a lone car | Before | After |
-| --- | --- | --- |
-| Perfect driver (skill 1) | 54.5 s | 47.3 s |
-| Pro 3-star | about 56 s | 48.6 s |
-| Grass or wall | 0 | 0 |
+| Seneca Hollow, a lone car | Before | Racing line | No lift on the line (below) |
+| --- | --- | --- | --- |
+| Best Legend driver (skill 1.02) | | 46.9 s | 44.3 s |
+| Perfect driver (skill 1) | 54.5 s | 47.3 s | 44.8 s |
+| Pro 3-star (0.97) | about 56 s | 48.6 s | 45.6 s |
+| Grass or wall | 0 | 0 | 0 |
 
-Races (`ROAD_RACES=4 npx vitest run tools/road-probe --silent=false`, Pro, 24 cars, 6 laps, a 4-star test driver): from the pole 4th, 4th, 4th, 8th; from 13th 14th, 18th, 18th, 14th; from last 14th, 13th, 14th, 12th. The field gains about 10 spots between them a lap, cars are side by side 10 to 12% of the time, and first to last is about a third of a lap after 6 laps.
+**From the first logged race** (Nolan, Dec 11, Seneca Hollow, Legend, 39 cars: 18th to 1st, won by 13.3 s, best lap 44.30 against the field's best 46.63). The line's own plan is 44.19 s, so the AI was 2.7 s off its plan. The cause: a car drifting toward the grass lifted to 20% gas, and tracking out to the edge on corner exit is where the line goes, so every AI car lifted off every corner. Now a car only lifts for the grass when it is more than `breathe` 1.2 m off the line (passing, pushed wide). A lone car drives within 0.1 to 0.6 s of the plan with no grass; `lapOver` went from 1.08 to 1.03 to match. Sliding was not the gap: a lone car driven past the limit (skill 1.06 to 1.15, 3 to 20 s of slide a lap) laps 43.75 to 44.0, about what Nolan did with 14.8 s of slide. `RUN=/tmp/pace.json npx vitest run tools/road-probe/trace --silent=false` prints a logged run sector by sector against the plan and a lone AI car.
 
-Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used). A road course's is its racing line's own lap times `road.lapOver` 1.08.
+Races (`ROAD_RACES=4 npx vitest run tools/road-probe --silent=false`, 24 cars, 6 laps, a 4-star test driver). Pro before: from the pole 4th, 4th, 4th, 8th; from 13th 14th, 18th, 18th, 14th; from last 14th, 13th, 14th, 12th. Pro after: pole 3rd, 3rd, 3rd, 7th; 13th 17th, 21st, 11th, 13th; last 13th, 20th, 11th, 21st. Legend after: pole 4th, 5th, 3rd, 4th; 13th 19th, 16th, 16th, 14th; last 17th, 15th, 14th, 19th. The field gains 5 to 8 spots between them a lap, cars are side by side 6 to 11% of the time, under a second of grass a race, and first to last is about a third of a lap after 6 laps.
+
+Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used). A road course's is its racing line's own lap times `road.lapOver` 1.03.
 
 **Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.
 

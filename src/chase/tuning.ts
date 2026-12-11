@@ -138,7 +138,9 @@ export const CHASE = {
     defendBold: 0.75,
     defendMove: 2,
     /** A real lap over the line's own sum (pedal lag, scrub), for race lengths. */
-    lapOver: 1.08,
+    lapOver: 1.03,
+    /** A car drifting toward the grass lifts, but only when it is this far off the line. */
+    breathe: 1.2,
   },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
