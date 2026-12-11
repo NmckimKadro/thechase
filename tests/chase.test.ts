@@ -5,6 +5,8 @@ import {
   chaseLapSeconds,
   chaseTrack,
   createChaseRace,
+  pos,
+  toTrack,
   stepChase,
   type ChaseRace,
 } from '../src/chase/sim';
@@ -55,14 +57,34 @@ describe('the chase-view race', () => {
   });
 
   it('laps close to the time the menus count laps from', () => {
-    for (const id of ['lone-pine', 'granite-falls', 'bayshore']) {
+    for (const id of ['lone-pine', 'granite-falls', 'bayshore', 'tri-peaks', 'blue-ridge']) {
       const track = TRACKS.find((t) => t.id === id);
       if (!track) throw new Error(id);
       const r = run(race(id, 5, 4, 2));
       expect(r.stats.bestLap, id).toBeGreaterThan(0);
       const est = chaseLapSeconds(track, 1);
-      expect(Math.abs(r.stats.bestLap - est) / est, id).toBeLessThan(0.15);
+      expect(Math.abs(r.stats.bestLap - est) / est, id).toBeLessThan(0.08);
     }
+  });
+
+  it("follows each track's own outline", () => {
+    for (const track of TRACKS) {
+      const t = chaseTrack(track);
+      // Round the lap and back: a point on the track maps to where it came from.
+      for (let s = 1; s < t.len; s += 7)
+        for (const d of [-t.o, 0, t.o]) {
+          const p = pos(t, s, d);
+          const back = toTrack(t, p.x, p.y);
+          expect(Math.abs(back.d - d), `${track.id} d at ${s}`).toBeLessThan(0.01);
+          const ds = Math.abs(back.s - s);
+          expect(Math.min(ds, t.len - ds), `${track.id} s at ${s}`).toBeLessThan(0.01);
+        }
+      // The inside edge never folds over on the tightest turn.
+      expect(t.R, track.id).toBeGreaterThan(t.o + t.apron + 12);
+    }
+    const peaks = TRACKS.find((x) => x.id === 'tri-peaks');
+    if (!peaks) throw new Error('tri-peaks');
+    expect(chaseTrack(peaks).turns.length).toBe(3);
   });
 
   it('a spin brings out the caution, and the field restarts in order', () => {

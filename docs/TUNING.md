@@ -804,7 +804,7 @@ Restart scenario (`npm run balance`, 1,000 seeds), before → after: Rookie 85.0
 
 The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec 11). The lane race above still builds the grid and takes the result, so its numbers set starting spots and career scoring but no longer how a race drives. The numbers for the new race live in `src/chase/tuning.ts`.
 
-**Track templates** (`TEMPLATES`), sized to each track's real lap (`CHASE.lapBase` 300 m + `lapPerMile` 580 m a mile, clamped to the template's range). Grip is cornering m/s² at the template's size and banking; it moves `gripPerDegree` 1.2% per degree of banking and never drops below `gripFloor` 85%.
+**Tracks** (Dec 11): each track drives its own outline (`shape` in tracks.ts: tri-ovals, quad-ovals, D-ovals, eggs, the paperclip, the triangle, the rectangle; a stadium oval of its straight and radius without one), scaled to its lap (`CHASE.lapBase` 300 m + `lapPerMile` 580 m a mile, clamped to the kind's range). Its turns are the lane game's (`turnsOf`: doglegs and long sweeps aren't turns), each with its own radius, so the AI brakes for the tight end of an egg and not the wide one. The kind's template (`TEMPLATES`) gives width, speed, draft and the grip at its reference radius and banking; grip falls with the tightest turn's radius (to the power 0.6, so a bigger turn of a kind is a little faster), moves `gripPerDegree` 1.2% per degree of banking, and stays between `gripFloor` 85% and `gripCeil` 140% of the template's.
 
 | Kind | Straight / radius | Width | Top speed | Pull | Grip | Draft / push | Banking (turn / straight) | Lap range | Lap pace |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -812,7 +812,7 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 | Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
 | Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
 
-Race lengths count laps from `chaseLapSeconds` (lap length over top speed × lap pace), within a second or two of a measured lap.
+Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used).
 
 **Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.
 
@@ -820,4 +820,4 @@ Race lengths count laps from `chaseLapSeconds` (lap length over top speed × lap
 
 **AI** (`CHASE.ai`): skill (share of the perfect lap) and pace by difficulty, Rookie 0.915 / 0.985, Pro 0.945 / 0.995, Legend 0.965 / 1.0, plus 1.2% skill and 0.2% pace a star around 3 stars.
 
-**Measured** (`npx vitest run tools/chase-probe --silent=false`, Pro, 3 races a track, the test driver in your car from 13th of 24): a lone AI car hits no wall on any of the 20 tracks, and the test driver mostly finishes 8th to 15th. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
+**Measured** (`npx vitest run tools/chase-probe --silent=false`, Pro, 3 races a track, the test driver in your car from 13th of 24): a lone AI car hits no wall on any of the 20 tracks, and the test driver finishes 2nd to 13th in most races (three finishes of 17th to 24th in 60), with lone laps from 18.2 s (Ironclad Mile, `first-state`) to 32.5 s (Crossroads). Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.

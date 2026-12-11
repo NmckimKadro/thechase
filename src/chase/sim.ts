@@ -10,7 +10,8 @@
  * spin brings out the yellow.
  */
 import type { Difficulty } from '../sim';
-import type { Track } from '../sim/track';
+import { turnsOf, type Track } from '../sim/track';
+import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../sim/shape';
 import { CHASE, TEMPLATES, type Template } from './tuning';
 
 export const DT = 1 / 60;
@@ -23,9 +24,10 @@ export interface ChaseTrack extends Template {
   mph: number;
   /** Banking in degrees: straights, turns. */
   bank: [number, number];
-  /** Half a straight, a turn's arc length, the lap, the line, half the width. */
-  hl: number;
-  turn: number;
+  /** The outline as straights and arcs, and its turns (doglegs and long sweeps aren't turns). */
+  path: Path;
+  turns: { s0: number; s1: number; r: number }[];
+  /** The lap, the start line, half the width. `R` is the tightest turn's radius. */
   len: number;
   sf: number;
   o: number;
@@ -185,85 +187,162 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
       : track.kind === 'short'
         ? TEMPLATES.short
         : TEMPLATES.speedway;
-  const base = 2 * tpl.L + 2 * Math.PI * tpl.R;
-  const want = clamp(CHASE.lapBase + CHASE.lapPerMile * track.miles, tpl.lap[0], tpl.lap[1]);
-  const f = want / base;
-  const L = tpl.L * f;
-  const R = tpl.R * f;
-  // A bigger turn of the same kind keeps its character: the same speed through it.
-  const grip = Math.max(
-    tpl.grip * CHASE.gripFloor,
+  const len = clamp(CHASE.lapBase + CHASE.lapPerMile * track.miles, tpl.lap[0], tpl.lap[1]);
+  // The track's own outline, scaled to the lap: a stadium oval of its straight and radius without one.
+  const path = pieces(scaleTo(track.shape ?? stadium(track.straight, track.radius), len));
+  const turns = turnsOf(path).map((u) => ({ s0: u.s0, s1: u.s1, r: u.r }));
+  const R = Math.min(...turns.map((u) => u.r));
+  const f = R / tpl.R;
+  // A bigger turn of the same kind keeps its character: nearly the same speed through it.
+  const grip = clamp(
     (tpl.grip / Math.pow(f, 0.6)) * (1 + (track.banking - tpl.banking) * CHASE.gripPerDegree),
+    tpl.grip * CHASE.gripFloor,
+    tpl.grip * CHASE.gripCeil,
   );
-  const turn = Math.PI * R;
   return {
     ...tpl,
     id: track.id,
     name: track.name,
-    L,
     R,
     grip,
     vmax: tpl.vmax * power,
     a0: tpl.a0 * power,
     mph: track.mph,
     bank: [tpl.straightBank, Math.max(tpl.straightBank + 2, track.banking)],
-    hl: L / 2,
-    turn,
-    len: 2 * L + 2 * turn,
-    sf: L / 2,
+    path,
+    turns,
+    len: path.length,
+    // The line sits halfway down the frontstretch (at a tri-oval's dogleg).
+    sf: (turns[0]?.s0 ?? 0) / 2,
     o: tpl.W / 2,
   };
 }
+function stadium(L: number, r: number): Corner[] {
+  return [
+    { x: -L / 2 - r, y: -r, r },
+    { x: L / 2 + r, y: -r, r },
+    { x: L / 2 + r, y: r, r },
+    { x: -L / 2 - r, y: r, r },
+  ];
+}
 
-/** About how long a green lap takes, for turning minutes into laps. */
+const lapCache = new Map<string, number>();
+/**
+ * About how long a green lap takes, for turning minutes into laps: a car alone
+ * at the turns' speeds, braking and pulling away between them.
+ */
 export function chaseLapSeconds(track: Track, power = 1): number {
+  const key = `${track.id}|${power}|${track.miles}`;
+  const hit = lapCache.get(key);
+  if (hit !== undefined) return hit;
   const t = chaseTrack(track, power);
-  return t.len / (t.vmax * t.lapPace);
+  const step = 2;
+  const n = Math.ceil(t.len / step);
+  const ds = t.len / n;
+  const v: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const ti = turnInfo(t, (i + 0.5) * ds);
+    v.push(ti.u >= 0 ? Math.min(t.vmax, t.cornerK * Math.sqrt(t.grip * (ti.r + 3.5))) : t.vmax);
+  }
+  // Twice round, so the lap joins up: slow for the turn ahead, then pull away from the one behind.
+  for (let k = 2 * n - 1; k >= 0; k--) {
+    const a = v[k % n] ?? 0;
+    const b = v[(k + 1) % n] ?? 0;
+    v[k % n] = Math.min(a, Math.sqrt(b * b + 2 * 7.5 * ds));
+  }
+  for (let k = 0; k < 2 * n; k++) {
+    const a = v[k % n] ?? 0;
+    const pull = t.a0 * Math.max(0.05, 1 - (a / t.vmax) ** 2);
+    v[(k + 1) % n] = Math.min(v[(k + 1) % n] ?? 0, Math.sqrt(a * a + 2 * pull * ds));
+  }
+  let secs = 0;
+  for (const x of v) secs += ds / Math.max(x, 1);
+  const out = secs;
+  lapCache.set(key, out);
+  return out;
 }
 
 export function norm(t: ChaseTrack, s: number): number {
   s %= t.len;
   return s < 0 ? s + t.len : s;
 }
-/** The direction of travel at `s`. The lap runs counterclockwise: bottom straight, turn, top straight, turn. */
+/** The direction of travel at `s`. The lap runs counterclockwise from the start of the frontstretch. */
 export function tangent(t: ChaseTrack, s: number): number {
   s = norm(t, s);
-  if (s < t.L) return 0;
-  if (s < t.L + t.turn) return (s - t.L) / t.R;
-  if (s < 2 * t.L + t.turn) return Math.PI;
-  return Math.PI + (s - 2 * t.L - t.turn) / t.R;
+  const p = pieceAt(t.path, s);
+  return p.kind === 'straight' ? p.dir : p.a0 + (s - p.s0) / p.r + Math.PI / 2;
 }
+/** x/y of the point `d` outside the centerline at `s`. */
 export function pos(t: ChaseTrack, s: number, d: number): { x: number; y: number } {
-  s = norm(t, s);
-  if (s < t.L) return { x: s - t.hl, y: -t.R - d };
-  if (s < t.L + t.turn) {
-    const a = (s - t.L) / t.R - Math.PI / 2;
-    return { x: t.hl + (t.R + d) * Math.cos(a), y: (t.R + d) * Math.sin(a) };
-  }
-  if (s < 2 * t.L + t.turn) return { x: t.hl - (s - t.L - t.turn), y: t.R + d };
-  const a = (s - 2 * t.L - t.turn) / t.R + Math.PI / 2;
-  return { x: -t.hl + (t.R + d) * Math.cos(a), y: (t.R + d) * Math.sin(a) };
+  const [x, y] = pathPos(t.path, s, d);
+  return { x, y };
 }
+/** Where a point is on the track: distance round the lap and how far outside the centerline. */
 export function toTrack(t: ChaseTrack, x: number, y: number): { s: number; d: number } {
-  if (x > t.hl) {
-    const a = Math.atan2(y, x - t.hl);
-    return { s: t.L + t.R * (a + Math.PI / 2), d: Math.hypot(x - t.hl, y) - t.R };
+  let best = Infinity;
+  let s = 0;
+  let d = 0;
+  for (const p of t.path.pieces) {
+    let u: number;
+    let off: number;
+    if (p.kind === 'straight') {
+      const c = Math.cos(p.dir);
+      const sn = Math.sin(p.dir);
+      u = (x - p.x) * c + (y - p.y) * sn;
+      off = (x - p.x) * sn - (y - p.y) * c;
+    } else {
+      let a = Math.atan2(y - p.cy, x - p.cx) - p.a0;
+      a -= Math.floor(a / (2 * Math.PI)) * 2 * Math.PI;
+      // Just before the arc counts as before it, not most of a circle on.
+      if (a > Math.PI + p.len / p.r / 2) a -= 2 * Math.PI;
+      u = a * p.r;
+      off = Math.hypot(x - p.cx, y - p.cy) - p.r;
+    }
+    // A point off either end of a piece belongs to a neighbor; the overshoot keeps the choice stable.
+    const past = u < 0 ? -u : u > p.len ? u - p.len : 0;
+    const score = Math.abs(off) + past * 4;
+    if (score < best) {
+      best = score;
+      s = p.s0 + clamp(u, 0, p.len);
+      d = off;
+    }
   }
-  if (x < -t.hl) {
-    let a = Math.atan2(y, x + t.hl);
-    if (a < 0) a += 2 * Math.PI;
-    return { s: 2 * t.L + t.turn + t.R * (a - Math.PI / 2), d: Math.hypot(x + t.hl, y) - t.R };
-  }
-  if (y < 0) return { s: x + t.hl, d: -y - t.R };
-  return { s: t.L + t.turn + (t.hl - x), d: y - t.R };
+  return { s, d };
 }
-/** How far through a turn (0 to 1), or -1 on a straight with the distance to the next turn. */
-export function turnInfo(t: ChaseTrack, s: number): { u: number; dist: number } {
+export interface TurnInfo {
+  /** How far through a turn (0 to 1), or -1 between turns. */
+  u: number;
+  /** Between turns: the distance to the next one, and since the last. */
+  dist: number;
+  since: number;
+  /** This turn's (or the next one's) radius and length. */
+  r: number;
+  len: number;
+}
+export function turnInfo(t: ChaseTrack, s: number): TurnInfo {
   s = norm(t, s);
-  if (s < t.L) return { u: -1, dist: t.L - s };
-  if (s < t.L + t.turn) return { u: (s - t.L) / t.turn, dist: 0 };
-  if (s < 2 * t.L + t.turn) return { u: -1, dist: 2 * t.L + t.turn - s };
-  return { u: (s - 2 * t.L - t.turn) / t.turn, dist: 0 };
+  const n = t.turns.length;
+  for (let i = 0; i < n; i++) {
+    const u = t.turns[i];
+    if (!u) continue;
+    if (s >= u.s0 && s < u.s1)
+      return { u: (s - u.s0) / (u.s1 - u.s0), dist: 0, since: 0, r: u.r, len: u.s1 - u.s0 };
+    if (s < u.s0) {
+      const before = t.turns[(i + n - 1) % n];
+      const since = before ? norm(t, s - before.s1) : s;
+      return { u: -1, dist: u.s0 - s, since, r: u.r, len: u.s1 - u.s0 };
+    }
+  }
+  const first = t.turns[0];
+  const last = t.turns[n - 1];
+  if (!first || !last) return { u: -1, dist: 1e9, since: 1e9, r: t.R, len: 0 };
+  return {
+    u: -1,
+    dist: first.s0 + t.len - s,
+    since: s - last.s1,
+    r: first.r,
+    len: first.s1 - first.s0,
+  };
 }
 export function limits(t: ChaseTrack): { lo: number; hi: number; loTrack: number } {
   return { lo: -t.o - t.apron + 1.3, hi: t.o - 1.15, loTrack: -t.o + 1.3 };
@@ -302,9 +381,9 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       player,
       x: p.x,
       y: p.y,
-      h: 0,
-      vx: paceV,
-      vy: 0,
+      h: tangent(t, g.s),
+      vx: paceV * Math.cos(tangent(t, g.s)),
+      vy: paceV * Math.sin(tangent(t, g.s)),
       v: paceV,
       w: 0,
       yaw: 0,
@@ -474,7 +553,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   const vc =
     c.skill *
     t.cornerK *
-    Math.sqrt(gripOf(t, c) * (t.R + Math.min(dC, lim.hi) + (t.pack || offLine ? 0 : 3.5)));
+    Math.sqrt(gripOf(t, c) * (ti.r + Math.min(dC, lim.hi) + (t.pack || offLine ? 0 : 3.5)));
   if (ti.u >= 0) {
     if (ti.u < 0.62) {
       if (c.v > vc + 2.5) brake = Math.max(brake, 0.7);
@@ -757,9 +836,9 @@ function lineUp(race: ChaseRace): void {
     Object.assign(c, {
       x: p.x,
       y: p.y,
-      h: 0,
-      vx: paceV,
-      vy: 0,
+      h: tangent(t, g.s),
+      vx: paceV * Math.cos(tangent(t, g.s)),
+      vy: paceV * Math.sin(tangent(t, g.s)),
       v: paceV,
       w: 0,
       yaw: 0,

@@ -98,6 +98,7 @@ export const CHASE = {
   gripPerDegree: 0.012,
   /** No track has less than this share of its kind's grip. */
   gripFloor: 0.85,
+  gripCeil: 1.4,
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,

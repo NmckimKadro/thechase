@@ -24,7 +24,7 @@ it('chase probe', { timeout: 600_000 }, () => {
       for (const e of solo.events) if (e.type === 'wall') walls++;
       solo.events.length = 0;
     }
-    const lap = (solo.time - 3) / 4;
+    const lap = solo.stats.bestLap;
     const places: number[] = [];
     let cautions = 0;
     let dmg = 0;
@@ -41,7 +41,7 @@ it('chase probe', { timeout: 600_000 }, () => {
       dmg += r.player.damage;
     }
     rows.push(
-      `${track.id.padEnd(14)} ${track.kind.padEnd(13)} ${track.miles}mi len ${t.len.toFixed(0).padStart(4)} R ${t.R.toFixed(0).padStart(3)} grip ${t.grip.toFixed(1)} bank ${track.banking} | solo lap ${lap.toFixed(1)} (est ${chaseLapSeconds(track).toFixed(1)}) walls ${walls} | P13 -> ${places.join(',')} cautions ${cautions} dmg ${(dmg / RACES).toFixed(0)}`,
+      `${track.id.padEnd(14)} ${track.kind.padEnd(13)} ${track.miles}mi len ${t.len.toFixed(0).padStart(4)} R ${t.turns.map((u) => u.r.toFixed(0)).join('/')} grip ${t.grip.toFixed(1)} bank ${track.banking} | solo lap ${lap.toFixed(1)} (est ${chaseLapSeconds(track).toFixed(1)}) walls ${walls} | P13 -> ${places.join(',')} cautions ${cautions} dmg ${(dmg / RACES).toFixed(0)}`,
     );
   }
   console.log('\n' + rows.join('\n'));

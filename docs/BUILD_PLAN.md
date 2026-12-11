@@ -225,7 +225,8 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Port the race (physics, AI, cautions) into `src/chase/`, typed and seeded
 - [x] The 3D view, HUD, pedals and pause in the game
 - [x] Quick race and career races run it and score through the existing results and career
-- [ ] Real track shapes and banking for all 20 tracks (stadium ovals for now)
+- [x] Real track shapes and banking for all 20 tracks
+- [ ] A road course (right turns): a Watkins Glen parody, layout picture to Nolan first
 - [ ] Win-rate targets by difficulty, measured and tuned
 - [ ] Car setup reworked for steering (or removed), rivals, the series' car bodies in 3D
 - [ ] First-race lessons, mid-race save, left-handed layout

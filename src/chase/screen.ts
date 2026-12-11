@@ -81,9 +81,9 @@ function bankAt(t: ChaseTrack, s: number): number {
   const ti = turnInfo(t, s);
   let k: number;
   if (ti.u >= 0) {
-    const din = ti.u * t.turn;
-    k = 0.5 + 0.5 * smooth(Math.min(din, t.turn - din) / 30);
-  } else k = 0.5 - 0.5 * smooth(Math.min(ti.dist, t.L - ti.dist) / 30);
+    const din = ti.u * ti.len;
+    k = 0.5 + 0.5 * smooth(Math.min(din, ti.len - din) / 30);
+  } else k = 0.5 - 0.5 * smooth(Math.min(ti.dist, ti.since) / 30);
   return ((t.bank[0] + (t.bank[1] - t.bank[0]) * k) * Math.PI) / 180;
 }
 function heightAt(t: ChaseTrack, s: number, d: number): number {
@@ -151,21 +151,24 @@ interface StripOptions {
   u?: number;
   pa?: (s: number) => T.Vector3;
   pb?: (s: number) => T.Vector3;
+  /** Only this stretch of the lap (from, to), not all the way round. */
+  range?: readonly [number, number];
 }
 /** A ribbon all the way round the lap between two edges. */
 function strip(t: ChaseTrack, d0: Edge, d1: Edge, mat: T.Material, o: StripOptions = {}): T.Mesh {
-  const n = Math.ceil(t.len / (o.step ?? 3));
+  const [from, to] = o.range ?? [0, t.len];
+  const n = Math.max(1, Math.ceil((to - from) / (o.step ?? 3)));
   const at: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= n; i++) {
-    const s = (i / n) * t.len;
+    const s = from + (i / n) * (to - from);
     const a = typeof d0 === 'function' ? d0(s) : d0;
     const b = typeof d1 === 'function' ? d1(s) : d1;
     const pa = o.pa ? o.pa(s) : P3(t, s, a);
     const pb = o.pb ? o.pb(s) : P3(t, s, b);
     at.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z);
-    uv.push(s / (o.u ?? 10), 0, s / (o.u ?? 10), 1);
+    uv.push((s - from) / (o.u ?? 10), 0, (s - from) / (o.u ?? 10), 1);
     if (i < n) {
       const k = i * 2;
       idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
@@ -182,8 +185,6 @@ const flat = (c: string) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSi
 function buildWorld(t: ChaseTrack): T.Group {
   const world = new T.Group();
   const o = t.o;
-  const hl = t.hl;
-  const R = t.R;
   const grass = tex(
     64,
     8,
@@ -340,67 +341,101 @@ function buildWorld(t: ChaseTrack): T.Group {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  const crowd = tex(
-    256,
-    64,
-    (g) => {
-      g.fillStyle = K.stand;
-      g.fillRect(0, 0, 256, 64);
-      for (let y = 4; y < 60; y += 6)
-        for (let x = 2; x < 256; x += 5)
-          if (r() < 0.82) {
-            g.fillStyle = K.crowd[Math.floor(r() * K.crowd.length)] ?? K.stand;
-            g.fillRect(x, y, 3, 4);
-          }
-    },
-    Math.max(2, (2 * hl - 30) / 40),
-    1,
-  );
-  const top = heightAt(t, 0, o) + 1;
-  for (const side of [1, -1]) {
-    const m = new T.Mesh(
-      new T.BoxGeometry(2 * hl - 30, top + 15, 13),
-      new T.MeshBasicMaterial({ map: crowd }),
+  const crowd = tex(256, 64, (g) => {
+    g.fillStyle = K.stand;
+    g.fillRect(0, 0, 256, 64);
+    for (let y = 4; y < 60; y += 6)
+      for (let x = 2; x < 256; x += 5)
+        if (r() < 0.82) {
+          g.fillStyle = K.crowd[Math.floor(r() * K.crowd.length)] ?? K.stand;
+          g.fillRect(x, y, 3, 4);
+        }
+  });
+  // Stands along the stretches between turns, following the track round a dogleg.
+  const crowdMat = new T.MeshBasicMaterial({ map: crowd, side: T.DoubleSide });
+  const flatAt = (s: number, d: number, y: number) => {
+    const p = pos(t, s, d);
+    return new T.Vector3(p.x, y, -p.y);
+  };
+  t.turns.forEach((u, k) => {
+    const next = t.turns[(k + 1) % t.turns.length];
+    if (!next) return;
+    const from = u.s1 + 14;
+    let to = next.s0 - 14;
+    if (to < from) to += t.len;
+    if (to - from < 60 || to - from > t.len) return;
+    const top = heightAt(t, (from + to) / 2, o) + 2;
+    const range = [from, to] as const;
+    world.add(
+      strip(t, 0, 0, crowdMat, {
+        u: 40,
+        range,
+        pa: (s) => flatAt(s, o + 13, top),
+        pb: (s) => flatAt(s, o + 25, top + 14),
+      }),
     );
-    m.position.set(0, (top + 15) / 2 - 2, side * (R + o + 19));
-    m.rotation.x = side * 0.45;
-    world.add(m);
-  }
-  // Infield: pit road, haulers, the scoring pylon.
-  const zin = R - o - t.apron;
-  const pit = new T.Mesh(
-    new T.PlaneGeometry(2 * hl - 36, 7),
-    new T.MeshBasicMaterial({ color: K.pit }),
-  );
-  pit.rotation.x = -Math.PI / 2;
-  pit.position.set(0, 0.02, zin - 6);
-  world.add(pit);
-  const pw = new T.Mesh(
-    new T.BoxGeometry(2 * hl - 36, 0.9, 0.5),
-    new T.MeshLambertMaterial({ color: K.wall }),
-  );
-  pw.position.set(0, 0.45, zin - 10);
-  world.add(pw);
-  for (let x = -hl + 30, k = 0; x < hl - 30; x += 18, k++) {
-    const m = new T.Mesh(
-      new T.BoxGeometry(11, 3.6, 3),
-      new T.MeshLambertMaterial({ color: K.haulers[k % K.haulers.length] ?? K.wall }),
+    world.add(
+      strip(t, 0, 0, flat(K.stand), {
+        range,
+        pa: (s) => flatAt(s, o + 13, 0),
+        pb: (s) => flatAt(s, o + 13, top),
+      }),
     );
-    m.position.set(x, 1.8, zin - 17);
-    world.add(m);
+    world.add(
+      strip(t, 0, 0, flat(K.pit), {
+        range,
+        pa: (s) => flatAt(s, o + 25, top + 14),
+        pb: (s) => flatAt(s, o + 25.5, 0),
+      }),
+    );
+  });
+  // Infield along the frontstretch: pit road, its wall, haulers, the scoring pylon.
+  const first = t.turns[0];
+  const last = t.turns[t.turns.length - 1];
+  const inEdge = -o - t.apron;
+  const room = t.R - o - t.apron;
+  if (first && last && room > 16) {
+    const range = [last.s1 - t.len + 18, first.s0 - 18] as const;
+    world.add(
+      strip(t, 0, 0, flat(K.pit), {
+        range,
+        pa: (s) => flatAt(s, inEdge - 3, 0.02),
+        pb: (s) => flatAt(s, inEdge - 10, 0.02),
+      }),
+    );
+    world.add(
+      strip(t, 0, 0, flat(K.wall), {
+        range,
+        pa: (s) => flatAt(s, inEdge - 10.4, 0),
+        pb: (s) => flatAt(s, inEdge - 10.4, 0.9),
+      }),
+    );
+    if (room > 34) {
+      for (let s = range[0] + 12, k = 0; s < range[1] - 12; s += 18, k++) {
+        const m = new T.Mesh(
+          new T.BoxGeometry(11, 3.6, 3),
+          new T.MeshLambertMaterial({ color: K.haulers[k % K.haulers.length] ?? K.wall }),
+        );
+        const p = pos(t, s, inEdge - 17);
+        m.position.set(p.x, 1.8, -p.y);
+        m.rotation.y = tangent(t, s);
+        world.add(m);
+      }
+      const at = pos(t, t.sf, inEdge - 26);
+      const py = new T.Mesh(
+        new T.BoxGeometry(1.8, 16, 1.8),
+        new T.MeshLambertMaterial({ color: K.pylon }),
+      );
+      py.position.set(at.x, 8, -at.y);
+      world.add(py);
+      const pt = new T.Mesh(
+        new T.BoxGeometry(2.2, 1.6, 2.2),
+        new T.MeshBasicMaterial({ color: K.inner }),
+      );
+      pt.position.set(at.x, 16.4, -at.y);
+      world.add(pt);
+    }
   }
-  const py = new T.Mesh(
-    new T.BoxGeometry(1.8, 16, 1.8),
-    new T.MeshLambertMaterial({ color: K.pylon }),
-  );
-  py.position.set(0, 8, zin - 26);
-  world.add(py);
-  const pt = new T.Mesh(
-    new T.BoxGeometry(2.2, 1.6, 2.2),
-    new T.MeshBasicMaterial({ color: K.inner }),
-  );
-  pt.position.set(0, 16.4, zin - 26);
-  world.add(pt);
   // Trees outside, clouds far off.
   const trees = new T.InstancedMesh(
     new T.ConeGeometry(3.2, 10, 6),
@@ -642,6 +677,8 @@ export function createChaseScreen(
   let world: T.Group | null = null;
   let carObjs: T.Group[] = [];
   let looks: ChaseLook[] = [];
+  /** The outline for the map: points round the lap and their bounds. */
+  let map = { pts: [] as { x: number; y: number }[], cx: 0, cy: 0, w: 1, h: 1 };
   const smoke: Puff[] = [];
   let open = false;
   let paused = false;
@@ -726,6 +763,14 @@ export function createChaseScreen(
       disposeTree(world);
     }
     world = buildWorld(t);
+    const pts = Array.from({ length: 120 }, (_, k) => pos(t, (k / 120) * t.len, 0));
+    const xs = pts.map((q) => q.x);
+    const ys = pts.map((q) => q.y);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    map = { pts, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
     scene.add(world);
     for (const o of carObjs) {
       scene.remove(o);
@@ -924,16 +969,13 @@ export function createChaseScreen(
     const mh = 66;
     const mx = Rt - mw;
     panel(mx, Tp, mw, mh);
-    const sc = Math.min((mw - 22) / (2 * (t.hl + t.R)), (mh - 20) / (2 * t.R));
+    const sc = Math.min((mw - 22) / map.w, (mh - 20) / map.h);
     ctx.save();
     ctx.translate(mx + mw / 2, Tp + mh / 2);
     ctx.scale(sc, -sc);
+    ctx.translate(-map.cx, -map.cy);
     ctx.beginPath();
-    ctx.moveTo(-t.hl, -t.R);
-    ctx.lineTo(t.hl, -t.R);
-    ctx.arc(t.hl, 0, t.R, -Math.PI / 2, Math.PI / 2);
-    ctx.lineTo(-t.hl, t.R);
-    ctx.arc(-t.hl, 0, t.R, Math.PI / 2, Math.PI * 1.5);
+    map.pts.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
     ctx.closePath();
     ctx.strokeStyle = K.mapTrack;
     ctx.lineWidth = 5 / sc;
