@@ -55,6 +55,7 @@ export function createSteerView(
   new ResizeObserver(resize).observe(canvas);
   resize();
   let camX = 0;
+  let zoom = 1;
   let camYaw = 0;
   /** Camera pull: it falls back as you gain speed and closes in under braking. */
   let lag = 0;
@@ -104,8 +105,11 @@ export function createSteerView(
     const pLat = latOf(P);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const F = Math.min(W / 2, H * 0.9);
-    const FY = Math.min(H * 0.9, F * 1.7);
+    // The view widens as the speed builds: the track rushes at you.
+    const fast = Math.max(0, Math.min(1, P.v / Math.max(1, race.feel.top)));
+    zoom += (1 - 0.12 * fast * fast - zoom) * Math.min(1, fdt * 3);
+    const F = Math.min(W / 2, H * 0.9) * zoom;
+    const FY = Math.min(H * 0.9, (F / zoom) * 1.7) * zoom;
     const HY = H * CAM.horizon;
     camX += (pLat * 0.9 - camX) * Math.min(1, fdt * 6);
     // The camera turns a little with the car, so you see it point where it's going.
@@ -268,19 +272,69 @@ export function createSteerView(
       const alt = (k >> 1) & 1;
       const band = (o1: number, o2: number, col: string) =>
         face([toCam(s1, o1, 0), toCam(s1, o2, 0), toCam(s2, o2, 0), toCam(s2, o1, 0)], col);
-      // Mowed stripes outside the wall and on the infield.
-      if (alt) band(E + 0.3, E + 60, scene.grassAlt);
+      const turn = Math.min(1, at(Wd, s1 + seg / 2).k / kTop);
+      // Outside the wall: a walkway, then grandstands along the straights
+      // (tiers of crowd in chunky blocks) and a mowed bank around the turns.
+      band(E + 0.3, E + 9, SCENE.concourse);
+      if (turn < 0.12) {
+        // Near the camera each seat block reads; far away the tiers are bands.
+        const near = toCam(s1, E + 9, 0)[1] < 170;
+        const tiers = near ? 8 : 4;
+        const cuts = near ? 2 : 1;
+        const depth = 24 / tiers;
+        const rise = 17 / tiers;
+        for (let t = 0; t < tiers; t++)
+          for (let c = 0; c < cuts; c++) {
+            const a = s1 + (seg * c) / cuts;
+            const b = s1 + (seg * (c + 1)) / cuts;
+            const o1 = E + 9 + t * depth;
+            const h1 = 2 + t * rise;
+            // A block of seats: a fan's shirt, or an empty seat, picked from where it is.
+            const n = ((k * 2 + c) * 2654435761 + t * 40503) >>> 0;
+            const col =
+              near && (n >>> 8) % 5 < 2
+                ? SCENE.crowd[(n >>> 16) % SCENE.crowd.length]
+                : SCENE.standSeat[(n >>> 12) % SCENE.standSeat.length];
+            face(
+              [
+                toCam(a, o1, h1),
+                toCam(b, o1, h1),
+                toCam(b, o1 + depth, h1 + rise),
+                toCam(a, o1 + depth, h1 + rise),
+              ],
+              col ?? SCENE.standRiser,
+            );
+          }
+        face(
+          [toCam(s1, E + 9, 0), toCam(s2, E + 9, 0), toCam(s2, E + 9, 2), toCam(s1, E + 9, 2)],
+          SCENE.standRiser,
+        );
+        face(
+          [
+            toCam(s1, E + 33, 19),
+            toCam(s2, E + 33, 19),
+            toCam(s2, E + 33, 21),
+            toCam(s1, E + 33, 21),
+          ],
+          SCENE.standRoof,
+        );
+      } else if (alt) band(E + 9, E + 60, scene.grassAlt);
       if (alt) band(-E - 7.4 - mow, -E - 7.4, scene.grassAlt);
       band(-E - 7.6, -E - 7, SCENE.wallLine);
       band(-E - 7, -E, alt ? SCENE.apronAlt : SCENE.apron);
       band(-E, E + 0.3, alt ? scene.asphaltAlt : scene.asphalt);
       // The rubbered-in groove: darker where the cars run, low through the
       // turns and up off them. No lanes on the track, only the groove.
-      const turn = Math.min(1, at(Wd, s1 + seg / 2).k / kTop);
       const gc = (-0.42 * turn + 0.3 * (1 - turn)) * E;
       const gw = E * (0.32 - 0.06 * turn);
       band(gc - gw, gc + gw, SCENE.groove);
       band(gc - gw * 0.45, gc + gw * 0.45, SCENE.groove);
+      // A tar seam across the track every few segments: something to rush past.
+      if (k % 6 === 0)
+        face(
+          [toCam(s1, -E, 0), toCam(s1, E, 0), toCam(s1 + 0.7, E, 0), toCam(s1 + 0.7, -E, 0)],
+          SCENE.seam,
+        );
       band(-E - 0.3, -E + 0.4, SCENE.apronLine);
       band(E - 0.5, E + 0.1, SCENE.wallLine);
       if (((k % nSeg) + nSeg) % nSeg === lineK) {
@@ -311,6 +365,16 @@ export function createSteerView(
           toCam(s1, o, WALL_HEIGHT + 6),
         ],
         SCENE.fence,
+      );
+      // The wall's painted cap, in red and white blocks.
+      face(
+        [
+          toCam(s1, o, WALL_HEIGHT - 0.8),
+          toCam(s2, o, WALL_HEIGHT - 0.8),
+          toCam(s2, o, WALL_HEIGHT),
+          toCam(s1, o, WALL_HEIGHT),
+        ],
+        (k >> 1) & 1 ? SCENE.wallCap : SCENE.wallLine,
       );
       // The barrier's dark foot, fence posts, and props on the infield grass.
       face(
