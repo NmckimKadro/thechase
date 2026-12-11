@@ -295,8 +295,12 @@ export function chaseLapSeconds(track: Track, power = 1): number {
 }
 
 const lineCache = new Map<string, RaceLine>();
+const lineOf = new WeakMap<ChaseTrack, RaceLine>();
 /** A track's racing line (see line.ts), worked out once per track and car class: road courses, and ovals that aren't pack tracks. */
 export function roadLine(t: ChaseTrack): RaceLine {
+  // Asked for many times a tick: the track object itself is the quick way in.
+  const known = lineOf.get(t);
+  if (known) return known;
   const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}`;
   let line = lineCache.get(key);
   if (!line) {
@@ -314,6 +318,7 @@ export function roadLine(t: ChaseTrack): RaceLine {
     });
     lineCache.set(key, line);
   }
+  lineOf.set(t, line);
   return line;
 }
 

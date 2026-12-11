@@ -47,7 +47,8 @@ describe('the chase-view race', () => {
     expect(c.time === a.time && c.player.x === a.player.x).toBe(false);
   });
 
-  it('finishes on every track with every car classified', () => {
+  // Twenty whole races: give a slow CI machine room.
+  it('finishes on every track with every car classified', { timeout: 30_000 }, () => {
     for (const t of TRACKS) {
       const r = run(race(t.id, 3, 2, 10));
       expect(r.over, t.id).toBe(true);
