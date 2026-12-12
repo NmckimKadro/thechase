@@ -1240,6 +1240,8 @@ function collide(race: ChaseRace): void {
 function air(race: ChaseRace): void {
   const t = race.t;
   const reach = t.pack ? 55 : 32;
+  // In a pack the hole in the air is wide: a car that pulls out keeps part of the tow until it is ahead.
+  const wake = t.pack ? CHASE.pack.wake : 2.2;
   for (const c of race.cars) {
     c.draftN = 0;
     c.pushN = 0;
@@ -1250,9 +1252,9 @@ function air(race: ChaseRace): void {
       if (o === c) continue;
       const ds = gap(t, c, o);
       const dd = Math.abs(o.d - c.d);
-      if (ds > 0 && ds < reach && dd < 2.2) {
+      if (ds > 0 && ds < reach && dd < wake) {
         const k =
-          (1 - dd / 2.2) * clamp(1.15 - (ds - CHASE.carLength) / (reach - CHASE.carLength), 0, 1);
+          (1 - dd / wake) * clamp(1.15 - (ds - CHASE.carLength) / (reach - CHASE.carLength), 0, 1);
         if (k > c.draftN) {
           c.draftN = k;
           c.draftBy = o.i;
