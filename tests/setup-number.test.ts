@@ -68,7 +68,10 @@ describe('setup number', () => {
     expect(tuneScore(234, 234, 500)).toBe(1);
     expect(tuneScore(232, 234, 500)).toBeGreaterThan(0.98);
     expect(tuneScore(232, 234, 500)).toBeLessThan(1);
-    expect(tuneScore(120, 234, 500)).toBeLessThan(0.3);
+    expect(tuneScore(120, 234, 500)).toBeLessThan(0.5);
+    // Flat by the number: 1 off is all but the same car; 30 off is felt.
+    expect(1 - tuneScore(233, 234, 500)).toBeLessThan(0.0001);
+    expect(tuneScore(204, 234, 500)).toBeLessThan(0.97);
     expect(tuneScore(500, 0, 500)).toBe(0);
   });
 

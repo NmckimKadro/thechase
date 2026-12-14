@@ -25,6 +25,11 @@ export const SETUP_NUMBER = {
   minWidth: 2,
   /** A guess this share of the series' numbers away is the worst setup (tune 0). */
   reach: 0.3,
+  /**
+   * How the setup falls off with the miss (Nolan, Dec 14): above 1 it's flat by
+   * the number (1 or 2 off is all but the same car) and steeper further out.
+   */
+  curve: 2,
 } as const;
 
 /** What narrows the range: the chief, the team, the driver. */
@@ -103,7 +108,8 @@ export function setupHint(
 
 /** How good the car is from a guess: 1 on the number, 0 a long way off. */
 export function tuneScore(guess: number, target: number, range: number): number {
-  return clamp(1 - Math.abs(guess - target) / (SETUP_NUMBER.reach * range), 0, 1);
+  const miss = Math.min(1, Math.abs(guess - target) / (SETUP_NUMBER.reach * range));
+  return clamp(1 - Math.pow(miss, SETUP_NUMBER.curve), 0, 1);
 }
 
 /** How close a guess was, in words for the screens. */

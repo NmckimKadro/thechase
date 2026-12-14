@@ -331,19 +331,19 @@ The chase race applies the slider through `CHASE.setup` (`setupGrip` in `src/cha
 
 ## Setup number (Legend career, Dec 14)
 
-`SETUP_NUMBER` in `src/career/setup-number.ts`, `CHASE.tune` in `src/chase/tuning.ts`. Each track has a hidden number per series, fixed for the career (from the career seed): 0 to 100 regional, 200 Truck, 250 National, 500 Premier. On Legend careers it replaces the slider (every track, superspeedways and the road course too). The crew calls out a range that holds it: `widthWorst` 30% of the numbers with a half-star chief to `widthBest` 6% with a 5-star chief (even by ratio), × `specialty` 0.15 when the chief's specialty is the track's kind, × 1.2 to 0.8 from the team's shops (level 1 to 10) and × 1.2 to 0.8 from the driver's rating there (40 to 100); never under `minWidth` 2. Premier: half-star chief 150 wide, 5-star 30, a 5-star specialist 4 or 5. The guess's `tune` = 1 - distance / (`reach` 0.3 × the numbers), 0 to 1. A car loses `CHASE.tune.grip` (0.10) × (1 - tune) of its grip and `CHASE.tune.speed` (0.025) × (1 - tune) of its top speed. Hit the number once and it shows there from then on (`career.setupBook`).
+`SETUP_NUMBER` in `src/career/setup-number.ts`, `CHASE.tune` in `src/chase/tuning.ts`. Each track has a hidden number per series, fixed for the career (from the career seed): 0 to 100 regional, 200 Truck, 250 National, 500 Premier. On Legend careers it replaces the slider (every track, superspeedways and the road course too). The crew calls out a range that holds it: `widthWorst` 30% of the numbers with a half-star chief to `widthBest` 6% with a 5-star chief (even by ratio), × `specialty` 0.15 when the chief's specialty is the track's kind, × 1.2 to 0.8 from the team's shops (level 1 to 10) and × 1.2 to 0.8 from the driver's rating there (40 to 100); never under `minWidth` 2. Premier: half-star chief 150 wide, 5-star 30, a 5-star specialist 4 or 5. The guess's `tune` = 1 - (miss / (`reach` 0.3 × the numbers))^`curve` 2, 0 to 1 (Nolan, Dec 14: flat by the number, steep further out). A car loses `CHASE.tune.grip` (0.12) × (1 - tune) of its grip and `CHASE.tune.speed` (0.03) × (1 - tune) of its top speed. On the Premier's 0 to 500: 1 off costs 0.0005% grip, 2 off 0.002%, 10 off 0.05%, 30 off 0.5%, 60 off 1.9%, 114 off 7%, 150 or more 12%. Hit the number once and it shows there from then on (`career.setupBook`).
 
-AI teams: a range from the team's shops (chief stars = shops / 2) and the driver's stars, and a guess anywhere in it (`aiTune`); a top team averages about 0.9, a weak one about 0.7.
+AI teams: a range from the team's shops (chief stars = shops / 2) and the driver's stars, and a guess anywhere in it (`aiTune`); a top team is nearly always within 0.99, a weak one averages about 0.9 and sometimes misses badly.
 
-The test driver from 13th of 20, Legend, Premier power, 12 races a track (`TUNE_RACES=12 npx vitest run tools/setup-check/tune --silent=false`), average finish by its tune (none is the race without setup numbers):
+The test driver from 13th of 20, Legend, Premier power, 12 races a track (`TUNE_RACES=12 npx vitest run tools/setup-check/tune --silent=false`), average finish by its tune (none is the race without setup numbers; on the Premier's numbers 0.9 is about 47 off, 0.75 about 75, 0.5 about 106, 0.25 about 130):
 
 | Track | none | 1 | 0.9 | 0.75 | 0.5 | 0.25 |
 |---|---|---|---|---|---|---|
-| Sunflower | 17.1 | 13.2 | 15.2 | 15.1 | 18.5 | 19.4 |
-| Crossroads | 13.2 | 11.9 | 13.3 | 16.7 | 14.7 | 18.3 |
-| Millbrook | 16.7 | 14.6 | 17.8 | 16.8 | 18.6 | 19.7 |
+| Sunflower | 17.1 | 13.0 | 15.2 | 17.5 | 18.8 | 19.1 |
+| Crossroads | 13.2 | 12.3 | 13.8 | 15.7 | 18.0 | 19.8 |
+| Millbrook | 16.7 | 15.9 | 17.0 | 19.7 | 19.8 | 19.9 |
 
-AI cars' average finish: tune over 0.9 P9.7, 0.75 to 0.9 P9.8, under 0.75 P12.7. At half these numbers (grip 0.05, speed 0.012) the spread was about half as wide and the AI's barely moved (P10.2, P9.8, P11.5). The field's setups average under 1, so a car on the number is a little quicker than in a race without setup numbers. The lane race's balance test doesn't use it (it never sets `tune`), so its win rates don't move.
+AI cars' average finish: tune over 0.9 P10.0, 0.75 to 0.9 P12.3, under 0.75 P14.5. Before the curve (straight-line falloff, grip 0.10, speed 0.025) it was P9.7, P9.8, P12.7, and at grip 0.05, speed 0.012 P10.2, P9.8, P11.5. The field's setups average just under 1, so a car on the number is a little quicker than in a race without setup numbers. The lane race's balance test doesn't use it (it never sets `tune`), so its win rates don't move.
 
 ## Brake that builds up (Dec 8)
 

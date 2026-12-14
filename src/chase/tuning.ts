@@ -184,7 +184,7 @@ export const CHASE = {
    * track's number by everything (`tune` 0) loses this share of its grip and of its top speed;
    * a perfect one (1) loses nothing. Grip decides the turns, speed the flat-out tracks.
    */
-  tune: { grip: 0.1, speed: 0.025 },
+  tune: { grip: 0.12, speed: 0.03 },
   /**
    * Driving styles: how bold (passes, lunges, defending), the gap left to the car ahead (x),
    * how late they brake (x the planned braking) and how much their corner skill moves lap to lap.
