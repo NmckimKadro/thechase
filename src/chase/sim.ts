@@ -47,6 +47,8 @@ export interface ChaseEntry {
   pace: number;
   /** How they race (drawn from the seed when left out). */
   style?: DriverStyle;
+  /** How close the car's setup came to the track's number, 0 to 1 (Legend career; none: no effect). */
+  tune?: number;
 }
 
 export interface ChaseCar {
@@ -509,6 +511,15 @@ export function setupGrip(t: ChaseTrack, c: ChaseCar): number {
   );
 }
 
+/** Grip × from how close a car's setup came to the track's number (`tune` 0 to 1; none: 1). */
+export function tuneGrip(tune: number | undefined): number {
+  return tune === undefined ? 1 : 1 - CHASE.tune.grip * (1 - clamp(tune, 0, 1));
+}
+/** Top speed × from the same. */
+export function tuneSpeed(tune: number | undefined): number {
+  return tune === undefined ? 1 : 1 - CHASE.tune.speed * (1 - clamp(tune, 0, 1));
+}
+
 export function createChaseRace(setup: ChaseSetup): ChaseRace {
   const t = setup.track;
   const r = rng(setup.seed);
@@ -560,8 +571,8 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       place: i + 1,
       finishTime: 0,
       skill,
-      pace: player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004,
-      gripMul: player ? (setup.car?.grip ?? 1) : 1,
+      pace: (player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004) * tuneSpeed(e.tune),
+      gripMul: (player ? (setup.car?.grip ?? 1) : 1) * tuneGrip(e.tune),
       damageMul: player ? (setup.car?.damage ?? 1) : 1,
       lane: t.pack ? i % 2 : t.road ? r() * 0.15 : laneFor(step, r()),
       passD: null,

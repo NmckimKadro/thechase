@@ -48,12 +48,14 @@ export interface ChaseRun {
   playerSlot: number;
   level: Difficulty;
   /** The AI cars in grid order (your car's slot is skipped): number, stars, team car pace. */
-  entries: { num: string; stars: number; car: number; style?: DriverStyle }[];
+  entries: { num: string; stars: number; car: number; style?: DriverStyle; tune?: number }[];
   playerNum: string;
   /** Your car: top speed, grip, how easily it damages. */
   car?: { speed: number; grip: number; damage: number };
   /** Your car's setup: step (-2 low to 2 high) and the crew chief's quality. */
   setup?: { step: number; quality: number };
+  /** How close your setup number came, 0 to 1 (Legend career). */
+  tune?: number;
   /** The series' car: lower series are slower. */
   power: number;
   cautions: boolean;
@@ -642,8 +644,14 @@ export function createChaseScreen(
     const entries = run.entries.map((e) => ({
       ...aiEntry(e.num, e.stars, e.car, run.level),
       ...(e.style ? { style: e.style } : {}),
+      ...(e.tune !== undefined ? { tune: e.tune } : {}),
     }));
-    entries.splice(run.playerSlot, 0, { num: run.playerNum, skill: 0.985, pace: 1 });
+    entries.splice(run.playerSlot, 0, {
+      num: run.playerNum,
+      skill: 0.985,
+      pace: 1,
+      ...(run.tune !== undefined ? { tune: run.tune } : {}),
+    });
     race = createChaseRace({
       track: t,
       seed: run.seed,

@@ -70,6 +70,8 @@ export interface DriverTraits {
   style: DriverStyle;
   /** Pace from the team's car (its shops), added to the driver's: `teamCarPace` in career/facilities.ts. */
   car?: number;
+  /** How close the team got to the track's setup number (Legend career), 0 to 1: `setup-number.ts`. */
+  tune?: number;
 }
 
 export interface RaceConfig {
@@ -101,6 +103,11 @@ export interface RaceConfig {
   starPace?: number;
   /** The player's car setup (SETUP): balanced when missing. Not on superspeedways. */
   setup?: LaneSetup;
+  /**
+   * How close your guess came to the track's setup number (Legend career), 0
+   * to 1 (`setup-number.ts`); the chase race reads it. Missing: no setup number.
+   */
+  tune?: number;
 }
 
 /**
@@ -233,7 +240,7 @@ export interface RaceState {
     Required<
       Omit<
         RaceConfig,
-        'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace' | 'setup'
+        'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace' | 'setup' | 'tune'
       >
     >
   > & {

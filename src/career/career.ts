@@ -71,6 +71,17 @@ import {
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
 import { ownerGoal, ownerVerdict, type OwnerState, type OwnerVerdict } from './owner';
 import {
+  aiTune,
+  closeness,
+  noteAfter,
+  setupHint,
+  setupKey,
+  setupRange,
+  setupTarget,
+  tuneScore,
+  type SetupNote,
+} from './setup-number';
+import {
   answerEffects,
   applyAnswer,
   interviewFor,
@@ -168,6 +179,14 @@ export interface Career {
   goalPick: GoalLevel;
   /** Car setup for the coming races, -2 (More low) to 2 (More high); missing is Balanced. */
   setupPick?: number;
+  /**
+   * Legend careers: the setup number guessed for the next race, with the
+   * track it was picked for (`series/track`); missing or another track: the
+   * middle of the crew's range (setup-number.ts).
+   */
+  setupGuess?: { key: string; value: number };
+  /** Legend careers: what's known of each track's number, keyed `series/track`. */
+  setupBook?: Record<string, SetupNote>;
   fans: FanState;
   history: SeasonSummary[];
   totals: CareerTotals;
@@ -227,6 +246,70 @@ export function pickSetup(career: Career, step: number): Career {
 export function careerLaneSetup(career: Career, track: Track): LaneSetup | undefined {
   if (!setupMatters(track)) return undefined;
   return { step: career.setupPick ?? 0, quality: chiefQuality(chiefOf(career).stars) };
+}
+
+/** Legend careers set the car up by the track's hidden number; the rest use the slider. */
+export function usesSetupNumber(career: Career): boolean {
+  return career.difficulty === 'legend';
+}
+
+/** The next race's setup number as the Setup page shows it, or null without one. */
+export interface SetupNumberView {
+  key: string;
+  trackName: string;
+  /** The series' numbers run 0 to this. */
+  range: number;
+  /** The crew's range: the number is in it. */
+  lo: number;
+  hi: number;
+  /** The number, once a guess has hit it. */
+  known: number | null;
+  /** The guess for this race. */
+  guess: number;
+  /** The last race here: its guess and how close it came. */
+  last: { guess: number; words: string } | null;
+}
+
+export function setupNumberView(career: Career): SetupNumberView | null {
+  if (!usesSetupNumber(career)) return null;
+  const series = seriesOf(career);
+  const round = nextRace(series, career.season);
+  if (!round) return null;
+  const track = seriesTrack(series, round);
+  const key = setupKey(series.id, round.trackId);
+  const range = setupRange(series.id);
+  const target = setupTarget(career.seed, series.id, round.trackId);
+  const chief = chiefOf(career);
+  const hint = setupHint(career.seed, series.id, round.trackId, {
+    chiefStars: chief.stars,
+    specialist: chief.specialty === track.kind,
+    team: shopAverage(career.shop.facilities),
+    driver: career.driver.ratings[track.kind],
+  });
+  const note = career.setupBook?.[key];
+  const known = note?.known ? target : null;
+  const picked = career.setupGuess?.key === key ? career.setupGuess.value : null;
+  const guess = known ?? picked ?? Math.round((hint.lo + hint.hi) / 2);
+  return {
+    key,
+    trackName: track.name,
+    range,
+    lo: known ?? hint.lo,
+    hi: known ?? hint.hi,
+    known,
+    guess,
+    last: note ? { guess: note.guess, words: closeness(note.guess, target, range) } : null,
+  };
+}
+
+/** Pick the setup number for the next race (Legend careers). */
+export function pickSetupNumber(career: Career, value: number): Career {
+  const v = setupNumberView(career);
+  if (!v) return career;
+  return {
+    ...career,
+    setupGuess: { key: v.key, value: Math.max(0, Math.min(v.range, Math.round(value))) },
+  };
 }
 
 /** Sign a sponsor deal (it replaces the one before). */
@@ -412,7 +495,10 @@ export function raceSetup(career: Career): RaceSetup | null {
       speed: 1 + TEAM_STRENGTH_SPEED * strength,
     }),
   );
-  const laneSetup = careerLaneSetup(career, track);
+  // Legend: the setup number in place of the slider, for you and for every AI team.
+  const numbers = setupNumberView(career);
+  const laneSetup = numbers ? undefined : careerLaneSetup(career, track);
+  const tuneRng = (k: number) => ((Math.imul(seed ^ 0x7f4a7c15, k + 1) >>> 0) % 100003) / 100003;
   const config: RaceConfig = {
     seed,
     difficulty: career.difficulty,
@@ -428,7 +514,17 @@ export function raceSetup(career: Career): RaceSetup | null {
       // Teams that run better at this kind of track (team-strengths.ts).
       const tm = teamOf(series, aiInOrder[i]?.number ?? '');
       const k = tm ? teamStrength(tm.name, track.kind) : 0;
-      return k === 0 ? t : { ...t, car: (t.car ?? 0) + TEAM_STRENGTH_SPEED * k };
+      const withCar = k === 0 ? t : { ...t, car: (t.car ?? 0) + TEAM_STRENGTH_SPEED * k };
+      if (!numbers) return withCar;
+      const d = aiInOrder[i];
+      const tune = aiTune(
+        team(d?.number ?? ''),
+        d?.rating ?? 3,
+        numbers.range,
+        tuneRng(2 * i),
+        tuneRng(2 * i + 1),
+      );
+      return { ...withCar, tune };
     }),
     starPar: STAR_PAR,
     starPace: STAR_PACE,
@@ -436,6 +532,15 @@ export function raceSetup(career: Career): RaceSetup | null {
     car,
     rivals: rivalNumbers(career.fans),
     ...(laneSetup ? { setup: laneSetup } : {}),
+    ...(numbers
+      ? {
+          tune: tuneScore(
+            numbers.guess,
+            setupTarget(career.seed, series.id, round.trackId),
+            numbers.range,
+          ),
+        }
+      : {}),
   };
   // No sponsor, no pay: the goals still show what a sponsor would ask.
   const goals = raceGoals(career.sponsor ?? NO_DEAL, gridSpot, config.fieldSize);
@@ -468,6 +573,8 @@ export interface RaceReport {
   down: RatingKey[];
   /** How far each moved rating moved, in shown points. */
   moves: Partial<Record<RatingKey, number>>;
+  /** Legend: the setup number run, how close it was, and whether it was hit for the first time. */
+  setupNumber?: { guess: number; words: string; known: boolean };
 }
 
 /** Fold a finished race into the career. Returns the new career and a report. */
@@ -510,6 +617,15 @@ export function finishRace(
     },
     (raceSeed(career, round.round) ^ 0x2c1b3c6d) >>> 0,
   );
+  // Legend: the setup number run here is remembered, and hit once it's known for good.
+  const numbers = setupNumberView(career);
+  const target = setupTarget(career.seed, series.id, round.trackId);
+  const setupBook = numbers
+    ? {
+        ...career.setupBook,
+        [numbers.key]: noteAfter(career.setupBook?.[numbers.key], numbers.guess, target),
+      }
+    : career.setupBook;
   const moves = ratingMoves(career.driver.ratings, driver.ratings);
   const up = RATING_KEYS.filter((k) => (moves[k] ?? 0) > 0);
   const down = RATING_KEYS.filter((k) => (moves[k] ?? 0) < 0);
@@ -520,6 +636,7 @@ export function finishRace(
     money: career.money + prize + sponsor - salary - bills,
     fans: fan.state,
     interview,
+    ...(setupBook ? { setupBook } : {}),
     totals: {
       starts: career.totals.starts + 1,
       wins: career.totals.wins + (pos === 1 ? 1 : 0),
@@ -550,6 +667,15 @@ export function finishRace(
       up,
       down,
       moves,
+      ...(numbers
+        ? {
+            setupNumber: {
+              guess: numbers.guess,
+              words: closeness(numbers.guess, target, numbers.range),
+              known: numbers.known === null && numbers.guess === target,
+            },
+          }
+        : {}),
     },
   };
 }

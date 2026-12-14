@@ -325,6 +325,26 @@ Per track, 20 cars from P13, 40 seeds (`npm run balance:tracks`). Superspeedways
 
 The setup probe (`tools/setup-probe`, Pro, 20 cars, 20 seeds; the bot drives the lane its setup made quickest): at Windy City (top groove) from P18, balanced won 50% (avg P4.7); More low with a half-star chief 5% (P7.4), with a 5-star chief 40% (P4.2). From P10, More low with a 5-star chief won 90% (P1.3) against 75% (P2.0) balanced. At Music City (bottom groove, wall straights) from P10, More low with a half-star chief averaged P11.3 (the top lane it exits into gets 4% slower) against P6.8 balanced; More high with a 5-star chief P4.6.
 
+### The chase race's setup slider (checked Dec 14)
+
+The chase race applies the slider through `CHASE.setup` (`setupGrip` in `src/chase/sim.ts`: grip on the setup's side of the track, `gain` 0.03, `loss` 0.04 with the worst chief), in career and quick races alike. A lone car (`tools/setup-check`, Premier power, Legend skill) held in a lane: at the bottom More low to More high is 23.05 → 23.35 s at Sunflower with a 5-star chief and 23.15 → 23.63 s with a half-star one; in the middle 22.68 → 22.87 s; Crossroads and The Handle move the same way. In the top lane on intermediates the car is flat out all lap at every series' power, so the slider changes nothing there.
+
+## Setup number (Legend career, Dec 14)
+
+`SETUP_NUMBER` in `src/career/setup-number.ts`, `CHASE.tune` in `src/chase/tuning.ts`. Each track has a hidden number per series, fixed for the career (from the career seed): 0 to 100 regional, 200 Truck, 250 National, 500 Premier. On Legend careers it replaces the slider (every track, superspeedways and the road course too). The crew calls out a range that holds it: `widthWorst` 30% of the numbers with a half-star chief to `widthBest` 6% with a 5-star chief (even by ratio), × `specialty` 0.15 when the chief's specialty is the track's kind, × 1.2 to 0.8 from the team's shops (level 1 to 10) and × 1.2 to 0.8 from the driver's rating there (40 to 100); never under `minWidth` 2. Premier: half-star chief 150 wide, 5-star 30, a 5-star specialist 4 or 5. The guess's `tune` = 1 - distance / (`reach` 0.3 × the numbers), 0 to 1. A car loses `CHASE.tune.grip` (0.10) × (1 - tune) of its grip and `CHASE.tune.speed` (0.025) × (1 - tune) of its top speed. Hit the number once and it shows there from then on (`career.setupBook`).
+
+AI teams: a range from the team's shops (chief stars = shops / 2) and the driver's stars, and a guess anywhere in it (`aiTune`); a top team averages about 0.9, a weak one about 0.7.
+
+The test driver from 13th of 20, Legend, Premier power, 12 races a track (`TUNE_RACES=12 npx vitest run tools/setup-check/tune --silent=false`), average finish by its tune (none is the race without setup numbers):
+
+| Track | none | 1 | 0.9 | 0.75 | 0.5 | 0.25 |
+|---|---|---|---|---|---|---|
+| Sunflower | 17.1 | 13.2 | 15.2 | 15.1 | 18.5 | 19.4 |
+| Crossroads | 13.2 | 11.9 | 13.3 | 16.7 | 14.7 | 18.3 |
+| Millbrook | 16.7 | 14.6 | 17.8 | 16.8 | 18.6 | 19.7 |
+
+AI cars' average finish: tune over 0.9 P9.7, 0.75 to 0.9 P9.8, under 0.75 P12.7. At half these numbers (grip 0.05, speed 0.012) the spread was about half as wide and the AI's barely moved (P10.2, P9.8, P11.5). The field's setups average under 1, so a car on the number is a little quicker than in a race without setup numbers. The lane race's balance test doesn't use it (it never sets `tune`), so its win rates don't move.
+
 ## Brake that builds up (Dec 8)
 
 Nolan leaned to Brake only as the controls for everyone, with the brake reworked: every press was a full brake, so feathering through a corner was choppy. Now a press lifts first and builds to a full brake, a loose car can be saved with a stab of Brake, and a lift in the draft costs half. Brake only is the default (older settings that never picked a scheme move to it).

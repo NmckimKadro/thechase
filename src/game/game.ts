@@ -98,6 +98,7 @@ import {
   carTeam,
   pickGoal,
   pickSetup,
+  pickSetupNumber,
   seriesOf,
   type Career,
   type RaceReport,
@@ -539,11 +540,14 @@ export function startGame(): void {
             car: traits[i]?.car ?? 0,
             // The roster's driving style carries into the race.
             ...(d ? { style: d.style } : {}),
+            // How close the team's setup came to the track's number (Legend career).
+            ...(traits[i]?.tune !== undefined ? { tune: traits[i]?.tune } : {}),
           };
         }),
       // Your team's shops, your ratings and the crew chief, as speed, grip and toughness.
       ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
       ...(race.config.setup ? { setup: race.config.setup } : {}),
+      ...(race.setup.tune !== undefined ? { tune: race.setup.tune } : {}),
       playerNum: PLAYER.number,
       power: race.track.power ?? 1,
       body: activeBody(),
@@ -1178,6 +1182,12 @@ export function startGame(): void {
       saveCareer(store, career);
       renderHub();
     },
+    pickSetupNumber(value) {
+      if (!career) return;
+      career = pickSetupNumber(career, value);
+      saveCareer(store, career);
+      renderHub();
+    },
     pickSponsor(deal) {
       if (!career) return;
       career = signSponsor(career, deal);
@@ -1764,6 +1774,12 @@ export function startGame(): void {
     );
     const sk = skillNote(skill);
     if (sk) notes.push(sk);
+    if (r.setupNumber)
+      notes.push(
+        r.setupNumber.known
+          ? `Setup ${r.setupNumber.guess}: spot on. It's yours here for good.`
+          : `Setup ${r.setupNumber.guess}: ${r.setupNumber.words.toLowerCase()}.`,
+      );
     if (r.newRivals.length > 0)
       notes.push(
         `New ${r.newRivals.length === 1 ? 'rival' : 'rivals'}: ${r.newRivals.map((n) => `#${n}`).join(', ')}.`,
