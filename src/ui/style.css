@@ -4579,6 +4579,64 @@ p {
   color: var(--color-navy);
   background: var(--color-gold);
 }
+/* Legend careers: the setup number, its stepper and the crew's range on the series' numbers. */
+.num-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr 1fr 1fr;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block: var(--space-2) var(--space-1);
+}
+.num-pick .step {
+  min-width: 0;
+  min-height: var(--touch-min);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  color: var(--color-ink);
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+  box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
+  cursor: pointer;
+}
+.num-pick .step:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.num-pick .num-value {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1;
+  text-align: center;
+  color: var(--color-gold);
+}
+.num-bar {
+  position: relative;
+  height: 16px;
+  margin-top: var(--space-2);
+  background: var(--color-surface-sunk);
+  border: var(--ink-bold) solid var(--color-line);
+}
+.num-bar .num-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--color-cash);
+}
+.num-bar .num-mark {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--color-gold);
+  border: var(--ink-thin) solid var(--color-shadow);
+}
+.num-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
 .lane-bars {
   display: grid;
   gap: var(--space-1);

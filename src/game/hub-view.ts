@@ -97,8 +97,12 @@ import {
   ownerOf,
   playerTeam,
   seriesOf,
+  setupNumberView,
   type RaceSetup,
+  type SetupNumberView,
 } from '../career/career';
+import { shopAverage } from '../data/tour';
+import { barPct, crewCall, GUESS_STEPS, lastLine, narrowRows, stepGuess } from '../ui/setup-number';
 import { setupMatters } from '../sim';
 import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
 import {
@@ -146,6 +150,8 @@ export interface HubActions {
   pickGoal(level: GoalLevel): void;
   /** Pick the car setup, -2 (More low) to 2 (More high). */
   pickSetup(step: number): void;
+  /** Pick the setup number (Legend careers). */
+  pickSetupNumber(value: number): void;
   /** Sign a sponsor on the Pick your sponsor screen (the step after the team). */
   pickSponsor(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
@@ -320,6 +326,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     }
     const setup = nextSetup(career);
     if (!setup) return out;
+    const numbers = setupNumberView(career);
+    if (racePage === 'setup' && numbers) {
+      out.push(numberPage(career, setup, numbers));
+      return out;
+    }
     if (racePage === 'setup' && setupMatters(setup.track)) {
       out.push(setupPage(career, setup));
       return out;
@@ -356,13 +367,17 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   /** Next race's bottom row: Your weekend or Setup (not on superspeedways). */
   function raceFoot(career: Career): HTMLElement | null {
     const setup = nextSetup(career);
-    if (!setup || !setupMatters(setup.track)) return null;
+    const numbers = setupNumberView(career);
+    if (!setup || (!numbers && !setupMatters(setup.track))) return null;
     const seg = h('div', 'seg foot-pages');
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'Show');
     for (const [id, label] of [
       ['weekend', 'Weekend'],
-      ['setup', `Setup: ${setupLabel(career.setupPick ?? 0)}`],
+      [
+        'setup',
+        numbers ? `Setup: ${numbers.guess}` : `Setup: ${setupLabel(career.setupPick ?? 0)}`,
+      ],
     ] as const) {
       const b = button('px', label, () => {
         racePage = id;
@@ -372,6 +387,87 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       seg.append(b);
     }
     return seg;
+  }
+
+  /**
+   * The setup number page (Legend careers, Nolan, Dec 14): the crew's range and
+   * what narrows it on the left; the guess, its place on the series' numbers
+   * and the last run here on the right.
+   */
+  function numberPage(career: Career, setup: RaceSetup, v: SetupNumberView): HTMLElement {
+    const t = setup.track;
+    const chief = chiefOf(career);
+    const look = chiefLook(chief);
+    const first = chief.name.split(' ')[0] ?? chief.name;
+    const fact = (label: string, value: string) =>
+      h('div', '', h('dt', '', label), h('dd', 'px', value));
+    const chiefRow = h(
+      'div',
+      'setup-chief',
+      faceArt(
+        look.face,
+        { primary: PLAYER.sponsor.primary, secondary: PLAYER.sponsor.secondary },
+        40,
+        'face-art',
+        { chief: true, cap: look.cap, older: look.older },
+      ),
+      h('p', 'hub-line', crewCall(v, first)),
+    );
+    const rows = narrowRows({
+      chiefStars: chief.stars,
+      specialist: chief.specialty === t.kind,
+      specialtyName: chiefSpecialty(chief),
+      team: shopAverage(career.shop.facilities),
+      driver: career.driver.ratings[t.kind],
+    });
+    const left = panel(
+      t.name,
+      chiefRow,
+      h('dl', 'facts', ...rows.map((r) => fact(r.label, r.value))),
+      h(
+        'p',
+        'hub-line',
+        'A better chief, their kind of track, better shops and your rating narrow the range.',
+      ),
+    );
+    const bar = h('div', 'num-bar');
+    const band = h('i', 'num-band');
+    band.style.left = `${barPct(v.lo, v.range)}%`;
+    band.style.width = `${Math.max(1, barPct(v.hi, v.range) - barPct(v.lo, v.range))}%`;
+    const mark = h('b', 'num-mark');
+    mark.style.left = `${barPct(v.guess, v.range)}%`;
+    bar.append(band, mark);
+    const scale = h('div', 'num-scale', h('span', '', '0'), h('span', '', String(v.range)));
+    const pick = h('div', 'num-pick');
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', 'Setup number');
+    const stepBtn = (by: number) => {
+      const b = button('step px', by > 0 ? `+${by}` : `${by}`, () =>
+        actions.pickSetupNumber(stepGuess(v, by)),
+      );
+      (b as HTMLButtonElement).disabled = v.known !== null;
+      return b;
+    };
+    pick.append(
+      stepBtn(GUESS_STEPS[0] ?? -10),
+      stepBtn(GUESS_STEPS[1] ?? -1),
+      h('output', 'num-value', String(v.guess)),
+      stepBtn(GUESS_STEPS[2] ?? 1),
+      stepBtn(GUESS_STEPS[3] ?? 10),
+    );
+    const right = panel(
+      `Setup number: 0 to ${v.range}`,
+      pick,
+      bar,
+      scale,
+      h('p', 'hub-line', lastLine(v)),
+      h(
+        'p',
+        'hub-line',
+        `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}. The closer to the number, the faster the car.`,
+      ),
+    );
+    return h('div', 'hub-cols race-cols setup-cols', left, right);
   }
 
   /**
