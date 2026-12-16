@@ -352,12 +352,12 @@ const POINT_ASKS: Ask[] = [
 
 /** Callbacks: what you said last time, brought back. */
 const CALLBACK_ASKS: Ask[] = [
-  ask('cb.burn1', (c) => `Last week you said "${quoted(c)}." What happened today?`, burned),
-  ask('cb.burn2', (c) => `"${quoted(c)}." Your words, last week. Want those back?`, burned),
+  ask('cb.burn1', (c) => `Last week you said “${quoted(c)}.” What happened today?`, burned),
+  ask('cb.burn2', (c) => `“${quoted(c)}.” Your words, last week. Want those back?`, burned),
   ask('cb.burn3', () => `Big talk last week, rough day today. Does that sting?`, burned),
   ask(
     'cb.back1',
-    (c) => `Last week you said "${quoted(c)}." Then you went out and did it.`,
+    (c) => `Last week you said “${quoted(c)}.” Then you went out and did it.`,
     backed,
   ),
   ask('cb.back2', () => `You talked big last week and backed it up. Any more predictions?`, backed),
