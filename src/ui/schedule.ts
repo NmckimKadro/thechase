@@ -3,11 +3,11 @@
  * each race's result, and each series' points. Pure, so it's tested without a
  * page; `src/game/hub-view.ts` draws it.
  */
-import { seriesOf, type Career } from '../career/career';
+import { careerSeries, seriesOf, type Career } from '../career/career';
 import { overall } from '../career/driver';
 import { currentWeekend, raceOn, seasonFor, WEEKENDS } from '../career/schedule';
 import { pointsFor } from '../career/season';
-import { driverIn, LADDER, seriesById } from '../data/ladder';
+import { driverIn, LADDER } from '../data/ladder';
 import { PLAYER } from '../data/roster';
 import { raceTrack, type Series } from '../data/tour';
 import { nameOf, tableName } from './hub';
@@ -176,5 +176,5 @@ export function defaultSeries(career: Career): Series {
 }
 
 export function seriesFor(id: string, career: Career): Series {
-  return seriesById(id) ?? seriesOf(career);
+  return careerSeries(career, id) ?? seriesOf(career);
 }

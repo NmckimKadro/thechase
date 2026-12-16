@@ -85,6 +85,7 @@ import {
   raceDetail,
   seriesChoices,
   seriesFor,
+  seriesShort,
   topRows,
   weekRows,
   WEEKS_PER_PAGE,
@@ -92,6 +93,7 @@ import {
 import { teamSeat, type TeamRow } from '../career/contracts';
 import {
   careerBoard,
+  careerSeries,
   careerVerdict,
   chiefOf,
   ownerOf,
@@ -118,6 +120,8 @@ import {
 } from '../ui/setup';
 import { onLastChance, ownerBox, ownerLine } from '../career/owner';
 import { driverIn, seriesById } from '../data/ladder';
+import { sillySeason, type Move } from '../career/silly-season';
+import { KIND_ORDER, moveNews, nextSeasonLine, numberNow, touches } from '../career/silly-news';
 import { seasonFor } from '../career/schedule';
 import { driverBio, driverProfile, knackLine, withYouLine } from '../career/profile';
 import { driversToWatch, storylines } from '../career/storylines';
@@ -310,6 +314,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const out: Node[] = [];
     if (notice) out.push(h('p', 'hub-notice', notice));
     if (seasonOver(series, career.season)) {
+      if (overPage === 'moves') return [movesPage(career)];
       const me = seasonRank(series, career.season, PLAYER.number);
       const row = standings(career.season).find((s) => s.num === PLAYER.number);
       const champ = champion(series, career.season);
@@ -433,6 +438,103 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       panel('Around the series', news),
       panel('Drivers to watch', watch),
     );
+  }
+
+  /** The season-complete screen's page: the season, or the silly season's moves. */
+  let overPage: 'season' | 'moves' = 'season';
+  let movesAt = 0;
+  const MOVES_PER_PAGE = 6;
+
+  /** Every move of the silly season: your series' first, the biggest first. */
+  function allMoves(career: Career): Move[] {
+    const mine = career.seriesId;
+    const all = sillySeason(career) ?? [];
+    const rank = (m: Move) => (touches(m, mine) ? 0 : 100) + KIND_ORDER[m.kind] * 10;
+    return [...all].sort((a, b) => rank(a) - rank(b));
+  }
+
+  /** The silly season: who's moving for next season, a page at a time. */
+  function movesPage(career: Career): HTMLElement {
+    const moves = allMoves(career);
+    const list = h('ul', 'news-list moves-list');
+    for (const m of moves.slice(movesAt, movesAt + MOVES_PER_PAGE)) {
+      const n = moveNews(m);
+      const where = moveWhere(m);
+      const li = h(
+        'li',
+        '',
+        h('span', 'eyebrow', where),
+        h('b', '', n.title),
+        h('span', '', n.text),
+      );
+      const num = numberNow(m, career.seriesId);
+      if (num) {
+        li.classList.add('tap');
+        tappable(li, `${n.title}, profile`, () => showDriver(career, num, 'race'));
+      }
+      list.append(li);
+    }
+    return h(
+      'section',
+      'hub-panel moves-panel',
+      h('h3', 'px', 'Silly season'),
+      moves.length
+        ? list
+        : h('p', 'hub-line', 'Nobody is moving this year. Every seat stays as it is.'),
+    );
+  }
+
+  /** "Truck to National", "Premier", "Regional": where a move happens. */
+  function moveWhere(m: Move): string {
+    const name = (id: string) => {
+      const s = seriesById(id);
+      return s ? seriesShort(s) : id;
+    };
+    if (m.from && m.to && m.from.series !== m.to.series)
+      return `${name(m.from.series)} to ${name(m.to.series)}`;
+    return name((m.to ?? m.from)?.series ?? '');
+  }
+
+  /** The season-complete screen's bottom row: Season or Silly season, and the moves' pages. */
+  function overFoot(career: Career): HTMLElement[] {
+    const seg = h('div', 'seg foot-pages');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'Show');
+    const pages: (readonly ['season' | 'moves', string])[] = [
+      ['season', 'Season'],
+      ['moves', 'Silly season'],
+    ];
+    for (const [id, label] of pages) {
+      const b = button('px', label, () => {
+        overPage = id;
+        movesAt = 0;
+        actions.open('race');
+      });
+      b.setAttribute('aria-pressed', String(overPage === id));
+      seg.append(b);
+    }
+    const total = allMoves(career).length;
+    if (overPage !== 'moves' || total <= MOVES_PER_PAGE) return [seg, h('span', 'foot-gap')];
+    const page = Math.floor(movesAt / MOVES_PER_PAGE);
+    const pages2 = Math.ceil(total / MOVES_PER_PAGE);
+    const turn = (k: number) => () => {
+      movesAt = Math.max(0, Math.min(pages2 - 1, k)) * MOVES_PER_PAGE;
+      actions.open('race');
+    };
+    return [
+      seg,
+      pager(
+        `${page + 1} of ${pages2}`,
+        turn(page - 1),
+        turn(page + 1),
+        page > 0,
+        page < pages2 - 1,
+        {
+          back: 'Earlier moves',
+          forward: 'More moves',
+        },
+      ),
+    ];
   }
 
   /** Next race's bottom row: Weekend, Drivers and Setup (not on superspeedways). */
@@ -718,7 +820,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         h('li', ['px', f === 1 ? 'win' : f <= 5 ? 'top' : ''].join(' ').trim(), String(f)),
       );
     }
-    const you = withYouLine(form);
+    const you = [withYouLine(form), nextSeasonLine(career, series.id, profileNum)]
+      .filter(Boolean)
+      .join(' ');
     const how = h(
       'section',
       'hub-panel prof-form',
@@ -1330,7 +1434,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
 
   /** The picked team's facts: last season's points finish, wins and shop level. */
   function teamFacts(career: Career, row: TeamRow): HTMLElement {
-    const series = seriesById(row.seriesId);
+    const series = careerSeries(career, row.seriesId);
     const rec = series ? teamRecord(seasonFor(career, series), row.lineup) : null;
     const fact = (label: string, value: string, unit = '') =>
       h('div', '', h('dt', '', label), h('dd', 'px', value, unit ? h('small', '', unit) : null));
@@ -1351,7 +1455,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
 
   /** The team's drivers, and your seat with them. */
   function teamLineup(career: Career, row: TeamRow): HTMLElement {
-    const series = seriesById(row.seriesId);
+    const series = careerSeries(career, row.seriesId);
     const list = h('ul', 'team-lineup');
     const mine = yourNumber(row);
     const joining = row.state !== 'yours' && row.state !== 'resign';
@@ -1686,10 +1790,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       return;
     }
     const over = seasonOver(seriesOf(career), career.season);
+    if (!over) overPage = 'season';
     const body = h('div', 'hub-body');
     body.append(
       ...(tab === 'race'
-        ? over
+        ? over && overPage === 'season'
           ? [h('section', 'hub-panel', ...raceTab(career))]
           : raceTab(career)
         : tab === 'standings'
@@ -1769,7 +1874,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
                     ? [dealsFoot(career), h('span', 'foot-gap')]
                     : tab === 'race' && !over
                       ? [raceFoot(career), h('span', 'foot-gap')]
-                      : [h('span', 'foot-gap')]),
+                      : tab === 'race'
+                        ? overFoot(career)
+                        : [h('span', 'foot-gap')]),
         go,
       ),
     );

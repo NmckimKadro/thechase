@@ -1,7 +1,8 @@
 /**
  * Driver profiles: a little character for every AI driver. Who they are (age,
  * hometown, nickname, a short bio from how they race and a fact or two) is
- * seeded from the series and car number, so it never changes; how they're
+ * seeded from the person (the series and car number they started in), so it
+ * never changes, even when the silly season moves them; how they're
  * doing (this season, their best track type, their history with you) is read
  * from the career. Pure: no DOM.
  */
@@ -12,6 +13,7 @@ import type { Series } from '../data/tour';
 import { FACE_COUNT, faceLook } from './identity';
 import { carTeam, playerTeam, seriesOf, type Career, type TeamTag } from './career';
 import { knackFor, seasonFor } from './schedule';
+import { baseAge, baseSeasons, keyRoll, personKey } from './silly-season';
 import { standings } from './season';
 
 /** Real towns with short-track roots. Places, not trademarks. */
@@ -164,18 +166,6 @@ function faceFor(first: string, r: number): number {
   return start;
 }
 
-/** A small seeded pick: the same series, number and salt always give the same answer. */
-function seeded(series: Series, num: string, salt: number): number {
-  let h = 2166136261;
-  for (const ch of `${series.id}|${num}|${salt}`) {
-    h ^= ch.charCodeAt(0);
-    h = Math.imul(h, 16777619);
-  }
-  h ^= h >>> 13;
-  h = Math.imul(h, 0x5bd1e995);
-  h ^= h >>> 15;
-  return (h >>> 0) / 4294967296;
-}
 const pickOf = <T>(list: readonly T[], r: number): T => list[Math.floor(r * list.length)] as T;
 
 /** Who a driver is. The same every time for a series and car number. */
@@ -198,13 +188,11 @@ export interface DriverBio {
 }
 
 export function driverBio(series: Series, d: Driver): DriverBio {
-  const r = (salt: number) => seeded(series, d.number, salt);
-  const young = d.style === 'rookie';
-  // Older in the higher series and among the best; rookies are young anywhere.
-  const age = young
-    ? 18 + Math.floor(r(1) * 5)
-    : 21 + series.tier * 2 + Math.floor(d.rating * 2) + Math.floor(r(1) * 9);
-  const seasons = young ? 1 : Math.max(1, Math.min(age - 19, 1 + Math.floor(r(2) * 9)));
+  // Seeded from the person, so a driver who changes cars stays who they are.
+  const key = personKey(series, d);
+  const r = (salt: number) => keyRoll(key, salt);
+  const age = d.age ?? baseAge(series, d);
+  const seasons = d.seasons ?? baseSeasons(series, d, age);
   const fact1 = Math.floor(r(6) * FACTS.length);
   const fact2 = (fact1 + 1 + Math.floor(r(7) * (FACTS.length - 1))) % FACTS.length;
   return {

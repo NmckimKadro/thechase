@@ -312,7 +312,7 @@ export function teamBoard(
       facilities: t.facilities,
       lineup: t.drivers.filter((d) => d !== PLAYER.number),
     }));
-    if (series === here && !teams.some((t) => t.id === contract.teamId)) {
+    if (series.id === here.id && !teams.some((t) => t.id === contract.teamId)) {
       teams.push({
         id: contract.teamId,
         name: contract.teamName,
@@ -322,7 +322,7 @@ export function teamBoard(
       });
     }
     const list = teams.map((t) => {
-      const mine = series === here && t.id === contract.teamId;
+      const mine = series.id === here.id && t.id === contract.teamId;
       const facilities = mine ? yourShop : t.facilities;
       const stars = teamStars(series, facilities);
       const tier = tierFor(stars);
@@ -359,7 +359,7 @@ export function teamBoard(
         return row;
       }
       const short = teamBar(series, stars) - driverWorth(rec, series);
-      const buyout = contractUp || series !== here || stars >= myStars + CONTRACTS.buyoutStars;
+      const buyout = contractUp || series.id !== here.id || stars >= myStars + CONTRACTS.buyoutStars;
       const higher = seriesIndex(series) > seriesIndex(here);
       if (short > 0) row.reason = lockReason(rec, short);
       else if (higher && finishShare(rec) < CONTRACTS.moveUpFinish)
@@ -375,7 +375,7 @@ export function teamBoard(
       return row;
     });
     list.sort((a, b) => b.stars - a.stars || rowRating(b) - rowRating(a));
-    const always = series === here || series === up;
+    const always = series.id === here.id || series.id === up?.id;
     if (always || list.some((r) => r.state === 'wants')) rows.push(...list);
   }
   // Let go with no offer: the weakest other team in your series gives you a season.
