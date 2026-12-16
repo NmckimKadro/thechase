@@ -19,7 +19,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Topic | Decision |
 |---|---|
 | Race format | Full races, driven start to finish. No "moments", no simulated stretches. |
-| Race length | The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to match. |
+| Race length | The player picks Short, Medium or Long (about 3, 6 or 10 minutes). Each track scales its lap count to match. |
 | Field size | Grows with the ladder: 24–30 cars in the regional tour up to 40 in the Premier Series. |
 | Orientation | Landscape only. Lane buttons under the left thumb, Push under the right. |
 | Camera | One camera for everyone, pulled back so you see the pack. The distance is picked by testing on a phone in Phase 1. |
@@ -134,7 +134,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 - [x] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway (`src/data/tracks.ts`: Cedar Hollow, Lone Pine, Bayshore; also corner limit, AI corner share, top speed cap and shown mph per track; picked on the menu)
 - [x] Banking and speed feel per track (camera roll, horizon, speed lines): roll and a slight horizon lift in the corners scale with banking; faint speed lines over about 175 mph, moving with your speed; all off with Reduced motion
-- [x] Race length setting (Short, Medium, Long) with lap counts scaled per track (5, 10 or 15 minutes on the menu; laps from each track's measured lap time, `src/data/race-length.ts`)
+- [x] Race length setting (Short, Medium, Long) with lap counts scaled per track (3, 6 or 10 minutes since Dec 16, first 5, 10 or 15; laps from each track's measured lap time, `src/data/race-length.ts`)
 - [x] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
 - [x] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length (wear spreads over race distance; short tracks ×1.3, intermediates ×1, superspeedways ×0.2). Removed Dec 8 (Nolan: more confusing than fun); damage stays
 - [x] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow (a spin, or a random incident about once every 10 minutes on Pro at 20 cars and rarely on Legend; the leader paces, the field closes up double file in order, one to go, you pick inside or outside, green at the restart zone). Dec 5 (Nolan): no lane choice at the start or restarts, and the caution laps are skipped: 2 laps come off and the field lines up like the start, odds inside, evens outside
@@ -146,7 +146,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [ ] Playtest: full races on each track type
 
 **Exit check:**
-- Short, Medium and Long races land within a minute of 5, 10 and 15 minutes on every track type.
+- Short, Medium and Long races land within a minute of 3, 6 and 10 minutes on every track type.
 - ~~Tire saving matters~~ (tire wear removed Dec 8): on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races. Passes at the short track (`npm run balance:tires`: 3.1 places); superspeedways barely wear tires by design, and at the intermediate the bot wins either way (see TUNING.md).
 - A new player finishes the tutorial and a Short race without help.
 

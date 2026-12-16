@@ -480,15 +480,31 @@ Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pr
 
 ## Race length
 
-The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's `lapSeconds` (a green-flag lap measured with the bot), at least 3.
+The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3. Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
 
-| | Lap time | Short (5 min) | Medium (10 min) | Long (15 min) |
-|---|---|---|---|---|
-| Cedar Hollow | 6.9 s | 43 laps | 87 laps | 130 laps |
-| Lone Pine | 11.4 s | 26 laps | 53 laps | 79 laps |
-| Bayshore | 21.9 s | 14 laps | 27 laps | 41 laps |
-
-Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone Pine 286 s and 13 of Bayshore 285 s, start included, so each length lands within a few seconds a lap of its target.
+| Laps, Short / Medium / Long | Regional car (power 0.84) | Premier car |
+|---|---|---|
+| State Line Motor Speedway | 19.9 s, 9 / 18 / 30 | 17.9 s, 10 / 20 / 34 |
+| Sunflower Speedway | 27.0 s, 7 / 13 / 22 | 23.2 s, 8 / 15 / 26 |
+| Sand Coast International Speedway | 37.2 s, 5 / 10 / 16 | 31.2 s, 6 / 12 / 19 |
+| Yellowhammer Superspeedway | 39.2 s, 5 / 9 / 15 | 32.9 s, 5 / 11 / 18 |
+| Peach State Motor Speedway | 31.9 s, 6 / 11 / 19 | 26.8 s, 7 / 13 / 22 |
+| Queen City Motor Speedway | 26.4 s, 7 / 14 / 23 | 22.6 s, 8 / 16 / 27 |
+| Neon Valley Speedway | 26.7 s, 7 / 13 / 22 | 23.0 s, 8 / 16 / 26 |
+| South Beach Speedway | 27.2 s, 7 / 13 / 22 | 23.4 s, 8 / 15 / 26 |
+| Windy City Speedway | 26.8 s, 7 / 13 / 22 | 23.0 s, 8 / 16 / 26 |
+| Music City Raceway | 24.9 s, 7 / 14 / 24 | 21.5 s, 8 / 17 / 28 |
+| Great Lakes International Speedway | 32.8 s, 5 / 11 / 18 | 27.5 s, 7 / 13 / 22 |
+| Valley of the Sun Raceway | 20.8 s, 9 / 17 / 29 | 18.0 s, 10 / 20 / 33 |
+| Palmetto Raceway | 24.7 s, 7 / 15 / 24 | 21.0 s, 9 / 17 / 29 |
+| First State Speedway | 20.7 s, 9 / 17 / 29 | 17.9 s, 10 / 20 / 34 |
+| Tri-Peaks Raceway | 33.9 s, 5 / 11 / 18 | 28.7 s, 6 / 13 / 21 |
+| Crossroads Motor Speedway | 35.0 s, 5 / 10 / 17 | 30.1 s, 6 / 12 / 20 |
+| Blue Ridge Speedway | 21.5 s, 8 / 17 / 28 | 19.3 s, 9 / 19 / 31 |
+| Moonshine Hill Speedway | 22.6 s, 8 / 16 / 27 | 20.3 s, 9 / 18 / 30 |
+| The Handle | 25.2 s, 7 / 14 / 24 | 21.8 s, 8 / 17 / 28 |
+| Granite State Speedway | 26.0 s, 7 / 14 / 23 | 23.2 s, 8 / 15 / 26 |
+| Seneca Hollow (road course) | 48.4 s, 4 / 7 / 12 | 45.5 s, 4 / 8 / 13 |
 
 ## Cautions
 
@@ -958,3 +974,10 @@ Legend, 40 cars, 8 laps, 3 races a track (`tools/chase-probe/push`), before and 
 Follow-up the same day (`wake` 4.5 m): a car that pulled out lost the whole draft 2.2 m to the side, so its run died before it was alongside. On pack tracks the draft now reaches 4.5 m to each side, so a car pulling out keeps part of the tow until its nose is ahead, and a line a little behind the one beside it gets a little tow too. Six races a track: lead changes 5.5 (Sand Coast), 10.0 (Thunder Flats), 8.7 (Peach State), up from 2 to 4; on a bumper 22 to 24%; hard hits 16 to 19 a race (26 before any of this).
 
 Two cars locked together run 104.8% of a lone car's top speed, three about 106.5%. Lead changes fell because cars used to swap places by pulling out constantly; now a line stays together. Open: more passing between lines.
+
+### Your steering on pack tracks (`CHASE.pack.steerAngle`, `steerGain`, `steerKeep`, Dec 16)
+
+Nolan: the slider is good, but on superspeedways it's too twitchy to stay in the draft. At 200 mph a thumb a few pixels off was a big sideways drift, and you had to hold the exact steer the banking needed. On pack tracks only, the car now follows the banking by itself and holds the lane you let go in (`steerKeep` 0.02 rad a meter, at most 0.03 rad), and the slider sets how far the nose points across the track: full lock `steerAngle` 0.11 rad (about 6 m/s sideways at top speed), reached at `steerGain` 3 a second. Still grip-limited (`overHands`). Other tracks are unchanged. AI cars and the balance bot (null input) aren't touched, so the balance numbers don't move.
+
+`tools/chase-probe/hands` (a modelled thumb: corrects five times a second, a little off each time, sits on the bumper of the car ahead in its lane; 25 cars on Pro, three races a track, the old steering given the exact banking steer, which flatters it). Best thumb for each: off line 0.64/0.59/0.62 m to 0.43/0.35/0.42 m (Sand Coast, Thunder Flats, Peach State). The bigger change is how forgiving it is: with the old steering a thumb a little too eager (gain 0.25) fell to last every race and one a little too slow (0.03) ran 1.2 to 1.5 m off line; with the pack steering every thumb from 0.2 to 1.2 stayed 0.35 to 0.54 m off line and in the draft 30 to 54% of the time.
+
