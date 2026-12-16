@@ -17,7 +17,7 @@ import type { Facilities, SeasonRace, Series, Team } from './tour';
 // ---------------------------------------------------------------------------
 // Name and sponsor pools. Surnames are picked to be uncommon in racing.
 
-const FIRST = [
+export const FIRST_NAMES = [
   'Abel',
   'Ada',
   'Amos',
@@ -79,7 +79,7 @@ const FIRST = [
   'Rowan',
 ];
 
-const LAST = [
+export const LAST_NAMES = [
   'Abernath',
   'Aldine',
   'Bascomb',
@@ -336,11 +336,11 @@ function drawDrivers(seed: number, count: number, minStars: number, maxStars: nu
   const numbers = new Set<string>([PLAYER.number]);
   const out: Driver[] = [];
   for (let i = 0; i < count; i++) {
-    let first = pick(rng, FIRST);
-    let last = pick(rng, LAST);
+    let first = pick(rng, FIRST_NAMES);
+    let last = pick(rng, LAST_NAMES);
     while (takenNames.has(`${first} ${last}`) || out.some((d) => d.last === last)) {
-      first = pick(rng, FIRST);
-      last = pick(rng, LAST);
+      first = pick(rng, FIRST_NAMES);
+      last = pick(rng, LAST_NAMES);
     }
     takenNames.add(`${first} ${last}`);
     let name = `${pick(rng, BRAND)} ${pick(rng, TRADE)}`;

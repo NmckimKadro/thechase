@@ -7,10 +7,12 @@
 import type { TrackKind } from '../sim';
 import { driverIn } from '../data/ladder';
 import { PLAYER } from '../data/roster';
-import { raceTrack, type Series } from '../data/tour';
+import { raceTrack, seriesDrivers, type Series } from '../data/tour';
 import { playerTeam, seriesOf, carTeam, type Career } from './career';
 import { knackFor } from './schedule';
 import { nextRace, standings } from './season';
+import { announced, type Move } from './silly-season';
+import { KIND_ORDER, moveNews, numberNow, touches } from './silly-news';
 
 export interface Story {
   /** The driver it's about (a car number), or null for one about you. */
@@ -62,7 +64,7 @@ export function storylines(career: Career, max = 4): Story[] {
   const series = seriesOf(career);
   const res = career.season.results;
   const out: Story[] = [];
-  const drivers = series.drivers.filter((d) => d.number !== PLAYER.number);
+  const drivers = seriesDrivers(series);
   if (res.length === 0) {
     // Preseason: the favorite and a rookie to watch.
     const fav = [...drivers].sort((a, b) => b.rating - a.rating)[0];
@@ -72,7 +74,17 @@ export function storylines(career: Career, max = 4): Story[] {
         title: `${fav.last} is the favorite`,
         text: `The top rated driver in the series. Everyone else is chasing that car.`,
       });
-    const rook = drivers.filter((d) => d.style === 'rookie').sort((a, b) => b.rating - a.rating)[0];
+    // The off-season's moves into the series: new faces in cars you know.
+    const kinds = new Set<string>();
+    for (const m of offSeason(career, series.id)) {
+      if (kinds.size >= 2) break;
+      if (kinds.has(m.kind)) continue;
+      kinds.add(m.kind);
+      out.push({ num: m.to?.num ?? null, ...moveNews(m, true) });
+    }
+    const rook = drivers
+      .filter((d) => d.style === 'rookie' && d !== fav)
+      .sort((a, b) => b.rating - a.rating)[0];
     if (rook)
       out.push({
         num: rook.number,
@@ -101,6 +113,9 @@ export function storylines(career: Career, max = 4): Story[] {
       text: wins > 1 ? `Win number ${wins} this season.` : `A first win of the season.`,
     });
   }
+  // The silly season: the newest move announced that touches the series.
+  const news = announced(career).filter((m) => touches(m, series.id))[0];
+  if (news) out.push({ num: numberNow(news, series.id), ...moveNews(news) });
   // The hottest driver: the longest run of top 5s (three or more).
   const hot = drivers
     .map((d) => ({ num: d.number, run: streakOf(finishes(res, d.number)) }))
@@ -209,13 +224,30 @@ export function storylines(career: Career, max = 4): Story[] {
   return out.slice(0, max);
 }
 
+/**
+ * The moves made into this series since last season, the biggest first: your
+ * team's, then the ones that shook it most, better teams first.
+ */
+export function offSeason(career: Career, seriesId: string): Move[] {
+  const roster = career.roster;
+  if (!roster || roster.year !== career.year) return [];
+  const series = seriesOf(career);
+  const mine = playerTeam(career).name;
+  const order = series.teams.flatMap((t) => t.drivers);
+  const rank = (m: Move) =>
+    (m.to && carTeam(career, m.to.num, series)?.name === mine ? -100 : 0) +
+    KIND_ORDER[m.kind] * 50 +
+    (m.to ? order.indexOf(m.to.num) : 99);
+  return roster.moves.filter((m) => m.to?.series === seriesId).sort((a, b) => rank(a) - rank(b));
+}
+
 /** Three drivers to watch at the next race, and why. */
 export function driversToWatch(career: Career): Watch[] {
   const series = seriesOf(career);
   const res = career.season.results;
   const round = nextRace(series, career.season);
   const kind = round ? raceTrack(round).kind : null;
-  const drivers = series.drivers.filter((d) => d.number !== PLAYER.number);
+  const drivers = seriesDrivers(series);
   const out: Watch[] = [];
   const add = (num: string | undefined, why: string) => {
     if (num && num !== PLAYER.number && !out.some((w) => w.num === num)) out.push({ num, why });

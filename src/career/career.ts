@@ -68,6 +68,7 @@ import {
   type FacilityKey,
   type Shop,
 } from './facilities';
+import { applySilly, followNumbers, rosterSeries, seatsOf, type RosterState } from './silly-season';
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
 import { ownerGoal, ownerVerdict, type OwnerState, type OwnerVerdict } from './owner';
 import {
@@ -234,6 +235,11 @@ export interface Career {
    * (owner.ts). Missing in older saves: `ownerOf` works it out.
    */
   owner?: OwnerState;
+  /**
+   * Who drives each AI car once a silly season has run (silly-season.ts).
+   * Missing: every car still has the driver the game starts it with.
+   */
+  roster?: RosterState;
 }
 
 const NO_DEAL: SponsorDeal = {
@@ -452,7 +458,13 @@ export function carTeam(career: Career, num: string, series?: Series): TeamTag |
 
 /** The series the career is racing in this season. */
 export function seriesOf(career: Career): Series {
-  return seriesById(career.seriesId) ?? REGIONAL_TOUR;
+  return rosterSeries(career, seriesById(career.seriesId) ?? REGIONAL_TOUR);
+}
+
+/** Any series as the career has it: its drivers where the silly seasons put them. */
+export function careerSeries(career: Career, id: string): Series | undefined {
+  const s = seriesById(id);
+  return s ? rosterSeries(career, s) : undefined;
 }
 
 export interface RaceSetup {
@@ -983,6 +995,19 @@ export function closeSeason(
       }
     : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
   const nextSeriesNow = moved ?? series;
+  // The silly season: the AI drivers' moves, made now. A rival who changed
+  // cars in the series keeps the grudge in the new one.
+  const roster = applySilly(career);
+  const follow = followNumbers(
+    seatsOf(career),
+    roster.seats,
+    career.seriesId,
+    career.fans.rivals.map((r) => r.num),
+  );
+  const rivals = career.fans.rivals.flatMap((r) => {
+    const num = follow.get(r.num);
+    return num ? [{ ...r, num }] : [];
+  });
   // A new owner starts with a clean slate; the same team remembers a miss.
   const owner: OwnerState = {
     goal: ownerGoal(nextSeriesNow.fieldSize, teamStars(nextSeriesNow, shop.facilities)),
@@ -1000,7 +1025,8 @@ export function closeSeason(
       money: career.money + (sign?.bonus ?? 0) + contract.salary,
       sponsor,
       // Rivals are car numbers in this series; a new series starts clean.
-      fans: moved ? { ...career.fans, rivals: [] } : career.fans,
+      fans: { ...career.fans, rivals: moved ? [] : rivals },
+      roster,
       history: [...career.history, summary],
       team: contract.teamName,
       // A new team gives you its open seat's number (Nolan: no picking);

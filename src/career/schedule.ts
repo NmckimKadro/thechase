@@ -17,6 +17,7 @@ import {
   type Series,
 } from '../data/tour';
 import { seriesOf, type Career } from './career';
+import { personKey, rosterSeries } from './silly-season';
 import { newSeason, seasonOver, type RoundResult, type Season } from './season';
 
 /** Weekends in a season: the top series races every one of them. */
@@ -70,11 +71,28 @@ export function simField(series: Series): string[] {
     .map((d) => d.number);
 }
 
-/** A driver's knack for a kind of track (stars, either way), the same all career. */
+/**
+ * A driver's knack for a kind of track (stars, either way), the same all
+ * career: it goes with the person when the silly season moves them.
+ */
 export function knackFor(careerSeed: number, series: Series, num: string, kind: TrackKind): number {
-  const sid = LADDER.indexOf(series) + 1;
-  const k = createRng(hash(careerSeed, sid, Number(num) || 0, KINDS.indexOf(kind)));
+  const d = series.drivers.find((x) => x.number === num);
+  const key = d ? personKey(series, d) : `${series.id}|${num}`;
+  const [from = '', seat = ''] = key.split('|');
+  const at = LADDER.findIndex((s) => s.id === from);
+  // A driver from the data: their first series and number, as before the silly season.
+  const k = createRng(
+    at >= 0
+      ? hash(careerSeed, at + 1, Number(seat) || 0, KINDS.indexOf(kind))
+      : hash(careerSeed, textHash(key), KINDS.indexOf(kind)),
+  );
   return (nextFloat(k) * 2 - 1) * SIM_RACE.knack;
+}
+
+function textHash(text: string): number {
+  let h = 0x811c9dc5;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return h;
 }
 
 /** One simulated race: the finishing order and who led a lap. */
@@ -84,7 +102,7 @@ export function simulateRace(
   careerSeed: number,
   year: number,
 ): RoundResult {
-  const sid = LADDER.indexOf(series) + 1;
+  const sid = LADDER.findIndex((s) => s.id === series.id) + 1;
   const rng = createRng(hash(careerSeed, year, sid, race.round));
   const kind = raceTrack(race).kind;
   const scored = seriesDrivers(series)
@@ -114,8 +132,9 @@ export function simulateRace(
  * their series, a simulated one for the others (every round on a weekend the
  * career has passed).
  */
-export function seasonFor(career: Career, series: Series): Season {
-  if (series.id === career.seriesId) return career.season;
+export function seasonFor(career: Career, base: Series): Season {
+  if (base.id === career.seriesId) return career.season;
+  const series = rosterSeries(career, base);
   const now = currentWeekend(career);
   const season = newSeason(series, career.year);
   season.results = series.schedule
