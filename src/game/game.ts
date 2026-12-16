@@ -245,8 +245,14 @@ export function startGame(): void {
       const d = num === PLAYER.number ? PLAYER : driverByNumber(num);
       if (!d) return undefined;
       const l = sponsorLivery(d.sponsor);
-      const name = d === PLAYER ? myRaceName() : d.last;
-      return { primary: l.primary, secondary: l.secondary, num: carNumber(num), name };
+      return {
+        primary: l.primary,
+        secondary: l.secondary,
+        num: carNumber(num),
+        name: d.sponsor.name,
+        logo: l.logo ?? 'star',
+        driver: d === PLAYER ? myRaceName() : d.last,
+      };
     },
   });
   let spotWas: [SpotState, SpotState] = ['clear', 'clear'];

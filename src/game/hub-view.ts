@@ -60,7 +60,7 @@ import {
   nextRaceView,
   nextSetup,
   offSeason,
-  playoffLine,
+  chaseLine,
   ratingRows,
   shopLine,
   shopRows,
@@ -344,9 +344,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const v = nextRaceView(career, setup);
     const fact = (label: string, value: string) =>
       h('div', '', h('dt', '', label), h('dd', 'px', value));
-    const playoff = playoffLine(career);
+    const chase = chaseLine(career);
     const lines: (HTMLElement | null)[] = [
-      playoff ? h('p', 'hub-line', playoff) : null,
+      chase ? h('p', 'hub-line', chase) : null,
       ownerPara(career, false),
       h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
       v.tip ? h('p', 'hub-line', h('b', '', 'Crew chief: '), v.tip) : null,
@@ -834,7 +834,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         ),
         r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
         h('span', 'pts px', String(r.points)),
-        h('span', 'px', r.pos === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`),
+        h(
+          'span',
+          'px',
+          r.pos === null || r.behind === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`,
+        ),
         h('span', 'px', n(r.wins)),
         h('span', 'px', n(r.top5)),
         h('span', 'px', n(r.top10)),
@@ -888,7 +892,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       for (const label of strip.querySelectorAll('dt')) stripFit.observe(label);
     }
     const { mine, season } = pickedSeason(career, pick);
-    const line = mine && standRound < 0 ? playoffLine(career) : null;
+    const line = mine && standRound < 0 ? chaseLine(career) : null;
     const notes = line ? [h('p', 'hub-line', line)] : [];
     if (season.results.length === 0)
       notes.push(h('p', 'hub-line', 'No races run yet. Everyone starts on zero.'));

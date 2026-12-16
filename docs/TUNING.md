@@ -776,18 +776,24 @@ Measured with `npm run balance:economy` (3 careers):
 
 `OWNER` in `src/career/owner.ts` (Nolan approved owner expectations, 2026-12-09). Each season your team's owner sets a points finish to reach, fixed when the season starts from the team's stars and the field size.
 
-- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With playoffs the final standings (`seasonRank`) count.
+- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With the Chase its order (`seasonRank`) counts.
 - **Let go:** miss the goal 2 seasons in a row with the same team and it lets you go, even mid-contract: your row on the team board is locked ("Let you go") and any team can sign you as if your contract were up. If no team wants you, the weakest other team in your series offers one season. A new team starts with no misses; a met goal clears them.
 - Older saves without `career.owner` work the goal out from the current shop (`ownerOf`).
 
-## Premier Series playoffs
+## The Chase
 
-`playoffs` on `PREMIER_SERIES`. The top 12 in points after 14 races make the playoffs.
-- **Round of 12:** 3 races. Every driver starts the round with 5 points per regular-season win, then adds race points. A race win locks the driver into the next round, and the rest go on by points. The top 8 go on.
-- **Round of 8:** 2 races, the same way. The top 4 go on.
-- **Final:** 1 race. The best finisher of the four is the champion.
+`chase` on the Truck, National and Premier series (Nolan, 2026-12-16: "a chase format, playoff format just like NASCAR", in the top three series). It follows NASCAR's 2026 return to the Chase, scaled to our shorter seasons (the real Chase is the last 28% of the season in all three series). The regional tour has none: the points leader is champion.
 
-The season's final order puts the playoff drivers first, by how far they got, then everyone else by points.
+| Series | Regular season | Chase drivers | Chase races | Seed step |
+|---|---|---|---|---|
+| Truck (14 races, 34 cars) | 10 | 10 | 4 | 2 |
+| National (17 races, 38 cars) | 12 | 10 | 5 | 3 |
+| Premier (20 races, 40 cars) | 14 | 16 | 6 | 3 |
+
+- **Reset:** after the regular season the top drivers in points go to `CHASE_BASE` (2,000) plus their seed: the last seed 2,000, each place up one step, 2nd two steps over 3rd, 1st five steps over 2nd (`chaseSeed` in season.ts). With NASCAR's step of 5 that is its 2,100, 2,075, 2,065 ... 2,000; our steps are smaller because the Chase is shorter. Premier: 2,060, 2,045, 2,039, 2,036 ... 2,000.
+- **Win points:** a win pays 55 in these three series all season (`CHASE_WIN_POINTS`; 40 in the regional tour), as NASCAR did in 2026 when wins stopped guaranteeing a spot. Every other place pays as before.
+- **No eliminations, no locked spots:** the most points after the last race is champion. Ties go to more Chase wins, then the better seed.
+- **Final order:** the Chase drivers first, in Chase order, then everyone else by points (`seasonRank`). From the first Chase race the owner goal reads this order too.
 
 ## Economy
 
@@ -848,7 +854,7 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 | Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
 | Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
 
-**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m, 12 arcs, radii 26 to 83 m.
+**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m; since Dec 16 it is traced from the real Watkins Glen 2.45-mile layout (OpenStreetMap): 12 arcs, radii 19.8 to 90 m, a lone car's lap 47.5 s (plan 47.0 s, skill 1) and 49.0 s at skill 0.945, no grass or wall (the old outline's lap was 44.7 s, so logged Seneca laps before Dec 16 aren't comparable). Hill Country (Dec 16, a Circuit of the Americas parody traced from the real turn positions, counterclockwise) is 3.41 mi, 2278 m, 20 arcs (11 lefts, 9 rights, like the real one), radii 21 to 55 m: a lone car's lap is 67.5 s (plan 66.7 s, skill 1) and 69.8 s at skill 0.945, no grass or wall.
 
 **The road course driver** (Nolan, Dec 11: the AI didn't flow through the esses and was far too slow; `src/chase/line.ts`, `driveRoad`, `CHASE.road`). The AI drives a racing line worked out from the outline: the path inside the track's width (`edge` 1.7 m in from each side) that bends the least, solved coarse to fine. It uses all the road, straightens the esses and the bus stop into one flowing path and gives up one corner for the next. Speed along it is what the tires hold on the line's own curve, `cornerK` 0.98 of the speed at full grip, times the driver's skill; the driver looks down the road and brakes at `planBrake` 8 m/s² with pedals that ease on and off. Off the line a car loses `offLine` 4% of corner speed a meter. Race craft: nose to tail through the turns (0.8 m off the bumper on a straight for the draft, 1.6 m in a turn); a pass starts within `passRoom` 12 m of the car ahead on a straight with the next slow corner 70 to 420 m off, when the driver is closing or held up in the draft; it goes to the inside of that corner and brakes later (`diveBrake` 9.5), or round the outside only with a real run; a driver right on the bumper can lunge late; drivers with `bold` over 0.75 cover the inside (`defendMove` 2 m) with a car in their tracks. A pass is dropped when the other car wins the corner.
 
@@ -974,3 +980,10 @@ Legend, 40 cars, 8 laps, 3 races a track (`tools/chase-probe/push`), before and 
 Follow-up the same day (`wake` 4.5 m): a car that pulled out lost the whole draft 2.2 m to the side, so its run died before it was alongside. On pack tracks the draft now reaches 4.5 m to each side, so a car pulling out keeps part of the tow until its nose is ahead, and a line a little behind the one beside it gets a little tow too. Six races a track: lead changes 5.5 (Sand Coast), 10.0 (Thunder Flats), 8.7 (Peach State), up from 2 to 4; on a bumper 22 to 24%; hard hits 16 to 19 a race (26 before any of this).
 
 Two cars locked together run 104.8% of a lone car's top speed, three about 106.5%. Lead changes fell because cars used to swap places by pulling out constantly; now a line stays together. Open: more passing between lines.
+
+### Your steering on pack tracks (`CHASE.pack.steerAngle`, `steerGain`, `steerKeep`, Dec 16)
+
+Nolan: the slider is good, but on superspeedways it's too twitchy to stay in the draft. At 200 mph a thumb a few pixels off was a big sideways drift, and you had to hold the exact steer the banking needed. On pack tracks only, the car now follows the banking by itself and holds the lane you let go in (`steerKeep` 0.02 rad a meter, at most 0.03 rad), and the slider sets how far the nose points across the track: full lock `steerAngle` 0.11 rad (about 6 m/s sideways at top speed), reached at `steerGain` 3 a second. Still grip-limited (`overHands`). Other tracks are unchanged. AI cars and the balance bot (null input) aren't touched, so the balance numbers don't move.
+
+`tools/chase-probe/hands` (a modelled thumb: corrects five times a second, a little off each time, sits on the bumper of the car ahead in its lane; 25 cars on Pro, three races a track, the old steering given the exact banking steer, which flatters it). Best thumb for each: off line 0.64/0.59/0.62 m to 0.43/0.35/0.42 m (Sand Coast, Thunder Flats, Peach State). The bigger change is how forgiving it is: with the old steering a thumb a little too eager (gain 0.25) fell to last every race and one a little too slow (0.03) ran 1.2 to 1.5 m off line; with the pack steering every thumb from 0.2 to 1.2 stayed 0.35 to 0.54 m off line and in the draft 30 to 54% of the time.
+

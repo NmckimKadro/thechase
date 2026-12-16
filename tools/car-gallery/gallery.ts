@@ -3,11 +3,11 @@
  * `npm run dev`, then /tools/car-gallery/. Columns are the series (regional,
  * Truck, National, Premier); rows are the chase view from behind, the side and
  * the front. `?paint=n` picks the nth roster sponsor; `?mix` paints each
- * column differently.
+ * column differently; `?brake` turns the brake lights on.
  */
 import '@fontsource/jersey-10/latin-400.css';
 import * as T from 'three';
-import { carObject, type CarBody } from '../../src/chase/car-model';
+import { BRAKE_LIGHTS, carObject, type CarBody } from '../../src/chase/car-model';
 import { DRIVERS } from '../../src/data/roster';
 import { sponsorLivery } from '../../src/render/cars';
 import { CHASE3D as K } from '../../src/render/palette';
@@ -16,6 +16,7 @@ const BODIES: CarBody[] = ['stock', 'truck', 'national', 'premier'];
 const q = new URLSearchParams(location.search);
 const paint = Number(q.get('paint') ?? 3);
 const mix = q.has('mix');
+const braking = q.has('brake');
 
 const renderer = new T.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(window.devicePixelRatio);
@@ -51,8 +52,14 @@ function draw(): void {
     const d = DRIVERS[(mix ? paint + i * 7 : paint) % DRIVERS.length];
     if (!d) return;
     const l = sponsorLivery(d.sponsor);
-    const car = carObject({ primary: l.primary, secondary: l.secondary, num: d.number }, body, i % 3);
+    const car = carObject(
+      { primary: l.primary, secondary: l.secondary, num: d.number, name: d.sponsor.name, logo: l.logo ?? 'star' },
+      body,
+      i % 3,
+    );
     car.matrixAutoUpdate = true;
+    const lit = car.getObjectByName(BRAKE_LIGHTS);
+    if (lit) lit.visible = braking;
     scene.add(car);
     VIEWS.forEach((v, j) => {
       renderer.setViewport(i * cw, h - (j + 1) * rh, cw, rh);
