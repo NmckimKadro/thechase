@@ -4,7 +4,6 @@ import {
   CONTRACTS,
   salaryFor,
   teamBoard,
-  teamNumbers,
   teamOffers,
   teamStars,
   tierFor,
@@ -316,19 +315,16 @@ describe('old saves', () => {
 });
 
 describe('car numbers', () => {
-  it("starts on the team's number and picks one of the new team's numbers on a move", () => {
+  it("starts on the team's number and takes the new team's open seat number on a move", () => {
     const c = newCareer(5, 'pro', 'short');
     expect(c.number).toBe('57');
     const career = careerAt(1, 2.5);
     const offer = careerOffers(career).find((o) => o.state === 'wants' && o.seriesId === 'truck');
     if (!offer) throw new Error('no truck offer');
     const team = series('truck').teams.find((t) => t.id === offer.teamId);
-    const theirs = team?.drivers[0] ?? '';
-    expect(teamNumbers('truck', offer.teamId)).toContain(theirs);
-    expect(teamNumbers('truck', offer.teamId)).toContain(team?.seat);
-    expect(closeSeason(career, offer, theirs).career.number).toBe(theirs);
-    // A number the team doesn't run falls back to its seat number.
-    expect(closeSeason(career, offer, '0').career.number).toBe(team?.seat);
+    // No picking: the open seat's number, never a teammate's.
+    expect(closeSeason(career, offer).career.number).toBe(team?.seat);
+    expect(team?.drivers).not.toContain(team?.seat);
     // Staying keeps your number.
     expect(closeSeason({ ...career, number: '57' }).career.number).toBe('57');
   });
