@@ -373,7 +373,7 @@ export function roadLine(t: ChaseTrack): RaceLine {
   // Asked for many times a tick: the track object itself is the quick way in.
   const known = lineOf.get(t);
   if (known) return known;
-  const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}|${t.hill ? CHASE.hills.scale : 0}`;
+  const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}|${t.hill ? `${CHASE.hills.scale}/${CHASE.hills.feel}` : 0}`;
   let line = lineCache.get(key);
   if (!line) {
     const lim = limits(t);
@@ -394,6 +394,7 @@ export function roadLine(t: ChaseTrack): RaceLine {
       brake: t.road ? CHASE.road.planBrake : CHASE.oval.planBrake,
       hill: t.hill,
       gravity: CHASE.hills.gravity,
+      feel: CHASE.hills.feel,
       loadMin: CHASE.hills.loadMin,
       loadMax: CHASE.hills.loadMax,
     });
@@ -1110,7 +1111,7 @@ function stepCar(
   const grip =
     gripOf(t, c) *
     (c.onGrass ? 0.55 : 1) *
-    loadAt(t.hill, c.s, vf, H.gravity, H.loadMin, H.loadMax);
+    loadAt(t.hill, c.s, vf, H.gravity, H.feel, H.loadMin, H.loadMax);
   let gas = hands ? hands.gas : (ai?.gas ?? 0);
   let brake = hands ? hands.brake : (ai?.brake ?? 0);
   if (c.spin) {
@@ -1130,7 +1131,7 @@ function stepCar(
     gas * t.a0 * (c.done ? 0.5 : 1) - t.a0 * q * air - (gas > 0.5 ? 0 : 0.8) - brake * CHASE.brake;
   if (c.onGrass) acc -= vf * 0.25;
   // Up a climb the car slows; down a hill it runs on.
-  if (t.hill) acc -= H.gravity * slopeAt(t.hill, c.s) * Math.sign(vf);
+  if (t.hill) acc -= H.gravity * H.feel * slopeAt(t.hill, c.s) * Math.sign(vf);
   vf += acc * DT;
   if (vf < 0 && !c.spin) vf = 0;
   // Steering

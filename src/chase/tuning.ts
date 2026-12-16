@@ -131,12 +131,14 @@ export const CHASE = {
   runoff: 7,
   /**
    * Hills (Nolan, Dec 16): road courses rise and fall with the real ground
-   * (src/data/elevation.ts, hills.ts). `scale` stretches the real grades (1 is
-   * true to life); `gravity` (m/s²) pulls a car back up a climb and on down a
-   * hill; over a crest the tires go light and in a dip they bite harder, by
-   * speed² times the bend over `gravity`, kept between `loadMin` and `loadMax`.
+   * (src/data/elevation.ts, hills.ts). `scale` stretches the real grades as
+   * drawn (1 is true to life: a chase camera flattens hills, so they're drawn
+   * steeper); the car feels `feel` of that. `gravity` (m/s²) pulls a car back up
+   * a climb and on down a hill; over a crest the tires go light and in a dip
+   * they bite harder, by speed² times the bend over `gravity`, kept between
+   * `loadMin` and `loadMax`.
    */
-  hills: { scale: 1.25, gravity: 9.8, loadMin: 0.55, loadMax: 1.3 },
+  hills: { scale: 1.75, feel: 0.7, gravity: 9.8, loadMin: 0.55, loadMax: 1.3 },
   /** The road course driver (line.ts, `driveRoad`). */
   road: {
     /** The racing line stays this far inside the track's edge. */

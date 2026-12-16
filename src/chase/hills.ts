@@ -90,16 +90,20 @@ export function slopeAt(hill: Hill | null, s: number): number {
 export function curvAt(hill: Hill | null, s: number): number {
   return hill ? at(hill, hill.curv, s) : 0;
 }
-/** How hard the tires are pressed down at speed `v` (1 on the flat): lighter over a crest, heavier in a dip. */
+/**
+ * How hard the tires are pressed down at speed `v` (1 on the flat): lighter over a crest,
+ * heavier in a dip. `feel` is the share of the drawn hill the car feels.
+ */
 export function loadAt(
   hill: Hill | null,
   s: number,
   v: number,
   g: number,
+  feel: number,
   lo: number,
   hi: number,
 ): number {
   if (!hill) return 1;
-  const k = 1 + (v * v * curvAt(hill, s)) / g;
+  const k = 1 + (v * v * feel * curvAt(hill, s)) / g;
   return k < lo ? lo : k > hi ? hi : k;
 }

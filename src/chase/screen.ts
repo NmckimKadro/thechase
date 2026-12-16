@@ -101,6 +101,8 @@ export interface ChaseScreen {
 
 /** Grass each side of a road course before the barrier. */
 const RUNOFF = CHASE.runoff;
+/** The share of a hill's grade the chase camera tilts with. */
+const HILL_CAM = 0.45;
 function heightAt(t: ChaseTrack, s: number, d: number): number {
   return Math.max(0, d + t.o + t.apron) * Math.tan(bankAt(t, s)) + hAt(t.hill, s);
 }
@@ -942,6 +944,7 @@ export function createChaseScreen(
   });
   let shake = 0;
   let camH = 0;
+  let camPitch = 0;
   let prev: { x: number; y: number; h: number }[] = [];
   const inp: ChaseInput = { steer: 0, gas: 1, brake: 0 };
   let hold = 0;
@@ -1064,6 +1067,7 @@ export function createChaseScreen(
     hold = 0;
     steerId = pedalId = null;
     camH = race.player.h;
+    camPitch = 0;
     overAt = -1;
     frames = frameTime = slowFrames = 0;
     acc = 0;
@@ -1434,6 +1438,15 @@ export function createChaseScreen(
       while (d < -Math.PI) d += 2 * Math.PI;
       camH += d * Math.min(1, dt * 6.5);
       const Fc = at.dir(camH);
+      if (t.hill) {
+        // On the hills the camera takes only part of the grade, and late, so a climb rises
+        // up in front of you and the road falls away over a crest.
+        camPitch += (HILL_CAM * slopeAt(t.hill, p.s) - camPitch) * Math.min(1, dt * 2.5);
+        Fc.y = 0;
+        Fc.normalize();
+        Fc.y = camPitch;
+        Fc.normalize();
+      }
       const sp = p.v / t.vmax;
       const upv = worldUp.clone().lerp(at.N, 0.75).normalize();
       cam.position

@@ -46,6 +46,8 @@ export interface LineSpec {
   /** The road's hills, if any, and gravity: a climb slows the pull and helps the brakes, a crest lightens the tires. */
   hill?: Hill | null;
   gravity?: number;
+  /** The share of the drawn hill the car feels (CHASE.hills.feel). */
+  feel?: number;
   loadMin?: number;
   loadMax?: number;
 }
@@ -156,16 +158,17 @@ export function raceLine(spec: LineSpec): RaceLine {
   const v = new Float64Array(n);
   const hill = spec.hill ?? null;
   const g = spec.gravity ?? 9.8;
+  const feel = spec.feel ?? 1;
   const rise = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const s = (i / n) * spec.len;
-    rise[i] = g * slopeAt(hill, s);
+    rise[i] = g * feel * slopeAt(hill, s);
     // Grip times the load, which rises with speed² in a dip and falls over a crest.
     const ug = spec.use * spec.grip * (spec.gripAt ? spec.gripAt(i * ds, d[i] ?? 0) : 1);
-    const bend = Math.max(Math.abs(k[i] ?? 0), 1e-5) - (ug * curvAt(hill, s)) / g;
+    const bend = Math.max(Math.abs(k[i] ?? 0), 1e-5) - (ug * feel * curvAt(hill, s)) / g;
     let w2 = bend > 1e-5 ? ug / bend : 1e8;
     // The load is held between the sim's bounds (CHASE.hills), as the race does.
-    const load = 1 + (w2 * curvAt(hill, s)) / g;
+    const load = 1 + (w2 * feel * curvAt(hill, s)) / g;
     const kk = Math.max(Math.abs(k[i] ?? 0), 1e-5);
     if (load > (spec.loadMax ?? 9)) w2 = (ug * (spec.loadMax ?? 9)) / kk;
     else if (load < (spec.loadMin ?? 0)) w2 = (ug * (spec.loadMin ?? 0)) / kk;
