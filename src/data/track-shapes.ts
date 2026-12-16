@@ -141,3 +141,154 @@ export const americas = (): Corner[] => [
   { x: -250, y: -110, r: 75 },
   { x: -490, y: 95, r: 65 },
 ];
+
+/**
+ * One leg of a track: a straight of `s`, then a turn of `a` degrees (left is
+ * positive, as on an oval) of radius `r`. Real tracks are measured this way
+ * (straightaway lengths, turn radii), so feet go straight in.
+ */
+export interface Leg {
+  s: number;
+  a: number;
+  r: number;
+}
+
+/**
+ * A track from its legs, starting down the frontstretch. The turns must add up
+ * to a full circle; small gaps in the published lengths are closed by
+ * stretching or shortening the straights as little as possible (least
+ * squares), so the turns keep their angles and radii.
+ */
+export function legs(given: readonly Leg[]): Corner[] {
+  // A corner of a rounded polygon can't turn 180° or more: split each big turn in two.
+  const list = given.flatMap((l) =>
+    Math.abs(l.a) >= 120
+      ? [
+          { s: l.s, a: l.a / 2, r: l.r },
+          { s: 0, a: l.a / 2, r: l.r },
+        ]
+      : [l],
+  );
+  const n = list.length;
+  const rad = list.map((l) => (l.a * Math.PI) / 180);
+  const total = rad.reduce((a, b) => a + b, 0);
+  if (Math.abs(Math.abs(total) - 2 * Math.PI) > 1e-6)
+    throw new Error(`legs: turns add to ${total}`);
+  // The heading down each straight.
+  const head: number[] = [];
+  let h = 0;
+  for (let i = 0; i < n; i++) {
+    head.push(h);
+    h += rad[i] ?? 0;
+  }
+  const walk = (s: readonly number[]) => {
+    let x = 0;
+    let y = 0;
+    const at: { x: number; y: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const l = list[i];
+      const hi = head[i] ?? 0;
+      if (!l) continue;
+      const tIn = l.r * Math.tan(Math.abs(rad[i] ?? 0) / 2);
+      const prev = list[(i + n - 1) % n];
+      const tPrev = prev ? prev.r * Math.tan(Math.abs(rad[(i + n - 1) % n] ?? 0) / 2) : 0;
+      // From the previous corner point down this straight to this corner point.
+      const run = tPrev + (s[i] ?? 0) + tIn;
+      x += Math.cos(hi) * run;
+      y += Math.sin(hi) * run;
+      at.push({ x, y });
+    }
+    return at;
+  };
+  const s0 = list.map((l) => l.s);
+  const end = walk(s0)[n - 1] ?? { x: 0, y: 0 };
+  // The last corner point should land back where the walk began: spread the miss over the straights.
+  const ex = end.x;
+  const ey = end.y;
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  // Only real straights stretch: the joins inside a split turn stay at zero.
+  const free = list.map((l) => (l.s > 0 ? 1 : 0));
+  for (let i = 0; i < n; i++) {
+    if (!free[i]) continue;
+    const hi = head[i] ?? 0;
+    a += Math.cos(hi) ** 2;
+    b += Math.cos(hi) * Math.sin(hi);
+    c += Math.sin(hi) ** 2;
+  }
+  const det = a * c - b * b;
+  const miss = Math.hypot(ex, ey);
+  let lx = 0;
+  let ly = 0;
+  if (miss > 1e-3) {
+    if (det < 1e-3) throw new Error('legs: the straights cannot close the gap');
+    lx = (c * -ex - b * -ey) / det;
+    ly = (a * -ey - b * -ex) / det;
+  }
+  const s = s0.map(
+    (v, i) => v + (free[i] ?? 0) * (Math.cos(head[i] ?? 0) * lx + Math.sin(head[i] ?? 0) * ly),
+  );
+  if (s.some((v) => v < 0)) throw new Error('legs: a straight came out negative');
+  const pts = walk(s);
+  // Turn it so the frontstretch (the legs before the first real turn) runs left to right, on average.
+  const k = Math.max(
+    0,
+    list.findIndex((l) => Math.abs(l.a) >= 60),
+  );
+  const spin = -((head[0] ?? 0) + (head[k] ?? 0)) / 2;
+  const cs = Math.cos(spin);
+  const sn = Math.sin(spin);
+  const turned = pts.map((p) => ({ x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs }));
+  // pieces() starts with the straight after corner 0: put the last corner first so the frontstretch leads.
+  const last = turned[n - 1];
+  const out = [last, ...turned.slice(0, n - 1)];
+  const rs = [list[n - 1], ...list.slice(0, n - 1)];
+  return out.map((p, i) => ({ x: p?.x ?? 0, y: p?.y ?? 0, r: rs[i]?.r ?? 0 }));
+}
+
+/**
+ * A three-turn track from its three straights and turn radii (Pocono): the
+ * turn angles are worked out so the straights, laid along a triangle's sides,
+ * come out at the published lengths.
+ */
+export function threeTurns(
+  straights: readonly [number, number, number],
+  radii: readonly [number, number, number],
+): Corner[] {
+  // Turn i follows straight i. Guess the angles from the straights alone, then refine.
+  let ang = [120, 120, 120];
+  for (let it = 0; it < 60; it++) {
+    const tan = (i: number) => (radii[i] ?? 0) * Math.tan(((ang[i] ?? 0) * Math.PI) / 360);
+    // Side i of the triangle: straight i plus the turn either end of it.
+    const side = straights.map((v, i) => v + tan(i) + tan((i + 2) % 3));
+    const [A, B, C] = side as [number, number, number];
+    // The interior angle at the corner after side i is opposite side i+1.
+    const inner = [
+      Math.acos((A * A + C * C - B * B) / (2 * A * C)),
+      Math.acos((A * A + B * B - C * C) / (2 * A * B)),
+      Math.acos((B * B + C * C - A * A) / (2 * B * C)),
+    ];
+    // After side 0 (A) comes the corner between A and B: interior angle opposite C.
+    const next = [
+      180 - (inner[1] ?? 0) * (180 / Math.PI),
+      180 - (inner[2] ?? 0) * (180 / Math.PI),
+      0,
+    ];
+    next[2] = 360 - (next[0] ?? 0) - (next[1] ?? 0);
+    ang = next;
+  }
+  return legs(straights.map((s, i) => ({ s, a: ang[i] ?? 0, r: radii[i] ?? 0 })));
+}
+
+/**
+ * An egg from its straights and end radii: turns 1 and 2 of radius r12, turns
+ * 3 and 4 of r34, the straights angled to meet both ends (Darlington).
+ */
+export function eggLegs(L: number, r12: number, r34: number): Corner[] {
+  const phi = (Math.atan2(r12 - r34, L) * 180) / Math.PI;
+  return legs([
+    { s: L, a: 180 + 2 * phi, r: r12 },
+    { s: L, a: 180 - 2 * phi, r: r34 },
+  ]);
+}

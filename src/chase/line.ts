@@ -36,6 +36,8 @@ export interface LineSpec {
   inside?: number;
   /** Grip (m/s²), the share of it the line plans to use, top speed, the engine's pull and planned braking. */
   grip: number;
+  /** Grip along the lap against `grip`, at a point and a way across (a turn banked steeper or flatter, a wall groove), 1 when absent. */
+  gripAt?: (s: number, d: number) => number;
   use: number;
   vmax: number;
   a0: number;
@@ -147,7 +149,8 @@ export function raceLine(spec: LineSpec): RaceLine {
   const vc = new Float64Array(n);
   const v = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    vc[i] = Math.sqrt((spec.use * spec.grip) / Math.max(Math.abs(k[i] ?? 0), 1e-5));
+    const g = spec.grip * (spec.gripAt ? spec.gripAt(i * ds, d[i] ?? 0) : 1);
+    vc[i] = Math.sqrt((spec.use * g) / Math.max(Math.abs(k[i] ?? 0), 1e-5));
     v[i] = Math.min(vc[i] ?? 0, spec.vmax);
   }
   // Twice round so the lap joins up: brake for what's ahead, then pull away from what's behind.
