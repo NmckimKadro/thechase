@@ -92,7 +92,6 @@ import {
   teamBoard,
   teamMake,
   teamStars,
-  teamNumbers,
   teamOffers,
   teamSeat,
   type Contract,
@@ -197,9 +196,10 @@ export interface Career {
   /** The team the player drives for: the starter team, then each team signed with. */
   team: string;
   /**
-   * The car number shown for the player (save version 7): one of the team's
-   * numbers, picked on signing (`teamNumbers`); the team's seat number to
-   * start. A teammate who runs it shows the seat number (`carNumber`).
+   * The car number shown for the player (save version 7): the open seat's
+   * number of the team signed with (`teamSeat`). Careers from before Dec 16
+   * may run a teammate's number; that teammate shows the seat number
+   * (`carNumber`).
    */
   number: string;
   /** The deal with that team (save version 5). */
@@ -758,7 +758,6 @@ export interface SeasonReport {
 export function closeSeason(
   career: Career,
   pick: TeamRow | null = null,
-  number: string | null = null,
 ): { career: Career; report: SeasonReport } {
   const series = seriesOf(career);
   if (!seasonOver(series, career.season)) throw new Error('the season is not over');
@@ -835,12 +834,10 @@ export function closeSeason(
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
       history: [...career.history, summary],
       team: contract.teamName,
-      // A new team means one of its numbers, picked on signing (its seat
-      // number if none is); staying keeps the one the player runs.
+      // A new team gives you its open seat's number (Nolan: no picking);
+      // staying keeps the one the player runs.
       number: leaving
-        ? number && teamNumbers(contract.seriesId, contract.teamId).includes(number)
-          ? number
-          : (teamSeat(contract.seriesId, contract.teamId) ?? career.number)
+        ? (teamSeat(contract.seriesId, contract.teamId) ?? career.number)
         : career.number,
       contract,
       teamShops,
