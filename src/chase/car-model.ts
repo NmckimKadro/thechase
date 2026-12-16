@@ -179,7 +179,7 @@ function inkedAt(g: Geo, hull: Geo, r: End, f: End, col: string, cz: number): vo
 }
 
 /** What a decal shows: a slot in the car's decal texture. */
-type Slot = 'door' | 'tail' | 'logo' | 'name' | 'banner' | 'sticker' | 'glint';
+type Slot = 'door' | 'tail' | 'logo' | 'name' | 'banner' | 'sticker' | 'glint' | 'window';
 
 /** A decal: four corners as the reader sees them (bottom left, bottom right, top right, top left). */
 interface Decal {
@@ -252,7 +252,7 @@ function lying(slot: Slot, near: [number, number], far: [number, number], hw: nu
 }
 
 /** A band across the top of a sloped window (the greenhouse's front or rear end), from t0 to t1 of its height. */
-function band(e: End, t0: number, t1: number, slot: Slot = 'banner'): Decal {
+function band(e: End, t0: number, t1: number, slot: Slot = 'banner', inset = 0.03): Decal {
   const xt = e.xt ?? e.x;
   const w1 = e.w1 ?? e.w0;
   const dx = xt - e.x;
@@ -266,7 +266,7 @@ function band(e: End, t0: number, t1: number, slot: Slot = 'banner'): Decal {
   const at = (t: number, side: number): V3 => [
     e.x + dx * t + nx,
     e.y0 + dy * t + ny,
-    side * s * (e.w0 + (w1 - e.w0) * t - 0.03),
+    side * s * (e.w0 + (w1 - e.w0) * t - inset),
   ];
   return { slot, q: [at(t0, 1), at(t0, -1), at(t1, -1), at(t1, 1)] };
 }
@@ -496,7 +496,14 @@ function stock(a: string, b: string, style: number): Built {
       rear('name', -2.44, 0.97, 1.6, 0.2),
       lying('logo', [2.2, 0.865], [1.2, 0.865], 0.5),
       band({ x: 0.75, xt: 0.2, y0: 0.84, y1: 1.46, w0: 0.86, w1: 0.72 }, 0.8, 0.96),
-      band({ x: -1.3, xt: -0.95, y0: 0.86, y1: 1.46, w0: 0.86, w1: 0.72 }, 0.78, 0.95),
+      band(
+        { x: -1.32, xt: -0.97, y0: 0.86, y1: 1.47, w0: 0.87, w1: 0.73 },
+        0.06,
+        0.74,
+        'window',
+        0.13,
+      ),
+      band({ x: -1.32, xt: -0.97, y0: 0.86, y1: 1.47, w0: 0.87, w1: 0.73 }, 0.77, 0.93),
       ...sides('sticker', 0.67, 0.36, 0.64, 0.2, 0.97),
     ],
   };
@@ -589,6 +596,8 @@ function truck(a: string, b: string, style: number): Built {
     decals: [
       ...sides('door', 0.15, 0.6, 0.7, 0.7, 0.98),
       roof(0.0, 1.75, 0.95),
+      // The cab's back window, over the bed.
+      band({ x: -0.64, y0: 0.96, y1: 1.73, w0: 0.91, w1: 0.83 }, 0.14, 0.86, 'window', 0.14),
       ...glass(
         { x: -0.62, y0: 0.96, y1: 1.72, w0: 0.9, w1: 0.82 },
         { x: 1.0, xt: 0.62, y0: 0.94, y1: 1.72, w0: 0.9, w1: 0.82 },
@@ -892,7 +901,7 @@ export const shadowMat = new T.MeshBasicMaterial({
 });
 
 /** The decal texture's layout, in pixels: x, y, width, height. */
-const ATLAS = { w: 512, h: 256 };
+const ATLAS = { w: 512, h: 320 };
 const SLOTS: Record<Slot, [number, number, number, number]> = {
   door: [0, 0, 128, 128],
   tail: [128, 0, 128, 128],
@@ -901,6 +910,7 @@ const SLOTS: Record<Slot, [number, number, number, number]> = {
   glint: [384, 40, 128, 88],
   name: [0, 128, 512, 64],
   banner: [0, 192, 512, 64],
+  window: [0, 256, 128, 64],
 };
 
 /** Contingency stickers: the small decals every car carries on its front fenders. */
@@ -1018,6 +1028,21 @@ function decalTexture(look: CarLook, roundel: boolean, tailAspect: number): T.Ca
       x.lineTo(a + w, 128);
       x.lineTo(a + w + 40, 40);
       x.lineTo(a + 40, 40);
+      x.fill();
+    }
+    // A back window set into a painted panel: glass with the sky's streaks.
+    x.fillStyle = K.glass;
+    x.fillRect(0, 256, 128, 64);
+    x.fillStyle = K.glint;
+    for (const [a, w] of [
+      [18, 20],
+      [48, 8],
+    ] as const) {
+      x.beginPath();
+      x.moveTo(a, 320);
+      x.lineTo(a + w, 320);
+      x.lineTo(a + w + 34, 256);
+      x.lineTo(a + 34, 256);
       x.fill();
     }
     // Contingency stickers: two rows of small decals, a different mix per car.
