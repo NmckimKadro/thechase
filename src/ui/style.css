@@ -2996,7 +2996,7 @@ p {
   color: var(--color-flag);
 }
 .prof-recent li.win {
-  color: var(--color-navy);
+  color: var(--color-deep);
   background: var(--color-flag);
   text-shadow: none;
 }
