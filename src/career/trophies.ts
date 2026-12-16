@@ -4,7 +4,30 @@
  */
 import { seriesById } from '../data/ladder';
 import { PLAYER } from '../data/roster';
-import type { Career } from './career';
+import type { Career, SeasonSummary } from './career';
+import { champion, seasonOver, seasonRank, standings } from './season';
+
+/**
+ * Every finished season: the history, plus this season once its last race is run (it only
+ * goes into the history when you sign for next year, and a title should count at the flag:
+ * Dec 16, the playtest critic saw Titles 0 right after winning one).
+ */
+export function finishedSeasons(career: Career): SeasonSummary[] {
+  const series = seriesById(career.seriesId);
+  if (!series || !seasonOver(series, career.season)) return career.history;
+  const me = standings(career.season).find((x) => x.num === PLAYER.number);
+  return [
+    ...career.history,
+    {
+      year: career.year,
+      seriesId: career.seriesId,
+      position: seasonRank(series, career.season, PLAYER.number),
+      points: me?.points ?? 0,
+      wins: me?.wins ?? 0,
+      champion: champion(series, career.season)?.num ?? '',
+    },
+  ];
+}
 
 export interface Trophy {
   id: string;
@@ -29,7 +52,7 @@ const MILESTONES: readonly [keyof Career['totals'], number, string, string][] = 
 
 export function trophies(career: Career): Trophy[] {
   const out: Trophy[] = [];
-  for (const h of career.history) {
+  for (const h of finishedSeasons(career)) {
     if (h.champion === PLAYER.number) {
       out.push({
         id: `title-${h.year}`,
@@ -68,7 +91,7 @@ export interface RecordTile {
 /** Career numbers for the record tab. */
 export function recordTiles(career: Career): RecordTile[] {
   const t = career.totals;
-  const titles = career.history.filter((h) => h.champion === PLAYER.number).length;
+  const titles = finishedSeasons(career).filter((h) => h.champion === PLAYER.number).length;
   return [
     { label: 'Seasons', value: String(career.history.length + 1) },
     { label: 'Starts', value: String(t.starts) },
@@ -81,7 +104,7 @@ export function recordTiles(career: Career): RecordTile[] {
 
 /** One line per finished season, latest first. */
 export function seasonLines(career: Career): string[] {
-  return [...career.history].reverse().map((h) => {
+  return [...finishedSeasons(career)].reverse().map((h) => {
     const ord = (n: number) =>
       `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
     const wins = h.wins === 1 ? '1 win' : `${h.wins} wins`;

@@ -94,9 +94,9 @@ describe('career hub', () => {
     };
     expect(shopLine(big)).toMatch(/^Costs 2 CC a race to run\./);
     expect(costsLine({ salary: 0, bills: 0 })).toBe('Prize money');
-    expect(costsLine({ salary: 1, bills: 0 })).toBe('Crew chief 1 CC');
-    expect(costsLine({ salary: 0, bills: 2 })).toBe('Shop bills 2 CC');
-    expect(costsLine({ salary: 1, bills: 2 })).toBe('Costs 3 CC');
+    expect(costsLine({ salary: 1, bills: 0 })).toBe('Crew chief −1 CC');
+    expect(costsLine({ salary: 0, bills: 2 })).toBe('Shop bills −2 CC');
+    expect(costsLine({ salary: 1, bills: 2 })).toBe('Costs −3 CC');
   });
 
   it('shows six ratings and opens the market only before the first race', () => {

@@ -43,6 +43,7 @@ import {
   type ChaseTrack,
 } from './sim';
 import type { ViewStats } from './run-log';
+import { createLessons, lessonTip, updateLessons, type Lessons } from '../ui/chase-lessons';
 
 /** How a car is painted. */
 export interface ChaseLook {
@@ -78,6 +79,8 @@ export interface ChaseRun {
   bot?: boolean;
   /** The series' car body (the regional stock car when left out). */
   body?: CarBody;
+  /** Learn to drive: lessons that wait for you to gas, steer, brake and draft. */
+  lessons?: boolean;
 }
 
 export interface ChaseHandlers {
@@ -980,11 +983,32 @@ export function createChaseScreen(
     msg = { text, until: performance.now() + secs * 1000, color: col };
   };
 
+  let puffTex: T.Texture | null = null;
+  /** A soft round blot for smoke (a square sprite read as a rendering bug). */
+  function puffTexture(): T.Texture {
+    if (puffTex) return puffTex;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    if (g) {
+      const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    }
+    puffTex = new T.CanvasTexture(cv);
+    return puffTex;
+  }
+
   function puff(at: T.Vector3, spark: boolean): void {
     let s = smoke.find((q) => q.life <= 0);
     if (!s) {
       if (smoke.length > 70) return;
-      const sp = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false }));
+      const sp = new T.Sprite(
+        new T.SpriteMaterial({ map: puffTexture(), transparent: true, depthWrite: false }),
+      );
       scene.add(sp);
       s = { sp, life: 0, max: 1, spark: false, vx: 0, vy: 0, vz: 0 };
       smoke.push(s);
@@ -1020,6 +1044,7 @@ export function createChaseScreen(
       entries,
       playerSlot: run.playerSlot,
       cautions: run.cautions,
+      ...(run.level === 'legend' && !run.bot ? { outAt: CHASE.outAt } : {}),
       ...(run.car ? { car: run.car } : {}),
       ...(run.setup ? { setup: run.setup } : {}),
     });
@@ -1072,6 +1097,7 @@ export function createChaseScreen(
     frames = frameTime = slowFrames = 0;
     acc = 0;
     msg = { text: '', until: 0, color: color.ink };
+    lessons = run.lessons && !bot ? createLessons() : null;
   }
 
   function tick(r: ChaseRace): void {
@@ -1091,7 +1117,8 @@ export function createChaseScreen(
         (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) -
         (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0);
       if (steerId === null) {
-        const rate = (kd ? 3.2 : 9) * DT;
+        // Keys: full lock in about a sixth of a second, back to center faster (Dec 16: it lagged).
+        const rate = (kd ? 6 : 12) * DT;
         steerRaw += Math.max(-rate, Math.min(rate, kd - steerRaw));
       }
       const shaped = Math.sign(steerRaw) * Math.pow(Math.abs(steerRaw), 1.35);
@@ -1118,10 +1145,33 @@ export function createChaseScreen(
     }
     const lapWas = p.lap;
     stepChase(r, input);
+    if (lessons && input)
+      updateLessons(
+        lessons,
+        {
+          green: r.green,
+          speed: p.v,
+          gas: input.gas,
+          brake: input.brake,
+          steer: input.steer,
+          draft: p.draft,
+        },
+        DT,
+      );
     if (p.lap > lapWas && !r.over) handlers?.lap?.(r, viewStats());
     for (const e of r.events) {
+      // You feel a rub you can't see (Dec 16, the playtest critic).
+      if (
+        (e.type === 'rub' || e.type === 'hit') &&
+        (e.a === p.i || e.b === p.i) &&
+        r.time - rubAt > 0.4
+      ) {
+        rubAt = r.time;
+        opts.audio.event({ type: 'contact', otherId: -1, kind: e.type === 'hit' ? 'bump' : 'rub' });
+      }
       if (e.type === 'green') say('Green', 1.4, color.clear);
       else if (e.type === 'caution') say('Caution', 2.6, color.caution);
+      else if (e.type === 'out') say('Too much damage: out', 3, color.caution);
       else if (e.type === 'restart') {
         r.cars.forEach((c, i) => {
           const q = prev[i];
@@ -1156,6 +1206,8 @@ export function createChaseScreen(
     }
   }
   let finalSaid = false;
+  let rubAt = -1;
+  let lessons: Lessons | null = null;
 
   function rr(x: number, y: number, w: number, h: number, r: number): void {
     ctx.beginPath();
@@ -1301,6 +1353,43 @@ export function createChaseScreen(
       ctx.fillStyle = color.draft;
       ctx.fillRect(sx - 38, Bt - 5, 76 * Math.min(1, p.draft), 3);
     }
+    // In the draft: say so over the chip, so you know a run is building (Dec 16, the playtest critic).
+    if (p.draft > 0.25 && r.green) label('DRAFT', sx, Bt - 36, color.draft, 10, 'center');
+    // A car beside you that the camera can't show: a chevron on that side (Dec 16, the playtest critic).
+    const hx = Math.cos(p.h);
+    const hy = Math.sin(p.h);
+    let left = 0;
+    let right = 0;
+    for (const c of r.cars) {
+      if (c === p) continue;
+      const dx = c.x - p.x;
+      const dy = c.y - p.y;
+      const along = dx * hx + dy * hy;
+      const side = -dx * hy + dy * hx;
+      if (along > -CHASE.carLength * 1.3 && along < CHASE.carLength * 0.9 && Math.abs(side) < 5.2) {
+        const near = 1 - Math.max(0, Math.abs(side) - 2) / 3.2;
+        if (side > 0) left = Math.max(left, near);
+        else right = Math.max(right, near);
+      }
+    }
+    const chevron = (x: number, dir: number, k: number) => {
+      const y = H * 0.48;
+      ctx.globalAlpha = 0.45 + 0.55 * k;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 22);
+      ctx.lineTo(x + dir * 18, y);
+      ctx.lineTo(x, y + 22);
+      ctx.lineTo(x + dir * 8, y);
+      ctx.closePath();
+      ctx.fillStyle = k > 0.75 ? color.danger : color.flag;
+      ctx.fill();
+      ctx.strokeStyle = color.outline;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    if (left > 0) chevron(L + 22, -1, left);
+    if (right > 0) chevron(Rt - 22, 1, right);
     if (!bot) {
       // Pedals: Gas far right, Brake beside it.
       const gw = 144;
@@ -1345,6 +1434,25 @@ export function createChaseScreen(
       ctx.strokeStyle = color.outline;
       ctx.stroke();
       label('STEER', L + 4, ly - 8, color.inkMuted, 9);
+    }
+    const lesson = lessons && !held ? lessonTip(lessons, r.green) : null;
+    if (lesson) {
+      // The lesson's tip, top middle under the callouts, until you've done it.
+      ctx.font = `13px ${font.body}`;
+      const w = Math.min(
+        W - safe.l - safe.r - 360,
+        Math.max(240, ctx.measureText(lesson.text).width + 28),
+      );
+      const y = r.green ? Tp + 50 : H * 0.36 + 34;
+      panel(W / 2 - w / 2, y, w, 62);
+      if (lesson.count)
+        label(lesson.count.toUpperCase(), W / 2, y + 15, color.inkMuted, 9, 'center');
+      big(lesson.title, W / 2, y + 36, 22, color.flag, 'center');
+      ctx.font = `13px ${font.body}`;
+      ctx.fillStyle = color.ink;
+      ctx.textAlign = 'center';
+      ctx.fillText(lesson.text, W / 2, y + 54, w - 16);
+      ctx.textAlign = 'left';
     }
     if (!r.green) {
       const n = Math.ceil(r.greenAt - r.time);
@@ -1426,9 +1534,11 @@ export function createChaseScreen(
       s.sp.position.x += s.vx * dt;
       s.sp.position.y += s.vy * dt;
       s.sp.position.z += s.vz * dt;
-      const sz = s.spark ? 0.35 : 1.2 + (1 - a) * 3.5;
+      // Soft round puffs that thin out near the camera, so smoke never covers your car.
+      const close = Math.min(1, Math.max(0, (s.sp.position.distanceTo(cam.position) - 4) / 8));
+      const sz = s.spark ? 0.35 : (1.2 + (1 - a) * 3.5) * (0.5 + 0.5 * close);
       s.sp.scale.set(sz, sz, 1);
-      s.sp.material.opacity = s.spark ? a : a * 0.45;
+      s.sp.material.opacity = s.spark ? a : a * 0.5 * close;
     }
     const at = mine as Pose | null;
     if (at) {

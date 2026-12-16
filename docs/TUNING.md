@@ -480,7 +480,7 @@ Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pr
 
 ## Race length
 
-The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3. Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
+The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3, 6 on a road course and 8 on a superspeedway (`minLaps`, Dec 16: a 5-lap pack race was over the moment you lost the draft). Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
 
 | Laps, Short / Medium / Long | Regional car (power 0.84) | Premier car |
 |---|---|---|
@@ -545,7 +545,7 @@ Sponsor appeal (0 to 1): 0.5 × fans (full at 100,000) + 0.2 × rep + 0.3 × sta
 
 ## Season points
 
-`src/career/season.ts`. 40 for a win, 35 for second, then one less each spot down to 17 for 20th; 21st and back get 1. Leading at least one lap is worth 1 more. Ties in the standings go to wins, then top fives, then best finish. A driver knocked out on Legend is scored last.
+`src/career/season.ts`. 40 for a win, 35 for second, then one less each spot down to 1 for 36th (NASCAR's table); 37th and back get 1 too. Leading at least one lap is worth 1 more. Ties in the standings go to wins, then top fives, then best finish. A driver knocked out on Legend is scored last.
 
 ## Facilities
 
@@ -616,7 +616,7 @@ With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 
 
 Before each race the driver picks a goal on Deals (it stays picked; Regular to start). Every goal is a finish, worked out from the starting spot (the expected finish):
 
-- **Easy:** 3 spots worse than the start; pays 0.4 × the Regular pay.
+- **Easy:** 3 spots worse than the start, but never worse than 75% of the field (`easyFloor`; from 24th of 24 Easy was 24th or better, free money); pays 0.4 × the Regular pay.
 - **Regular:** 75% of the start, at least one spot better than Easy; pays the Regular pay.
 - **Hard:** 45% of the start, at least one spot better than Regular; pays 2 × the Regular pay.
 
@@ -625,6 +625,8 @@ A Big sponsor (level 1) moves Easy up 3 spots and Regular and Hard up 2 (in betw
 ## Starting grid
 
 No qualifying (`src/sim/grid.ts`, `GRID` in tuning.ts): score = 0.45 × team + 0.55 × stars (each scaled 0–1) + 0.35 × a seeded random number from −0.5 to 0.5, highest on pole. Over 500 seeds a 5-star driver on a level-9 team starts in the top two of four more than 90% of the time, and a 1-star rookie on a level-2 team almost never takes pole.
+
+Form (Dec 16): in a career your grid stars move up to 1.25 either way with your last 3 finishes (a mid-field average is no change) (`CAREER.formRaces`, `formStars`), so a rookie who just ran 3rd doesn't start 24th of 24 again.
 
 Until the career has teams, AI team ratings follow their stars and yours is level 6 with 3 stars. That puts your median start at P8 of 10, P13 of 20 and P22 of 40 (10th–90th percentile P5–10, P8–17, P12–32), close to the 60%-back start the balance tests use.
 
@@ -755,12 +757,12 @@ At 30 races a cell, ±8 points is noise. Averaged over the three tracks, regiona
 
 - **Team stars:** a team's average shop level against its series, 1.5 stars for the weakest up to 5 for the best, in half stars (the starter teams sit under the field at 1). Tiers: Powerhouse 4½ and up, Contender 3½, Midfield 2½, Backmarker below.
 - **What a team wants:** driver stars on Nolan's scale for its series, from the back of the field to the front: regional 1 to 2.5, Truck 2.5 to 3.5, National 3 to 4, Premier 3.5 to 4.5. A team's bar runs across that range by its stars (1½ at the bottom, 5 at the top), plus 1 for an ordinary season.
-- **What you bring:** your overall stars plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal. Last season counts in full in your series, 0.5 for the series above, 0.15 two up and nothing three up, so skipping a series takes the stars for it. Teams in a higher series only call after a top-half points finish.
+- **What you bring:** your overall stars plus last season: 1 × the points finish (1 for the title), 0.2 a win (at most 1), 0.5 × sponsor appeal, and 0.75 more for a title (`title`, Dec 16: a 7-win champion only drew the two worst Truck teams). Last season counts in full in your series, 0.6 for the series above (0.5 until Dec 16), 0.15 two up and nothing three up, so skipping a series takes the stars for it. Teams in a higher series only call after a top-half points finish.
 - A team you clear has an open seat 80% of the time (seeded by career, year and team); your own team always does.
 - **Contracts:** Powerhouse and Contender 2 to 3 seasons, Midfield and Backmarker 1 to 2. Mid-contract only a team 1 star better than yours, or one a series up, can buy you out.
 - **Pay (Nolan, 2026-12-08):** regional teams only offer the seat: no salary, no bonus. Above it a team pays a **salary** of 6 CC × its stars × the series' pay at the start of each season of the deal (a 3-star Truck team 29 CC, a 5-star Premier team 120 CC), plus a one-time **signing bonus** of 4 CC × its stars × the series' pay, half that to re-sign. Deals signed before save version 8 pay no salary.
 
-The team's shop comes with the seat; the shop you leave stays with that team. Rivals clear when you change series.
+The team's shop comes with the seat; the shop you leave stays with that team. You get 60% of what your upgrades cost back when you leave (`CAREER.buyout` in career.ts: the levels you bought over the team's own levels, at `UPGRADE_COST`), so a season's upgrades aren't wasted on a move (Dec 16, the playtest critic). Rivals clear when you change series.
 
 **Target (Phase 4 exit check):** a bot career on Pro reaches the Premier Series in 6 to 10 seasons. The bot drives Short races, signs with the strongest team that wants it (highest series first) and buys the cheapest level it can.
 
@@ -778,7 +780,8 @@ Measured with `npm run balance:economy` (3 careers):
 
 - **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With the Chase its order (`seasonRank`) counts.
 - **Let go:** miss the goal 2 seasons in a row with the same team and it lets you go, even mid-contract: your row on the team board is locked ("Let you go") and any team can sign you as if your contract were up. If no team wants you, the weakest other team in your series offers one season. A new team starts with no misses; a met goal clears them.
-- Older saves without `career.owner` work the goal out from the current shop (`ownerOf`).
+- The goal reads the team's own shop levels, not the ones you bought (`baseFacilities` in career.ts), so upgrading doesn't raise the bar (Dec 16).
+- Older saves without `career.owner` work the goal out from the team's own shop (`ownerOf`).
 
 ## The Chase
 
@@ -887,16 +890,16 @@ Races (`ROAD_RACES=4 npx vitest run tools/road-probe --silent=false`, 24 cars, 6
 
 Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from each turn's speed, braking at 7.5 and the engine's pull between turns. It is within 3% of a measured lap on every track (`lapPace` is no longer used). A road course's is its racing line's own lap times `road.lapOver` 1.03.
 
-**Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.3× its grip limit by hand (AI 1.1×); past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad) and is caught at `slideHold` 0.2 rad, so your own driving never spins the car. Dirty air costs 5% grip. Damage costs 0.06% grip and 0.12% speed a point.
+**Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.1× its grip limit by hand, the same as the AI (`overHands`; it was 1.3× until Dec 16, which let a driver who never braked win Pro). Past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad). A slide is caught at `slideHold` 0.2 rad, but on the gas the catch weakens (`slideGas` 0.8: at full gas only a fifth of it holds), so a car driven in too fast and kept on the gas can spin; lift or brake and it's caught. Dirty air costs 5% grip. Damage costs 0.12% grip (was 0.06%) and 0.12% speed a point. On Legend, 80 damage ends your race (`outAt`; you're scored last).
 
-**Contact** (arcade, Nolan Dec 11): light contact costs nothing. A knock turns a car from impulse 0.9, a big hit from 2.4, and damage starts at a hard hit, 3.5 (4.5 on superspeedways), or a wall hit over 3.5. A spin costs 8 damage and brings out the caution on Pro and Legend: 2.6 s to see it, then the field lines up double file in running order for a rolling 3-2-1 restart. Not on the leader's last lap. An AI car gets loose on its own about once every 230 s of green.
+**Contact** (arcade, Nolan Dec 11): light contact costs nothing. A knock turns a car from impulse 0.9, a big hit from 2.4, and damage starts at a hard hit, 3.5 (4.5 on superspeedways), or a wall hit over 2.5 (`wallHard`, was 3.5). A wall hit costs speed once, by how hard it was (`wallCut` 6% a unit, at most 45%), and riding the wall costs 12% of your speed a second (`wallDrag`; it was 2.8% a tick, 82% a second, so a car on the wall couldn't drive off it). AI cars door to door with a car ahead of them back off the gas instead of leaning on it (`leanGap` 2.15 m), and an AI car stuck behind another for 1.5 s (`stuck`) looks for a pass anyway, giving it up after 1.4 s if it isn't gaining (`passGive`). A spin costs 8 damage and brings out the caution on Pro and Legend: 2.6 s to see it, then the field lines up double file in running order for a rolling 3-2-1 restart. Not on the leader's last lap. An AI car gets loose on its own about once every 230 s of green.
 
 **AI** (`CHASE.ai`; raised Dec 11 after Nolan: he made a lot of mistakes and the field still couldn't catch him, even on Legend): skill (share of the perfect lap's corner speed) and pace by difficulty, plus 0.9% skill and 0.2% pace a star around 3 stars, capped at `skillCap` 1.02.
 
 | Difficulty | Skill before | Skill now | Pace |
 | --- | --- | --- | --- |
 | Rookie | 0.915 | 0.935 | 0.985 |
-| Pro | 0.945 | 0.97 | 0.995 |
+| Pro | 0.945 | 0.98 (0.97 until Dec 16) | 0.995 |
 | Legend | 0.965 | 1.0 | 1.0 |
 
 Where the limit is (`LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false`, a lone car by skill): laps get quicker up to about skill 1.02 and then the car slides and loses time on most ovals. At Sunflower the lap is 24.30 s at 0.945, 23.95 at 0.965, 23.55 at 0.99 and 23.23 at 1.02, so the old Legend 3-star gave away 0.7 s a lap to a driver at the limit and the new one about 0.2 s. Superspeedway laps don't depend on skill (flat out).
@@ -968,6 +971,17 @@ Average finish by setup, equal drivers: -2 12.6, -1 11.2, 0 11.4, +1 12.3, +2 13
 Regional laps are longer for it (South Beach 26.0 to 27.0 s, Granite State 24.9 to 25.9 s); `lapsFor` counts laps from the new lap. `CHASE_POWER=0.84 CHASE_RACES=4 CHASE_LEVEL=legend npx vitest run tools/chase-probe/probe`: no wall hits on a lone lap at any track, 0 to 2 cautions a race. Harbor Lights stays flat out in every series.
 
 **Measured before the line** (`npx vitest run tools/chase-probe --silent=false`, 3 races a track, the test driver (skill 0.985) in your car from 13th of 24): a lone AI car hits no wall on any track. With the old AI the test driver finished 2nd to 13th in most Pro races. Now, on Pro, the 60 oval finishes average about 11th (best 1st, worst 24th), and on Legend about 13th: a clean driver a little under the limit holds station on Legend and gains a few spots on Pro. Win-rate targets by difficulty for this race aren't set yet; that is the next balance step, and the lane race's targets above don't apply to it.
+
+### Driving has to matter (Dec 16, the picky playtest)
+
+A critic agent drove like a person (150 to 250 ms thumb lag) and found a driver that held the middle of the track and never braked beat one that braked, on every difficulty. `NAIVE=1 npx vitest run tools/chase-probe/naive --silent=false` reproduces it: average finish from 11th of 20 over the six ovals that aren't pack tracks or road courses, 8 laps, Premier car (lower is better).
+
+| Driver | Rookie before | Rookie now | Pro before | Pro now | Legend before | Legend now |
+| --- | --- | --- | --- | --- | --- | --- |
+| Middle, never brakes | 6.9 | 7.3 | 10.3 | 12.8 | 11.7 | 14.7 |
+| Middle, brakes at the limit | 9.2 | 3.0 | 13.5 | 7.2 | 16.1 | 10.5 |
+
+What changed: `overHands` 1.3 → 1.1, `slideGas` (a slide on the gas can spin), the wall (`wallHard`, `wallCut`, `wallDrag` per second), `damageGrip` doubled, Legend's `outAt` 80, AI traffic (`leanGap`, `stuck`, `passGive`) and Pro skill 0.97 → 0.98. Hugging the wall or the inside is still 1 to 3 s a lap slower than the line; the critic's ask to bring those lanes within 0.2 s isn't done.
 
 ### Bump drafting on pack tracks (`CHASE.pack`, Dec 11)
 

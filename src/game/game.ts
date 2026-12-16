@@ -327,6 +327,8 @@ export function startGame(): void {
     running = false;
     pauseBtn.hidden = true;
     results.innerHTML = '';
+    // A win gets its moment: the card goes gold under a checkered band.
+    results.classList.toggle('won', pos === 1);
     const head = document.createElement('div');
     head.className = 'result-head';
     const big = document.createElement('p');
@@ -536,6 +538,7 @@ export function startGame(): void {
       playerSlot: race.playerIndex,
       level: race.config.difficulty,
       cautions: !tutorial && race.config.difficulty !== 'rookie',
+      ...(tutorial ? { lessons: true } : {}),
       entries: race.cars
         .filter((c) => !c.isPlayer)
         .map((c, i) => {
@@ -567,7 +570,9 @@ export function startGame(): void {
     const L = race.track.length;
     // The results count laps as the race ran them.
     (race.config as { laps: number }).laps = cr.laps;
-    cr.order.forEach((cc, i) => {
+    // Out on damage (Legend): classified behind every car still running.
+    const order = cr.out ? [...cr.order.filter((c) => c !== cr.player), cr.player] : cr.order;
+    order.forEach((cc, i) => {
       const c = byNum.get(cc.num);
       if (c) c.s = race.track.startLine + L * (cr.laps + 1) - i * 0.01 * L;
     });
@@ -594,10 +599,11 @@ export function startGame(): void {
     race.phase = 'finished';
     chaseLap = cr.t.len;
     chaseTop = cr.t.vmax;
-    const pos = cr.order.indexOf(cr.player) + 1;
+    const pos = order.indexOf(cr.player) + 1;
+    if (cr.out) race.player.out = true;
     logRun(cr, 'done', view);
     chase.close();
-    finish(pos, false);
+    finish(pos, cr.out);
   }
   /** The last race's log entry, for the results' pace line. */
   let lastRun: RunRecord | null = null;
@@ -777,12 +783,16 @@ export function startGame(): void {
     const other: Difficulty =
       difficulty === 'rookie' ? 'pro' : difficulty === 'pro' ? 'legend' : 'pro';
     results.innerHTML = '';
+    // A win gets its moment: the card goes gold under a checkered band.
+    results.classList.toggle('won', pos === 1 && !out);
     const big = document.createElement('p');
     big.className = 'big px';
     big.textContent = `P${pos}`;
     const h = document.createElement('h2');
     h.className = 'px';
-    h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
+    h.textContent = out
+      ? 'Too much damage. Your race is over.'
+      : finishLine(pos, race.config.playerSlot + 1, race.cars.length);
     const p = document.createElement('p');
     p.textContent = [
       `${moved} from P${startPos}.${extra}`,
@@ -899,7 +909,13 @@ export function startGame(): void {
       return e;
     };
     const big = mk('p', 'big px', `P${pos}`);
-    const h = mk('h2', 'px', out ? 'Too much damage. Your race is over.' : finishLine(pos));
+    const h = mk(
+      'h2',
+      'px',
+      out
+        ? 'Too much damage. Your race is over.'
+        : finishLine(pos, race.config.playerSlot + 1, race.cars.length),
+    );
     const place = online.boards.map((b) => crewPlace(b, online.id)).find(Boolean);
     const p = mk(
       'p',
@@ -1257,8 +1273,12 @@ export function startGame(): void {
             : ' Nothing wore down over the winter.';
       const goal = ` The owner wants ${goalWords(ownerOf(career).goal).toLowerCase()}.`;
       const letGo = r.owner.letGo ? 'Your old team let you go. ' : '';
+      const buyout =
+        r.buyout > 0
+          ? ` Your old team paid ${money(r.buyout)} for the shop levels you bought.`
+          : '';
       hub.setNotice(
-        `${letGo}${start}${goal}${losses} Sign your sponsor deals before the first race.`,
+        `${letGo}${start}${buyout}${goal}${losses} Sign your sponsor deals before the first race.`,
       );
       // A sponsor deal that ran out: pick the next one right after the team.
       hub.setTab(career.sponsor ? 'race' : 'sponsor');
@@ -1780,6 +1800,7 @@ export function startGame(): void {
     );
     const sk = skillNote(skill);
     if (sk) notes.push(sk);
+    if (career) notes.push(`Bank: ${money(career.money)}.`);
     if (r.setupNumber)
       notes.push(
         r.setupNumber.known
@@ -1791,12 +1812,16 @@ export function startGame(): void {
         `New ${r.newRivals.length === 1 ? 'rival' : 'rivals'}: ${r.newRivals.map((n) => `#${n}`).join(', ')}.`,
       );
     results.innerHTML = '';
+    // A win gets its moment: the card goes gold under a checkered band.
+    results.classList.toggle('won', pos === 1 && !out);
     const big = document.createElement('p');
     big.className = 'big px';
     big.textContent = `P${pos}`;
     const h = document.createElement('h2');
     h.className = 'px';
-    h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos);
+    h.textContent = out
+      ? 'Too much damage. Your race is over.'
+      : finishLine(pos, race.config.playerSlot + 1, race.cars.length);
     const p = document.createElement('p');
     p.textContent = notes.join(' ');
     const head = document.createElement('div');

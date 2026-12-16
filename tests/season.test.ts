@@ -21,7 +21,9 @@ describe('season and points', () => {
     expect(pointsFor(1)).toBe(40);
     expect(pointsFor(2)).toBe(35);
     expect(pointsFor(3)).toBe(34);
-    expect(pointsFor(24)).toBe(1);
+    expect(pointsFor(24)).toBe(13);
+    expect(pointsFor(36)).toBe(1);
+    expect(pointsFor(40)).toBe(1);
     expect(pointsFor(5, true)).toBe(33);
   });
 

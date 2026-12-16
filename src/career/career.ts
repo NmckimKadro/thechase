@@ -31,10 +31,12 @@ import { lapsFor, type RaceLength } from '../data/race-length';
 import { starterTeam, type DriverName, type Identity } from './identity';
 import {
   REGIONAL_TOUR,
+  STARTER_TEAMS,
   seriesDrivers,
   teamOf,
   teamRating,
   shopAverage,
+  type Facilities,
   type SeasonRace,
   type Series,
 } from '../data/tour';
@@ -61,7 +63,9 @@ import {
 } from './driver';
 import {
   carSetup,
+  FACILITY_KEYS,
   newShop,
+  UPGRADE_COST,
   seasonUpkeep,
   shopBills,
   teamCarPace,
@@ -126,6 +130,11 @@ export const CAREER_VERSION = 11;
 export const CAREER = {
   /** Money at the start of a career. */
   startMoney: 50,
+  /** Recent form on the grid: the last few finishes count as up to this many stars either way. */
+  formRaces: 3,
+  formStars: 1.25,
+  /** Leaving a team: the share of what you paid for its shop levels that it pays back. */
+  buyout: 0.6,
 } as const;
 
 export interface SeasonSummary {
@@ -371,12 +380,40 @@ export function newCareer(
   };
 }
 
+/**
+ * A team's own shop, before anything the player bought: the series' team, or a starter team.
+ * Owner goals come from it (Dec 16, the playtest critic: upgrading made the owner stricter).
+ */
+export function baseFacilities(series: Series, teamId: string): Facilities | null {
+  return (
+    series.teams.find((t) => t.id === teamId)?.facilities ??
+    STARTER_TEAMS.find((t) => t.id === teamId)?.facilities ??
+    null
+  );
+}
+
+/**
+ * What the shop levels you paid for are worth when you leave the team: `CAREER.buyout` of what
+ * those levels cost (Dec 16, the playtest critic: the money stayed with the old team).
+ */
+export function shopBuyout(shop: Shop, base: Facilities | null): number {
+  if (!base) return 0;
+  let paid = 0;
+  for (const k of FACILITY_KEYS)
+    for (let lv = Math.floor(base[k]) + 1; lv <= Math.floor(shop.facilities[k]); lv++)
+      paid += UPGRADE_COST[lv] ?? 0;
+  return Math.round(paid * CAREER.buyout);
+}
+
 /** The owner's goal this season: saved, or (older saves) worked out from the team's shop. */
 export function ownerOf(career: Career): OwnerState {
   if (career.owner) return career.owner;
   const series = seriesOf(career);
   return {
-    goal: ownerGoal(series.fieldSize, teamStars(series, career.shop.facilities)),
+    goal: ownerGoal(
+      series.fieldSize,
+      teamStars(series, baseFacilities(series, career.contract.teamId) ?? career.shop.facilities),
+    ),
     misses: 0,
   };
 }
@@ -463,6 +500,23 @@ export function aiTraitsWithCars(
   return drivers.map((d, i) => ({ rating: d.rating, style: d.style, car: pace[i] ?? 0 }));
 }
 
+/**
+ * Recent form on the grid (Dec 16, the playtest critic: a rookie started 24th of 24 race after
+ * race, even after a 5th and a 3rd): the last `CAREER.formRaces` finishes this season, as stars
+ * up to `CAREER.formStars` either way. No races yet, no change.
+ */
+export function formStars(career: Career): number {
+  const results = career.season.results.slice(-CAREER.formRaces);
+  const field = seriesOf(career).fieldSize;
+  const shares = results
+    .map((r) => r.order.indexOf(PLAYER.number))
+    .filter((i) => i >= 0)
+    .map((i) => 1 - i / Math.max(1, field - 1));
+  if (shares.length === 0) return 0;
+  const avg = shares.reduce((a, b) => a + b, 0) / shares.length;
+  return (avg - 0.5) * 2 * CAREER.formStars;
+}
+
 /** The next race on the calendar, ready to run, or null when the season is over. */
 export function raceSetup(career: Career): RaceSetup | null {
   const series = seriesOf(career);
@@ -478,7 +532,7 @@ export function raceSetup(career: Career): RaceSetup | null {
   };
   const shopRating = shopAverage(career.shop.facilities);
   const entries: GridEntry[] = [
-    { team: shopRating, stars: trackRating(ratings, track.kind) },
+    { team: shopRating, stars: trackRating(ratings, track.kind) + formStars(career) },
     ...ai.map((d) => ({ team: team(d.number), stars: d.rating })),
   ];
   const order = startingGrid(entries, seed);
@@ -743,6 +797,8 @@ export interface SeasonReport {
   down: RatingKey[];
   /** The season against the owner's goal. */
   owner: OwnerVerdict;
+  /** What the old team paid back for the shop levels you bought (0 when staying). */
+  buyout: number;
 }
 
 /**
@@ -811,11 +867,19 @@ export function closeSeason(
       }
     : { ...career.contract, seasons: Math.max(1, career.contract.seasons - 1) };
   const nextSeriesNow = moved ?? series;
-  // A new owner starts with a clean slate; the same team remembers a miss.
+  // A new owner starts with a clean slate; the same team remembers a miss. The goal is set
+  // from the team's own shop, not the levels you bought.
   const owner: OwnerState = {
-    goal: ownerGoal(nextSeriesNow.fieldSize, teamStars(nextSeriesNow, shop.facilities)),
+    goal: ownerGoal(
+      nextSeriesNow.fieldSize,
+      teamStars(nextSeriesNow, baseFacilities(nextSeriesNow, contract.teamId) ?? shop.facilities),
+    ),
     misses: leaving ? 0 : verdict.misses,
   };
+  // Leaving: the old team buys back part of the levels you paid for.
+  const buyout = leaving
+    ? shopBuyout(upkeep.shop, baseFacilities(series, career.contract.teamId))
+    : 0;
   return {
     career: {
       ...career,
@@ -825,7 +889,7 @@ export function closeSeason(
       driver,
       shop,
       // A signing bonus on signing, and the salary at the start of each season of the deal.
-      money: career.money + (sign?.bonus ?? 0) + contract.salary,
+      money: career.money + (sign?.bonus ?? 0) + contract.salary + buyout,
       sponsor,
       // Rivals are car numbers in this series; a new series starts clean.
       fans: moved ? { ...career.fans, rivals: [] } : career.fans,
@@ -841,6 +905,6 @@ export function closeSeason(
       hires: 0,
       owner,
     },
-    report: { summary, dropped: upkeep.dropped, down, owner: verdict },
+    report: { summary, dropped: upkeep.dropped, down, owner: verdict, buyout },
   };
 }

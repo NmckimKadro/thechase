@@ -958,6 +958,25 @@ p {
 #results {
   max-width: 640px;
 }
+/* A win: a checkered band across the top of the card and a gold frame. */
+#results.won {
+  position: relative;
+  overflow: hidden;
+  padding-top: calc(var(--space-3) + 10px);
+  border-color: var(--color-flag);
+}
+#results.won::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: var(--checks) 0 0 / 10px 10px;
+}
+#results.won .big {
+  text-shadow: 3px 3px 0 var(--color-navy);
+}
 
 /* Tutorial tip, top middle under the callouts: what to do now. */
 .tip {
@@ -1568,6 +1587,10 @@ p {
   min-height: var(--touch-min);
   padding: 0;
   font-size: var(--text-md);
+}
+.office-bars .buy.armed {
+  color: var(--color-navy);
+  background: var(--color-gold);
 }
 .office-bars .buy:disabled {
   opacity: 0.4;
@@ -2459,6 +2482,16 @@ p {
 .nc-field input:focus {
   outline: none;
   border-color: var(--color-flag);
+}
+.nc-field input::placeholder {
+  color: var(--color-ink-muted);
+}
+/* Continue tapped with a name missing: the empty box lights up. */
+.nc-field input.need {
+  border-color: var(--color-danger);
+}
+.card .go.waiting {
+  opacity: 0.6;
 }
 .nc-teams {
   margin: 0;
@@ -4588,6 +4621,16 @@ p {
   background: var(--color-surface-sunk);
   border: var(--ink-bold) solid var(--color-line);
 }
+/* Tap or drag along it: the bar's hit area is a full thumb tall. */
+.num-bar[role='slider'] {
+  cursor: pointer;
+  touch-action: none;
+}
+.num-bar[role='slider']::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
 .num-bar .num-band {
   position: absolute;
   top: 0;
@@ -4677,4 +4720,21 @@ p {
 }
 .hub-line.dim {
   color: var(--color-ink-muted);
+}
+
+/* Next race's sponsor goal chips: one line each, to fit beside the weekend. */
+.race-cols .goal-pick {
+  margin-block: 0 var(--space-1);
+}
+.race-cols .goal-pick .goal {
+  padding: 2px var(--space-1);
+}
+.race-cols .goal-pick .goal small {
+  display: none;
+}
+.race-cols .goal-pick .goal b {
+  font-size: var(--text-lg);
+}
+.race-cols .goal-pay {
+  font-size: var(--text-md);
 }

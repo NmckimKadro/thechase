@@ -342,7 +342,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const lines: (HTMLElement | null)[] = [
       chase ? h('p', 'hub-line', chase) : null,
       ownerPara(career, false),
-      h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
+      // Pick the sponsor goal right here, so it isn't missed on the way to Race.
+      goalPicker(career) ??
+        h('p', 'hub-line', h('b', '', 'Sponsor goal: '), `${v.goal}. ${v.bonus}.`),
       v.tip ? h('p', 'hub-line', h('b', '', 'Crew chief: '), v.tip) : null,
       v.rivals ? h('p', 'hub-line warn', v.rivals) : null,
     ];
@@ -424,13 +426,39 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       t.name,
       chiefRow,
       h('dl', 'facts', ...rows.map((r) => fact(r.label, r.value))),
-      h(
-        'p',
-        'hub-line',
-        'A better chief, their kind of track, better shops and your rating narrow the range.',
-      ),
+      h('p', 'hub-line', 'A better chief, their kind of track, shops and your rating narrow it.'),
     );
+    // Tap or drag along the bar to set the number (the ±1 and ±10 steps still fine-tune it).
     const bar = h('div', 'num-bar');
+    if (v.known === null) {
+      bar.setAttribute('role', 'slider');
+      bar.setAttribute('aria-label', 'Setup number');
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', String(v.range));
+      bar.setAttribute('aria-valuenow', String(v.guess));
+      const at = (e: PointerEvent) => {
+        const r = bar.getBoundingClientRect();
+        const u = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+        return Math.round(u * v.range);
+      };
+      let dragging = false;
+      bar.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        bar.setPointerCapture(e.pointerId);
+        mark.style.left = `${barPct(at(e), v.range)}%`;
+        out.textContent = String(at(e));
+      });
+      bar.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        mark.style.left = `${barPct(at(e), v.range)}%`;
+        out.textContent = String(at(e));
+      });
+      bar.addEventListener('pointerup', (e) => {
+        if (!dragging) return;
+        dragging = false;
+        actions.pickSetupNumber(at(e));
+      });
+    }
     const band = h('i', 'num-band');
     band.style.left = `${barPct(v.lo, v.range)}%`;
     band.style.width = `${Math.max(1, barPct(v.hi, v.range) - barPct(v.lo, v.range))}%`;
@@ -438,6 +466,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     mark.style.left = `${barPct(v.guess, v.range)}%`;
     bar.append(band, mark);
     const scale = h('div', 'num-scale', h('span', '', '0'), h('span', '', String(v.range)));
+    const out = h('output', 'num-value', String(v.guess));
     const pick = h('div', 'num-pick');
     pick.setAttribute('role', 'group');
     pick.setAttribute('aria-label', 'Setup number');
@@ -451,7 +480,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     pick.append(
       stepBtn(GUESS_STEPS[0] ?? -10),
       stepBtn(GUESS_STEPS[1] ?? -1),
-      h('output', 'num-value', String(v.guess)),
+      out,
       stepBtn(GUESS_STEPS[2] ?? 1),
       stepBtn(GUESS_STEPS[3] ?? 10),
     );
@@ -762,6 +791,13 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   }
 
   /** The three goals for the next race; the picked one in gold. */
+  /** A sponsor's Sign button: just "Sign" ("Sign Big" read like the big deal). */
+  function signButton(cls: string, d: SponsorDeal, go: () => void): HTMLElement {
+    const b = button(cls, 'Sign', go);
+    b.setAttribute('aria-label', `Sign ${d.sponsor.name}`);
+    return b;
+  }
+
   function goalPicker(career: Career): HTMLElement | null {
     const setup = nextSetup(career);
     if (!setup || !career.sponsor) return null;
@@ -828,9 +864,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
             d,
             current
               ? h('span', 'tag px', 'Signed')
-              : button('ghost px', `Sign ${d.sponsor.name.split(' ')[0] ?? ''}`, () =>
-                  actions.sign(d),
-                ),
+              : signButton('ghost px', d, () => actions.sign(d)),
             current,
           ),
         );
@@ -948,15 +982,33 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       meter.setAttribute('role', 'img');
       meter.setAttribute('aria-label', `Level ${s.level} of 10`);
       for (let i = 1; i <= 10; i++) meter.append(h('i', i <= s.level ? 'on' : ''));
+      // Two taps to buy: the first asks, so a stray tap doesn't spend the bank.
       const buy = s.max
         ? h('span', 'tag px', 'Top')
-        : button('ghost buy px', money(s.cost ?? 0), () => actions.upgrade(s.key), !s.canBuy);
+        : button(
+            'ghost buy px',
+            money(s.cost ?? 0),
+            () => {
+              if (!buy.classList.contains('armed')) {
+                for (const b of bars.querySelectorAll('.buy.armed')) {
+                  b.classList.remove('armed');
+                  b.textContent = b.getAttribute('data-cost') ?? '';
+                }
+                buy.classList.add('armed');
+                buy.textContent = 'Buy?';
+                return;
+              }
+              actions.upgrade(s.key);
+            },
+            !s.canBuy,
+          );
+      if (!s.max) buy.setAttribute('data-cost', money(s.cost ?? 0));
       if (!s.max) buy.setAttribute('aria-label', `Upgrade ${s.name} for ${money(s.cost ?? 0)}`);
       bars.append(
         h(
           'li',
           '',
-          h('div', 'what', h('b', 'px', s.name), h('small', '', s.does)),
+          h('div', 'what', h('b', 'px', s.name), h('small', '', s.max ? s.does : s.gain)),
           meter,
           h('b', 'lvl px', String(s.level)),
           buy,
@@ -1130,7 +1182,10 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   /** The picked team's facts: last season's points finish, wins and shop level. */
   function teamFacts(career: Career, row: TeamRow): HTMLElement {
     const series = seriesById(row.seriesId);
-    const rec = series ? teamRecord(seasonFor(career, series), row.lineup) : null;
+    // Your own results count for your team (you race as the player's car, not a lineup number).
+    const mine = row.seriesId === career.contract.seriesId && row.teamId === career.contract.teamId;
+    const lineup = mine ? [...row.lineup, PLAYER.number] : row.lineup;
+    const rec = series ? teamRecord(seasonFor(career, series), lineup) : null;
     const fact = (label: string, value: string, unit = '') =>
       h('div', '', h('dt', '', label), h('dd', 'px', value, unit ? h('small', '', unit) : null));
     return h(
@@ -1324,9 +1379,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       offers.append(
         offerCard(
           d,
-          button('go px', `Sign ${d.sponsor.name.split(' ')[0] ?? ''}`, () =>
-            actions.pickSponsor(d),
-          ),
+          signButton('go px', d, () => actions.pickSponsor(d)),
         ),
       );
     }
@@ -1371,10 +1424,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       pick.append(b);
     }
 
-    const all = weekRows(career, series);
+    // Race weekends only: off weekends filled half the list (the playtest critic).
+    // Each row still shows its weekend number, so the gaps read.
+    const all = weekRows(career, series).filter((w) => w.round !== null);
     const pages = Math.ceil(all.length / WEEKS_PER_PAGE);
-    const pickedWeek = series.schedule[schedRound - 1]?.weekend ?? 1;
-    const page = Math.min(pages - 1, schedPage < 0 ? pageOf(pickedWeek) : schedPage);
+    const page = Math.min(pages - 1, schedPage < 0 ? pageOf(Math.max(1, schedRound)) : schedPage);
     const shown = all.slice(page * WEEKS_PER_PAGE, (page + 1) * WEEKS_PER_PAGE);
     const weeks = h('ol', 'sched-weeks');
     for (const w of shown) {
@@ -1418,7 +1472,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     };
     schedFoot = [
       pick,
-      pager(`Weeks ${first}-${last}`, turn(page - 1), turn(page + 1), page > 0, page < pages - 1),
+      pager(`Races ${first}-${last}`, turn(page - 1), turn(page + 1), page > 0, page < pages - 1),
     ];
 
     const detail = h('section', 'hub-panel sched-detail');

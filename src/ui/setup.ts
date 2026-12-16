@@ -64,7 +64,7 @@ function grooveLanes(track: Track): Set<number> {
 
 export function pctText(pct: number): string {
   const r = Math.round(pct * 10) / 10;
-  if (r === 0) return '0';
+  if (r === 0) return 'Even';
   return `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%`;
 }
 
@@ -103,11 +103,11 @@ export function packLine(track: Track, difficulty: Difficulty = 'pro'): string {
   if (!setupMatters(track)) return 'No setups here: it all comes down to the draft.';
   // On Legend the groove is yours to find, so the pack doesn't give it away.
   if (difficulty === 'legend')
-    return 'The front sets up for the groove. Half the back goes the other way.';
+    return 'The cars starting up front set up for the fast lane. Half the cars at the back try the other side.';
   const side = grooveSide(track);
   if (side === 0) return 'Most cars run balanced: the groove is in the middle, or anywhere.';
   const word = SIDE_WORDS[side];
-  return `The front sets up ${word}. Half the back goes ${side > 0 ? 'low' : 'high'}.`;
+  return `The cars starting up front set up ${word}, for the fast lane. Half the cars at the back try ${side > 0 ? 'low' : 'high'}.`;
 }
 
 /**
@@ -162,9 +162,10 @@ export function setupAdvice(
 /** What a chief's stars do to a setup, in a line. */
 export function chiefSetupLine(chiefStars: number): string {
   const q = chiefQuality(chiefStars);
-  if (q >= 0.8) return 'Your side gets quicker, the rest stays good.';
-  if (q >= 0.4) return 'Your side gets quicker, the far side loses a little.';
-  return 'A little help on your side; the far side gets hard to drive.';
+  if (q >= 0.8) return 'The lanes you set up for get quicker. The others stay as fast as before.';
+  if (q >= 0.4)
+    return 'The lanes you set up for get quicker. The lanes on the other side get a little slower.';
+  return 'The lanes you set up for get a little quicker. The lanes on the other side get slower.';
 }
 
 /** Where the groove is, in a word or two ("Top", "Changes by turn"); Legend: find it yourself. */
