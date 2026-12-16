@@ -19,7 +19,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Topic | Decision |
 |---|---|
 | Race format | Full races, driven start to finish. No "moments", no simulated stretches. |
-| Race length | The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to match. |
+| Race length | The player picks Short, Medium or Long (about 3, 6 or 10 minutes). Each track scales its lap count to match. |
 | Field size | Grows with the ladder: 24–30 cars in the regional tour up to 40 in the Premier Series. |
 | Orientation | Landscape only. Lane buttons under the left thumb, Push under the right. |
 | Camera | One camera for everyone, pulled back so you see the pack. The distance is picked by testing on a phone in Phase 1. |
@@ -32,7 +32,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
 | Lanes | 3 or 4, set per track. |
 | Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |
-| Season length | Grows with the ladder: 11 races (regional tour), 14 (trucks), 17 (national), 20 (premier, including playoffs). |
+| Season length | Grows with the ladder: 11 races (regional tour), 14 (trucks), 17 (national), 20 (premier); the top three end with the Chase. |
 | Store release | Decide later, at Phase 6. The phone build is needed either way. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
@@ -134,7 +134,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 
 - [x] Track data format (length, radius, banking, lanes, tire wear, draft strength, scenery), including 3 or 4 lanes per track, and three tracks: short, intermediate, superspeedway (`src/data/tracks.ts`: Cedar Hollow, Lone Pine, Bayshore; also corner limit, AI corner share, top speed cap and shown mph per track; picked on the menu)
 - [x] Banking and speed feel per track (camera roll, horizon, speed lines): roll and a slight horizon lift in the corners scale with banking; faint speed lines over about 175 mph, moving with your speed; all off with Reduced motion
-- [x] Race length setting (Short, Medium, Long) with lap counts scaled per track (5, 10 or 15 minutes on the menu; laps from each track's measured lap time, `src/data/race-length.ts`)
+- [x] Race length setting (Short, Medium, Long) with lap counts scaled per track (3, 6 or 10 minutes since Dec 16, first 5, 10 or 15; laps from each track's measured lap time, `src/data/race-length.ts`)
 - [x] Starting grid from ratings (no qualifying): each driver's grid score blends the team rating (average facility level) and the driver's star rating for that track type, plus a seeded random spread, so a strong veteran usually starts near the front and a rookie on a weak team near the back
 - [x] Tire wear over a whole race with no pit stops (off on Rookie, steeper falloff on Legend), tuned per track and race length (wear spreads over race distance; short tracks ×1.3, intermediates ×1, superspeedways ×0.2). Removed Dec 8 (Nolan: more confusing than fun); damage stays
 - [x] Cautions and restarts from real incidents (Pro and up), with the field bunching up under yellow (a spin, or a random incident about once every 10 minutes on Pro at 20 cars and rarely on Legend; the leader paces, the field closes up double file in order, one to go, you pick inside or outside, green at the restart zone). Dec 5 (Nolan): no lane choice at the start or restarts, and the caution laps are skipped: 2 laps come off and the field lines up like the start, odds inside, evens outside
@@ -146,7 +146,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [ ] Playtest: full races on each track type
 
 **Exit check:**
-- Short, Medium and Long races land within a minute of 5, 10 and 15 minutes on every track type.
+- Short, Medium and Long races land within a minute of 3, 6 and 10 minutes on every track type.
 - ~~Tire saving matters~~ (tire wear removed Dec 8): on Pro, a bot that saves tires beats a bot that always pushes by at least two places on average in Long races. Passes at the short track (`npm run balance:tires`: 3.1 places); superspeedways barely wear tires by design, and at the intermediate the bot wins either way (see TUNING.md).
 - A new player finishes the tutorial and a Short race without help.
 
@@ -174,7 +174,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40 (`src/data/series.ts`, `ladder.ts`, `car-class.ts`; working names until Nolan picks real ones)
 - [x] About 120 fictional drivers across the four series (132: the regional tour's 23 plus 109 drawn from fixed pools, names and sponsors unique across the ladder)
 - [x] Ride offers and contracts at season end, based on results, rep and sponsor appeal (now team contracts, `src/career/contracts.ts`: a team board every season with tiers, 1 to 3 season contracts, buyouts, same-series moves and team shops that stay with the team)
-- [x] Premier Series playoffs (14 regular-season races, then rounds of 12 and 8 over 3 and 2 races, and a one-race final of 4; a win locks you into the next round; `playoffPicture` and `seasonRank` in `season.ts`)
+- [x] The Chase in the Truck, National and Premier series (Nolan, Dec 16; NASCAR's 2026 format: after the regular season the top 10 or 16 are reset by seed and race the last 4 to 6 races for the title on points, 55 for a win; replaced the Premier Series' elimination playoffs; `chasePicture`, `chaseSeed` and `seasonRank` in `season.ts`)
 - [x] Career stats and trophy room (Record tab in the hub: career totals, trophies for titles, moving up and milestones, a line per season; `src/career/trophies.ts`, `Career.totals`, save version 2)
 
 **Exit check:** a bot career run reaches the Premier Series in a target number of seasons (set it in TUNING.md), and playtesters can say how each series feels different.
@@ -230,6 +230,8 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Road course AI: a worked-out racing line, single file, draft and dive passes; AI skill raised on every difficulty; lap times back on the HUD
 - [x] Race log: every run recorded on the device and online, pace by track at `/api/chase?op=pace`
 - [x] Seneca Hollow on the Truck, National and Premier schedules (weekend 14; Dec 11)
+- [x] A second road course: Hill Country, a Circuit of the Americas parody (Austin), counterclockwise, 3.41 mi, in Quick race (Dec 16)
+- [x] Seneca Hollow re-traced from the real Watkins Glen map: the Ninety, the esses, the bus stop, the Outer Loop, the fast lefthander (Dec 16)
 - [x] Bump drafting on superspeedways: AI cars push, hold their line when pushed (`CHASE.pack`); smoothed banking, no humps between turns
 - [ ] Road course polish: kerbs, hills, its own rating area
 - [ ] Win-rate targets by difficulty, measured and tuned

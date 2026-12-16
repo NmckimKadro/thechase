@@ -15,7 +15,7 @@ export interface Settings {
   fieldSize: FieldSize;
   /** The track picked on the menu (an id from src/data/tracks.ts). */
   trackId: string;
-  /** Short, Medium or Long: about 5, 10 or 15 minutes. */
+  /** Short, Medium or Long: about 3, 6 or 10 minutes. */
   raceLength: RaceLength;
   /** Brake under the left thumb, lanes under the right. */
   leftHanded: boolean;

@@ -245,7 +245,13 @@ export function startGame(): void {
       const d = num === PLAYER.number ? PLAYER : driverByNumber(num);
       if (!d) return undefined;
       const l = sponsorLivery(d.sponsor);
-      return { primary: l.primary, secondary: l.secondary, num: carNumber(num) };
+      return {
+        primary: l.primary,
+        secondary: l.secondary,
+        num: carNumber(num),
+        name: d.sponsor.name,
+        logo: l.logo ?? 'star',
+      };
     },
   });
   let spotWas: [SpotState, SpotState] = ['clear', 'clear'];
@@ -1226,9 +1232,9 @@ export function startGame(): void {
       hub.setTab(tab);
       renderHub();
     },
-    nextSeason(pick, number) {
+    nextSeason(pick) {
       if (!career) return;
-      const closed = closeSeason(career, pick, number);
+      const closed = closeSeason(career, pick);
       career = closed.career;
       saveCareer(store, career);
       const r = closed.report;

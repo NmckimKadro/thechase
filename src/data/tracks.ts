@@ -9,7 +9,7 @@
  * to them), so some ids don't match the names any more.
  */
 import { createOval, type OvalSpec, type Track } from '../sim';
-import { egg, eggLegs, glen, legs, oval, threeTurns } from './track-shapes';
+import { americas, egg, eggLegs, glen, legs, oval, threeTurns } from './track-shapes';
 
 /** Short tracks: tight, slow corners where the brake point is your edge. */
 const SHORT = {
@@ -521,8 +521,29 @@ export const SENECA_HOLLOW = track({
   road: true,
 });
 
-/** Road courses: in Quick race and the three higher series' schedules, not in `TRACKS` (the lane race's balance tests). */
-export const ROAD_COURSES: readonly Track[] = [SENECA_HOLLOW];
+/**
+ * The Circuit of the Americas (Nolan, Dec 16): a road course run
+ * counterclockwise, so most of its 20 turns are lefts. A hairpin at the top of
+ * the frontstretch, the esses, a hairpin onto the longest straight in the game,
+ * the stadium section and a long right-hand carousel. Quick race only for now.
+ */
+export const HILL_COUNTRY = track({
+  ...MID,
+  id: 'hill-country',
+  name: 'Hill Country',
+  miles: 3.41,
+  lapSeconds: 66,
+  straight: 480,
+  radius: 150,
+  banking: 0,
+  mph: 165,
+  scenery: 'day',
+  shape: americas(),
+  road: true,
+});
+
+/** Road courses: in Quick race (and Seneca Hollow on the three higher series' schedules), not in `TRACKS` (the lane race's balance tests). */
+export const ROAD_COURSES: readonly Track[] = [SENECA_HOLLOW, HILL_COUNTRY];
 export const ALL_TRACKS: readonly Track[] = [...TRACKS, ...ROAD_COURSES];
 
 /** One of each kind: the quick race menu's first three. */
@@ -561,4 +582,5 @@ export const TRACK_TOWNS: Readonly<Record<string, string>> = {
   'granite-falls': 'Loudon, NH',
   'the-handle': 'Westville, IN',
   'seneca-hollow': 'Watkins Glen, NY',
+  'hill-country': 'Austin, TX',
 };

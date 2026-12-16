@@ -166,13 +166,20 @@ export const CHASE3D = {
   cloud: '#ffffff',
   ink: '#141414',
   glass: '#1b2530',
+  /** The sky's streaks on the cars' glass. */
+  glint: '#4a6175',
   tire: '#1a1a1a',
   tail: '#ff3b30',
+  /** Tail lights while a car brakes. */
+  brakeLight: '#ff6a4d',
   /** The car bodies (src/chase/car-model.ts): bumpers, lamps, the pickup's bed, wheels, the number roundel. */
   chrome: '#c9cdd4',
   lamp: '#fff1b8',
   bed: '#2a2d33',
   rim: '#5a5f68',
+  /** The dark wheel well behind each tire, and the tire's sidewall marks. */
+  well: '#0b0b0c',
+  sidewall: '#e9e6da',
   lug: '#ffd23f',
   roundel: '#f6f5ef',
   smoke: '#ecece8',

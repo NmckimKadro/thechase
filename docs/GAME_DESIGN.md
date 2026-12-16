@@ -5,7 +5,7 @@
 ## Pillars
 
 1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other holds the brake when it's needed. The car is always flat out, like Draftmasters; the skill is the line, above all timing the swoop down into each corner and back up out of it.
-2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 5, 10 or 15 minutes).
+2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 3, 6 or 10 minutes).
 3. **The career is the hook.** You start in a regional tour and work your way up to the top series. Rides, sponsors, rivals, driver ratings and team facilities give you a reason to race again.
 4. **Close racing.** Racing is bumper to bumper and three wide. Passing comes from the draft, the bump and picking your lane, not from raw speed.
 5. **Crisp retro look.** Low-poly, flat-shaded, chase camera, dusk and night races. It should look designed, not generated.
@@ -42,7 +42,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 **No pit stops, no tire wear, no fuel** (Nolan, 2026-12-08: tire wear was more confusing than fun). Damage stays: contact slows the car for the rest of the race.
 
-**Race length.** The player picks Short, Medium or Long (about 5, 10 or 15 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
+**Race length.** The player picks Short, Medium or Long (about 3, 6 or 10 minutes). Each track scales its lap count to fit, so a short track runs more laps than a superspeedway.
 
 **Field size** grows as you climb: about 24–30 cars in the regional tour up to 40 in the Premier Series.
 
@@ -83,7 +83,7 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 | 2 | **Regional Stock Car Tour** (ARCA tier) | Stock car, 24–30 cars | 11 races | First trip to big tracks |
 | 3 | **Truck Series** | Pickup, 32–36 cars | 14 races | Big draft, tight packs |
 | 4 | **National Series** | Stock car, 36–38 cars | 17 races | Top teams scout you here |
-| 5 | **Premier Series** | Premier stock car, 40 cars | 20 races, including playoffs | The big show |
+| 5 | **Premier Series** | Premier stock car, 40 cars | 20 races, the last 6 the Chase | The big show |
 
 **Season length** grows as you climb, from 11 races in the regional tour to 20 in the Premier Series.
 
