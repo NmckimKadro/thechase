@@ -38,7 +38,7 @@ import {
   upgradeCost,
   type FacilityKey,
 } from '../career/facilities';
-import { playoffPicture, pointsPosition, standings, type Season } from '../career/season';
+import { chasePicture, pointsPosition, standings, type Season } from '../career/season';
 import { seasonFor } from '../career/schedule';
 import { goalText, type SponsorDeal } from '../career/sponsor';
 import { driverByNumber, PLAYER } from '../data/roster';
@@ -149,15 +149,15 @@ export interface StandingRow {
   /** The driver's star rating, 0.5 to 5 in half steps (yours is your overall). */
   stars: number;
   points: number;
-  /** Points behind the leader (of the playoff round, during one). */
-  behind: number;
+  /** Points behind the leader (of the Chase once it starts); null for a driver outside it. */
+  behind: number | null;
   wins: number;
   top5: number;
   top10: number;
   me: boolean;
   /** The driver's team, or null for a car without one. */
   team: TeamTag | null;
-  /** The last row that goes on (into the playoffs, or to the next round). */
+  /** The last row in the Chase (or in line for it, in the regular season). */
   cut?: boolean;
 }
 
@@ -194,8 +194,8 @@ export function pickedSeason(
 
 /**
  * The table, the whole field by default (`top` cuts it to the top rows, plus
- * the player if they're further back). During a playoff round, the drivers
- * still in it with their round points. Before the first race, the field at zero.
+ * the player if they're further back). Once the Chase starts, its drivers come
+ * first with their Chase points, then everyone else by points. Before the first race, the field at zero.
  */
 export function standingsRows(
   career: Career,
@@ -203,10 +203,10 @@ export function standingsRows(
   pick: StandingsPick = {},
 ): StandingRow[] {
   const { series, season: seasonNow, mine } = pickedSeason(career, pick);
-  const picture = playoffPicture(series, seasonNow);
+  const picture = chasePicture(series, seasonNow);
   const table = standings(seasonNow);
   const season = new Map(table.map((s) => [s.num, s]));
-  const row = (num: string, pos: number | null, points: number, lead: number) => {
+  const row = (num: string, pos: number | null, points: number, lead: number | null) => {
     const s = season.get(num);
     const me = mine && num === PLAYER.number;
     return {
@@ -215,7 +215,7 @@ export function standingsRows(
       name: me ? shortName(career.name) : nameOf(num, series),
       stars: me ? overall(career.driver.ratings) : (driverIn(series, num)?.rating ?? 0),
       points,
-      behind: lead - points,
+      behind: lead === null ? null : lead - points,
       wins: s?.wins ?? 0,
       top5: s?.top5 ?? 0,
       top10: s?.top10 ?? 0,
@@ -225,10 +225,15 @@ export function standingsRows(
   };
   let rows: StandingRow[];
   let cutAt = 0;
-  if (picture?.stage === 'round') {
+  if (picture && picture.stage !== 'regular') {
     const lead = picture.table[0]?.points ?? 0;
-    rows = picture.table.map((r, i) => row(r.num, i + 1, r.points, lead));
-    cutAt = picture.advance;
+    const inIt = new Set(picture.table.map((r) => r.num));
+    const rest = table.filter((s) => !inIt.has(s.num));
+    rows = [
+      ...picture.table.map((r, i) => row(r.num, i + 1, r.points, lead)),
+      ...rest.map((s, i) => row(s.num, picture.table.length + i + 1, s.points, null)),
+    ];
+    cutAt = picture.table.length;
   } else if (table.length === 0) {
     const others = seriesDrivers(series).map((d) => d.number);
     const field = mine ? [PLAYER.number, ...others] : others;
@@ -236,7 +241,7 @@ export function standingsRows(
   } else {
     const lead = table[0]?.points ?? 0;
     rows = table.map((s, i) => row(s.num, i + 1, s.points, lead));
-    cutAt = picture?.stage === 'regular' ? picture.advance : 0;
+    cutAt = picture?.stage === 'regular' ? picture.size : 0;
   }
   for (const r of rows) if (cutAt > 0 && r.pos === cutAt) r.cut = true;
   const shown = rows.slice(0, Math.max(top, cutAt));
@@ -274,7 +279,12 @@ export function standingsSummary(
       lead,
       {
         label: 'Second',
-        value: raced && second ? (second.behind === 0 ? 'Tied' : `-${second.behind}`) : '-',
+        value:
+          raced && second && second.behind !== null
+            ? second.behind === 0
+              ? 'Tied'
+              : `-${second.behind}`
+            : '-',
         sub: raced && second ? second.name : 'None yet',
       },
       {
@@ -294,8 +304,20 @@ export function standingsSummary(
     },
     {
       label: 'Behind',
-      value: raced && me ? (me.behind === 0 ? 'Lead' : String(me.behind)) : '-',
-      sub: raced && me && me.behind === 0 ? 'You lead it' : 'points to the leader',
+      value:
+        raced && me
+          ? me.behind === null
+            ? 'Out'
+            : me.behind === 0
+              ? 'Lead'
+              : String(me.behind)
+          : '-',
+      sub:
+        raced && me && me.behind === null
+          ? 'of the Chase'
+          : raced && me && me.behind === 0
+            ? 'You lead it'
+            : 'points to the leader',
     },
     lead,
     left,
@@ -427,38 +449,33 @@ export function nextSetup(career: Career): RaceSetup | null {
   return raceSetup(career);
 }
 
-const ROUND_NAMES = ['Round of 12', 'Round of 8', 'Championship race'];
-
-/** Where the playoffs stand, in a line, for a series that has them; null otherwise. */
-export function playoffLine(career: Career): string | null {
+/** Where the Chase stands, in a line, for a series that has it; null otherwise. */
+export function chaseLine(career: Career): string | null {
   const series = seriesOf(career);
-  const picture = playoffPicture(series, career.season);
-  if (!picture || !series.playoffs) return null;
+  const picture = chasePicture(series, career.season);
+  if (!picture) return null;
   const me = PLAYER.number;
   if (picture.stage === 'regular') {
     const left = picture.races - picture.racesRun;
     const pos = pointsPosition(career.season, me);
     const where = pos > 0 ? ` You're ${ordinal(pos)} in points.` : '';
-    return `Regular season: ${left} ${left === 1 ? 'race' : 'races'} left. The top ${picture.advance} make the playoffs.${where}`;
+    return `Regular season: ${left} ${left === 1 ? 'race' : 'races'} left. The top ${picture.size} make the Chase.${where}`;
   }
-  const name = ROUND_NAMES[picture.round] ?? `Round ${picture.round + 1}`;
-  const i = picture.alive.indexOf(me);
+  const i = picture.table.findIndex((r) => r.num === me);
   if (picture.stage === 'done') {
     return i === 0
-      ? 'You are the champion.'
-      : `Playoffs over. ${nameOf(picture.alive[0] ?? '', series)} is the champion.`;
+      ? 'You won the Chase. You are the champion.'
+      : `The Chase is over. ${nameOf(picture.table[0]?.num ?? '', series)} is the champion.`;
   }
-  const final = picture.round === series.playoffs.rounds.length - 1;
-  const rule = final
-    ? 'The best finisher of the four takes the title.'
-    : `A win locks you in; the top ${picture.advance} go on. Race ${picture.racesRun + 1} of ${picture.races}.`;
-  const you =
-    i < 0
-      ? " You're out of the playoffs."
-      : final
-        ? " You're in it."
-        : ` You're ${ordinal(i + 1)}.`;
-  return `Playoffs, ${name}. ${rule}${you}`;
+  const race = `The Chase, race ${picture.racesRun + 1} of ${picture.races}. Most points takes the title.`;
+  if (i < 0) return `${race} You missed it this year.`;
+  const lead = picture.table[0]?.points ?? 0;
+  const mine = picture.table[i]?.points ?? 0;
+  const gap =
+    i === 0
+      ? ` You lead by ${lead - (picture.table[1]?.points ?? lead)}.`
+      : ` You're ${ordinal(i + 1)}, ${lead - mine} behind.`;
+  return `${race}${gap}`;
 }
 
 /** A race's name after "at": "the Music City 150", but "The Handle Dirt 100" keeps its own "The". */
