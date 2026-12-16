@@ -70,6 +70,13 @@ export function simField(series: Series): string[] {
     .map((d) => d.number);
 }
 
+/** A driver's knack for a kind of track (stars, either way), the same all career. */
+export function knackFor(careerSeed: number, series: Series, num: string, kind: TrackKind): number {
+  const sid = LADDER.indexOf(series) + 1;
+  const k = createRng(hash(careerSeed, sid, Number(num) || 0, KINDS.indexOf(kind)));
+  return (nextFloat(k) * 2 - 1) * SIM_RACE.knack;
+}
+
 /** One simulated race: the finishing order and who led a lap. */
 export function simulateRace(
   series: Series,
@@ -80,13 +87,10 @@ export function simulateRace(
   const sid = LADDER.indexOf(series) + 1;
   const rng = createRng(hash(careerSeed, year, sid, race.round));
   const kind = raceTrack(race).kind;
-  const ki = KINDS.indexOf(kind);
   const scored = seriesDrivers(series)
     .slice(0, series.fieldSize)
     .map((d) => {
-      // A knack per driver and track kind, the same all career.
-      const k = createRng(hash(careerSeed, sid, Number(d.number) || 0, ki));
-      const knack = (nextFloat(k) * 2 - 1) * SIM_RACE.knack;
+      const knack = knackFor(careerSeed, series, d.number, kind);
       const team = teamOf(series, d.number);
       const shop = ((team ? teamRating(team) : 5) - 5) * SIM_RACE.team;
       let score = d.rating + shop + knack + roll(rng) * SIM_RACE.luck;

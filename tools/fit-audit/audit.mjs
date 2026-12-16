@@ -87,7 +87,7 @@ const SETTINGS_PAGES = [
 ];
 
 /** Screens: a save to load, and steps run in the page to reach the screen. */
-const HUB_TABS = ['race', 'standings', 'schedule', 'garage', 'office', 'staff', 'deals', 'record'];
+const HUB_TABS = ['race', 'standings', 'schedule', 'garage', 'office', 'staff', 'deals', 'record', 'driver'];
 const SCREENS = [
   { name: 'start-fresh', save: null, go: 'chaseDev.start()' },
   { name: 'quick-menu', save: null, go: 'chaseDev.quick()' },

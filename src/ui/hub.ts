@@ -57,7 +57,8 @@ export type HubTab =
   | 'deals'
   | 'record'
   | 'teams'
-  | 'sponsor';
+  | 'sponsor'
+  | 'driver';
 export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'race', label: 'Next race' },
   { id: 'standings', label: 'Standings' },
@@ -68,6 +69,7 @@ export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'deals', label: 'Deals' },
   { id: 'record', label: 'Record' },
   { id: 'teams', label: 'Pick your team' },
+  { id: 'driver', label: 'Driver' },
   { id: 'sponsor', label: 'Pick your sponsor' },
 ];
 
