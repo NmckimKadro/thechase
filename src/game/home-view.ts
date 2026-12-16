@@ -293,7 +293,7 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       side.append(
         box(
           'fans',
-          `Fans ${v.fans.pct}%`,
+          'Fans',
           // A hot streak or wreck run on the box's top edge, like the standings' Pts.
           st ? h('span', `box-col fan-streak px${st.hot ? ' hot' : ''}`, st.text) : null,
           bar,

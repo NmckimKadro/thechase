@@ -45,6 +45,18 @@ export const CAREER_TOUR: readonly TourStep[] = [
   },
   {
     screen: 'garage',
+    target: '.hub-go',
+    text: 'Tap Shops and crew chief.',
+    next: 'tap',
+  },
+  {
+    screen: 'office',
+    target: null,
+    text: 'The Front office is where Chase Cash goes. Engine is top speed, Chassis the turns, Body less damage. Leave the team and it pays back part of what you bought.',
+    next: 'ok',
+  },
+  {
+    screen: 'office',
     target: '.hub-home',
     text: 'Tap the back arrow, bottom left, to go home.',
     next: 'tap',
@@ -52,13 +64,13 @@ export const CAREER_TOUR: readonly TourStep[] = [
   {
     screen: 'home',
     target: '[data-tile="deals"]',
-    text: 'Sponsors pay you every race, plus a bonus when you meet their goal. Tap your sponsor.',
+    text: 'Sponsors pay only when you meet the goal you pick before each race: Easy, Regular or Hard. Tap your sponsor.',
     next: 'tap',
   },
   {
     screen: 'deals',
-    target: null,
-    text: 'Before the first race of each season you can switch sponsors here. Your crew chief is in the Front office.',
+    target: '.goal-pick',
+    text: 'Pick the goal here. Harder pays more. Before the first race of each season you can switch sponsors.',
     next: 'ok',
   },
   {

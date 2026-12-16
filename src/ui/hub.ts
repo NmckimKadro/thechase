@@ -33,6 +33,7 @@ import {
   type RatingKey,
 } from '../career/driver';
 import {
+  FACILITY,
   FACILITY_KEYS,
   MAX_LEVEL,
   shopBills,
@@ -335,6 +336,17 @@ export interface ShopRow {
   max: boolean;
   cost: number | null;
   canBuy: boolean;
+  /** What one more level buys, in plain numbers. */
+  gain: string;
+}
+
+const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
+
+/** What one level of a shop does to the car (the playtest critic: upgrades showed no effect). */
+export function upgradeGain(key: FacilityKey): string {
+  if (key === 'engine') return `+${pct(FACILITY.speed)} top speed`;
+  if (key === 'chassis') return `+${pct(FACILITY.grip)} grip, +${pct(FACILITY.draft)} draft`;
+  return `−${pct(FACILITY.damage)} damage`;
 }
 
 export function shopRows(career: Career): ShopRow[] {
@@ -348,6 +360,7 @@ export function shopRows(career: Career): ShopRow[] {
       max: level >= MAX_LEVEL,
       cost,
       canBuy: cost !== null && cost <= career.money,
+      gain: upgradeGain(key),
     };
   });
 }
@@ -361,9 +374,10 @@ export function shopLine(career: Career): string {
 
 /** Under the prize on a career race's results: what came out of it. */
 export function costsLine(r: Pick<RaceReport, 'salary' | 'bills'>): string {
-  if (r.salary > 0 && r.bills > 0) return `Costs ${money(r.salary + r.bills)}`;
-  if (r.bills > 0) return `Shop bills ${money(r.bills)}`;
-  if (r.salary > 0) return `Crew chief ${money(r.salary)}`;
+  // A cost reads as one (Dec 16, the playtest critic: "Crew chief 1" looked like income).
+  if (r.salary > 0 && r.bills > 0) return `Costs −${money(r.salary + r.bills)}`;
+  if (r.bills > 0) return `Shop bills −${money(r.bills)}`;
+  if (r.salary > 0) return `Crew chief −${money(r.salary)}`;
   return 'Prize money';
 }
 

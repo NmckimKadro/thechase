@@ -20,9 +20,18 @@ export const RACE_LENGTH_NAMES: Record<RaceLength, string> = {
 // Nolan, Dec 16: races felt long (13 laps of Sunflower took 6.5 minutes); Short is now about 3.
 export const RACE_MINUTES: Record<RaceLength, number> = { short: 3, medium: 6, long: 10 };
 
+/**
+ * The fewest laps a race runs (Dec 16, the playtest critic): a pack race needs laps to work the
+ * draft back after a mistake, and a road course needs a few laps to learn, so a Short race there
+ * runs a little past 3 minutes.
+ */
+export function minLaps(track: Track): number {
+  return track.road ? 6 : track.kind === 'superspeedway' ? 8 : 3;
+}
+
 export function lapsFor(track: Track, length: RaceLength): number {
   return Math.max(
-    3,
+    minLaps(track),
     Math.round((RACE_MINUTES[length] * 60) / chaseLapSeconds(track, track.power ?? 1)),
   );
 }

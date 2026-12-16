@@ -114,7 +114,11 @@ export interface ChaseCar {
   lane: number;
   passD: number | null;
   passO: ChaseCar | null;
+  /** The gap to the car being passed when the pass began. */
+  passGap: number;
   passT: number;
+  /** Seconds stuck close behind the same car (the AI pulls out to pass after `CHASE.stuck`). */
+  stuck: number;
   bold: number;
   /** The car's setup: -2 (built for the bottom) to 2 (built for the wall), and how well it was done, 0 to 1. */
   setup: number;
@@ -140,6 +144,7 @@ export type ChaseEvent =
   | { type: 'green'; restart: boolean }
   | { type: 'caution' }
   | { type: 'restart' }
+  | { type: 'out' }
   | { type: 'spin'; car: number }
   | { type: 'wall'; car: number; x: number; y: number; mag: number }
   | { type: 'hit' | 'rub'; a: number; b: number; x: number; y: number; mag: number };
@@ -196,6 +201,9 @@ export interface ChaseRace {
   touched: Map<number, number>;
   /** How the race was driven, for the race log (trace.ts). */
   trace: Trace;
+  /** Damage that ends your race, and whether it did. */
+  outAt: number;
+  out: boolean;
 }
 
 export interface ChaseSetup {
@@ -210,6 +218,8 @@ export interface ChaseSetup {
   /** Your car's setup: the step (-2 low to 2 high) and the crew chief's quality, 0 to 1. */
   setup?: { step: number; quality: number };
   cautions?: boolean;
+  /** Damage that ends your race (Legend: CHASE.outAt); left out, damage only slows you. */
+  outAt?: number;
   /** How much damage slows your car (CHASE.hurt by difficulty: none on Rookie, less on Pro); 1 without. */
   hurt?: number;
 }
@@ -661,6 +671,8 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       passD: null,
       passO: null,
       passT: 0,
+      stuck: 0,
+      passGap: 0,
       bold: clamp(S.bold[0] + r() * (S.bold[1] - S.bold[0]), 0, 1),
       setup: step,
       setupQ: player ? (setup.setup?.quality ?? 0) : CHASE.setup.aiQuality,
@@ -717,6 +729,8 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
     restartFrom: -1,
     touched: new Map(),
     trace: newTrace(t, cars.length),
+    outAt: setup.outAt ?? Infinity,
+    out: false,
   };
 }
 
@@ -765,15 +779,19 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   }
   if (c.passT > 0) c.passT -= DT;
   else c.passD = null;
+  if (front && frontGap < CHASE.carLength + 14) c.stuck += DT;
+  else c.stuck = 0;
   if (front) {
     const room = frontGap - CHASE.carLength;
     const closing = c.v - front.v;
+    // Stuck behind a car for a while (its dirty air): have a look anyway, the way a racer does.
+    const fedUp = !t.pack && c.stuck > CHASE.stuck;
     // In a pack a car with a pusher on its bumper stays in line unless it has a real run.
     const run = t.pack ? (c.pushed > 0.5 ? P.runPushed : P.run) : 0;
     if (
       (!t.pack || (closing > run && room > P.locked) || front.spin) &&
-      room < 10 + closing * 2 &&
-      (closing > 0.15 || front.spin) &&
+      room < 10 + Math.max(0, closing) * 2 &&
+      (closing > 0.15 || front.spin || fedUp) &&
       c.passD === null
     ) {
       const inD = front.d - 2.7 * ti.dir;
@@ -791,6 +809,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
         c.passD = pick - front.d;
         c.passO = front;
         c.passT = 3;
+        c.passGap = frontGap;
       }
     }
     if (
@@ -870,9 +889,13 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   }
   if (c.passD !== null && c.passO) {
     const ds = gap(t, c, c.passO);
-    if (ds < -8 || ds > 45) {
+    // A pass that isn't gaining is given up: back in line behind, and wait before the next look
+    // (Dec 16: cars spent half the race beside the car ahead on the slow lane, and fell back).
+    const going = !t.pack && c.passT < 3 - CHASE.passGive && ds > c.passGap - 1.5;
+    if (ds < -8 || ds > 45 || going) {
       c.passD = null;
       c.passT = 0;
+      if (going) c.stuck = -CHASE.stuck;
     } else dT = clamp(c.passO.d + c.passD, lim.loTrack, lim.hi);
   }
   // A blocker moves over on a car coming up behind and to one side.
@@ -889,11 +912,16 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   }
   // Never turn into a car that's alongside. In a pack a car on my bumper isn't alongside: hold the line for it.
   const lap = t.pack ? CHASE.carLength - P.overlap : 5.8;
+  let leaning = false;
   for (const o of race.cars) {
     if (o === c) continue;
-    if (Math.abs(gap(t, c, o)) < lap) {
+    const ds = gap(t, c, o);
+    if (Math.abs(ds) < lap) {
       if (o.d > c.d && dT > o.d - 2.45) dT = Math.min(dT, o.d - 2.45);
       else if (o.d <= c.d && dT < o.d + 2.45) dT = Math.max(dT, o.d + 2.45);
+      // Door to door and touching with its nose ahead: give it up and drop in behind, rather
+      // than lean on it lap after lap (Dec 16, the playtest critic: both cars bled speed).
+      if (!t.pack && ds > 0.3 && Math.abs(o.d - c.d) < CHASE.leanGap) leaning = true;
     }
   }
   const offLine = c.passD !== null || Math.abs(dT - lineD(t, ahead, c.lane)) > 0.4;
@@ -917,6 +945,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     brake = Math.max(brake, p.brake);
     // Drifting out toward the wall off the line: breathe it.
     if (off > CHASE.road.breathe && c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
+    if (leaning) gas = Math.min(gas, 0.3);
     return { dT, gas, brake };
   }
   // Corner speed: what the tires hold on this arc, times the driver's skill.
@@ -940,6 +969,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   }
   // Drifting out toward the wall off the corner: breathe it.
   if (c.dRate > 0.4 && c.d + c.dRate * 0.9 > lim.hi) gas = 0;
+  if (leaning) gas = Math.min(gas, 0.3);
   return { dT, gas, brake };
 }
 
@@ -1013,6 +1043,8 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
   if (c.passT > 0) c.passT -= DT;
   else c.passD = null;
   let follow = 1e9;
+  if (front && frontGap < CHASE.carLength + 14) c.stuck += DT;
+  else c.stuck = 0;
   if (front) {
     const room = frontGap - CHASE.carLength;
     const closing = c.v - front.v;
@@ -1197,7 +1229,9 @@ function stepCar(
   vl = wvx * n2x + wvy * n2y;
   const sl0 = Math.abs(Math.atan2(vl, Math.max(Math.abs(vf), 1)));
   // A slide you made yourself is caught before it becomes a spin; a knock isn't.
-  const caught = Math.abs(c.w) < 0.6 ? Math.max(0, sl0 - CHASE.slideHold) * 9 : 0;
+  // Yours is caught only off the gas: stay in it past the limit and the slide grows into a spin.
+  const hold = hands ? 1 - CHASE.slideGas * clamp(gas - brake, 0, 1) : 1;
+  const caught = Math.abs(c.w) < 0.6 ? Math.max(0, sl0 - CHASE.slideHold) * 9 * hold : 0;
   const bite = (c.spin ? 0.45 : 1 + caught) * grip * DT;
   vl -= clamp(vl, -bite, bite);
   vf -=
@@ -1241,7 +1275,8 @@ function stepCar(
     if (vo > 0) {
       c.vx -= wx * vo * 1.15;
       c.vy -= wy * vo * 1.15;
-      const cut = Math.min(0.35, 0.02 + vo * 0.045);
+      // A hit costs speed once, by how hard it came in.
+      const cut = Math.min(CHASE.wallCutMax, 0.02 + vo * CHASE.wallCut);
       c.vx *= 1 - cut;
       c.vy *= 1 - cut;
       if (vo > 0.8) {
@@ -1249,9 +1284,9 @@ function stepCar(
         race.events.push({ type: 'wall', car: c.i, x: c.x + wx, y: c.y + wy, mag: vo });
       }
     }
-    // Riding the wall is slow.
-    c.vx *= CHASE.wallDrag;
-    c.vy *= CHASE.wallDrag;
+    // Riding the wall rubs off a little speed a second (it used to take 82% a second).
+    c.vx *= 1 - CHASE.wallDrag * DT;
+    c.vy *= 1 - CHASE.wallDrag * DT;
     c.wallT = 0.2;
     if (!c.spin) c.h += wrapA(ta - c.h) * 0.25;
     tc.d = wall * side;
@@ -1472,6 +1507,12 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
     }
   }
   collide(race);
+  // Too much damage (Legend): your race is over where it stands.
+  if (!race.out && !p.done && p.damage >= race.outAt) {
+    race.out = true;
+    race.over = true;
+    race.events.push({ type: 'out' });
+  }
   const live = race.green && race.caution === 0;
   if (live && p.draft > 0.3) st.draftSeconds += DT;
   // Now and then a car gets loose on its own in a turn.

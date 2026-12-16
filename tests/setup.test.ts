@@ -130,7 +130,7 @@ describe('setup words', () => {
     expect(stepSetup(2, 1)).toBe(2);
     expect(stepSetup(-1, -1)).toBe(-2);
     expect(pctText(-4)).toBe('−4.0%');
-    expect(pctText(0.04)).toBe('0');
+    expect(pctText(0.04)).toBe('Even');
   });
 
   it('lane bars run top to bottom and mark the groove (not on Legend)', () => {
@@ -153,7 +153,7 @@ describe('setup words', () => {
     const t = trackById('windy-city');
     expect(setupAdvice(t, 18, 30, -2, 0.5, 'Bud')).toMatch(/handful in the top lane/);
     expect(setupAdvice(t, 1, 30, 2, 5, 'Rosa')).toMatch(/More high is the call up front/);
-    expect(packLine(t)).toMatch(/front sets up high/);
+    expect(packLine(t)).toMatch(/up front set up high/);
   });
 });
 

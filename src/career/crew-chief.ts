@@ -110,9 +110,11 @@ export function crewChiefMarket(
   const out: CrewChief[] = [];
   const used = new Set<string>();
   while (out.length < CREW_CHIEF.marketSize) {
-    const name = `${pick(FIRST)} ${pick(LAST)}`;
-    if (used.has(name)) continue;
-    used.add(name);
+    // One of each surname on a list (the playtest critic met three Delgados).
+    const last = pick(LAST);
+    const name = `${pick(FIRST)} ${last}`;
+    if (used.has(last)) continue;
+    used.add(last);
     // From 1 star up to the best on offer, in half stars.
     const steps = Math.round((bestStars - 1) * 2);
     const stars = 1 + Math.floor(nextFloat(rng) * (steps + 1)) / 2;

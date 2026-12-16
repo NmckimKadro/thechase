@@ -22,7 +22,7 @@ import {
 } from '../data/tour';
 import { createRng, nextFloat } from '../sim';
 import { appeal, type FanState } from './fans';
-import { pointsPosition, standings, type Season } from './season';
+import { champion, pointsPosition, seasonOver, standings, type Season } from './season';
 
 export type TeamTier = 'powerhouse' | 'contender' | 'midfield' | 'backmarker';
 
@@ -50,13 +50,19 @@ export const CONTRACTS = {
   ] as readonly (readonly [number, number])[],
   seasonPar: 1,
   /** How much last season counts with a team 0, 1, 2 or 3 series up from it. */
-  seasonReach: [1, 0.5, 0.15, 0],
+  seasonReach: [1, 0.6, 0.15, 0],
   /** Teams in a higher series only call after a points finish in this top share of the field. */
   moveUpFinish: 0.5,
   /** What a driver brings: stars plus last season. */
   finish: 1,
   perWin: 0.2,
   winsMax: 1,
+  /**
+   * A title on top (Dec 16, the playtest critic: a 7-win champion only heard from the two
+   * worst teams a series up). With `seasonReach` 0.6 a regional champion with 2.5 stars
+   * reaches midfield Truck teams.
+   */
+  title: 0.75,
   appeal: 0.5,
   /** Chance a team you'd suit has a seat open this year (your own team always does). */
   openSeat: 0.8,
@@ -183,9 +189,12 @@ export function seasonWorth(rec: DriverRecord): number {
   const me = standings(rec.season).find((s) => s.num === PLAYER.number);
   if (pointsPosition(rec.season, PLAYER.number) <= 0 || !me) return 0;
   const finish = finishShare(rec);
+  const champ =
+    champion(rec.series, rec.season)?.num === PLAYER.number && seasonOver(rec.series, rec.season);
   return (
     CONTRACTS.finish * finish +
     Math.min(CONTRACTS.winsMax, CONTRACTS.perWin * me.wins) +
+    (champ ? CONTRACTS.title : 0) +
     CONTRACTS.appeal * appeal(rec.fans, rec.stars)
   );
 }

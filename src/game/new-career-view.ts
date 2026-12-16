@@ -108,11 +108,13 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       input.setAttribute('autocapitalize', 'words');
       input.setAttribute('enterkeyhint', key === 'first' ? 'next' : 'done');
       input.value = who.name[key];
+      input.placeholder = 'Type a name';
       input.addEventListener('input', () => {
         const clean = cleanName(input.value);
         if (clean !== input.value) input.value = clean;
         who = { ...who, name: { ...who.name, [key]: clean } };
-        go.disabled = !nameReady(who.name);
+        input.classList.remove('need');
+        markGo();
       });
       input.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
@@ -165,14 +167,22 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       who = randomIdentity(seed);
       first.input.value = who.name.first;
       last.value = who.name.last;
-      go.disabled = !nameReady(who.name);
+      first.input.classList.remove('need');
+      last.classList.remove('need');
+      markGo();
       showFace();
       markTeam();
     });
+    // Continue stays tappable: with a name missing it points at the empty box
+    // (a greyed-out button gave no hint, the playtest critic said).
     const go = button('go px hub-go', ['Continue'], () => {
-      if (nameReady(who.name)) news();
+      if (nameReady(who.name)) return news();
+      const empty = [first.input, last].filter((i) => cleanName(i.value).trim() === '');
+      for (const i of empty.length ? empty : [first.input, last]) i.classList.add('need');
+      (empty[0] ?? first.input).focus();
     });
-    go.disabled = !nameReady(who.name);
+    const markGo = () => go.classList.toggle('waiting', !nameReady(who.name));
+    markGo();
 
     frame(
       'New career',

@@ -6,8 +6,11 @@ import type { ChaseFormat, Series } from '../data/tour';
 import { playerCar, runningOrder, type RaceState } from '../sim';
 
 /** Points for 1st, 2nd, 3rd...; past the end of the list everyone gets 1. */
+// One less a spot all the way down to 1 for 36th, like NASCAR (Dec 16, the playtest
+// critic: 20th paid 17 and 21st paid 1, a cliff in the bigger fields).
 export const POINTS = [
-  40, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17,
+  40, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13,
+  12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
 ];
 /** Bonus for leading at least one lap. */
 export const LED_BONUS = 1;

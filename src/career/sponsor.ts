@@ -60,6 +60,8 @@ export const SPONSOR = {
    * each one up by `levelShift` spots.
    */
   easyBehind: 3,
+  /** Easy asks for this share of the field or better at least. */
+  easyFloor: 0.75,
   regularShare: 0.75,
   hardShare: 0.45,
   levelShift: { easy: 3, regular: 2, hard: 2 } as Record<GoalLevel, number>,
@@ -147,7 +149,13 @@ export function raceGoals(
   // a spot or more behind it (never two buttons that both ask for a win).
   const hard = clamp(expected * SPONSOR.hardShare - shift('hard'));
   const regular = Math.max(hard + 1, clamp(expected * SPONSOR.regularShare - shift('regular')));
-  const easy = Math.max(regular + 1, clamp(expected + SPONSOR.easyBehind - shift('easy')));
+  // Easy never lets you finish in the back quarter (Dec 16, the playtest critic: from 24th of
+  // 24 it was "24th or better", free money).
+  const easyCap = Math.round(fieldSize * SPONSOR.easyFloor);
+  const easy = Math.max(
+    regular + 1,
+    clamp(Math.min(easyCap, expected + SPONSOR.easyBehind) - shift('easy')),
+  );
   const pay = (g: GoalLevel) => Math.max(1, roundTo(deal.bonus * SPONSOR.pay[g], 1));
   return {
     easy: { level: 'easy', target: easy, bonus: pay('easy') },

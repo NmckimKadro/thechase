@@ -216,6 +216,12 @@ export const CHASE = {
     DriverStyle,
     { bold: [number, number]; room: number; late: number; wobble: number }
   >,
+  /** Seconds an AI car follows the same car closely before it pulls out to pass anyway (Dec 16: trains). */
+  stuck: 1.5,
+  /** Seconds a pass gets to gain on the car before it's given up. */
+  passGive: 1.4,
+  /** An AI car this close beside a car whose nose is ahead (m, center to center) lifts and drops in behind. */
+  leanGap: 2.15,
   /** How far a blocker moves over on a car coming up behind. */
   blockMove: 1.2,
   carLength: 5,
@@ -225,7 +231,7 @@ export const CHASE = {
   /** Full brake, m/s². */
   brake: 11,
   /** How far past the tires' limit the wheel can ask: by hand, and the AI. */
-  overHands: 1.3,
+  overHands: 1.1,
   overAi: 1.1,
   /** Extra turn-in from the brake. */
   brakeTurn: 0.3,
@@ -234,9 +240,14 @@ export const CHASE = {
   slideScrub: 9,
   /** A slide you made is held at about this angle (radians) rather than spinning. */
   slideHold: 0.2,
+  /**
+   * Your slide is only caught off the gas (Dec 16, the playtest critic: overdriving cost nothing):
+   * flat out past the limit the catch is this much weaker, so the slide grows and the car spins.
+   */
+  slideGas: 0.8,
   /** Grip lost in dirty air, and per point of damage; top speed lost per point of damage. */
   dirtyAir: 0.05,
-  damageGrip: 0.0006,
+  damageGrip: 0.0012,
   damageSpeed: 0.0012,
   /**
    * How much damage slows your car by difficulty (Nolan's logs, Dec 14: Rookie races at The Handle ended
@@ -249,10 +260,18 @@ export const CHASE = {
   /** Only a hit this hard does damage (more room in the pack). */
   hardHit: 3.5,
   hardHitPack: 4.5,
-  /** The wall: damage starts at this speed into it; the drag while riding it. */
-  wallHard: 3.5,
-  wallDrag: 0.972,
+  /**
+   * The wall: damage starts at this speed (m/s) into it; a hit costs `wallCut` of the speed per
+   * m/s it came in at (at most `wallCutMax`), once; riding along it rubs off `wallDrag` of the speed a second
+   * (Dec 16, the playtest critic: it was 0.972 a tick, 82% a second, and pinned the car).
+   */
+  wallHard: 2.5,
+  wallCut: 0.06,
+  wallCutMax: 0.45,
+  wallDrag: 0.12,
   spinDamage: 8,
+  /** Legend: this much damage ends your race (the design's promise; Dec 16, the playtest critic). */
+  outAt: 80,
   /** Cautions: seconds the spin is shown, and a car gets loose alone about this often (seconds). */
   cautionShow: 2.6,
   looseEvery: 230,
@@ -261,7 +280,7 @@ export const CHASE = {
   /** AI drivers: a 3-star's corner skill and top speed by difficulty, and what a star adds. */
   ai: {
     rookie: { skill: 0.935, pace: 0.985 },
-    pro: { skill: 0.97, pace: 0.995 },
+    pro: { skill: 0.98, pace: 0.995 },
     legend: { skill: 1.01, pace: 1 },
   } satisfies Record<Difficulty, { skill: number; pace: number }>,
   /**

@@ -502,7 +502,7 @@ for (const [phoneName, phone] of Object.entries(PHONES)) {
       results.push({ screen: name, file: '', issues: [{ kind: 'error', el: '', detail: String(e).slice(0, 300) }] });
     }
     for (const e of errors) results.push({ screen: name, file: '', issues: [{ kind: 'pageerror', el: '', detail: e.slice(0, 300) }] });
-    await ctx.close();
+    await ctx.close().catch(() => {});
     console.log(phoneName, name);
   }
 }

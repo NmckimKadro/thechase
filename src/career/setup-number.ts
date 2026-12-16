@@ -116,10 +116,12 @@ export function tuneScore(guess: number, target: number, range: number): number 
 export function closeness(guess: number, target: number, range: number): string {
   const e = Math.abs(guess - target) / range;
   if (e === 0) return 'Spot on';
-  if (e <= 0.01) return 'Very close';
-  if (e <= 0.04) return 'Close';
-  if (e <= 0.1) return 'A way off';
-  return 'Way off';
+  // The crew says which way, so a miss teaches you something (Dec 16, the playtest critic).
+  const way = guess < target ? 'go higher' : 'go lower';
+  if (e <= 0.01) return `Very close, ${way}`;
+  if (e <= 0.04) return `Close, ${way}`;
+  if (e <= 0.1) return `A way off, ${way}`;
+  return `Way off, ${way}`;
 }
 
 /** What the career remembers about a track's number: the last guess and whether it was hit. */

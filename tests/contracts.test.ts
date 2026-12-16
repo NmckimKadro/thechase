@@ -176,17 +176,19 @@ describe('signing at season end', () => {
     expect(careerOffers(newCareer(3, 'pro', 'short'))).toEqual([]);
   });
 
-  it('moving up takes the new team’s shop and the bonus, and leaves your levels behind', () => {
+  it('moving up takes the new team’s shop and the bonus, and the old team buys back your levels', () => {
     const career = careerAt(1, 2.5);
     career.fans = { ...career.fans, rivals: [{ num: '3', races: 2 }] };
     career.shop = { ...career.shop, facilities: { engine: 6, chassis: 3, body: 2 } };
     const offer = careerOffers(career).find((o) => o.state === 'wants' && o.seriesId === 'truck');
     if (!offer) throw new Error('no truck offer');
-    const { career: next } = closeSeason(career, offer);
+    const { career: next, report } = closeSeason(career, offer);
+    // The levels bought over the starter team's shop: the old team pays back part of them.
+    expect(report.buyout).toBeGreaterThan(0);
     expect(next.seriesId).toBe('truck');
     expect(next.season.seriesId).toBe('truck');
     expect(next.shop.facilities).toEqual(offer.facilities);
-    expect(next.money).toBe(career.money + offer.bonus + offer.salary);
+    expect(next.money).toBe(career.money + offer.bonus + offer.salary + report.buyout);
     expect(next.fans.rivals).toEqual([]);
     expect(next.team).toBe(offer.teamName);
     expect(next.number).toBe(series('truck').teams.find((t) => t.id === offer.teamId)?.seat);
