@@ -776,18 +776,24 @@ Measured with `npm run balance:economy` (3 careers):
 
 `OWNER` in `src/career/owner.ts` (Nolan approved owner expectations, 2026-12-09). Each season your team's owner sets a points finish to reach, fixed when the season starts from the team's stars and the field size.
 
-- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With playoffs the final standings (`seasonRank`) count.
+- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With the Chase its order (`seasonRank`) counts.
 - **Let go:** miss the goal 2 seasons in a row with the same team and it lets you go, even mid-contract: your row on the team board is locked ("Let you go") and any team can sign you as if your contract were up. If no team wants you, the weakest other team in your series offers one season. A new team starts with no misses; a met goal clears them.
 - Older saves without `career.owner` work the goal out from the current shop (`ownerOf`).
 
-## Premier Series playoffs
+## The Chase
 
-`playoffs` on `PREMIER_SERIES`. The top 12 in points after 14 races make the playoffs.
-- **Round of 12:** 3 races. Every driver starts the round with 5 points per regular-season win, then adds race points. A race win locks the driver into the next round, and the rest go on by points. The top 8 go on.
-- **Round of 8:** 2 races, the same way. The top 4 go on.
-- **Final:** 1 race. The best finisher of the four is the champion.
+`chase` on the Truck, National and Premier series (Nolan, 2026-12-16: "a chase format, playoff format just like NASCAR", in the top three series). It follows NASCAR's 2026 return to the Chase, scaled to our shorter seasons (the real Chase is the last 28% of the season in all three series). The regional tour has none: the points leader is champion.
 
-The season's final order puts the playoff drivers first, by how far they got, then everyone else by points.
+| Series | Regular season | Chase drivers | Chase races | Seed step |
+|---|---|---|---|---|
+| Truck (14 races, 34 cars) | 10 | 10 | 4 | 2 |
+| National (17 races, 38 cars) | 12 | 10 | 5 | 3 |
+| Premier (20 races, 40 cars) | 14 | 16 | 6 | 3 |
+
+- **Reset:** after the regular season the top drivers in points go to `CHASE_BASE` (2,000) plus their seed: the last seed 2,000, each place up one step, 2nd two steps over 3rd, 1st five steps over 2nd (`chaseSeed` in season.ts). With NASCAR's step of 5 that is its 2,100, 2,075, 2,065 ... 2,000; our steps are smaller because the Chase is shorter. Premier: 2,060, 2,045, 2,039, 2,036 ... 2,000.
+- **Win points:** a win pays 55 in these three series all season (`CHASE_WIN_POINTS`; 40 in the regional tour), as NASCAR did in 2026 when wins stopped guaranteeing a spot. Every other place pays as before.
+- **No eliminations, no locked spots:** the most points after the last race is champion. Ties go to more Chase wins, then the better seed.
+- **Final order:** the Chase drivers first, in Chase order, then everyone else by points (`seasonRank`). From the first Chase race the owner goal reads this order too.
 
 ## Economy
 
@@ -848,7 +854,7 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 | Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
 | Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
 
-**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m, 12 arcs, radii 26 to 83 m.
+**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m; since Dec 16 it is traced from the real Watkins Glen 2.45-mile layout (OpenStreetMap): 12 arcs, radii 19.8 to 90 m, a lone car's lap 47.5 s (plan 47.0 s, skill 1) and 49.0 s at skill 0.945, no grass or wall (the old outline's lap was 44.7 s, so logged Seneca laps before Dec 16 aren't comparable). Hill Country (Dec 16, a Circuit of the Americas parody traced from the real turn positions, counterclockwise) is 3.41 mi, 2278 m, 20 arcs (11 lefts, 9 rights, like the real one), radii 21 to 55 m: a lone car's lap is 67.5 s (plan 66.7 s, skill 1) and 69.8 s at skill 0.945, no grass or wall.
 
 **The road course driver** (Nolan, Dec 11: the AI didn't flow through the esses and was far too slow; `src/chase/line.ts`, `driveRoad`, `CHASE.road`). The AI drives a racing line worked out from the outline: the path inside the track's width (`edge` 1.7 m in from each side) that bends the least, solved coarse to fine. It uses all the road, straightens the esses and the bus stop into one flowing path and gives up one corner for the next. Speed along it is what the tires hold on the line's own curve, `cornerK` 0.98 of the speed at full grip, times the driver's skill; the driver looks down the road and brakes at `planBrake` 8 m/s² with pedals that ease on and off. Off the line a car loses `offLine` 4% of corner speed a meter. Race craft: nose to tail through the turns (0.8 m off the bumper on a straight for the draft, 1.6 m in a turn); a pass starts within `passRoom` 12 m of the car ahead on a straight with the next slow corner 70 to 420 m off, when the driver is closing or held up in the draft; it goes to the inside of that corner and brakes later (`diveBrake` 9.5), or round the outside only with a real run; a driver right on the bumper can lunge late; drivers with `bold` over 0.75 cover the inside (`defendMove` 2 m) with a car in their tracks. A pass is dropped when the other car wins the corner.
 

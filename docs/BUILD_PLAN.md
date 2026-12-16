@@ -32,7 +32,7 @@ The design lives in [GAME_DESIGN.md](GAME_DESIGN.md), and the balance numbers in
 | Business model | None. Built mainly for the creator to play: no paid version, no purchases, no ads, everything unlocked. |
 | Lanes | 3 or 4, set per track. |
 | Damage | Contact hurts aero and builds up over a race; lighter on Pro, heavier on Legend where it can end your race. Always fully repaired after each race. |
-| Season length | Grows with the ladder: 11 races (regional tour), 14 (trucks), 17 (national), 20 (premier, including playoffs). |
+| Season length | Grows with the ladder: 11 races (regional tour), 14 (trucks), 17 (national), 20 (premier); the top three end with the Chase. |
 | Store release | Decide later, at Phase 6. The phone build is needed either way. |
 | Name | "The Chase". The store listing adds a subtitle such as "The Chase: Stock Car Racing". |
 
@@ -174,7 +174,7 @@ Tasks that are built but need a real phone (or a person) to confirm. Tick the li
 - [x] Data for the truck, national and premier series, with car class differences (trucks draft harder, premier cars are faster) and field sizes up to 40 (`src/data/series.ts`, `ladder.ts`, `car-class.ts`; working names until Nolan picks real ones)
 - [x] About 120 fictional drivers across the four series (132: the regional tour's 23 plus 109 drawn from fixed pools, names and sponsors unique across the ladder)
 - [x] Ride offers and contracts at season end, based on results, rep and sponsor appeal (now team contracts, `src/career/contracts.ts`: a team board every season with tiers, 1 to 3 season contracts, buyouts, same-series moves and team shops that stay with the team)
-- [x] Premier Series playoffs (14 regular-season races, then rounds of 12 and 8 over 3 and 2 races, and a one-race final of 4; a win locks you into the next round; `playoffPicture` and `seasonRank` in `season.ts`)
+- [x] The Chase in the Truck, National and Premier series (Nolan, Dec 16; NASCAR's 2026 format: after the regular season the top 10 or 16 are reset by seed and race the last 4 to 6 races for the title on points, 55 for a win; replaced the Premier Series' elimination playoffs; `chasePicture`, `chaseSeed` and `seasonRank` in `season.ts`)
 - [x] Career stats and trophy room (Record tab in the hub: career totals, trophies for titles, moving up and milestones, a line per season; `src/career/trophies.ts`, `Career.totals`, save version 2)
 
 **Exit check:** a bot career run reaches the Premier Series in a target number of seasons (set it in TUNING.md), and playtesters can say how each series feels different.
@@ -230,6 +230,8 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Road course AI: a worked-out racing line, single file, draft and dive passes; AI skill raised on every difficulty; lap times back on the HUD
 - [x] Race log: every run recorded on the device and online, pace by track at `/api/chase?op=pace`
 - [x] Seneca Hollow on the Truck, National and Premier schedules (weekend 14; Dec 11)
+- [x] A second road course: Hill Country, a Circuit of the Americas parody (Austin), counterclockwise, 3.41 mi, in Quick race (Dec 16)
+- [x] Seneca Hollow re-traced from the real Watkins Glen map: the Ninety, the esses, the bus stop, the Outer Loop, the fast lefthander (Dec 16)
 - [x] Bump drafting on superspeedways: AI cars push, hold their line when pushed (`CHASE.pack`); smoothed banking, no humps between turns
 - [ ] Road course polish: kerbs, hills, its own rating area
 - [ ] Win-rate targets by difficulty, measured and tuned
