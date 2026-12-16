@@ -20,7 +20,7 @@ import { createRng, nextFloat, type DriverStyle } from '../sim';
 import { LADDER } from '../data/ladder';
 import { PLAYER, type Driver } from '../data/roster';
 import { FIRST_NAMES, LAST_NAMES } from '../data/series';
-import { seriesDrivers, type Series } from '../data/tour';
+import { seriesDrivers, teamOf, type Series } from '../data/tour';
 import type { Career } from './career';
 import { currentWeekend, simulateRace, WEEKENDS } from './schedule';
 import { standings, type Season } from './season';
@@ -44,6 +44,14 @@ export const SILLY = {
   downChance: 0.5,
   /** Below these stars a driver loses the ride whatever the points say (index: the ladder). */
   floor: [1, 1.5, 2, 2.5] as const,
+  /**
+   * Drivers stay with their make (Nolan, Dec 16: drivers are loyal to their
+   * manufacturer): a ride swap or a move down crosses makes only on this
+   * chance, and moving up to a team of the same make is worth this much
+   * score (about two stars): a pick from another make only when the make has nobody close.
+   */
+  makeSwitch: 0.15,
+  makeBonus: 4,
   /** Rookies' stars (half steps) in the regional tour. */
   rookieStars: [1.5, 2.5] as const,
   /**
@@ -260,6 +268,10 @@ function planMoves(career: Career): Plan {
   }
   const placeOf = (sid: string, num: string) =>
     places[sid]?.get(num) ?? Object.keys(seats[sid] ?? {}).length;
+  const makeAt = (sid: string, num: string) => {
+    const s = LADDER.find((x) => x.id === sid);
+    return s ? teamOf(s, num)?.make : undefined;
+  };
   // Seats, best team first.
   const seatOrder: Record<string, string[]> = {};
   for (const s of LADDER) seatOrder[s.id] = seriesDrivers(s).map((d) => d.number);
@@ -305,6 +317,12 @@ function planMoves(career: Career): Plan {
       if (swapped.has(`${s.id}|${hh.num}`)) continue;
       const cold = order
         .filter((num) => !swapped.has(`${s.id}|${num}`) && rank(num) < rank(hh.num))
+        // Loyal to the make: a swap across makes only now and then.
+        .filter(
+          (num) =>
+            makeAt(s.id, num) === makeAt(s.id, hh.num) ||
+            roll(row[hh.num] as Person, 4) < SILLY.makeSwitch,
+        )
         .map((num) => ({ num, by: placeOf(s.id, num) - rank(num) }))
         .filter((x) => x.by >= gap)
         .sort((a, b) => b.by - a.by || a.num.localeCompare(b.num))[0];
@@ -322,6 +340,7 @@ function planMoves(career: Career): Plan {
 
   // Down a series: drivers at the back of the points who aren't stars lose the ride.
   const fallen: Record<string, Person[]> = {};
+  const fromMake = new Map<string, string | undefined>();
   const downs: Move[] = [];
   for (let i = 1; i < LADDER.length; i++) {
     const s = LADDER[i] as Series;
@@ -350,6 +369,7 @@ function planMoves(career: Career): Plan {
       .slice(0, SILLY.down);
     for (const { num, p } of out) {
       vacate(row, num);
+      fromMake.set(p.key, makeAt(s.id, num));
       (fallen[below.id] ??= []).push(p);
       downs.push(move('down', p, { series: s.id, num }));
     }
@@ -364,8 +384,12 @@ function planMoves(career: Career): Plan {
     const row = (seats[s.id] ??= {});
     const open = (seatOrder[s.id] ?? []).filter((num) => !row[num]);
     for (const p of fallen[s.id] ?? []) {
-      const seat = open.pop();
+      // The weakest open seat of their make, or (now and then, or when there's none) any.
+      const loyal = roll(p, 5) >= SILLY.makeSwitch;
+      const same = [...open].reverse().find((num) => makeAt(s.id, num) === fromMake.get(p.key));
+      const seat = loyal && same ? same : open[open.length - 1];
       if (!seat) continue;
+      open.splice(open.indexOf(seat), 1);
       row[seat] = { ...p, seasons: 0 };
       const d = downs.find((m) => m.who.key === p.key);
       if (d) d.to = { series: s.id, num: seat };
@@ -381,15 +405,28 @@ function planMoves(career: Career): Plan {
       .map(([num, p]) => ({
         num,
         p,
+        make: makeAt(below.id, num),
         score:
           p.rating * 2 -
           placeOf(below.id, num) / 4 -
           Math.max(0, p.age - SILLY.upAge) * SILLY.upAgeCost,
-      }))
-      .sort((a, b) => b.score - a.score || a.p.key.localeCompare(b.p.key));
+      }));
+    // Best seat first, each to the best driver for it, their make counting.
     for (const seat of open) {
-      const pick = picks.shift();
+      const make = makeAt(s.id, seat);
+      const worth = (c: (typeof picks)[number]) =>
+        c.score + (c.make === make ? SILLY.makeBonus : 0);
+      const pick = picks.reduce<(typeof picks)[number] | undefined>(
+        (best, c) =>
+          !best ||
+          worth(c) > worth(best) ||
+          (worth(c) === worth(best) && c.p.key.localeCompare(best.p.key) < 0)
+            ? c
+            : best,
+        undefined,
+      );
       if (!pick) break;
+      picks.splice(picks.indexOf(pick), 1);
       row[seat] = { ...pick.p, seasons: 0 };
       vacate(rowBelow, pick.num);
       ups.push(

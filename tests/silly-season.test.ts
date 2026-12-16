@@ -7,7 +7,7 @@ import { moveNews, nextSeasonLine } from '../src/career/silly-news';
 import { storylines } from '../src/career/storylines';
 import { LADDER } from '../src/data/ladder';
 import { PLAYER } from '../src/data/roster';
-import { seriesDrivers } from '../src/data/tour';
+import { seriesDrivers, teamOf } from '../src/data/tour';
 
 /** The career with `rounds` races run (all of them by default), you 13th every time. */
 function run(c: Career, rounds = Infinity): Career {
@@ -97,6 +97,22 @@ describe('silly season', () => {
         expect(stars, `${s.id} year ${c.year}`).toBeGreaterThanOrEqual(lo);
         expect(stars, `${s.id} year ${c.year}`).toBeLessThanOrEqual(hi);
       }
+  });
+
+  it('keeps drivers with their make, apart from the odd switch', () => {
+    const make = (at: { series: string; num: string }) => {
+      const s = LADDER.find((x) => x.id === at.series);
+      return s ? teamOf(s, at.num)?.make : undefined;
+    };
+    let same = 0;
+    let all = 0;
+    for (const c of years.slice(0, -1))
+      for (const m of sillySeason(c) ?? []) {
+        if (!m.from || !m.to) continue;
+        all++;
+        if (make(m.from) === make(m.to)) same++;
+      }
+    expect(same / all).toBeGreaterThan(0.8);
   });
 
   it('lets a driver keep who they are in a new car', () => {
