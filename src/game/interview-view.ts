@@ -40,7 +40,7 @@ export function createInterviewView(card: HTMLElement, actions: InterviewActions
   function frame(iv: Interview, right: HTMLElement, ...foot: HTMLElement[]) {
     const r = iv.reporter;
     card.replaceChildren(
-      screenTop('Interview', money, year),
+      screenTop(iv.pre ? 'Race day' : 'Interview', money, year),
       h(
         'div',
         'iv-body',
@@ -92,7 +92,7 @@ export function createInterviewView(card: HTMLElement, actions: InterviewActions
 
   function picked(iv: Interview, a: InterviewAnswer, effects: string) {
     answered = true;
-    const go = button('go px hub-go', ['Continue'], () => actions.done());
+    const go = button('go px hub-go', [iv.pre ? 'Race' : 'Continue'], () => actions.done());
     frame(
       iv,
       h(

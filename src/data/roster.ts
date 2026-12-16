@@ -39,6 +39,15 @@ export interface Driver {
   rating: number;
   /** How they race: see DriverStyle in the sim. */
   style: DriverStyle;
+  /**
+   * Who they are, in a career that has had a silly season (career/silly-season.ts):
+   * the person's key (`series|number` of the seat they started in, so their
+   * bio and knack follow them to a new car), age and seasons in this series.
+   * Unset on the data's own drivers: the key is their series and number.
+   */
+  key?: string;
+  age?: number;
+  seasons?: number;
 }
 
 const s = (name: string, primary: string, secondary: string, mark: SponsorMark): Sponsor => ({

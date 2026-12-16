@@ -5,6 +5,7 @@ import {
   INTERVIEW,
   interviewFor,
   interviewKind,
+  noteSeen,
   type InterviewContext,
 } from '../src/career/interview';
 import { FANS, newFans } from '../src/career/fans';
@@ -49,6 +50,42 @@ describe('post-race interviews', () => {
     expect(a?.question).toBeTruthy();
     const w = interviewFor({ ...quiet, newRivals: ['24'] }, 5);
     expect(w?.question).toContain('#24');
+  });
+
+  it('names the podium, laps led without the win and a fade from the front', () => {
+    expect(interviewKind({ ...quiet, position: 3, start: 5 })?.kind).toBe('podium');
+    expect(interviewKind({ ...quiet, position: 6, lapsLed: 12, laps: 30 })?.kind).toBe('led');
+    expect(interviewKind({ ...quiet, position: 6, lapsLed: 2, laps: 30 })).toBeNull();
+    expect(interviewKind({ ...quiet, start: 2, position: 2 + INTERVIEW.fadeSpots })?.kind).toBe(
+      'fade',
+    );
+  });
+
+  it('does not repeat itself race after race', () => {
+    const win = { ...quiet, position: 1, start: 4, wins: 2, lapsLed: 8, laps: 30 };
+    let seen: string[] = [];
+    const asked: string[] = [];
+    const said: string[] = [];
+    for (let race = 0; race < 6; race++) {
+      const iv = interviewFor(win, 1000 + race, seen);
+      if (!iv) throw new Error('no interview');
+      asked.push(iv.question);
+      said.push(...iv.answers.map((a) => a.text));
+      seen = noteSeen(seen, iv);
+    }
+    // Six wins in a row: six different questions, and no answer said twice in a row's worth.
+    expect(new Set(asked).size).toBe(6);
+    expect(new Set(said.slice(0, 12)).size).toBe(12);
+    // The moment shows up in the question: a first win is asked about as one, most of the time.
+    const first = Array.from(
+      { length: 20 },
+      (_, i) => interviewFor({ ...win, wins: 1 }, i)?.question ?? '',
+    );
+    expect(first.filter((q) => /first/i.test(q)).length).toBeGreaterThan(8);
+    // What each answer does stays with its slot, whatever the words.
+    const a = interviewFor(win, 1)?.answers.map((x) => x.fans);
+    const b = interviewFor(win, 2)?.answers.map((x) => x.fans);
+    expect(a).toEqual(b);
   });
 
   it('moves fans, rep and the rival with the answer', () => {

@@ -5,8 +5,8 @@ function must<T>(v: T | undefined): T {
   return v;
 }
 import { LADDER } from '../src/data/ladder';
-import { PREMIER_SERIES } from '../src/data/series';
-import { PREMIER_PAINT } from '../src/data/paint';
+import { NATIONAL_SERIES, PREMIER_SERIES, TRUCK_SERIES } from '../src/data/series';
+import { NATIONAL_PAINT, PREMIER_PAINT, TRUCK_PAINT } from '../src/data/paint';
 import {
   quickDriver,
   quickDrivers,
@@ -64,6 +64,22 @@ describe('quick race picks', () => {
   it('paints every Premier car in its number scheme', () => {
     for (const d of PREMIER_SERIES.drivers) expect(d.sponsor).toBe(PREMIER_PAINT[d.number]);
     expect(PREMIER_PAINT['22']?.primary).toBe('#f6c915');
+  });
+
+  it('gives every Truck, National and Premier car the parody sponsor for its number', () => {
+    const sets = [
+      [TRUCK_SERIES, TRUCK_PAINT],
+      [NATIONAL_SERIES, NATIONAL_PAINT],
+      [PREMIER_SERIES, PREMIER_PAINT],
+    ] as const;
+    for (const [series, paint] of sets) {
+      for (const d of series.drivers) expect(d.sponsor).toBe(paint[d.number]);
+      // Every number in the map has a car, and no two cars share a sponsor.
+      const numbers = new Set(series.drivers.map((d) => d.number));
+      for (const num of Object.keys(paint)) expect(numbers.has(num)).toBe(true);
+      const names = series.drivers.map((d) => d.sponsor.name);
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 
   it('shortens track names for the stepper', () => {

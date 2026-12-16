@@ -54,6 +54,8 @@ export interface ChaseLook {
   /** The sponsor's name and logo, for the spoiler, banner and hood. */
   name?: string;
   logo?: LogoIcon;
+  /** The driver's name for the running order: a last name, or yours. */
+  driver?: string;
 }
 
 /** One race for the screen to run. */
@@ -1045,6 +1047,7 @@ export function createChaseScreen(
       playerSlot: run.playerSlot,
       cautions: run.cautions,
       ...(run.level === 'legend' && !run.bot ? { outAt: CHASE.outAt } : {}),
+      hurt: CHASE.hurt[run.level],
       ...(run.car ? { car: run.car } : {}),
       ...(run.setup ? { setup: run.setup } : {}),
     });
@@ -1252,6 +1255,13 @@ export function createChaseScreen(
     ctx.textAlign = align;
     ctx.fillText(txt, x, y);
   }
+  /** Text cut with an ellipsis to fit `w` pixels in the current font. */
+  function fit(txt: string, w: number): string {
+    if (ctx.measureText(txt).width <= w) return txt;
+    let t = txt;
+    while (t.length > 1 && ctx.measureText(`${t}…`).width > w) t = t.slice(0, -1);
+    return `${t}…`;
+  }
   /** The pause button's box, top right beside the map. */
   const pauseBox = () => ({ x: W - safe.r - 12 - 150 - 8 - 44, y: safe.t + 12, w: 44, h: 44 });
 
@@ -1266,12 +1276,13 @@ export function createChaseScreen(
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.textBaseline = 'alphabetic';
-    // Position and lap
-    panel(L, Tp, 148, 56);
+    // Position and lap. The board is wide enough for a driver's name and a gap.
+    const BW = 196;
+    panel(L, Tp, BW, 56);
     big(`P${p.place}`, L + 10, Tp + 43, 46, color.flag);
     big(`/${r.n}`, L + 14 + ctx.measureText(`P${p.place}`).width, Tp + 43, 22, color.inkMuted);
-    label('LAP', L + 138, Tp + 20, color.inkMuted, 10, 'right');
-    big(`${Math.min(r.laps, p.lap + 1)}/${r.laps}`, L + 138, Tp + 44, 26, color.ink, 'right');
+    label('LAP', L + BW - 10, Tp + 20, color.inkMuted, 10, 'right');
+    big(`${Math.min(r.laps, p.lap + 1)}/${r.laps}`, L + BW - 10, Tp + 44, 26, color.ink, 'right');
     // Running order: the leader and the cars around you.
     const ord = r.order;
     const me = ord.indexOf(p);
@@ -1279,7 +1290,7 @@ export function createChaseScreen(
     const from = Math.max(1, Math.min(ord.length - 4, me - 1));
     for (let k = from; k < from + 4 && k < ord.length; k++) rows.push(k);
     if (me === 0) rows = [0, 1, 2, 3, 4].filter((k) => k < ord.length);
-    panel(L, Tp + 62, 148, rows.length * 17 + 10);
+    panel(L, Tp + 62, BW, rows.length * 17 + 10);
     rows.forEach((k, row) => {
       const c = ord[k];
       if (!c) return;
@@ -1289,10 +1300,18 @@ export function createChaseScreen(
       big(String(k + 1), L + 26, y, 18, mine ? color.flag : color.inkMuted, 'right');
       ctx.fillStyle = lk?.primary ?? K.wall;
       ctx.fillRect(L + 32, y - 11, 5, 12);
-      big(mine ? 'YOU' : `#${lk?.num ?? c.num}`, L + 42, y, 18, mine ? color.flag : color.ink);
+      // The driver's name, cut to fit before the gap column.
+      ctx.font = `18px ${font.display}`;
+      big(
+        fit(lk?.driver || (mine ? 'You' : `#${lk?.num ?? c.num}`), BW - 42 - 50),
+        L + 42,
+        y,
+        18,
+        mine ? color.flag : color.ink,
+      );
       if (!mine) {
         const gap = (c.prog - p.prog) / Math.max(p.v, 12);
-        big(`${gap > 0 ? '+' : ''}${gap.toFixed(1)}`, L + 138, y, 18, color.inkMuted, 'right');
+        big(`${gap > 0 ? '+' : ''}${gap.toFixed(1)}`, L + BW - 10, y, 18, color.inkMuted, 'right');
       }
     });
     // Track map

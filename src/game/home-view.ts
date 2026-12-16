@@ -172,14 +172,23 @@ export function createHomeView(card: HTMLElement, actions: HomeActions) {
       line.style.setProperty('--done', `${done}%`);
       for (const n of v.strip) {
         nodes.append(
-          h(
-            'div',
-            `strip-node ${n.state}`,
-            h('span', 'label px', n.label),
-            h('b', 'name px', n.state === 'done' ? n.name : `at ${n.name}`),
-            h('i', 'dot'),
-            h('span', 'result px', n.result ?? ''),
-          ),
+          n.news
+            ? h(
+                'div',
+                `strip-node ${n.state} news`,
+                h('span', 'label px', n.news.by),
+                h('span', 'quote', n.news.quote),
+                h('i', 'dot'),
+                h('span', 'result px', n.result ?? ''),
+              )
+            : h(
+                'div',
+                `strip-node ${n.state}`,
+                h('span', 'label px', n.label),
+                h('b', 'name px', n.state === 'done' ? n.name : `at ${n.name}`),
+                h('i', 'dot'),
+                h('span', 'result px', n.result ?? ''),
+              ),
         );
       }
       strip.append(line, nodes);

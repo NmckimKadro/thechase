@@ -3,6 +3,7 @@
  * career alone. Pure, so it's tested without a page; `src/game/hub-view.ts`
  * turns it into buttons and rows.
  */
+import { rosterSeries } from '../career/silly-season';
 import { kindWords } from './quick';
 import { shortName } from '../career/identity';
 import {
@@ -58,7 +59,8 @@ export type HubTab =
   | 'deals'
   | 'record'
   | 'teams'
-  | 'sponsor';
+  | 'sponsor'
+  | 'driver';
 export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'race', label: 'Next race' },
   { id: 'standings', label: 'Standings' },
@@ -69,6 +71,7 @@ export const HUB_TABS: readonly { id: HubTab; label: string }[] = [
   { id: 'deals', label: 'Deals' },
   { id: 'record', label: 'Record' },
   { id: 'teams', label: 'Pick your team' },
+  { id: 'driver', label: 'Driver' },
   { id: 'sponsor', label: 'Pick your sponsor' },
 ];
 
@@ -184,7 +187,7 @@ export function pickedSeason(
   run: number;
 } {
   const own = seriesOf(career);
-  const series = pick.series ?? own;
+  const series = rosterSeries(career, pick.series ?? own);
   const mine = series.id === own.id;
   const full = mine ? career.season : seasonFor(career, series);
   const run = full.results.length;

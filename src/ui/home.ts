@@ -65,6 +65,8 @@ export interface StripNode {
   state: 'done' | 'next' | 'later';
   /** Under a run race: "Won", "P7". Under the next race: where you start. */
   result: string | null;
+  /** The last race's headline: your quote from the interview, or a rival's comeback to it. */
+  news?: { by: string; quote: string };
 }
 
 export interface StandingLine {
@@ -180,6 +182,12 @@ const CAREER_BUTTONS: HomeButton[] = [
   { id: 'record', label: 'Record' },
 ];
 
+/** A headline as the strip shows it: who said it, and the words. */
+export function newsLine(news: NonNullable<Career['news']>): { by: string; quote: string } {
+  if (news.rival) return { by: `#${news.rival.num} fires back`, quote: `“${news.rival.text}”` };
+  return { by: news.pre ? 'You said before' : 'You said', quote: `“${news.quote}”` };
+}
+
 export function homeView(career: Career | null, tutorialDone: boolean): HomeView {
   if (!career) {
     return {
@@ -228,6 +236,10 @@ export function homeView(career: Career | null, tutorialDone: boolean): HomeView
           : (TRACK_TOWNS[race.trackId] ?? kindShort(seriesTrack(series, race))),
     };
   });
+  // The interview's headline sits on the last race run, until the next race.
+  const news = career.news;
+  const last = strip.filter((n) => n.state === 'done').pop();
+  if (news && last) last.news = newsLine(news);
 
   const rows = standingsRows(career).map((r) => ({
     pos: done > 0 ? r.pos : null,
