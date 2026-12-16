@@ -15,6 +15,8 @@ import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../si
 import { CHASE, TEMPLATES, type Template } from './tuning';
 import { bankGrip } from './banking';
 import { indexAt, raceLine, sample, type RaceLine } from './line';
+import { hillProfile, loadAt, slopeAt, type Hill } from './hills';
+import { ELEVATION } from '../data/elevation';
 import { newTrace, traceCar, traceLap, type Trace } from './trace';
 
 export const DT = 1 / 60;
@@ -47,6 +49,8 @@ export interface ChaseTrack extends Template {
   len: number;
   sf: number;
   o: number;
+  /** The road's rise and fall round the lap (hills.ts), or null where it's flat. */
+  hill: Hill | null;
 }
 
 export interface ChaseEntry {
@@ -259,6 +263,11 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
             power,
             track.kind === 'short' ? CHASE.powerGrip.short : CHASE.powerGrip.speedway,
           ));
+  const heights = ELEVATION[track.id];
+  const hill =
+    heights && track.shape
+      ? hillProfile(heights, pieces(track.shape).length, path.length, CHASE.hills.scale)
+      : null;
   let swept = 0;
   for (const p of path.pieces) if (p.kind === 'arc') swept += (p.dir * p.len) / p.r;
   // Real banking by turn where the track has it, else the track's banking in every turn.
@@ -304,6 +313,7 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
     // The line sits halfway down the frontstretch (at a tri-oval's dogleg).
     sf: (turns[0]?.s0 ?? 0) * (track.startAt ?? 0.5),
     o: W / 2,
+    hill,
   };
 }
 function stadium(L: number, r: number): Corner[] {
@@ -363,7 +373,7 @@ export function roadLine(t: ChaseTrack): RaceLine {
   // Asked for many times a tick: the track object itself is the quick way in.
   const known = lineOf.get(t);
   if (known) return known;
-  const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}`;
+  const key = `${t.id}|${t.len}|${t.grip}|${t.vmax}|${t.a0}|${t.cornerK}|${t.hill ? `${CHASE.hills.scale}/${CHASE.hills.feel}` : 0}`;
   let line = lineCache.get(key);
   if (!line) {
     const lim = limits(t);
@@ -382,6 +392,11 @@ export function roadLine(t: ChaseTrack): RaceLine {
       vmax: t.vmax,
       a0: t.a0,
       brake: t.road ? CHASE.road.planBrake : CHASE.oval.planBrake,
+      hill: t.hill,
+      gravity: CHASE.hills.gravity,
+      feel: CHASE.hills.feel,
+      loadMin: CHASE.hills.loadMin,
+      loadMax: CHASE.hills.loadMax,
     });
     lineCache.set(key, line);
   }
@@ -1091,7 +1106,12 @@ function stepCar(
   const ny = fx;
   let vf = c.vx * fx + c.vy * fy;
   let vl = c.vx * nx + c.vy * ny;
-  const grip = gripOf(t, c) * (c.onGrass ? 0.55 : 1);
+  const H = CHASE.hills;
+  // Over a crest the tires go light; in a dip they bite harder.
+  const grip =
+    gripOf(t, c) *
+    (c.onGrass ? 0.55 : 1) *
+    loadAt(t.hill, c.s, vf, H.gravity, H.feel, H.loadMin, H.loadMax);
   let gas = hands ? hands.gas : (ai?.gas ?? 0);
   let brake = hands ? hands.brake : (ai?.brake ?? 0);
   if (c.spin) {
@@ -1110,6 +1130,8 @@ function stepCar(
   let acc =
     gas * t.a0 * (c.done ? 0.5 : 1) - t.a0 * q * air - (gas > 0.5 ? 0 : 0.8) - brake * CHASE.brake;
   if (c.onGrass) acc -= vf * 0.25;
+  // Up a climb the car slows; down a hill it runs on.
+  if (t.hill) acc -= H.gravity * H.feel * slopeAt(t.hill, c.s) * Math.sign(vf);
   vf += acc * DT;
   if (vf < 0 && !c.spin) vf = 0;
   // Steering
