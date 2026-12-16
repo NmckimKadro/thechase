@@ -3,6 +3,7 @@
  * career alone. Pure, so it's tested without a page; `src/game/hub-view.ts`
  * turns it into buttons and rows.
  */
+import { rosterSeries } from '../career/silly-season';
 import { kindWords } from './quick';
 import { shortName } from '../career/identity';
 import {
@@ -185,7 +186,7 @@ export function pickedSeason(
   run: number;
 } {
   const own = seriesOf(career);
-  const series = pick.series ?? own;
+  const series = rosterSeries(career, pick.series ?? own);
   const mine = series.id === own.id;
   const full = mine ? career.season : seasonFor(career, series);
   const run = full.results.length;

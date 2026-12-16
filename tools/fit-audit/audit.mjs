@@ -106,6 +106,7 @@ const SCREENS = [
     HUB_TABS.map((t) => ({ name: `hub-${t}-${s}`, save: s, go: `chaseDev.hub('${t}')`, pages: true })),
   ),
   { name: 'hub-teams-seasonover', save: 'seasonover', go: "chaseDev.hub('teams')", pages: true },
+  { name: 'hub-race-seasonover', save: 'seasonover', go: "chaseDev.hub('race')", pages: true },
   // Every step of the start, new career, sponsor, team board and settings screens.
   { name: 'newcareer-long', save: null, go: 'chaseDev.newCareer()', acts: NEW_CAREER_LONG },
   { name: 'tour', save: 'new', go: 'chaseDev.settings()', acts: TOUR },

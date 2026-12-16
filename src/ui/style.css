@@ -4908,3 +4908,13 @@ p {
 .hub-line.dim {
   color: var(--color-ink-muted);
 }
+/* The season-complete screen's Silly season page: who moves next season, two columns. */
+.moves-panel {
+  flex: 1;
+  min-height: 0;
+}
+.moves-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2) var(--space-4);
+}

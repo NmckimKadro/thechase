@@ -21,7 +21,7 @@ export function seriesById(id: string): Series | undefined {
 
 /** The series one step up, or null at the top. */
 export function nextSeries(series: Series): Series | null {
-  return LADDER[LADDER.indexOf(series) + 1] ?? null;
+  return LADDER[LADDER.findIndex((s) => s.id === series.id) + 1] ?? null;
 }
 
 /** A driver in a series by car number; the player in any series. */
