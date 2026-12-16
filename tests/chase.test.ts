@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHASE } from '../src/chase/tuning';
 import { ALL_TRACKS, HILL_COUNTRY, SENECA_HOLLOW, TRACKS } from '../src/data/tracks';
 import {
   aiEntry,
@@ -348,5 +349,74 @@ describe('car setup and driving styles', () => {
       ).toBe(true);
       expect(setupGrip(tr, r.player), id).toBe(1);
     }
+  });
+});
+
+describe('hills', () => {
+  it('leaves the ovals flat and gives the road courses their real climbs', () => {
+    for (const t of TRACKS) expect(chaseTrack(t).hill).toBeNull();
+    for (const track of [HILL_COUNTRY, SENECA_HOLLOW]) {
+      const t = chaseTrack(track);
+      const h = t.hill;
+      if (!h) throw new Error(track.id);
+      let top = 0;
+      let steep = 0;
+      for (let i = 0; i < h.n; i++) {
+        top = Math.max(top, h.h[i] ?? 0);
+        steep = Math.max(steep, Math.abs(h.slope[i] ?? 0));
+      }
+      // A real climb, but no wall: between 8 and 35 m of rise as drawn, and no grade
+      // the car feels over 15%.
+      expect(top).toBeGreaterThan(8);
+      expect(top).toBeLessThan(35);
+      expect(steep * CHASE.hills.feel).toBeLessThan(0.15);
+      // The lap joins up.
+      expect(Math.abs((h.h[0] ?? 0) - (h.h[h.n - 1] ?? 0))).toBeLessThan(0.5);
+    }
+  });
+  it("puts Hill Country's high point at turn 1, up the frontstretch", () => {
+    const t = chaseTrack(HILL_COUNTRY);
+    const h = t.hill;
+    if (!h) throw new Error('no hill');
+    let at = 0;
+    for (let i = 1; i < h.n; i++) if ((h.h[i] ?? 0) > (h.h[at] ?? 0)) at = i;
+    const s = at * h.ds;
+    const t1 = t.turns[0];
+    if (!t1) throw new Error('no turn');
+    expect(s).toBeGreaterThan(t1.s0 - 80);
+    expect(s).toBeLessThan(t1.s1 + 120);
+  });
+  it('slows a car up a climb and runs it on down a hill', () => {
+    const track = chaseTrack(HILL_COUNTRY);
+    const h = track.hill;
+    if (!h) throw new Error('no hill');
+    // The steepest climb and drop, each coasted from the same speed.
+    let up = 0;
+    let down = 0;
+    for (let i = 0; i < h.n; i++) {
+      if ((h.slope[i] ?? 0) > (h.slope[up] ?? 0)) up = i;
+      if ((h.slope[i] ?? 0) < (h.slope[down] ?? 0)) down = i;
+    }
+    const coast = (i: number) => {
+      const r = createChaseRace({ track, seed: 1, laps: 2, entries: field(1), playerSlot: 0 });
+      r.green = true;
+      const c = r.player;
+      const s = i * h.ds - 20;
+      const p = pos(track, s, 0);
+      const ta = Math.atan2(pos(track, s + 1, 0).y - p.y, pos(track, s + 1, 0).x - p.x);
+      Object.assign(c, {
+        x: p.x,
+        y: p.y,
+        s,
+        d: 0,
+        h: ta,
+        vx: Math.cos(ta) * 30,
+        vy: Math.sin(ta) * 30,
+        v: 30,
+      });
+      for (let k = 0; k < 60; k++) stepChase(r, { steer: 0, gas: 0, brake: 0 });
+      return c.v;
+    };
+    expect(coast(up)).toBeLessThan(coast(down) - 1);
   });
 });
