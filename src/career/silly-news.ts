@@ -29,6 +29,8 @@ function teamName(at: { series: string; num: string }): string {
   return (s && teamOf(s, at.num)?.name) ?? `the #${at.num}`;
 }
 
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 const seasonsWord = (n: number) => (n === 1 ? '1 season' : `${n} seasons`);
 
 /**
@@ -43,7 +45,7 @@ export function moveNews(m: Move, done = false): MoveNews {
       return {
         title: will(`${who} to retire`, `${who} retired`),
         text: m.from
-          ? `${will('Steps away', 'Stepped away')} at ${m.who.age} after ${seasonsWord(m.who.seasons)} in ${seriesName(m.from.series)}. ${seat(m.from)} ${will('needs', 'needed')} a driver.`
+          ? `${will('Steps away', 'Stepped away')} at ${m.who.age} after ${seasonsWord(m.who.seasons)} in ${seriesName(m.from.series)}. ${capital(seat(m.from))} ${will('needs', 'needed')} a driver.`
           : `${will('Steps away', 'Stepped away')} at ${m.who.age}.`,
       };
     case 'ride':

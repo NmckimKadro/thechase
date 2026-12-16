@@ -103,7 +103,7 @@ import {
   type RaceSetup,
   type SetupNumberView,
 } from '../career/career';
-import { shopAverage } from '../data/tour';
+import { shopAverage, type Series } from '../data/tour';
 import { barPct, crewCall, GUESS_STEPS, lastLine, narrowRows, stepGuess } from '../ui/setup-number';
 import { setupMatters } from '../sim';
 import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
@@ -119,7 +119,7 @@ import {
   teamLine,
 } from '../ui/setup';
 import { onLastChance, ownerBox, ownerLine } from '../career/owner';
-import { driverIn, seriesById } from '../data/ladder';
+import { driverIn, LADDER } from '../data/ladder';
 import { sillySeason, type Move } from '../career/silly-season';
 import { KIND_ORDER, moveNews, nextSeasonLine, numberNow, touches } from '../career/silly-news';
 import { seasonFor } from '../career/schedule';
@@ -442,31 +442,43 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
 
   /** The season-complete screen's page: the season, or the silly season's moves. */
   let overPage: 'season' | 'moves' = 'season';
+  /** The silly season page shown: an index into `movePages`. */
   let movesAt = 0;
-  const MOVES_PER_PAGE = 6;
+  const MOVES_PER_PAGE = 8;
 
-  /** Every move of the silly season: your series' first, the biggest first. */
-  function allMoves(career: Career): Move[] {
-    const mine = career.seriesId;
+  /**
+   * The silly season a page at a time: each series' moves (anyone leaving or
+   * joining it), yours first, then up the ladder and back round.
+   */
+  function movePages(career: Career): { series: Series; moves: Move[]; k: number; of: number }[] {
     const all = sillySeason(career) ?? [];
-    const rank = (m: Move) => (touches(m, mine) ? 0 : 100) + KIND_ORDER[m.kind] * 10;
-    return [...all].sort((a, b) => rank(a) - rank(b));
+    const at = Math.max(
+      0,
+      LADDER.findIndex((x) => x.id === career.seriesId),
+    );
+    const order = [...LADDER.slice(at), ...LADDER.slice(0, at)];
+    return order.flatMap((series) => {
+      const moves = all
+        .filter((m) => touches(m, series.id))
+        .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
+      const of = Math.max(1, Math.ceil(moves.length / MOVES_PER_PAGE));
+      return Array.from({ length: of }, (_, k) => ({
+        series,
+        moves: moves.slice(k * MOVES_PER_PAGE, (k + 1) * MOVES_PER_PAGE),
+        k,
+        of,
+      }));
+    });
   }
 
-  /** The silly season: who's moving for next season, a page at a time. */
+  /** The silly season: who's moving for next season, one series a page. */
   function movesPage(career: Career): HTMLElement {
-    const moves = allMoves(career);
+    const pages = movePages(career);
+    const page = pages[Math.min(movesAt, pages.length - 1)];
     const list = h('ul', 'news-list moves-list');
-    for (const m of moves.slice(movesAt, movesAt + MOVES_PER_PAGE)) {
+    for (const m of page?.moves ?? []) {
       const n = moveNews(m);
-      const where = moveWhere(m);
-      const li = h(
-        'li',
-        '',
-        h('span', 'eyebrow', where),
-        h('b', '', n.title),
-        h('span', '', n.text),
-      );
+      const li = h('li', '', h('b', '', n.title), h('span', '', n.text));
       const num = numberNow(m, career.seriesId);
       if (num) {
         li.classList.add('tap');
@@ -477,63 +489,38 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     return h(
       'section',
       'hub-panel moves-panel',
-      h('h3', 'px', 'Silly season'),
-      moves.length
+      h('h3', 'px', page ? `Silly season: ${page.series.name}` : 'Silly season'),
+      page?.moves.length
         ? list
-        : h('p', 'hub-line', 'Nobody is moving this year. Every seat stays as it is.'),
+        : h('p', 'hub-line', 'Nobody is moving in this series. Every seat stays as it is.'),
     );
   }
 
-  /** "Truck to National", "Premier", "Regional": where a move happens. */
-  function moveWhere(m: Move): string {
-    const name = (id: string) => {
-      const s = seriesById(id);
-      return s ? seriesShort(s) : id;
-    };
-    if (m.from && m.to && m.from.series !== m.to.series)
-      return `${name(m.from.series)} to ${name(m.to.series)}`;
-    return name((m.to ?? m.from)?.series ?? '');
-  }
-
-  /** The season-complete screen's bottom row: Season or Silly season, and the moves' pages. */
+  /** The season-complete screen's bottom row: Silly season (or Season), and the series' pages. */
   function overFoot(career: Career): HTMLElement[] {
-    const seg = h('div', 'seg foot-pages');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', 'Show');
-    const pages: (readonly ['season' | 'moves', string])[] = [
-      ['season', 'Season'],
-      ['moves', 'Silly season'],
-    ];
-    for (const [id, label] of pages) {
-      const b = button('px', label, () => {
-        overPage = id;
-        movesAt = 0;
-        actions.open('race');
-      });
-      b.setAttribute('aria-pressed', String(overPage === id));
-      seg.append(b);
-    }
-    const total = allMoves(career).length;
-    if (overPage !== 'moves' || total <= MOVES_PER_PAGE) return [seg, h('span', 'foot-gap')];
-    const page = Math.floor(movesAt / MOVES_PER_PAGE);
-    const pages2 = Math.ceil(total / MOVES_PER_PAGE);
+    const moves = overPage === 'moves';
+    const flip = button('ghost px', moves ? 'Season' : 'Silly season', () => {
+      overPage = moves ? 'season' : 'moves';
+      movesAt = 0;
+      actions.open('race');
+    });
+    if (!moves) return [flip, h('span', 'foot-gap')];
+    const pages = movePages(career);
+    const at = Math.min(movesAt, pages.length - 1);
+    const page = pages[at];
     const turn = (k: number) => () => {
-      movesAt = Math.max(0, Math.min(pages2 - 1, k)) * MOVES_PER_PAGE;
+      movesAt = Math.max(0, Math.min(pages.length - 1, k));
       actions.open('race');
     };
+    const label = page
+      ? `${seriesShort(page.series)}${page.of > 1 ? ` ${page.k + 1}/${page.of}` : ''}`
+      : '';
     return [
-      seg,
-      pager(
-        `${page + 1} of ${pages2}`,
-        turn(page - 1),
-        turn(page + 1),
-        page > 0,
-        page < pages2 - 1,
-        {
-          back: 'Earlier moves',
-          forward: 'More moves',
-        },
-      ),
+      flip,
+      pager(label, turn(at - 1), turn(at + 1), at > 0, at < pages.length - 1, {
+        back: 'Earlier moves',
+        forward: 'More moves',
+      }),
     ];
   }
 

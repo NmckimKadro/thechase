@@ -7,7 +7,7 @@
 import type { TrackKind } from '../sim';
 import { driverIn } from '../data/ladder';
 import { PLAYER } from '../data/roster';
-import { raceTrack, type Series } from '../data/tour';
+import { raceTrack, seriesDrivers, type Series } from '../data/tour';
 import { playerTeam, seriesOf, carTeam, type Career } from './career';
 import { knackFor } from './schedule';
 import { nextRace, standings } from './season';
@@ -64,7 +64,7 @@ export function storylines(career: Career, max = 4): Story[] {
   const series = seriesOf(career);
   const res = career.season.results;
   const out: Story[] = [];
-  const drivers = series.drivers.filter((d) => d.number !== PLAYER.number);
+  const drivers = seriesDrivers(series);
   if (res.length === 0) {
     // Preseason: the favorite and a rookie to watch.
     const fav = [...drivers].sort((a, b) => b.rating - a.rating)[0];
@@ -75,10 +75,16 @@ export function storylines(career: Career, max = 4): Story[] {
         text: `The top rated driver in the series. Everyone else is chasing that car.`,
       });
     // The off-season's moves into the series: new faces in cars you know.
-    for (const m of offSeason(career, series.id).slice(0, 2)) {
+    const kinds = new Set<string>();
+    for (const m of offSeason(career, series.id)) {
+      if (kinds.size >= 2) break;
+      if (kinds.has(m.kind)) continue;
+      kinds.add(m.kind);
       out.push({ num: m.to?.num ?? null, ...moveNews(m, true) });
     }
-    const rook = drivers.filter((d) => d.style === 'rookie').sort((a, b) => b.rating - a.rating)[0];
+    const rook = drivers
+      .filter((d) => d.style === 'rookie' && d !== fav)
+      .sort((a, b) => b.rating - a.rating)[0];
     if (rook)
       out.push({
         num: rook.number,
@@ -241,7 +247,7 @@ export function driversToWatch(career: Career): Watch[] {
   const res = career.season.results;
   const round = nextRace(series, career.season);
   const kind = round ? raceTrack(round).kind : null;
-  const drivers = series.drivers.filter((d) => d.number !== PLAYER.number);
+  const drivers = seriesDrivers(series);
   const out: Watch[] = [];
   const add = (num: string | undefined, why: string) => {
     if (num && num !== PLAYER.number && !out.some((w) => w.num === num)) out.push({ num, why });

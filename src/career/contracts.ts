@@ -359,7 +359,8 @@ export function teamBoard(
         return row;
       }
       const short = teamBar(series, stars) - driverWorth(rec, series);
-      const buyout = contractUp || series.id !== here.id || stars >= myStars + CONTRACTS.buyoutStars;
+      const buyout =
+        contractUp || series.id !== here.id || stars >= myStars + CONTRACTS.buyoutStars;
       const higher = seriesIndex(series) > seriesIndex(here);
       if (short > 0) row.reason = lockReason(rec, short);
       else if (higher && finishShare(rec) < CONTRACTS.moveUpFinish)

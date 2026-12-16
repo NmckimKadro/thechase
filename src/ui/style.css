@@ -2996,7 +2996,7 @@ p {
   color: var(--color-flag);
 }
 .prof-recent li.win {
-  color: var(--color-navy);
+  color: var(--color-deep);
   background: var(--color-flag);
   text-shadow: none;
 }
@@ -4917,8 +4917,4 @@ p {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2) var(--space-4);
-}
-.moves-list .eyebrow {
-  display: block;
-  font-size: var(--text-xs);
 }
