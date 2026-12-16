@@ -260,6 +260,7 @@ export function startGame(): void {
         num: carNumber(num),
         name: d.sponsor.name,
         logo: l.logo ?? 'star',
+        driver: d === PLAYER ? myRaceName() : d.last,
       };
     },
   });
@@ -1432,6 +1433,15 @@ export function startGame(): void {
   let onlineDown = false;
   let crewBusy = false;
   let crewMessage = '';
+  /** Your name on the race's running order: your career driver's last name, or in a
+   *  quick race the driver whose car you took. */
+  function myRaceName(): string {
+    if (!tutorial && !weekly && !careerGoal) {
+      return quickDriver(quickSeries(settings.quickSeries), settings.quickDriver).last;
+    }
+    const own = career?.name.last.trim() || online.name.trim().split(/\s+/).pop();
+    return own || 'You';
+  }
   /** Your name on the boards: what you set, else your career name. */
   function boardName(): string {
     if (online.name) return online.name;

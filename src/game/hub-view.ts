@@ -117,8 +117,10 @@ import {
   teamLine,
 } from '../ui/setup';
 import { onLastChance, ownerBox, ownerLine } from '../career/owner';
-import { seriesById } from '../data/ladder';
+import { driverIn, seriesById } from '../data/ladder';
 import { seasonFor } from '../career/schedule';
+import { driverBio, driverProfile, knackLine, withYouLine } from '../career/profile';
+import { driversToWatch, storylines } from '../career/storylines';
 import { makeBadge } from '../ui/make-badge';
 import { MAKES } from '../data/makes';
 import {
@@ -326,6 +328,10 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     }
     const setup = nextSetup(career);
     if (!setup) return out;
+    if (racePage === 'drivers') {
+      out.push(driversPage(career));
+      return out;
+    }
     const numbers = setupNumberView(career);
     if (racePage === 'setup' && numbers) {
       out.push(numberPage(career, setup, numbers));
@@ -361,24 +367,93 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     return out;
   }
 
-  /** Next race: the weekend (goals, chief) or the car setup. */
-  let racePage: 'weekend' | 'setup' = 'weekend';
+  /** Next race: the weekend (goals, chief), the drivers (news and who to watch) or the car setup. */
+  let racePage: 'weekend' | 'drivers' | 'setup' = 'weekend';
 
-  /** Next race's bottom row: Your weekend or Setup (not on superspeedways). */
+  /** Opens a driver's profile in your series; Back returns to `from`. */
+  function showDriver(career: Career, num: string, from: HubTab) {
+    profileNum = num;
+    profileSeries = career.seriesId;
+    profileFrom = from;
+    actions.open('driver');
+  }
+
+  /** A row you can tap or press Enter on. */
+  function tappable(el: HTMLElement, label: string, go: () => void): HTMLElement {
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', label);
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        go();
+      }
+    });
+    return el;
+  }
+
+  /** Next race's Drivers page: the week's headlines and three drivers to watch. */
+  function driversPage(career: Career): HTMLElement {
+    const series = seriesOf(career);
+    const news = h('ul', 'news-list');
+    for (const st of storylines(career)) {
+      const li = h('li', '', h('b', '', st.title), h('span', '', st.text));
+      if (st.num)
+        tappable(li, `${st.title}, profile`, () => showDriver(career, st.num ?? '', 'race'));
+      if (st.num) li.classList.add('tap');
+      news.append(li);
+    }
+    const watch = h('ul', 'watch-list');
+    for (const w of driversToWatch(career)) {
+      const d = driverIn(series, w.num);
+      if (!d) continue;
+      const bio = driverBio(series, d);
+      const plate = h('b', 'prof-plate px', carNumber(w.num));
+      plate.style.background = d.sponsor.primary;
+      plate.style.color = nameInk(d.sponsor, color.ink, color.inkOnAccent);
+      const li = h(
+        'li',
+        'tap',
+        faceArt(bio.face, sponsorLivery(d.sponsor), 40, 'face-art watch-face'),
+        h(
+          'div',
+          'watch-who',
+          h('p', 'watch-name', plate, h('b', '', `${d.first} ${d.last}`)),
+          h('p', 'watch-why', w.why),
+        ),
+      );
+      watch.append(
+        tappable(li, `${d.first} ${d.last}, profile`, () => showDriver(career, w.num, 'race')),
+      );
+    }
+    return h(
+      'div',
+      'hub-cols race-cols drivers-cols',
+      panel('Around the series', news),
+      panel('Drivers to watch', watch),
+    );
+  }
+
+  /** Next race's bottom row: Weekend, Drivers and Setup (not on superspeedways). */
   function raceFoot(career: Career): HTMLElement | null {
     const setup = nextSetup(career);
     const numbers = setupNumberView(career);
-    if (!setup || (!numbers && !setupMatters(setup.track))) return null;
+    if (!setup) return null;
+    const hasSetup = numbers !== null || setupMatters(setup.track);
     const seg = h('div', 'seg foot-pages');
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'Show');
-    for (const [id, label] of [
+    const pages: (readonly ['weekend' | 'drivers' | 'setup', string])[] = [
       ['weekend', 'Weekend'],
-      [
+      ['drivers', 'Drivers'],
+    ];
+    if (hasSetup)
+      pages.push([
         'setup',
         numbers ? `Setup: ${numbers.guess}` : `Setup: ${setupLabel(career.setupPick ?? 0)}`,
-      ],
-    ] as const) {
+      ]);
+    for (const [id, label] of pages) {
       const b = button('px', label, () => {
         racePage = id;
         actions.open('race');
@@ -578,6 +653,114 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     return standRound < 0 ? { series } : { series, round: standRound };
   }
 
+  /** The driver whose profile is shown, and their series. */
+  let profileNum = '';
+  let profileSeries = '';
+  /** Where a profile's Back goes: Standings, Next race or the team board. */
+  let profileFrom: HubTab = 'standings';
+
+  /** The drivers the profile steps through: the standings' order, without you. */
+  function profileOrder(career: Career): string[] {
+    return standingsRows(career, Infinity, standingsPick(career))
+      .filter((r) => !r.me)
+      .map((r) => r.num);
+  }
+
+  /** A driver's profile: who they are on the left, how they race and their season on the right. */
+  function driverTab(career: Career): Node[] {
+    if (!profileNum) profileNum = profileOrder(career)[0] ?? '';
+    const series = seriesFor(profileSeries || career.seriesId, career);
+    const p = driverProfile(career, profileNum, series);
+    const d = driverIn(series, profileNum);
+    if (!p || !d) return [panel('Driver', h('p', '', 'No driver to show.'))];
+    const { bio, form } = p;
+    const suit = sponsorLivery(d.sponsor);
+    const plate = h(
+      'b',
+      'prof-plate px',
+      series.id === career.seriesId ? carNumber(bio.num) : bio.num,
+    );
+    plate.style.background = d.sponsor.primary;
+    plate.style.color = nameInk(d.sponsor, color.ink, color.inkOnAccent);
+    const fact = (k: string, v: string) => h('div', '', h('dt', '', k), h('dd', '', v));
+    const who = h(
+      'section',
+      'hub-panel prof-id',
+      h(
+        'div',
+        'prof-head',
+        faceArt(bio.face, suit, 88, 'face-art prof-face'),
+        h(
+          'div',
+          'prof-name',
+          h('p', 'prof-line', plate, h('span', 'prof-nick', `\u201c${bio.nickname}\u201d`)),
+          h('h3', 'px', `${bio.first} ${bio.last}`),
+          form.team
+            ? h('p', 'team-tag', makeBadge(form.team.make, 12), h('span', '', form.team.name))
+            : null,
+          starRow(bio.rating),
+        ),
+      ),
+      h(
+        'dl',
+        'prof-facts',
+        fact('Age', String(bio.age)),
+        fact('From', bio.hometown),
+        fact('Seasons', String(bio.seasons)),
+      ),
+      h('h3', 'eyebrow', 'Off the track'),
+      h('p', 'prof-fact', bio.facts[0] ?? ''),
+    );
+    const stat = (k: string, v: string) => h('div', '', h('dt', '', k), h('dd', 'px', v));
+    const recent = h('ol', 'prof-recent');
+    for (const f of form.recent) {
+      recent.append(
+        h('li', ['px', f === 1 ? 'win' : f <= 5 ? 'top' : ''].join(' ').trim(), String(f)),
+      );
+    }
+    const you = withYouLine(form);
+    const how = h(
+      'section',
+      'hub-panel prof-form',
+      h('h3', 'eyebrow', 'Scouting report'),
+      h('p', 'prof-style', bio.style),
+      h('p', 'prof-knack', knackLine(form)),
+      h(
+        'dl',
+        'prof-stats',
+        stat('Points', form.place === null ? '-' : ordinal(form.place)),
+        stat('Wins', String(form.wins)),
+        stat('Top 5s', String(form.top5)),
+        stat('Best', form.best === null ? '-' : ordinal(form.best)),
+      ),
+      form.recent.length
+        ? h('div', 'prof-last', h('span', 'eyebrow', 'Last races'), recent)
+        : h('p', 'prof-knack', 'No races yet this season.'),
+      you ? h('p', 'prof-you', you) : null,
+    );
+    return [h('div', 'hub-cols prof-cols', who, how)];
+  }
+
+  /** The bottom row on a profile: step to the driver ahead or behind in the points. */
+  function driverFoot(career: Career): HTMLElement {
+    const order = profileOrder(career);
+    const i = order.indexOf(profileNum);
+    const go = (k: number) => () => {
+      const num = order[k];
+      if (!num) return;
+      profileNum = num;
+      actions.open('driver');
+    };
+    return pager(
+      i >= 0 ? `${i + 1} of ${order.length}` : '',
+      go(i - 1),
+      go(i + 1),
+      i > 0,
+      i >= 0 && i < order.length - 1,
+      { back: 'Driver ahead', forward: 'Driver behind' },
+    );
+  }
+
   /** The bottom row on Standings: the four series, then back and forward a week. */
   function standingsFoot(career: Career): HTMLElement[] {
     const { series, season, run } = pickedSeason(career, standingsPick(career));
@@ -629,39 +812,57 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const list = h('ol', 'stand-rows');
     for (const r of standingsRows(career, Infinity, pick)) {
       const n = (v: number) => (v > 0 ? String(v) : '-');
-      list.append(
+      const li = h(
+        'li',
+        ['stand-row', r.me ? 'me' : 'tap', r.cut ? 'cut' : '', r.pos === 1 ? 'lead' : '']
+          .join(' ')
+          .trim(),
+        h('span', 'n px', r.pos === null ? '-' : String(r.pos)),
+        h('span', 'num px', carNumber(r.num)),
         h(
-          'li',
-          ['stand-row', r.me ? 'me' : '', r.cut ? 'cut' : '', r.pos === 1 ? 'lead' : '']
-            .join(' ')
-            .trim(),
-          h('span', 'n px', r.pos === null ? '-' : String(r.pos)),
-          h('span', 'num px', carNumber(r.num)),
-          h(
-            'span',
-            'name',
-            h('b', '', r.name),
-            r.team
-              ? h(
-                  'small',
-                  'team-tag',
-                  makeBadge(r.team.make, 12),
-                  h('span', '', shortName(r.team.name)),
-                )
-              : null,
-          ),
-          r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
-          h('span', 'pts px', String(r.points)),
-          h(
-            'span',
-            'px',
-            r.pos === null || r.behind === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`,
-          ),
-          h('span', 'px', n(r.wins)),
-          h('span', 'px', n(r.top5)),
-          h('span', 'px', n(r.top10)),
+          'span',
+          'name',
+          h('b', '', r.name),
+          r.team
+            ? h(
+                'small',
+                'team-tag',
+                makeBadge(r.team.make, 12),
+                h('span', '', shortName(r.team.name)),
+              )
+            : null,
         ),
+        r.stars > 0 ? starRow(r.stars) : h('span', '', ''),
+        h('span', 'pts px', String(r.points)),
+        h(
+          'span',
+          'px',
+          r.pos === null || r.behind === null ? '-' : r.behind === 0 ? 'Lead' : `-${r.behind}`,
+        ),
+        h('span', 'px', n(r.wins)),
+        h('span', 'px', n(r.top5)),
+        h('span', 'px', n(r.top10)),
       );
+      // Tap a driver for their profile.
+      if (!r.me) {
+        li.tabIndex = 0;
+        li.setAttribute('role', 'button');
+        li.setAttribute('aria-label', `${r.name}, profile`);
+        const show = () => {
+          profileNum = r.num;
+          profileSeries = pick.series?.id ?? career.seriesId;
+          profileFrom = 'standings';
+          actions.open('driver');
+        };
+        li.addEventListener('click', show);
+        li.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            show();
+          }
+        });
+      }
+      list.append(li);
     }
     // Small markers on the box's right edge, like Retro Bowl's: they only show
     // there's more to drag to above or below.
@@ -1164,7 +1365,21 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         plate.style.background = drv.sponsor.primary;
         plate.style.color = nameInk(drv.sponsor, color.ink, color.inkOnAccent);
       }
-      list.append(h('li', '', plate, h('b', '', d.name), h('span', 'stars-num px', `${d.stars}★`)));
+      const li = h(
+        'li',
+        'tap',
+        plate,
+        h('b', '', d.name),
+        h('span', 'stars-num px', `${d.stars}★`),
+      );
+      list.append(
+        tappable(li, `${d.name}, profile`, () => {
+          profileNum = d.num;
+          profileSeries = row.seriesId;
+          profileFrom = 'teams';
+          actions.open('driver');
+        }),
+      );
     }
     list.append(
       h(
@@ -1493,7 +1708,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
                       ? teamsTab(career)
                       : tab === 'sponsor'
                         ? sponsorTab(career)
-                        : recordTab(career)),
+                        : tab === 'driver'
+                          ? driverTab(career)
+                          : recordTab(career)),
     );
     const title =
       tab === 'race'
@@ -1520,7 +1737,16 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     const back =
       tab === 'staff'
         ? backButton('the front office', () => actions.open('office'))
-        : backButton('home', actions.back);
+        : tab === 'driver'
+          ? backButton(
+              profileFrom === 'race'
+                ? 'next race'
+                : profileFrom === 'teams'
+                  ? 'the team board'
+                  : 'standings',
+              () => actions.open(profileFrom),
+            )
+          : backButton('home', actions.back);
     card.append(
       screenTop(title, money(career.money), `Year ${career.year}`),
       body,
@@ -1528,21 +1754,37 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         back,
         ...(tab === 'standings'
           ? standingsFoot(career)
-          : tab === 'schedule'
-            ? schedFoot
-            : tab === 'teams'
-              ? boardFoot
-              : tab === 'record'
-                ? recordFoot
-                : tab === 'deals'
-                  ? [dealsFoot(career), h('span', 'foot-gap')]
-                  : tab === 'race' && !over
-                    ? [raceFoot(career), h('span', 'foot-gap')]
-                    : [h('span', 'foot-gap')]),
+          : tab === 'driver'
+            ? [
+                profileFrom === 'standings' ? driverFoot(career) : h('span', ''),
+                h('span', 'foot-gap'),
+              ]
+            : tab === 'schedule'
+              ? schedFoot
+              : tab === 'teams'
+                ? boardFoot
+                : tab === 'record'
+                  ? recordFoot
+                  : tab === 'deals'
+                    ? [dealsFoot(career), h('span', 'foot-gap')]
+                    : tab === 'race' && !over
+                      ? [raceFoot(career), h('span', 'foot-gap')]
+                      : [h('span', 'foot-gap')]),
         go,
       ),
     );
     body.scrollTop = keep;
+    // The week's headlines: drop the least newsworthy until the page fits.
+    const news = card.querySelector<HTMLElement>('.news-list');
+    if (news) {
+      const trim = () => {
+        while (body.scrollHeight > body.clientHeight + 1 && news.children.length > 1)
+          news.lastElementChild?.remove();
+      };
+      trim();
+      requestAnimationFrame(trim);
+      void document.fonts?.ready.then(trim);
+    }
     const rows = card.querySelector<HTMLElement>('.stand-rows');
     if (rows) {
       // First look: your row in the middle of the box; a redraw keeps the place.
@@ -1563,7 +1805,8 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   return {
     render,
     setTab(t: HubTab) {
-      if (t !== tab) {
+      // A driver's profile keeps the page it was opened from as it was.
+      if (t !== tab && t !== 'driver' && tab !== 'driver') {
         picked = '';
         schedSeries = '';
         schedRound = 0;

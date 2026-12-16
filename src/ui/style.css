@@ -2855,6 +2855,225 @@ p {
   font-family: var(--font-body);
   font-size: var(--text-xs);
 }
+/* Tap a driver in Standings for their profile. */
+.stand-row.tap {
+  cursor: pointer;
+}
+.stand-row.tap:hover,
+.stand-row.tap:focus-visible {
+  background: var(--color-surface-sunk);
+  outline: none;
+}
+
+/* A driver's profile: who they are on the left, their season on the right. */
+.prof-cols {
+  align-items: stretch;
+}
+.prof-cols > .hub-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.prof-cols p {
+  margin: 0;
+}
+.prof-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+.prof-face {
+  flex: none;
+  border: var(--ink-bold) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunk);
+}
+.prof-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.prof-name h3 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prof-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.prof-plate {
+  min-width: 2.2em;
+  padding: 0 var(--space-1);
+  text-align: center;
+  font-size: var(--text-lg);
+  line-height: 1.2;
+  border: var(--ink-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  text-shadow: none;
+}
+.prof-nick {
+  color: var(--color-flag);
+  font-size: var(--text-sm);
+}
+.prof-name .team-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+.prof-facts,
+.prof-stats {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  margin: 0;
+}
+.prof-facts {
+  grid-template-columns: auto minmax(0, auto) auto;
+  justify-content: start;
+  column-gap: var(--space-4);
+}
+.prof-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.prof-facts dt,
+.prof-stats dt {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.prof-facts dd,
+.prof-stats dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prof-stats dd {
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+.prof-fact,
+.prof-knack {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+.prof-style {
+  font-size: var(--text-sm);
+}
+.prof-last {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.prof-last .eyebrow {
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  color: var(--color-ink-muted);
+}
+.prof-recent {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prof-recent li {
+  min-width: 2em;
+  text-align: center;
+  font-size: var(--text-md);
+  border: var(--ink-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+.prof-recent li.top {
+  color: var(--color-flag);
+}
+.prof-recent li.win {
+  color: var(--color-navy);
+  background: var(--color-flag);
+  text-shadow: none;
+}
+.prof-you {
+  font-size: var(--text-sm);
+  color: var(--color-flag);
+}
+/* Next race's Drivers page: the week's headlines and three drivers to watch. */
+.news-list,
+.watch-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news-list li {
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+.news-list b {
+  display: block;
+  color: var(--color-flag);
+  font-weight: 400;
+}
+.news-list li.tap,
+.watch-list li.tap,
+.team-lineup li.tap {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.news-list li.tap:hover,
+.news-list li.tap:focus-visible,
+.watch-list li.tap:hover,
+.watch-list li.tap:focus-visible,
+.team-lineup li.tap:hover,
+.team-lineup li.tap:focus-visible {
+  background: var(--color-surface-sunk);
+  outline: none;
+}
+.watch-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+}
+.watch-face {
+  flex: none;
+  border: var(--ink-thin) solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunk);
+}
+.watch-who {
+  min-width: 0;
+}
+.watch-who p {
+  margin: 0;
+}
+.watch-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.watch-name b:last-child {
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.watch-name .prof-plate {
+  font-size: var(--text-md);
+}
+.watch-why {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
 .stand-rail {
   grid-row: -2;
   display: flex;
