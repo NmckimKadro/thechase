@@ -69,6 +69,8 @@ export interface ChaseCar {
   s: number;
   d: number;
   dRate: number;
+  /** Pack tracks, your car: the lane it holds while the slider is centered. */
+  keep: number;
   /** Distance raced from the line, counting laps. */
   prog: number;
   lap: number;
@@ -553,6 +555,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       s: norm(t, g.s),
       d: g.d,
       dRate: 0,
+      keep: g.d,
       prog: g.s - t.sf,
       lap: 0,
       slip: 0,
@@ -1039,6 +1042,7 @@ function stepCar(
   c.gas = gas;
   c.brake = brake;
   if (ai) c.dT = ai.dT;
+  if (!hands || c.spin) c.keep = c.d;
   // Engine, drag, brake. The draft and a push from behind thin the air.
   let vmax = t.vmax * c.pace * (1 - CHASE.damageSpeed * c.damage);
   if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));
@@ -1056,7 +1060,23 @@ function stepCar(
       Math.max(vf, 0) / 7,
       ((hands ? CHASE.overHands : CHASE.overAi) * grip) / Math.max(vf, 6),
     );
-    if (hands) {
+    if (hands && t.pack && CHASE.pack.steerAngle > 0) {
+      // Pack tracks: hands off holds your lane round the banking; the slider drifts you across.
+      const ds = 2;
+      const a = pos(t, c.s - ds, c.d);
+      const b = pos(t, c.s + ds, c.d);
+      const arc = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const ta = tangent(t, c.s);
+      const bend = wrapA(tangent(t, c.s + ds) - tangent(t, c.s - ds)) / arc;
+      // Centered, it holds the lane you let go in; steering, that lane moves with you.
+      if (Math.abs(hands.steer) > 0.03) c.keep = c.d;
+      const want =
+        hands.steer * CHASE.pack.steerAngle -
+        clamp((c.keep - c.d) * CHASE.pack.steerKeep, -0.03, 0.03);
+      // Measured off the way the car is going, so a little slip doesn't creep you down the banking.
+      const going = c.v > 3 ? Math.atan2(c.vy, c.vx) : c.h;
+      yawWant = bend * Math.max(vf, 0) + (want - wrapA(going - ta)) * CHASE.pack.steerGain;
+    } else if (hands) {
       // A touch of brake helps the car turn.
       yawWant = hands.steer * cap * (1 + CHASE.brakeTurn * brake);
       // Hands off on a straight: the car settles parallel to the wall.
