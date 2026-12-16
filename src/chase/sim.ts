@@ -13,6 +13,7 @@ import type { Difficulty, DriverStyle } from '../sim';
 import { turnsOf, type Track } from '../sim/track';
 import { pathPos, pieceAt, pieces, scaleTo, type Corner, type Path } from '../sim/shape';
 import { CHASE, TEMPLATES, type Template } from './tuning';
+import { bankGrip } from './banking';
 import { indexAt, raceLine, sample, type RaceLine } from './line';
 import { newTrace, traceCar, traceLap, type Trace } from './trace';
 
@@ -24,8 +25,17 @@ export interface ChaseTrack extends Template {
   name: string;
   /** Speed shown at top speed. */
   mph: number;
-  /** Banking in degrees: straights, turns. */
+  /** Banking in degrees: straights, the steepest turn. */
   bank: [number, number];
+  /** Each turn's banking, degrees (in the order of `turns`), and a dogleg's that isn't a turn. */
+  turnBanks: number[];
+  doglegBank: number;
+  /** The banking `grip` was worked out for: a turn banked more grips more, one banked less grips less. */
+  gripBank: number;
+  /** How the grip `high` adds is spread up the track: 1 evenly, more to save it for the wall (a top groove). */
+  highPow: number;
+  /** A wall groove (CHASE.wall): the quick way round is up by the wall. */
+  wall: boolean;
   /** The outline as straights and arcs, and its turns (doglegs and long sweeps aren't turns). */
   path: Path;
   turns: { s0: number; s1: number; r: number; dir: 1 | -1 }[];
@@ -221,7 +231,9 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
         : TEMPLATES.speedway;
   const len = clamp(CHASE.lapBase + CHASE.lapPerMile * track.miles, tpl.lap[0], tpl.lap[1]);
   // The track's own outline, scaled to the lap: a stadium oval of its straight and radius without one.
-  const path = pieces(scaleTo(track.shape ?? stadium(track.straight, track.radius), len));
+  const path = pieces(
+    scaleTo(track.chaseShape ?? track.shape ?? stadium(track.straight, track.radius), len),
+  );
   // On a road course every arc is a turn; on an oval, doglegs and long sweeps aren't.
   const turns: ChaseTrack['turns'] = road
     ? path.pieces.flatMap((p) =>
@@ -247,24 +259,49 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
           ));
   let swept = 0;
   for (const p of path.pieces) if (p.kind === 'arc') swept += (p.dir * p.len) / p.r;
+  // Real banking by turn where the track has it, else the track's banking in every turn.
+  const straightBank = road ? 0 : (track.banks?.straight ?? tpl.straightBank);
+  const turnBank = road ? 0 : Math.max(straightBank + 2, track.banking);
+  const turnBanks = turns.map((_, i) =>
+    road ? 0 : Math.max(straightBank + 2, track.banks?.turns?.[i] ?? track.banking),
+  );
+  const W = tpl.W * (track.width ?? 1);
+  // A wall groove: every turn's groove is the top lane.
+  const top = track.lanes - 1;
+  const wall =
+    !road &&
+    !tpl.pack &&
+    !!track.grooves?.length &&
+    track.grooves.every((g) => !!g && g.length === 1 && g[0] === top);
+  // How wide the part of the track the setup's grip spreads over is (limits(): wall to apron edge).
+  const range = W / 2 - 1.15 - (-W / 2 + 1.3);
   return {
     ...tpl,
+    W,
     id: track.id,
     name: track.name,
     R,
-    grip,
+    grip: wall ? grip * (track.kind === 'short' ? CHASE.wall.shortGrip : CHASE.wall.grip) : grip,
     vmax: tpl.vmax * power,
     a0: tpl.a0 * power,
     mph: track.mph,
-    bank: road ? [0, 0] : [tpl.straightBank, Math.max(tpl.straightBank + 2, track.banking)],
+    bank: [straightBank, road ? 0 : Math.max(turnBank, ...turnBanks)],
+    turnBanks,
+    doglegBank: road ? 0 : (track.banks?.dogleg ?? straightBank),
+    gripBank: turnBank,
+    wall,
+    ...(wall
+      ? { high: ((track.kind === 'short' ? CHASE.wall.shortGain : CHASE.wall.gain) * R) / range }
+      : {}),
+    highPow: wall ? CHASE.wall.pow : 1,
     path,
     turns,
     road,
     out: swept >= 0 ? 1 : -1,
     len: path.length,
     // The line sits halfway down the frontstretch (at a tri-oval's dogleg).
-    sf: (turns[0]?.s0 ?? 0) / 2,
-    o: tpl.W / 2,
+    sf: (turns[0]?.s0 ?? 0) * (track.startAt ?? 0.5),
+    o: W / 2,
   };
 }
 function stadium(L: number, r: number): Corner[] {
@@ -332,8 +369,13 @@ export function roadLine(t: ChaseTrack): RaceLine {
       path: t.path,
       len: t.len,
       half: t.road ? t.o - CHASE.road.edge : lim.hi - CHASE.oval.edge,
-      inside: t.road ? t.o - CHASE.road.edge : -lim.loTrack,
+      inside: t.road
+        ? t.o - CHASE.road.edge
+        : t.wall
+          ? CHASE.wall.band - (lim.hi - CHASE.oval.edge)
+          : -lim.loTrack,
       grip: t.grip,
+      gripAt: (s, d) => bankGrip(t, s) * (t.wall ? highGrip(t, d) : 1),
       use: t.cornerK * t.cornerK,
       vmax: t.vmax,
       a0: t.a0,
@@ -494,14 +536,30 @@ function laneFor(step: number, u: number): number {
  * What the setup does to grip where the car is running: more on the side it
  * was built for, less on the other, by how well the crew chief did it.
  */
+/** The track's own grip `d` across (more banking, so more grip, the further up from the bottom), × `grip`. */
+export function highGrip(t: ChaseTrack, d: number): number {
+  if (t.pack || t.road) return 1;
+  const lim = limits(t);
+  const range = lim.hi - lim.loTrack;
+  return 1 + ((t.high * range) / t.R) * Math.pow(clamp((d - lim.loTrack) / range, 0, 1), t.highPow);
+}
+/**
+ * The grip the racing line was planned on at `s`, × `grip`: the turn's banking and, on a wall-groove
+ * track, the grip up where the line runs. A car's grip over this scales the line's speeds.
+ */
+function planGrip(t: ChaseTrack, s: number): number {
+  return (
+    bankGrip(t, s) * (t.wall ? highGrip(t, sample(roadLine(t), roadLine(t).d, norm(t, s))) : 1)
+  );
+}
+
 export function setupGrip(t: ChaseTrack, c: ChaseCar): number {
   if (t.pack || t.road) return 1;
   const lim = limits(t);
   const range = lim.hi - lim.loTrack;
   const up = clamp((c.d - (lim.loTrack + lim.hi) / 2) / (range / 2), -1, 1);
   const L = CHASE.setup;
-  // The track itself: more banking, so more grip, the further up from the bottom.
-  const high = 1 + ((t.high * range) / t.R) * clamp((c.d - lim.loTrack) / range, 0, 1);
+  const high = highGrip(t, c.d);
   const m = (c.setup / 2) * up;
   return (
     high *
@@ -639,6 +697,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
 function gripOf(t: ChaseTrack, c: ChaseCar): number {
   return (
     t.grip *
+    bankGrip(t, c.s) *
     c.gripMul *
     setupGrip(t, c) *
     (1 - CHASE.dirtyAir * c.draft * (t.pack ? 0.3 : 1)) *
@@ -823,7 +882,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     const f =
       c.skill *
       wider *
-      Math.sqrt(gripOf(t, c) / t.grip) *
+      Math.sqrt(gripOf(t, c) / (t.grip * planGrip(t, c.s))) *
       (1 - CHASE.oval.offLine * clamp(off - 0.7, 0, 6));
     const decel = CHASE.oval.planBrake * c.late;
     const { target, far } = lineSpeed(L, c, f, decel);

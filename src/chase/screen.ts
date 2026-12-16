@@ -11,7 +11,8 @@ import type { Difficulty, DriverStyle } from '../sim';
 import type { Track } from '../sim/track';
 import type { Audio } from '../audio/audio';
 import { color, font } from '../ui/tokens';
-import { CHASE3D as K } from '../render/palette';
+import { CHASE3D as K, VENUE3D, shade } from '../render/palette';
+import { venueFor, type Venue } from './venue';
 import { CHASE } from './tuning';
 import { bodyMat, carObject, hullMat, shadowMat, type CarBody } from './car-model';
 import {
@@ -182,16 +183,22 @@ function strip(t: ChaseTrack, d0: Edge, d1: Edge, mat: T.Material, o: StripOptio
 }
 const flat = (c: string) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
 
-function buildWorld(t: ChaseTrack): T.Group {
+function buildWorld(t: ChaseTrack, v: Venue): T.Group {
   const world = new T.Group();
   const o = t.o;
+  const lit = VENUE3D[v.time].light;
+  // Away from the track the night is dark; the racing surface stays lit.
+  const far = (c: string) => shade(c, lit);
+  const near = (c: string) => shade(c, Math.max(lit, 0.82));
+  const [grassA, grassB] = VENUE3D.grass[v.grass];
+  const surf = VENUE3D[v.surface];
   const grass = tex(
     64,
     8,
     (g) => {
-      g.fillStyle = K.grass;
+      g.fillStyle = far(grassA);
       g.fillRect(0, 0, 64, 8);
-      g.fillStyle = K.grassLight;
+      g.fillStyle = far(grassB);
       g.fillRect(0, 0, 32, 8);
     },
     250,
@@ -213,33 +220,47 @@ function buildWorld(t: ChaseTrack): T.Group {
   // The road's right edge: the wall on an oval, a painted line on a road course.
   const hiEdge = t.road ? o - 0.18 : o;
   if (!t.road) {
-    world.add(strip(t, -o - t.apron - 0.45, -o - t.apron, flat(K.inner)));
-    world.add(strip(t, -o - t.apron, -o - 0.18, flat(K.apron)));
-  } else world.add(strip(t, o - 0.18, o + 0.18, flat(K.line)));
-  world.add(strip(t, -o - 0.18, -o + 0.18, flat(K.line)));
+    world.add(strip(t, -o - t.apron - 0.45, -o - t.apron, flat(near(K.inner))));
+    world.add(strip(t, -o - t.apron, -o - 0.18, flat(near(surf.apron))));
+  } else world.add(strip(t, o - 0.18, o + 0.18, flat(near(K.line))));
+  world.add(strip(t, -o - 0.18, -o + 0.18, flat(near(K.line))));
+  const road = flat(near(surf.road));
+  const groove = flat(near(surf.groove));
   if (!t.pack) {
-    // The dark groove follows the line a good lap takes.
+    // The dark groove follows the line a good lap takes (up by the wall on a wall-groove track).
     const g0 = (s: number) =>
-      Math.min(t.road ? o - 2.6 : 99, Math.max(-o + 2.6, lineD(t, s, 0) + (t.road ? 0 : 0.4)));
-    world.add(strip(t, -o + 0.18, (s) => g0(s) - 2.3, flat(K.asphalt)));
+      Math.min(t.road ? o - 2.6 : o - 2.4, Math.max(-o + 2.6, lineD(t, s, 0) + (t.road ? 0 : 0.4)));
+    world.add(strip(t, -o + 0.18, (s) => g0(s) - 2.3, road));
     world.add(
       strip(
         t,
         (s) => g0(s) - 2.3,
         (s) => g0(s) + 2.3,
-        flat(K.groove),
+        groove,
       ),
     );
-    world.add(strip(t, (s) => g0(s) + 2.3, hiEdge, flat(K.asphalt)));
+    world.add(strip(t, (s) => g0(s) + 2.3, hiEdge, road));
   } else {
     // Superspeedway: lanes, no groove.
     let a = -o + 0.18;
     for (let l = 0; l < 4; l++) {
       const b = l === 3 ? o : limits(t).loTrack + 0.6 + l * 3.3 + 1.65;
-      world.add(strip(t, a, b - 0.12, flat(K.asphalt)));
-      if (l < 3) world.add(strip(t, b - 0.12, b + 0.12, flat(K.seam)));
+      world.add(strip(t, a, b - 0.12, road));
+      if (l < 3) world.add(strip(t, b - 0.12, b + 0.12, flat(near(K.seam))));
       a = b + 0.12;
     }
+  }
+  if (v.concreteTurns) {
+    // Concrete laid through the turns, asphalt down the straights.
+    const conc = new T.MeshBasicMaterial({
+      color: near(VENUE3D.concrete.road),
+      side: T.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    for (const u of t.turns)
+      world.add(strip(t, -o + 0.18, hiEdge, conc, { range: [u.s0 - 6, u.s1 + 6] }));
   }
   const wallT = tex(512, 32, (g) => {
     g.fillStyle = K.wall;
@@ -252,7 +273,11 @@ function buildWorld(t: ChaseTrack): T.Group {
     g.fillRect(0, 0, 512, 3);
     g.fillRect(0, 29, 512, 3);
   });
-  const wallMat = new T.MeshBasicMaterial({ map: wallT, side: T.DoubleSide });
+  const wallMat = new T.MeshBasicMaterial({
+    map: wallT,
+    side: T.DoubleSide,
+    color: near('#ffffff'),
+  });
   if (t.road) {
     // Grass either side, then a low barrier.
     for (const side of [1, -1]) {
@@ -263,14 +288,14 @@ function buildWorld(t: ChaseTrack): T.Group {
     }
   } else {
     world.add(
-      strip(t, 0, 0, new T.MeshBasicMaterial({ map: wallT, side: T.DoubleSide }), {
+      strip(t, 0, 0, wallMat, {
         u: 96,
         pa: (s) => P3(t, s, o, 0),
         pb: (s) => P3(t, s, o, 1.25),
       }),
     );
     world.add(
-      strip(t, 0, 0, flat(K.wallTop), {
+      strip(t, 0, 0, flat(near(K.wallTop)), {
         pa: (s) => P3(t, s, o, 1.25),
         pb: (s) => P3(t, s, o + 0.5, 1.25),
       }),
@@ -307,7 +332,7 @@ function buildWorld(t: ChaseTrack): T.Group {
     );
     // The bank falls away to the ground outside the wall.
     world.add(
-      strip(t, 0, 0, flat(K.berm), {
+      strip(t, 0, 0, flat(far(K.berm)), {
         step: 8,
         pa: (s) => P3(t, s, o + 0.5, 0),
         pb: (s) => {
@@ -317,7 +342,7 @@ function buildWorld(t: ChaseTrack): T.Group {
       }),
     );
   }
-  // Start line
+  // Start line (Indianapolis: a yard of bricks).
   const chk = tex(
     32,
     32,
@@ -331,54 +356,109 @@ function buildWorld(t: ChaseTrack): T.Group {
     t.W / 2,
     1,
   );
-  const at: number[] = [];
-  for (const [d, s] of [
-    [-o, t.sf - 1],
-    [o, t.sf - 1],
-    [-o, t.sf + 1],
-    [o, t.sf + 1],
-  ] as const) {
-    const p = P3(t, s, d, 0.03);
-    at.push(p.x, p.y, p.z);
-  }
-  const lg = new T.BufferGeometry();
-  lg.setAttribute('position', new T.Float32BufferAttribute(at, 3));
-  lg.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
-  lg.setIndex([0, 1, 2, 1, 3, 2]);
-  world.add(
-    new T.Mesh(
-      lg,
-      new T.MeshBasicMaterial({
-        map: chk,
-        side: T.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-      }),
-    ),
-  );
-  // Stands along both straights. A fixed sequence, so the crowd is the same every race.
+  const lineAt = (s0: number, s1: number, mat: T.Material) => {
+    const at: number[] = [];
+    for (const [d, s] of [
+      [-o, s0],
+      [o, s0],
+      [-o, s1],
+      [o, s1],
+    ] as const) {
+      const p = P3(t, s, d, 0.03);
+      at.push(p.x, p.y, p.z);
+    }
+    const lg = new T.BufferGeometry();
+    lg.setAttribute('position', new T.Float32BufferAttribute(at, 3));
+    lg.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+    lg.setIndex([0, 1, 2, 1, 3, 2]);
+    world.add(new T.Mesh(lg, mat));
+  };
+  const onTop = {
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  };
+  if (v.bricks) {
+    const bricks = tex(
+      64,
+      16,
+      (g) => {
+        g.fillStyle = VENUE3D.bricks;
+        g.fillRect(0, 0, 64, 16);
+        g.fillStyle = shade(VENUE3D.bricks, 0.7);
+        for (let y = 0; y < 16; y += 4) g.fillRect(0, y, 64, 1);
+        for (let y = 0; y < 16; y += 4)
+          for (let x = (y / 4) % 2 ? 4 : 0; x < 64; x += 8) g.fillRect(x, y, 1, 4);
+      },
+      t.W / 3,
+      1,
+    );
+    lineAt(t.sf - 1.6, t.sf + 1.6, new T.MeshBasicMaterial({ map: bricks, ...onTop }));
+  } else lineAt(t.sf - 1, t.sf + 1, new T.MeshBasicMaterial({ map: chk, ...onTop }));
+  // A fixed sequence, so the crowd and the scenery are the same every race.
   let seed = 9;
   const r = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
   const crowd = tex(256, 64, (g) => {
-    g.fillStyle = K.stand;
+    g.fillStyle = far(K.stand);
     g.fillRect(0, 0, 256, 64);
     for (let y = 4; y < 60; y += 6)
       for (let x = 2; x < 256; x += 5)
         if (r() < 0.82) {
-          g.fillStyle = K.crowd[Math.floor(r() * K.crowd.length)] ?? K.stand;
+          g.fillStyle = far(K.crowd[Math.floor(r() * K.crowd.length)] ?? K.stand);
           g.fillRect(x, y, 3, 4);
         }
   });
-  // Stands along the stretches between turns, following the track round a dogleg.
   const crowdMat = new T.MeshBasicMaterial({ map: crowd, side: T.DoubleSide });
   const flatAt = (s: number, d: number, y: number) => {
     const p = pos(t, s, d);
     return new T.Vector3(p.x, y, -p.y);
   };
+  /** How far the stands reach back from the wall, by their height. */
+  const depth = (h: number) => 6 + h * 0.85;
+  const st = (off: number) => t.out * (o + (t.road ? RUNOFF : 0) + off);
+  /** A grandstand over part of the lap: seats rising away from the track, a back wall, suites on top. */
+  const stand = (from: number, to: number, h: number, suites: boolean) => {
+    if (h <= 0 || to - from < 20) return;
+    const top = heightAt(t, (from + to) / 2, o) + 2;
+    const back = 13 + depth(h);
+    const range = [from, to] as const;
+    world.add(
+      strip(t, 0, 0, crowdMat, {
+        u: 40,
+        range,
+        pa: (s) => flatAt(s, st(13), top),
+        pb: (s) => flatAt(s, st(back), top + h),
+      }),
+    );
+    world.add(
+      strip(t, 0, 0, flat(far(K.stand)), {
+        range,
+        pa: (s) => flatAt(s, st(13), 0),
+        pb: (s) => flatAt(s, st(13), top),
+      }),
+    );
+    world.add(
+      strip(t, 0, 0, flat(far(K.pit)), {
+        range,
+        pa: (s) => flatAt(s, st(back), top + h + (suites ? 6 : 0)),
+        pb: (s) => flatAt(s, st(back + 0.5), 0),
+      }),
+    );
+    if (suites)
+      world.add(
+        strip(t, 0, 0, flat(v.lights ? VENUE3D.window : far(K.glass)), {
+          range,
+          pa: (s) => flatAt(s, st(back - 0.4), top + h + 1),
+          pb: (s) => flatAt(s, st(back - 0.4), top + h + 5),
+        }),
+      );
+  };
+  // Stands along the stretches between turns (the frontstretch is the one with the line), and round the turns.
+  const stretches: { from: number; to: number }[] = [];
   t.turns.forEach((u, k) => {
     const next = t.turns[(k + 1) % t.turns.length];
     if (!next) return;
@@ -386,32 +466,23 @@ function buildWorld(t: ChaseTrack): T.Group {
     let to = next.s0 - 14;
     if (to < from) to += t.len;
     if (to - from < 60 || to - from > t.len) return;
-    const top = heightAt(t, (from + to) / 2, o) + 2;
-    const st = (off: number) => t.out * (o + (t.road ? RUNOFF : 0) + off);
-    const range = [from, to] as const;
-    world.add(
-      strip(t, 0, 0, crowdMat, {
-        u: 40,
-        range,
-        pa: (s) => flatAt(s, st(13), top),
-        pb: (s) => flatAt(s, st(25), top + 14),
-      }),
-    );
-    world.add(
-      strip(t, 0, 0, flat(K.stand), {
-        range,
-        pa: (s) => flatAt(s, st(13), 0),
-        pb: (s) => flatAt(s, st(13), top),
-      }),
-    );
-    world.add(
-      strip(t, 0, 0, flat(K.pit), {
-        range,
-        pa: (s) => flatAt(s, st(25), top + 14),
-        pb: (s) => flatAt(s, st(25.5), 0),
-      }),
-    );
+    stretches.push({ from, to });
   });
+  const has = (x: { from: number; to: number }, s: number) =>
+    (s >= x.from && s <= x.to) || (s + t.len >= x.from && s + t.len <= x.to);
+  const front = stretches.find((x) => has(x, t.sf));
+  const longest = stretches
+    .filter((x) => x !== front)
+    .reduce<{ from: number; to: number } | undefined>(
+      (a, x) => (!a || x.to - x.from > a.to - a.from ? x : a),
+      undefined,
+    );
+  for (const x of stretches) {
+    const h = x === front ? v.stands.front : x === longest ? v.stands.back : v.stands.turns;
+    stand(x.from, x.to, h, x === front && v.suites);
+  }
+  if (v.stands.turns > 0 && !t.road)
+    for (const u of t.turns) stand(u.s0 - 14, u.s1 + 14, v.stands.turns, false);
   // Infield along the frontstretch: pit road, its wall, haulers, the scoring pylon.
   const first = t.turns[0];
   const last = t.turns[t.turns.length - 1];
@@ -420,14 +491,14 @@ function buildWorld(t: ChaseTrack): T.Group {
   if (first && last && room > 16) {
     const range = [last.s1 - t.len + 18, first.s0 - 18] as const;
     world.add(
-      strip(t, 0, 0, flat(K.pit), {
+      strip(t, 0, 0, flat(near(K.pit)), {
         range,
         pa: (s) => flatAt(s, inn(3), 0.02),
         pb: (s) => flatAt(s, inn(10), 0.02),
       }),
     );
     world.add(
-      strip(t, 0, 0, flat(K.wall), {
+      strip(t, 0, 0, flat(near(K.wall)), {
         range,
         pa: (s) => flatAt(s, inn(10.4), 0),
         pb: (s) => flatAt(s, inn(10.4), 0.9),
@@ -445,48 +516,295 @@ function buildWorld(t: ChaseTrack): T.Group {
         world.add(m);
       }
       const at = pos(t, t.sf, inn(26));
-      const py = new T.Mesh(
-        new T.BoxGeometry(1.8, 16, 1.8),
-        new T.MeshLambertMaterial({ color: K.pylon }),
-      );
-      py.position.set(at.x, 8, -at.y);
-      world.add(py);
-      const pt = new T.Mesh(
-        new T.BoxGeometry(2.2, 1.6, 2.2),
-        new T.MeshBasicMaterial({ color: K.inner }),
-      );
-      pt.position.set(at.x, 16.4, -at.y);
-      world.add(pt);
+      if (v.pagoda) {
+        // A tiered tower by the line.
+        const [wallC, roofC] = VENUE3D.pagoda;
+        for (let k = 0; k < 4; k++) {
+          const w = 16 - k * 3;
+          const box = new T.Mesh(
+            new T.BoxGeometry(w, 7, w * 0.6),
+            new T.MeshLambertMaterial({ color: wallC }),
+          );
+          box.position.set(at.x, 3.5 + k * 8, -at.y);
+          box.rotation.y = tangent(t, t.sf);
+          world.add(box);
+          const roof = new T.Mesh(
+            new T.BoxGeometry(w + 3, 1, w * 0.6 + 3),
+            new T.MeshLambertMaterial({ color: roofC }),
+          );
+          roof.position.set(at.x, 7.5 + k * 8, -at.y);
+          roof.rotation.y = tangent(t, t.sf);
+          world.add(roof);
+        }
+      } else {
+        const py = new T.Mesh(
+          new T.BoxGeometry(1.8, 16, 1.8),
+          new T.MeshLambertMaterial({ color: K.pylon }),
+        );
+        py.position.set(at.x, 8, -at.y);
+        world.add(py);
+        const pt = new T.Mesh(
+          new T.BoxGeometry(2.2, 1.6, 2.2),
+          new T.MeshBasicMaterial({ color: K.inner }),
+        );
+        pt.position.set(at.x, 16.4, -at.y);
+        world.add(pt);
+      }
     }
   }
-  // Trees outside, clouds far off.
+  // The middle of the infield, and how big it is.
+  const ring = Array.from({ length: 96 }, (_, k) => pos(t, (k / 96) * t.len, 0));
+  const xs = ring.map((q) => q.x);
+  const ys = ring.map((q) => q.y);
+  const box = {
+    cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+    cy: (Math.min(...ys) + Math.max(...ys)) / 2,
+    w: Math.max(...xs) - Math.min(...xs),
+    h: Math.max(...ys) - Math.min(...ys),
+  };
+  // Water in the infield: Lake Lloyd at Daytona, a lake at Michigan, the pond at The Handle.
+  if ((v.lake || v.pond) && !t.road) {
+    const back = t.sf + t.len / 2;
+    const toward = pos(t, back, 0);
+    const k = v.lake ? 0.32 : 0.18;
+    const lake = new T.Mesh(
+      new T.CircleGeometry(1, 40),
+      new T.MeshBasicMaterial({ color: far(VENUE3D.water) }),
+    );
+    lake.rotation.x = -Math.PI / 2;
+    lake.scale.set(box.w * k * 0.5, box.h * k * 0.6, 1);
+    lake.position.set(
+      box.cx + (toward.x - box.cx) * 0.3,
+      0.05,
+      -(box.cy + (toward.y - box.cy) * 0.3),
+    );
+    world.add(lake);
+  }
+  // Charlotte's giant screen, outside the backstretch.
+  if (v.screen && longest) {
+    const s = (longest.from + longest.to) / 2;
+    const p = pos(t, s, st(30));
+    const scr = new T.Group();
+    const frame = new T.Mesh(
+      new T.BoxGeometry(70, 26, 2),
+      new T.MeshLambertMaterial({ color: VENUE3D.screen }),
+    );
+    frame.position.y = 30;
+    const glow = new T.Mesh(
+      new T.PlaneGeometry(66, 22),
+      new T.MeshBasicMaterial({ color: VENUE3D.screenGlow, side: T.DoubleSide }),
+    );
+    glow.position.set(0, 30, -1.1 * t.out);
+    for (const x of [-24, 24]) {
+      const leg = new T.Mesh(
+        new T.BoxGeometry(2, 18, 2),
+        new T.MeshLambertMaterial({ color: VENUE3D.pole }),
+      );
+      leg.position.set(x, 9, 0);
+      scr.add(leg);
+    }
+    scr.add(frame, glow);
+    scr.position.set(p.x, 0, -p.y);
+    scr.rotation.y = tangent(t, s);
+    world.add(scr);
+  }
+  // Phoenix: fans on the hill outside turns 1 and 2.
+  if (v.hillside) {
+    const u = t.turns[1] ?? t.turns[0];
+    if (u) {
+      const s = (u.s0 + u.s1) / 2;
+      const p = pos(t, s, st(70));
+      const hill = new T.Mesh(
+        new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+        new T.MeshBasicMaterial({ map: crowd }),
+      );
+      hill.scale.set(80, 22, 50);
+      hill.position.set(p.x, 0, -p.y);
+      hill.rotation.y = tangent(t, s);
+      world.add(hill);
+    }
+  }
+  // Light towers round the outside for a race under the lights.
+  if (v.lights && !t.road) {
+    const pole = new T.MeshLambertMaterial({ color: VENUE3D.pole });
+    const lamp = new T.MeshBasicMaterial({ color: VENUE3D.lamp, fog: false });
+    const out = 13 + depth(Math.max(v.stands.front, v.stands.back, v.stands.turns)) + 6;
+    for (let s = 0; s < t.len; s += 70) {
+      const p = pos(t, s, st(out));
+      const m = new T.Mesh(new T.BoxGeometry(1.2, 44, 1.2), pole);
+      m.position.set(p.x, 22, -p.y);
+      world.add(m);
+      const l = new T.Mesh(new T.BoxGeometry(6, 2.5, 1.5), lamp);
+      l.position.set(p.x, 44, -p.y);
+      l.rotation.y = tangent(t, s);
+      world.add(l);
+    }
+  }
+  // Trees outside: pines, round woods, palms or desert scrub, by the place.
+  const kind =
+    v.skyline === 'palms'
+      ? 'palm'
+      : v.grass === 'desert'
+        ? 'scrub'
+        : v.skyline === 'woods' || v.skyline === 'hills' || v.skyline === 'fields'
+          ? 'round'
+          : 'pine';
+  const count = v.skyline === 'flat' || v.skyline === 'fields' ? 60 : kind === 'scrub' ? 70 : 170;
+  const treeGeo =
+    kind === 'round'
+      ? new T.IcosahedronGeometry(4, 0)
+      : kind === 'palm'
+        ? new T.ConeGeometry(4.5, 2.4, 6)
+        : kind === 'scrub'
+          ? new T.IcosahedronGeometry(2, 0)
+          : new T.ConeGeometry(3.2, 10, 6);
   const trees = new T.InstancedMesh(
-    new T.ConeGeometry(3.2, 10, 6),
-    new T.MeshLambertMaterial({ color: K.tree }),
-    170,
+    treeGeo,
+    new T.MeshLambertMaterial({
+      color: far(
+        kind === 'palm'
+          ? VENUE3D.palm
+          : kind === 'scrub'
+            ? VENUE3D.mesa
+            : kind === 'round'
+              ? VENUE3D.leaf
+              : VENUE3D.pine,
+      ),
+    }),
+    count,
   );
+  const trunks =
+    kind === 'palm' || kind === 'round'
+      ? new T.InstancedMesh(
+          new T.CylinderGeometry(0.4, 0.6, 1, 5),
+          new T.MeshLambertMaterial({ color: far(VENUE3D.trunk) }),
+          count,
+        )
+      : null;
   const m4 = new T.Matrix4();
-  for (let k = 0; k < 170; k++) {
-    const p = pos(t, r() * t.len, t.out * (o + 44 + r() * 70));
+  const clearOut = 13 + depth(Math.max(v.stands.front, v.stands.back, v.stands.turns)) + 12;
+  for (let k = 0; k < count; k++) {
+    const p = pos(t, r() * t.len, t.out * (o + Math.max(44, clearOut) + r() * 70));
     // A road course folds back on itself: no tree where the track comes round again.
     const clear = !t.road || Math.abs(toTrack(t, p.x, p.y).d) > o + RUNOFF + 6;
     const sc = clear ? 0.7 + r() * 0.9 : 0;
+    const up = kind === 'palm' ? 11 : kind === 'round' ? 6 : kind === 'scrub' ? 1 : 5;
     m4.makeScale(sc, sc, sc);
-    m4.setPosition(p.x, 5 * sc, -p.y);
+    m4.setPosition(p.x, up * sc, -p.y);
     trees.setMatrixAt(k, m4);
+    if (trunks) {
+      m4.makeScale(sc, up * sc, sc);
+      m4.setPosition(p.x, (up * sc) / 2, -p.y);
+      trunks.setMatrixAt(k, m4);
+    }
   }
   world.add(trees);
-  for (let k = 0; k < 12; k++) {
+  if (trunks) world.add(trunks);
+  if (v.skyline === 'fields') {
+    // Sunflower fields: yellow patches out past the trees.
+    for (let k = 0; k < 10; k++) {
+      const an = r() * 6.28;
+      const d = 360 + r() * 260;
+      const f = new T.Mesh(
+        new T.PlaneGeometry(90 + r() * 80, 50 + r() * 40),
+        new T.MeshBasicMaterial({ color: far(VENUE3D.field), side: T.DoubleSide }),
+      );
+      f.rotation.x = -Math.PI / 2;
+      f.rotation.z = r() * 3;
+      f.position.set(box.cx + Math.cos(an) * d, 0.03, -(box.cy + Math.sin(an) * d));
+      world.add(f);
+    }
+  }
+  world.add(horizon(v, box, r, far));
+  for (let k = 0; k < (v.time === 'night' ? 0 : 12); k++) {
     const an = r() * 6.28;
     const d = 700 + r() * 600;
     const m = new T.Mesh(
       new T.BoxGeometry(90 + r() * 120, 14, 40 + r() * 40),
-      new T.MeshBasicMaterial({ color: K.cloud, fog: false }),
+      new T.MeshBasicMaterial({ color: far(K.cloud), fog: false }),
     );
     m.position.set(Math.cos(an) * d, 150 + r() * 80, Math.sin(an) * d);
     world.add(m);
   }
   return world;
+}
+
+/** What's on the horizon: a city, the Strip, mesas, mountains, ridges or hills. */
+function horizon(
+  v: Venue,
+  box: { cx: number; cy: number; w: number; h: number },
+  r: () => number,
+  far: (c: string) => string,
+): T.Group {
+  const g = new T.Group();
+  const reach = Math.max(box.w, box.h) / 2;
+  const at = (an: number, d: number) =>
+    new T.Vector3(box.cx + Math.cos(an) * d, 0, -(box.cy + Math.sin(an) * d));
+  const night = v.time !== 'day';
+  if (v.skyline === 'city' || v.skyline === 'neon') {
+    // A cluster of towers off to one side.
+    const side = 1.1;
+    for (let k = 0; k < 34; k++) {
+      const an = side + (r() - 0.5) * 0.7;
+      const p = at(an, reach + 420 + r() * 220);
+      const h = 30 + r() * r() * 170;
+      const b = new T.Mesh(
+        new T.BoxGeometry(18 + r() * 22, h, 18 + r() * 22),
+        new T.MeshBasicMaterial({
+          color: far(VENUE3D.city[k % VENUE3D.city.length] ?? VENUE3D.city[0]),
+        }),
+      );
+      b.position.set(p.x, h / 2, p.z);
+      g.add(b);
+      if (night || v.skyline === 'neon') {
+        const glow =
+          v.skyline === 'neon'
+            ? (VENUE3D.neon[k % VENUE3D.neon.length] ?? VENUE3D.window)
+            : VENUE3D.window;
+        const band = new T.Mesh(
+          new T.BoxGeometry(20 + r() * 20, 2.5, 20 + r() * 20),
+          new T.MeshBasicMaterial({ color: glow, fog: false }),
+        );
+        band.position.set(p.x, h * (0.4 + r() * 0.5), p.z);
+        g.add(band);
+      }
+    }
+  } else if (v.skyline === 'mesas') {
+    for (let k = 0; k < 14; k++) {
+      const p = at(r() * 6.28, reach + 500 + r() * 400);
+      const h = 30 + r() * 60;
+      const w = 60 + r() * 120;
+      const m = new T.Mesh(
+        new T.CylinderGeometry(w * 0.8, w, h, 7),
+        new T.MeshBasicMaterial({ color: far(k % 2 ? VENUE3D.mesa : VENUE3D.mesaTop) }),
+      );
+      m.position.set(p.x, h / 2, p.z);
+      g.add(m);
+    }
+  } else if (v.skyline === 'mountains' || v.skyline === 'ridges' || v.skyline === 'hills') {
+    const big = v.skyline === 'mountains';
+    const n = big ? 12 : 16;
+    for (let k = 0; k < n; k++) {
+      const p = at((k / n) * 6.28 + r() * 0.3, reach + (big ? 700 : 450) + r() * 300);
+      const h = big ? 120 + r() * 120 : v.skyline === 'ridges' ? 60 + r() * 70 : 25 + r() * 35;
+      const w = big ? 220 + r() * 160 : 200 + r() * 200;
+      const m = new T.Mesh(
+        big
+          ? new T.ConeGeometry(1, 1, 7).translate(0, 0.5, 0)
+          : new T.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+        new T.MeshBasicMaterial({
+          color: far(
+            big ? VENUE3D.mountain : v.skyline === 'ridges' ? VENUE3D.ridge : VENUE3D.hill,
+          ),
+        }),
+      );
+      m.scale.set(w, h, w * 0.6);
+      m.position.set(p.x, 0, p.z);
+      m.rotation.y = r() * 3;
+      g.add(m);
+    }
+  }
+  return g;
 }
 
 function disposeTree(o: T.Object3D): void {
@@ -548,7 +866,8 @@ export function createChaseScreen(
   scene.background = new T.Color(K.sky);
   scene.fog = new T.Fog(K.haze, 260, 1500);
   const cam = new T.PerspectiveCamera(58, 2, 0.5, 2600);
-  scene.add(new T.HemisphereLight(0xffffff, 0x6a7a6a, 0.95));
+  const hemi = new T.HemisphereLight(0xffffff, 0x6a7a6a, 0.95);
+  scene.add(hemi);
   const sun = new T.DirectionalLight(0xffffff, 0.45);
   sun.position.set(0.4, 1, 0.3);
   scene.add(sun);
@@ -667,7 +986,12 @@ export function createChaseScreen(
       scene.remove(world);
       disposeTree(world);
     }
-    world = buildWorld(t);
+    const venue = venueFor(run.track);
+    world = buildWorld(t, venue);
+    const sky = VENUE3D[venue.time];
+    scene.background = new T.Color(sky.sky);
+    scene.fog = new T.Fog(sky.haze, 260, 1500);
+    hemi.intensity = 0.95 * Math.max(sky.light, 0.7);
     const pts = Array.from({ length: 120 }, (_, k) => pos(t, (k / 120) * t.len, 0));
     const xs = pts.map((q) => q.x);
     const ys = pts.map((q) => q.y);
