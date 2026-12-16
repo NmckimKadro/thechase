@@ -5,6 +5,8 @@
  * what happens when it ends.
  */
 import { bankAt } from './banking';
+import { hAt, slopeAt } from './hills';
+import { groundAt, terrainMesh } from './terrain';
 import './chase.css';
 import * as T from 'three';
 import type { Difficulty, DriverStyle } from '../sim';
@@ -100,7 +102,7 @@ export interface ChaseScreen {
 /** Grass each side of a road course before the barrier. */
 const RUNOFF = CHASE.runoff;
 function heightAt(t: ChaseTrack, s: number, d: number): number {
-  return Math.max(0, d + t.o + t.apron) * Math.tan(bankAt(t, s));
+  return Math.max(0, d + t.o + t.apron) * Math.tan(bankAt(t, s)) + hAt(t.hill, s);
 }
 function P3(t: ChaseTrack, s: number, d: number, lift = 0): T.Vector3 {
   const p = pos(t, s, d);
@@ -119,7 +121,8 @@ function pose(t: ChaseTrack, x: number, y: number): Pose {
   const b = bankAt(t, tc.s);
   const ox = Math.sin(ta);
   const oy = -Math.cos(ta);
-  const T3 = new T.Vector3(Math.cos(ta), 0, -Math.sin(ta));
+  // Up and down the hills: the nose follows the grade.
+  const T3 = new T.Vector3(Math.cos(ta), slopeAt(t.hill, tc.s), -Math.sin(ta)).normalize();
   const up = Math.max(0, tc.d + t.o + t.apron);
   const O3 =
     up > 0
@@ -127,7 +130,7 @@ function pose(t: ChaseTrack, x: number, y: number): Pose {
       : new T.Vector3(ox, 0, -oy);
   const N = new T.Vector3().crossVectors(O3, T3).normalize();
   return {
-    P: new T.Vector3(x, up * Math.tan(b), -y),
+    P: new T.Vector3(x, up * Math.tan(b) + hAt(t.hill, tc.s), -y),
     N,
     dir(h) {
       const rel = h - ta;
@@ -227,8 +230,25 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     }),
   );
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = t.road ? -0.15 : -0.06;
+  ground.position.y = t.hill ? -1 : t.road ? -0.15 : -0.06;
   world.add(ground);
+  if (t.hill) {
+    // Hills: the land rises and falls with the road.
+    const land = grass.clone();
+    land.repeat.set(1, 1);
+    land.needsUpdate = true;
+    world.add(
+      terrainMesh(
+        t,
+        new T.MeshBasicMaterial({
+          map: land,
+          polygonOffset: true,
+          polygonOffsetFactor: 4,
+          polygonOffsetUnits: 8,
+        }),
+      ),
+    );
+  }
   // The road's right edge: the wall on an oval, a painted line on a road course.
   const hiEdge = t.road ? o - 0.18 : o;
   if (!t.road) {
@@ -295,7 +315,11 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     for (const side of [1, -1]) {
       const d = side * (o + RUNOFF);
       world.add(
-        strip(t, 0, 0, wallMat, { u: 96, pa: (s) => P3(t, s, d, 0), pb: (s) => P3(t, s, d, 1) }),
+        strip(t, 0, 0, wallMat, {
+          u: 96,
+          pa: (s) => P3(t, s, d, t.hill ? -0.5 : 0),
+          pb: (s) => P3(t, s, d, 1),
+        }),
       );
     }
   } else {
@@ -425,9 +449,10 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
         }
   });
   const crowdMat = new T.MeshBasicMaterial({ map: crowd, side: T.DoubleSide });
+  // Off the road: on the ground, which rises and falls with it on a hilly track.
   const flatAt = (s: number, d: number, y: number) => {
     const p = pos(t, s, d);
-    return new T.Vector3(p.x, y, -p.y);
+    return new T.Vector3(p.x, y + hAt(t.hill, s), -p.y);
   };
   /** How far the stands reach back from the wall, by their height. */
   const depth = (h: number) => 6 + h * 0.85;
@@ -435,7 +460,7 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
   /** A grandstand over part of the lap: seats rising away from the track, a back wall, suites on top. */
   const stand = (from: number, to: number, h: number, suites: boolean) => {
     if (h <= 0 || to - from < 20) return;
-    const top = heightAt(t, (from + to) / 2, o) + 2;
+    const top = heightAt(t, (from + to) / 2, o) - hAt(t.hill, (from + to) / 2) + 2;
     const back = 13 + depth(h);
     const range = [from, to] as const;
     world.add(
@@ -523,11 +548,12 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
           new T.MeshLambertMaterial({ color: K.haulers[k % K.haulers.length] ?? K.wall }),
         );
         const p = pos(t, s, inn(17));
-        m.position.set(p.x, 1.8, -p.y);
+        m.position.set(p.x, 1.8 + hAt(t.hill, s), -p.y);
         m.rotation.y = tangent(t, s);
         world.add(m);
       }
       const at = pos(t, t.sf, inn(26));
+      const lift = hAt(t.hill, t.sf);
       if (v.pagoda) {
         // A tiered tower by the line.
         const [wallC, roofC] = VENUE3D.pagoda;
@@ -537,14 +563,14 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
             new T.BoxGeometry(w, 7, w * 0.6),
             new T.MeshLambertMaterial({ color: wallC }),
           );
-          box.position.set(at.x, 3.5 + k * 8, -at.y);
+          box.position.set(at.x, 3.5 + k * 8 + lift, -at.y);
           box.rotation.y = tangent(t, t.sf);
           world.add(box);
           const roof = new T.Mesh(
             new T.BoxGeometry(w + 3, 1, w * 0.6 + 3),
             new T.MeshLambertMaterial({ color: roofC }),
           );
-          roof.position.set(at.x, 7.5 + k * 8, -at.y);
+          roof.position.set(at.x, 7.5 + k * 8 + lift, -at.y);
           roof.rotation.y = tangent(t, t.sf);
           world.add(roof);
         }
@@ -553,13 +579,13 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
           new T.BoxGeometry(1.8, 16, 1.8),
           new T.MeshLambertMaterial({ color: K.pylon }),
         );
-        py.position.set(at.x, 8, -at.y);
+        py.position.set(at.x, 8 + lift, -at.y);
         world.add(py);
         const pt = new T.Mesh(
           new T.BoxGeometry(2.2, 1.6, 2.2),
           new T.MeshBasicMaterial({ color: K.inner }),
         );
-        pt.position.set(at.x, 16.4, -at.y);
+        pt.position.set(at.x, 16.4 + lift, -at.y);
         world.add(pt);
       }
     }
@@ -702,11 +728,12 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     const sc = clear ? 0.7 + r() * 0.9 : 0;
     const up = kind === 'palm' ? 11 : kind === 'round' ? 6 : kind === 'scrub' ? 1 : 5;
     m4.makeScale(sc, sc, sc);
-    m4.setPosition(p.x, up * sc, -p.y);
+    const ground = groundAt(t, p.x, p.y);
+    m4.setPosition(p.x, up * sc + ground, -p.y);
     trees.setMatrixAt(k, m4);
     if (trunks) {
       m4.makeScale(sc, up * sc, sc);
-      m4.setPosition(p.x, (up * sc) / 2, -p.y);
+      m4.setPosition(p.x, (up * sc) / 2 + ground, -p.y);
       trunks.setMatrixAt(k, m4);
     }
   }

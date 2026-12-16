@@ -6,6 +6,7 @@
  * no randomness; the result is cached per track.
  */
 import { pathPos, type Path } from '../sim/shape';
+import { curvAt, slopeAt, type Hill } from './hills';
 
 export interface RaceLine {
   /** Samples round the lap and the spacing between them along the centerline. */
@@ -42,6 +43,11 @@ export interface LineSpec {
   vmax: number;
   a0: number;
   brake: number;
+  /** The road's hills, if any, and gravity: a climb slows the pull and helps the brakes, a crest lightens the tires. */
+  hill?: Hill | null;
+  gravity?: number;
+  loadMin?: number;
+  loadMax?: number;
 }
 
 /** The spacing the finished line is sampled at, about. */
@@ -148,23 +154,39 @@ export function raceLine(spec: LineSpec): RaceLine {
   }
   const vc = new Float64Array(n);
   const v = new Float64Array(n);
+  const hill = spec.hill ?? null;
+  const g = spec.gravity ?? 9.8;
+  const rise = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    const g = spec.grip * (spec.gripAt ? spec.gripAt(i * ds, d[i] ?? 0) : 1);
-    vc[i] = Math.sqrt((spec.use * g) / Math.max(Math.abs(k[i] ?? 0), 1e-5));
+    const s = (i / n) * spec.len;
+    rise[i] = g * slopeAt(hill, s);
+    // Grip times the load, which rises with speed² in a dip and falls over a crest.
+    const ug = spec.use * spec.grip * (spec.gripAt ? spec.gripAt(i * ds, d[i] ?? 0) : 1);
+    const bend = Math.max(Math.abs(k[i] ?? 0), 1e-5) - (ug * curvAt(hill, s)) / g;
+    let w2 = bend > 1e-5 ? ug / bend : 1e8;
+    // The load is held between the sim's bounds (CHASE.hills), as the race does.
+    const load = 1 + (w2 * curvAt(hill, s)) / g;
+    const kk = Math.max(Math.abs(k[i] ?? 0), 1e-5);
+    if (load > (spec.loadMax ?? 9)) w2 = (ug * (spec.loadMax ?? 9)) / kk;
+    else if (load < (spec.loadMin ?? 0)) w2 = (ug * (spec.loadMin ?? 0)) / kk;
+    vc[i] = Math.sqrt(w2);
     v[i] = Math.min(vc[i] ?? 0, spec.vmax);
   }
   // Twice round so the lap joins up: brake for what's ahead, then pull away from what's behind.
   for (let j = 2 * n - 1; j >= 0; j--) {
     const i = j % n;
     const e = (i + 1) % n;
-    v[i] = Math.min(v[i] ?? 0, Math.sqrt((v[e] ?? 0) ** 2 + 2 * spec.brake * (seg[i] ?? ds)));
+    v[i] = Math.min(
+      v[i] ?? 0,
+      Math.sqrt((v[e] ?? 0) ** 2 + 2 * Math.max(1, spec.brake + (rise[i] ?? 0)) * (seg[i] ?? ds)),
+    );
   }
   for (let j = 0; j < 2 * n; j++) {
     const i = j % n;
     const e = (i + 1) % n;
     const a = v[i] ?? 0;
-    const pull = spec.a0 * Math.max(0.05, 1 - (a / spec.vmax) ** 2);
-    v[e] = Math.min(v[e] ?? 0, Math.sqrt(a * a + 2 * pull * (seg[i] ?? ds)));
+    const pull = spec.a0 * Math.max(0.05, 1 - (a / spec.vmax) ** 2) - (rise[i] ?? 0);
+    v[e] = Math.min(v[e] ?? 0, Math.sqrt(Math.max(1, a * a + 2 * pull * (seg[i] ?? ds))));
   }
   let lap = 0;
   for (let i = 0; i < n; i++) lap += (seg[i] ?? ds) / Math.max(v[i] ?? 1, 1);
