@@ -1960,6 +1960,17 @@ p {
 .strip-node.done .result {
   font-size: var(--text-lg);
 }
+/* The interview's headline on the last race: who said it, then the words in the name's place. */
+.strip-node .quote {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  /* Two lines in the name's row, so the strip doesn't grow. */
+  line-height: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .strip-hit {
   position: absolute;
   inset: 0;

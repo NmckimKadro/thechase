@@ -10,6 +10,8 @@ export interface Rival {
   num: string;
   /** Races left before it blows over. */
   races: number;
+  /** Fired back at you in the press: races you harder (an aggressive driver, a little faster). */
+  heated?: boolean;
 }
 
 export interface FanState {

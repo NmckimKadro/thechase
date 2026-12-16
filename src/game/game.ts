@@ -90,6 +90,8 @@ import {
   hireChief,
   refreshHires,
   answerInterview,
+  askBeforeRace,
+  preRaceFor,
   finishRace,
   newCareer,
   raceSetup,
@@ -116,7 +118,14 @@ import { createStartView, type StartSide } from './start-view';
 import { createNewCareerView } from './new-career-view';
 import { createInterviewView } from './interview-view';
 import { streakNote } from '../ui/home';
-import { interviewFor, type InterviewContext } from '../career/interview';
+import {
+  INTERVIEW,
+  interviewFor,
+  preRaceInterview,
+  type BigWeekend,
+  type InterviewContext,
+  type PointsNote,
+} from '../career/interview';
 import { createTourView } from './tour-view';
 import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
@@ -528,6 +537,9 @@ export function startGame(): void {
   /** The chase-view race for the grid in `race`: same track, field, order and laps. */
   function chaseRun(): ChaseRun {
     const traits = race.setup.aiTraits ?? [];
+    const heated = new Set(
+      careerGoal && career ? career.fans.rivals.filter((r) => r.heated).map((r) => r.num) : [],
+    );
     const car = race.config.car;
     return {
       track: race.track,
@@ -542,10 +554,11 @@ export function startGame(): void {
           const d = driverByNumber(c.num);
           return {
             num: c.num,
-            stars: d?.rating ?? 3,
+            // A rival who fired back in the press is a little faster too.
+            stars: (d?.rating ?? 3) + (heated.has(c.num) ? INTERVIEW.heatStars : 0),
             car: traits[i]?.car ?? 0,
-            // The roster's driving style carries into the race.
-            ...(d ? { style: d.style } : {}),
+            // The roster's driving style carries into the race; a rival races you hard.
+            ...(c.rival ? { style: 'aggressive' as const } : d ? { style: d.style } : {}),
             // How close the team's setup came to the track's number (Legend career).
             ...(traits[i]?.tune !== undefined ? { tune: traits[i]?.tune } : {}),
           };
@@ -1140,6 +1153,14 @@ export function startGame(): void {
   /** Run the career's next race, from the hub or home. */
   function raceCareer() {
     if (!career) return;
+    // A big weekend: one question from the media before the race.
+    if (preRaceFor(career)) {
+      career = askBeforeRace(career);
+      saveCareer(store, career);
+      raceAfterInterview = true;
+      if (openInterview()) return;
+      raceAfterInterview = false;
+    }
     const next = raceSetup(career);
     if (!next) return;
     careerGoal = next.goal;
@@ -1294,8 +1315,16 @@ export function startGame(): void {
       saveCareer(store, career);
       return done.effects;
     },
-    done: showHome,
+    done() {
+      // The pre-race question: on to the race.
+      if (raceAfterInterview) {
+        raceAfterInterview = false;
+        raceCareer();
+      } else showHome();
+    },
   });
+  /** The open interview was asked before the race: Continue starts it. */
+  let raceAfterInterview = false;
   function openInterview(): boolean {
     const iv = career?.interview;
     if (!career || !iv) return false;
@@ -2253,6 +2282,37 @@ export function startGame(): void {
           );
           career = { ...career, interview: iv };
           openInterview();
+        },
+        /** A pre-race question for a big weekend, for layout checks. */
+        preInterview(weekend: BigWeekend = 'finale', points?: PointsNote, seed = 1) {
+          if (!career) return;
+          const iv = preRaceInterview(
+            {
+              weekend,
+              track: 'Sunflower Speedway',
+              year: career.year,
+              ...(points ? { points } : {}),
+            },
+            seed,
+          );
+          career = { ...career, interview: iv };
+          openInterview();
+        },
+        /** Home with an interview headline on the strip (a rival's comeback with `rival`). */
+        news(quote = 'I could have won that one with my eyes closed.', rival?: string) {
+          if (!career) return;
+          career = {
+            ...career,
+            news: {
+              quote,
+              track: 'Sunflower Speedway',
+              pre: false,
+              ...(rival
+                ? { rival: { num: rival, text: 'Tell them I said hi. From behind them, soon.' } }
+                : {}),
+            },
+          };
+          showHome();
         },
         crew: (mode: CrewMode = 'week') => {
           showStart();
