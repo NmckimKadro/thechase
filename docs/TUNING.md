@@ -881,9 +881,29 @@ Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from
 | --- | --- | --- | --- |
 | Rookie | 0.915 | 0.935 | 0.985 |
 | Pro | 0.945 | 0.97 | 0.995 |
-| Legend | 0.965 | 1.0 | 1.0 |
+| Legend | 0.965 | 1.0 (1.01 since Dec 16) | 1.0 |
 
 Where the limit is (`LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false`, a lone car by skill): laps get quicker up to about skill 1.02 and then the car slides and loses time on most ovals. At Sunflower the lap is 24.30 s at 0.945, 23.95 at 0.965, 23.55 at 0.99 and 23.23 at 1.02, so the old Legend 3-star gave away 0.7 s a lap to a driver at the limit and the new one about 0.2 s. Superspeedway laps don't depend on skill (flat out).
+
+**From Nolan's logged races** (Dec 16: 26 races, Dec 11 to 15, `GET /api/chase?op=pace`). Truck Series on Legend, he won from the front at Millbrook, Sunflower, Queen City, Palmetto and The Handle with best laps 0.6 to 3.8% under the field's best. The traces show why: he is flat out (or nearly) through the turns in the middle of the track, while the AI dives to the bottom of its line and lifts. On short tracks the AI also used only `cornerK` 0.94 of the grip. Changes: the short template's `cornerK` 0.94 → 0.97, Legend skill 1.0 → 1.01 and `skillCap` 1.02 → 1.03 (at truck power a lone car is quickest at about 1.03 on every oval and slides from 1.04 on short tracks: `LIMIT=1 CHASE_POWER=0.9 npx vitest run tools/chase-probe/limit --silent=false`). Pace is unchanged: at truck power 0.5% more top speed doesn't move a lone lap (the turns set it).
+
+| Truck power, lone car | Nolan's best | Legend 3★ / 4★ / 5★ before | After |
+| --- | --- | --- | --- |
+| Millbrook | 20.22 | 21.42 / 21.32 / 21.20 | 20.90 / 20.78 / 20.68 |
+| Granite Falls | 23.92 | 24.73 / 24.62 / 24.50 | 24.20 / 24.10 / 24.00 |
+| Sunflower | 24.68 | 25.23 / 25.10 / 24.97 | 25.08 / 24.95 / 24.83 |
+| Queen City | 24.47 | 24.82 / 24.75 / 24.70 | 24.73 / 24.72 / 24.70 |
+| Palmetto | 22.78 | 23.15 / 23.10 / 23.08 | 23.10 / 23.08 / 23.07 |
+| The Handle | 23.15 | 23.60 / 23.57 / 23.55 | 23.57 / 23.55 / 23.53 |
+| Music City | 23.08 | 23.28 / 23.18 / 23.12 | 23.17 / 23.12 / 23.10 |
+| Red Mesa | 18.98 | 19.18 / 19.15 / 19.15 | 19.15 / 19.15 / 19.13 |
+| South Beach | 24.82 | 25.42 / 25.28 / 25.17 | 25.27 / 25.15 / 25.03 |
+
+In a race the field's best runs 0.1 to 0.4 s under the lone lap (the draft, a lap at the top of a driver's wobble). The intermediates' remaining gap is the line: the AI's least-bending line to the bottom leaves the middle lane's grip unused. Raising the line's floor to the quickest plan lap moved lone laps -0.34 to +0.13 s by track, so it isn't in; the track rebuild (lane grip per venue) is the place for it.
+
+The test driver from 13th (`CHASE_RACES=4 CHASE_LEVEL=legend CHASE_POWER=0.9`, 24 cars, finishes) moved within noise: short tracks before Cedar Hollow 14, 14, 11, 13, Blue Ridge 14, 13, 15, 18, Millbrook 12, 17, 18, 22, Granite Falls 14, 22, 9, 17; after (short tracks' `cornerK` only) 11, 18, 17, 12; 14, 23, 11, 18; 20, 11, 12, 15; 15, 16, 16, 14. It drives with the AI's skill, so it moves with the field.
+
+**Damage by difficulty** (`CHASE.hurt`, Dec 16; Nolan's Rookie quick races at The Handle reached 61, 66 and 100 damage in three to five laps, and he quit them): how much damage slows your car. Rookie 0 (only for show, like the lane race), Pro 0.6, Legend 1. AI cars take it in full.
 
 **The oval driver's line** (Dec 11, from Nolan's logged race at The Handle on Legend: 22nd to 1st in three laps, won by 7.6 s, best lap 21.65 against the field's best 22.80, 94% of the lap flat out, no brake). The oval AI held one speed round each turn on a fixed wide-low-wide path. The least-bending line through the same width (`line.ts`, as on the road course) is 0.3 to 2.4 s a lap quicker on every oval that isn't a pack track, because it opens the turn up and keeps accelerating through the exit. Now those ovals drive it too (`CHASE.oval`: `line` on, `edge` 0.6 m off the wall-side limit, `planBrake` 7.5, `offLine` 1% of corner speed a meter, `lapOver` 1.03 for race lengths). A lane out from the line runs the same shape squeezed toward the wall. Superspeedways are unchanged (lanes and the draft). The player can also use the apron, which the AI's line doesn't: worth another 0.2 to 0.6 s on paper (`PLAN=1 npx vitest run tools/chase-probe/plan --silent=false`).
 

@@ -244,7 +244,7 @@ export const CHASE = {
   ai: {
     rookie: { skill: 0.935, pace: 0.985 },
     pro: { skill: 0.97, pace: 0.995 },
-    legend: { skill: 1, pace: 1 },
+    legend: { skill: 1.01, pace: 1 },
   } satisfies Record<Difficulty, { skill: number; pace: number }>,
   /**
    * Grip by the series' power (ovals that aren't pack tracks): grip x power^this. 2 would make every
@@ -294,6 +294,6 @@ export const CHASE = {
   },
   skillPerStar: 0.009,
   /** No AI driver carries more than this: past it the car slides and loses time. */
-  skillCap: 1.02,
+  skillCap: 1.03,
   pacePerStar: 0.002,
 };

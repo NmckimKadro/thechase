@@ -12,6 +12,7 @@ import {
   stepChase,
   type ChaseRace,
 } from '../src/chase/sim';
+import { CHASE } from '../src/chase/tuning';
 
 function field(n: number) {
   return Array.from({ length: n }, (_, i) => aiEntry(String(i + 1), 2.5 + (i % 5) * 0.5, 0, 'pro'));
@@ -150,7 +151,7 @@ describe('the chase-view race', () => {
     expect(run(r).over).toBe(true);
   });
 
-  it('a spin brings out the caution, and the field restarts in order', () => {
+  it('a spin brings out the caution, and the field restarts in order', async () => {
     const r = race('lone-pine', 11, 6);
     for (let i = 0; i < 60 * 20; i++) {
       stepChase(r, null);
@@ -175,6 +176,44 @@ describe('the chase-view race', () => {
     expect(restart).toBe(true);
     expect(r.stats.cautions).toBe(1);
     expect(run(r).over).toBe(true);
+    // The race log's time runs from the first green, not the restart (Dec 15 logs had 30 s for a 12-lap race).
+    const { runOf } = await import('../src/chase/run-log');
+    const rec = runOf(r, {
+      id: 'r-caution',
+      state: 'done',
+      day: '2026-12-16',
+      series: 'premier',
+      level: 'pro',
+      where: 'quick',
+      start: 12,
+      stars: () => 3,
+    });
+    expect(rec.time).toBeGreaterThan(5 * 20);
+  });
+
+  it('damage slows your car in full on Legend, less on Pro and not at all on Rookie', () => {
+    const lap = (hurt: number) => {
+      const track = TRACKS.find((t) => t.id === 'lone-pine');
+      if (!track) throw new Error('lone-pine');
+      const r = createChaseRace({
+        track: chaseTrack(track),
+        seed: 5,
+        laps: 3,
+        entries: [{ num: '1', skill: 1, pace: 1 }],
+        playerSlot: 0,
+        cautions: false,
+        hurt,
+      });
+      r.player.damage = 80;
+      run(r);
+      return r.stats.bestLap;
+    };
+    const rookie = lap(CHASE.hurt.rookie);
+    const pro = lap(CHASE.hurt.pro);
+    const legend = lap(CHASE.hurt.legend);
+    expect(rookie).toBeLessThan(pro);
+    expect(pro).toBeLessThan(legend);
+    expect(lap(1) - lap(0)).toBeGreaterThan(0.5);
   });
 });
 
