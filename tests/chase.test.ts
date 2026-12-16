@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_TRACKS, SENECA_HOLLOW, TRACKS } from '../src/data/tracks';
+import { ALL_TRACKS, HILL_COUNTRY, SENECA_HOLLOW, TRACKS } from '../src/data/tracks';
 import {
   aiEntry,
   chaseLapSeconds,
@@ -88,6 +88,30 @@ describe('the chase-view race', () => {
     const peaks = TRACKS.find((x) => x.id === 'tri-peaks');
     if (!peaks) throw new Error('tri-peaks');
     expect(chaseTrack(peaks).turns.length).toBe(3);
+  });
+
+  it('runs Hill Country counterclockwise: mostly lefts, a hairpin into the long straight', () => {
+    const t = chaseTrack(HILL_COUNTRY);
+    expect(t.road).toBe(true);
+    expect(t.out).toBe(1);
+    expect(t.turns.length).toBeGreaterThanOrEqual(19);
+    expect(t.turns.some((u) => u.dir < 0)).toBe(true);
+    expect(t.R).toBeGreaterThan(t.o + 12);
+    const solo = createChaseRace({
+      track: t,
+      seed: 1,
+      laps: 2,
+      entries: [{ num: '1', skill: 1, pace: 1 }],
+      playerSlot: 0,
+    });
+    let walls = 0;
+    for (let i = 0; i < 60 * 300 && !solo.over; i++) {
+      stepChase(solo, null);
+      for (const e of solo.events) if (e.type === 'wall') walls++;
+      solo.events.length = 0;
+    }
+    expect(solo.over).toBe(true);
+    expect(walls).toBe(0);
   });
 
   it('runs a road course: right and left turns, clean laps, a full race', () => {
@@ -269,7 +293,7 @@ describe('car setup and driving styles', () => {
   });
 
   it('has no setup on superspeedways or the road course', () => {
-    for (const id of ['bayshore', 'seneca-hollow']) {
+    for (const id of ['bayshore', 'seneca-hollow', 'hill-country']) {
       const tr = chaseTrack(byId(id));
       const r = createChaseRace({
         track: tr,

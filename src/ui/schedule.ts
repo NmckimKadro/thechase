@@ -144,7 +144,7 @@ export function raceDetail(career: Career, series: Series, round: number): RaceD
     num,
     name: tableName(career, num, series),
     stars: starsOf(career, series, num),
-    points: pointsFor(i + 1, res.led.includes(num)),
+    points: pointsFor(i + 1, res.led.includes(num), series.id),
     led: res.led.includes(num),
     me: num === PLAYER.number,
   }));
