@@ -35,7 +35,7 @@ RUN=/tmp/pace.json npx vitest run tools/road-probe/trace --silent=false   # a lo
 SWEEP=road.breathe VALUES=0.6,1.2 npx vitest run tools/road-probe/sweep --silent=false   # one road tuning number swept with a lone car (SKILLS=1,1.02; chase.x for CHASE.x)
 PLAN=1 npx vitest run tools/chase-probe/plan --silent=false   # every oval's least-bending line (with and without the apron) against a lone AI car (PROBE_TRACKS, PLAN_SKILL)
 SPREAD=6 npx vitest run tools/chase-probe/spread --silent=false   # setups and styles: how spread out the field runs, average finish by setup and by style (PROBE_TRACKS, SPREAD_LEVEL, SPREAD_FLAT=1 for one setup)
-LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false   # a lone car's lap by AI skill on every oval: where the limit is (PROBE_TRACKS, LIMIT_SKILLS)
+LIMIT=1 npx vitest run tools/chase-probe/limit --silent=false   # a lone car's lap by AI skill on every oval: where the limit is (PROBE_TRACKS, LIMIT_SKILLS, CHASE_POWER=0.9 for a series' car)
 PUSH=3 npx vitest run tools/chase-probe/push --silent=false   # superspeedway bump drafting: share of the time AI cars are on a bumper, line speed, lead changes, hard hits, spins (PROBE_TRACKS, PUSH_LEVEL, PUSH_FIELD)
 HANDS=3 npx vitest run tools/chase-probe/hands --silent=false   # your steering on the pack tracks: a modelled thumb holding the draft, pack steering against the old (HANDS_ALL=1 every thumb gain, HANDS_NOISE, PROBE_TRACKS)
 SCHECK=1 npx vitest run tools/setup-check/check --silent=false   # the chase race's setup slider: a lone car's best lap by lane, step and chief (PROBE_TRACKS)
