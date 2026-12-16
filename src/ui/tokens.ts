@@ -39,28 +39,32 @@ export const color = {
   /** Ink outlines on the race HUD (and the car art's ink). */
   outline: '#141414',
 
-  // The menus and career screens ("racing spin"): Retro Bowl blue with white
-  // outlines and navy hard shadows, the yellow schedule strip, checkered flags
-  // and the red Race button. style.css swaps these in for the surface, ink and
-  // line colors above inside menus, so most rules don't need to know which
-  // scheme they're in.
-  /** The blue field behind every menu; panels are the same blue, outlined. */
-  field: '#2659d9',
+  // The menus and career screens: black with white outlines and black hard
+  // shadows, yellow for you and highlights, blue for buttons and picks, the
+  // yellow schedule strip, checkered flags and the red Race button (Nolan,
+  // 2026-12-16, over the old Retro Bowl blue). style.css swaps these in for the
+  // surface, ink and line colors above inside menus, so most rules don't need
+  // to know which scheme they're in.
+  /** The black field behind every menu; panels are the same black, outlined. */
+  field: '#16171a',
   /** Faint diagonal speed stripes on the field. */
-  fieldStripe: 'rgba(255, 255, 255, 0.05)',
+  fieldStripe: 'rgba(255, 255, 255, 0.03)',
   /** Wells inside panels. */
-  fieldSunk: '#1d4bc0',
+  fieldSunk: '#0b0c0d',
   /** Text and outlines on the field. */
   fieldInk: '#ffffff',
-  fieldInkMuted: '#dce6ff',
-  /** Hard shadows, selected buttons, empty pips and the dark checks. */
-  navy: '#14204a',
-  /** You, and highlights on blue. */
-  gold: '#ffe14a',
+  fieldInkMuted: '#d4d6db',
+  /** Hard shadows, empty pips, the dark checks and ink on yellow. */
+  deep: '#000000',
+  /** Buttons, the selected choice and your row: deep enough for white and
+   *  yellow text on it to pass AA. */
+  pick: '#1152c4',
+  /** You, and highlights on black. */
+  gold: '#ffd23f',
   fieldClear: '#a6f5b8',
   fieldDanger: '#ffdcd7',
-  /** The schedule strip, with navy ink on it. */
-  strip: '#d9d41a',
+  /** The schedule strip, with black ink on it. */
+  strip: '#ffd23f',
   white: '#ffffff',
 } as const;
 

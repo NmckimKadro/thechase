@@ -20,7 +20,7 @@
   --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --edge: var(--space-3);
-  /* Hairlines and empty pips: the line color on dark, navy on the menus. */
+  /* Hairlines and empty pips: the line color on dark, black on the menus. */
   --color-rule: var(--color-line);
 }
 * {
@@ -70,14 +70,14 @@ p {
   margin: 0;
 }
 
-/* Menus and career screens: Retro Bowl blue with white outlines, navy hard
-   shadows and gold highlights. The race HUD keeps the dark scheme; inside the
+/* Menus and career screens: black with white outlines, black hard shadows,
+   yellow highlights and blue buttons. The race HUD keeps the dark scheme; inside the
    overlays and the tour the surface, ink and line colors swap to the field
    colors, so the rules below read the same custom properties either way. */
 :root {
-  /* Hard shadows under outlined boxes: ink on the HUD, navy on the menus. */
+  /* Hard shadows under outlined boxes: ink on the HUD, black on the menus. */
   --color-shadow: var(--color-outline);
-  --checks: repeating-conic-gradient(var(--color-navy) 0 25%, var(--color-white) 0 50%);
+  --checks: repeating-conic-gradient(var(--color-deep) 0 25%, var(--color-white) 0 50%);
 }
 .overlay,
 .tour {
@@ -90,16 +90,16 @@ p {
   --color-ink: var(--color-field-ink);
   --color-ink-muted: var(--color-field-ink-muted);
   --color-flag: var(--color-gold);
-  --color-flag-deep: var(--color-navy);
+  --color-flag-deep: var(--color-pick);
   --color-red-deep: var(--color-field-sunk);
   --color-clear: var(--color-field-clear);
   --color-caution: var(--color-gold);
   --color-danger: var(--color-field-danger);
-  --color-rule: var(--color-navy);
-  --color-shadow: var(--color-navy);
+  --color-rule: var(--color-deep);
+  --color-shadow: var(--color-deep);
   color: var(--color-ink);
 }
-/* Headings straight on the field get a navy drop; all other text on the blue
+/* Headings straight on the field get a black drop; all other text on the field
    gets a smaller one so it pops. Not on the yellow strip, where it would smear. */
 .overlay,
 .tour {
@@ -868,7 +868,7 @@ p {
 .result-head p {
   margin: 0;
 }
-/* A lap record after a race: the yellow strip with navy ink, a cup, the time. */
+/* A lap record after a race: the yellow strip with black ink, a cup, the time. */
 .record-banner {
   display: flex;
   align-items: center;
@@ -876,9 +876,9 @@ p {
   margin: var(--space-1) 0;
   padding: var(--space-1) var(--space-3);
   background: var(--color-strip);
-  color: var(--color-navy);
-  border: var(--ink-bold) solid var(--color-navy);
-  box-shadow: 4px 4px 0 var(--color-navy);
+  color: var(--color-deep);
+  border: var(--ink-bold) solid var(--color-deep);
+  box-shadow: 4px 4px 0 var(--color-deep);
   text-shadow: none;
 }
 .record-banner div {
@@ -905,7 +905,7 @@ p {
   flex: none;
   width: 22px;
   height: 26px;
-  background: var(--color-navy);
+  background: var(--color-deep);
   clip-path: polygon(
     0 0,
     100% 0,
@@ -1552,7 +1552,7 @@ p {
   gap: 2px;
   height: 22px;
   padding: 3px;
-  background: var(--color-navy);
+  background: var(--color-deep);
   border: var(--ink-thin) solid var(--color-line);
 }
 .segs i.on {
@@ -1645,7 +1645,7 @@ p {
   padding: 2px var(--space-2);
   font-size: var(--text-sm);
   text-align: left;
-  color: var(--color-navy);
+  color: var(--color-deep);
   background: var(--color-strip);
 }
 .staff-face {
@@ -1759,7 +1759,7 @@ p {
   width: 16px;
   height: 16px;
   border-radius: 2px;
-  background: repeating-conic-gradient(var(--color-white) 0 25%, var(--color-navy) 0 50%) 0 0 / 8px
+  background: repeating-conic-gradient(var(--color-white) 0 25%, var(--color-deep) 0 50%) 0 0 / 8px
     8px;
   outline: 1px solid var(--color-line-strong);
 }
@@ -1858,7 +1858,7 @@ p {
   width: 30px;
   height: 22px;
   background: var(--checks) 0 0 / 7.5px 7.5px;
-  border: 2px solid var(--color-navy);
+  border: 2px solid var(--color-deep);
   transform: skewY(-8deg);
 }
 .home-title .flag:last-child {
@@ -1872,7 +1872,7 @@ p {
   margin: 0 calc(-1 * var(--space-4));
   padding: 14px var(--space-4);
   background: var(--color-strip);
-  color: var(--color-navy);
+  color: var(--color-deep);
   min-height: 104px;
 }
 .home-strip::before,
@@ -1902,7 +1902,7 @@ p {
     to right,
     var(--color-red) 0 calc(var(--done) - 8%),
     var(--color-white) var(--done),
-    var(--color-navy) var(--done)
+    var(--color-deep) var(--done)
   );
   -webkit-mask: repeating-linear-gradient(90deg, black 0 18px, transparent 18px 26px);
   mask: repeating-linear-gradient(90deg, black 0 18px, transparent 18px 26px);
@@ -1939,10 +1939,10 @@ p {
 .strip-node .dot {
   width: 30px;
   height: 20px;
-  border: 2px solid var(--color-navy);
+  border: 2px solid var(--color-deep);
   border-radius: 2px;
   background: var(--color-field-ink-muted);
-  box-shadow: 0 3px 0 var(--color-navy);
+  box-shadow: 0 3px 0 var(--color-deep);
   transform: skewX(-12deg);
 }
 .strip-node.done .dot {
@@ -2090,7 +2090,7 @@ p {
 }
 .mini-table .pos {
   width: 2em;
-  color: var(--color-navy);
+  color: var(--color-deep);
   text-align: center;
   background: var(--color-white);
   border-right: 6px solid var(--color-bg);
@@ -2162,7 +2162,7 @@ p {
   position: absolute;
   inset: 0 0 0 auto;
   width: calc(100% - var(--pct));
-  background: var(--color-navy);
+  background: var(--color-deep);
 }
 .fan-count {
   font-size: var(--text-lg);
@@ -2236,7 +2236,7 @@ p {
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-2) var(--space-3);
-  --color-rule: var(--color-navy);
+  --color-rule: var(--color-deep);
 }
 .box.driver .home-face {
   flex: none;
@@ -2253,7 +2253,7 @@ p {
 .box.driver .plate {
   padding: 0 var(--space-2);
   background: var(--color-gold);
-  color: var(--color-navy);
+  color: var(--color-deep);
   font-size: var(--text-lg);
   line-height: 1.1;
   transform: skewX(-10deg);
@@ -2302,7 +2302,7 @@ p {
   padding: 0 var(--space-4);
   border: var(--ink-bold) solid var(--color-line);
   border-radius: var(--radius-lg);
-  background: var(--color-bg);
+  background: var(--color-pick);
   box-shadow: var(--ink-drop) var(--ink-drop) 0 var(--color-shadow);
   color: var(--color-white);
   font-size: var(--text-lg);
@@ -2639,7 +2639,7 @@ p {
   font-size: 10px;
   letter-spacing: -0.3px;
 }
-/* Outlined boxes and buttons sit on a hard navy shadow, and press down into
+/* Outlined boxes and buttons sit on a hard black shadow, and press down into
    it. Full-screen menus lie on faint diagonal speed stripes. */
 :is(.card.hub.full, .card.newcareer) {
   background:
@@ -2681,7 +2681,7 @@ p {
   text-transform: uppercase;
 }
 .overlay .ghost {
-  background: var(--color-surface);
+  background: var(--color-pick);
 }
 /* Labels over panels and tiles: small pixel capitals with an ink rule under. */
 .overlay :is(.eyebrow, .hub-panel h3.eyebrow) {
@@ -3123,7 +3123,7 @@ p {
   line-height: 1;
   white-space: nowrap;
   text-overflow: ellipsis;
-  /* On the sponsor's own color: no navy drop, which blurs dark names. */
+  /* On the sponsor's own color: no black drop, which blurs dark names. */
   text-shadow: none;
 }
 .offer-mid {
@@ -3568,7 +3568,7 @@ p {
   cursor: pointer;
 }
 .goal-pick .goal.on {
-  color: var(--color-navy);
+  color: var(--color-deep);
   background: var(--color-gold);
 }
 .goal-level {
@@ -3696,7 +3696,7 @@ p {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-/* Number plates: no drop. On a light plate the navy echo
+/* Number plates: no drop. On a light plate the black echo
    reads as a second, offset number. */
 .plate {
   text-shadow: none;
@@ -3891,7 +3891,7 @@ p {
   stroke-linejoin: round;
 }
 .qr-map .ink {
-  stroke: var(--color-navy);
+  stroke: var(--color-deep);
 }
 .qr-map .wall {
   stroke: var(--color-white);
@@ -4166,7 +4166,7 @@ p {
   color: var(--color-ink-muted);
   font-weight: 400;
 }
-/* Board rows: rank, face, name, best-area chip, Skill overall. You in gold on navy. */
+/* Board rows: rank, face, name, best-area chip, Skill overall. You in gold on blue. */
 .crew-list {
   display: flex;
   flex-direction: column;
@@ -4186,7 +4186,7 @@ p {
 }
 .crew-list li.me,
 .lap-list li.me {
-  background: var(--color-navy);
+  background: var(--color-deep);
   color: var(--color-flag);
 }
 .crew-list li.gap {
@@ -4445,7 +4445,7 @@ p {
   font: inherit;
   text-align: left;
   color: var(--color-ink);
-  background: var(--color-navy);
+  background: var(--color-deep);
   border: 0;
   border-top: var(--ink-bold) solid var(--color-line);
   cursor: pointer;
@@ -4548,7 +4548,7 @@ p {
   cursor: pointer;
 }
 .setup-pick .step.on {
-  color: var(--color-navy);
+  color: var(--color-deep);
   background: var(--color-gold);
 }
 /* Legend careers: the setup number, its stepper and the crew's range on the series' numbers. */
@@ -4653,7 +4653,7 @@ p {
   font-family: var(--font-label);
   font-size: var(--text-xs);
   text-transform: uppercase;
-  color: var(--color-navy);
+  color: var(--color-deep);
   background: var(--color-gold);
 }
 .setup-chief {
