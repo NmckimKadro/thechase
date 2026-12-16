@@ -1226,9 +1226,9 @@ export function startGame(): void {
       hub.setTab(tab);
       renderHub();
     },
-    nextSeason(pick, number) {
+    nextSeason(pick) {
       if (!career) return;
-      const closed = closeSeason(career, pick, number);
+      const closed = closeSeason(career, pick);
       career = closed.career;
       saveCareer(store, career);
       const r = closed.report;

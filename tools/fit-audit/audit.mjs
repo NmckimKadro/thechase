@@ -78,14 +78,6 @@ const TOUR = Array.from({ length: 10 }, (_, i) => [
 const TEAM_SIGN = [
   ['p2', (p) => tap(p, '#hub .screen-foot button', /(more|earlier) teams/i)],
   ['wants', (p) => tap(p, '#hub .team-row', /wants you/i)],
-  [
-    'number',
-    async (p) => {
-      const nums = await p.$$('#hub .num-pick button');
-      if (nums[1]) await nums[1].click();
-      await p.waitForTimeout(300);
-    },
-  ],
 ];
 const SETTINGS_PAGES = [
   ['legend', (p) => tap(p, '#settings .seg button', /legend/i)],

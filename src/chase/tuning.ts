@@ -276,6 +276,16 @@ export const CHASE = {
     locked: 1.8,
     breakaway: 0.25,
     wake: 4.5,
+    /**
+     * Your steering on a pack track (Nolan, Dec 16: too twitchy to hold a draft at 200 mph):
+     * the car follows the banking on its own, and the slider sets how far the nose points
+     * across the track, full lock `steerAngle` radians, reached at `steerGain` per second
+     * (0 gives the old steering, as on other tracks; tools/chase-probe/hands compares them).
+     */
+    steerAngle: 0.11,
+    steerGain: 3,
+    /** Centered, how hard the car eases back to the lane it holds (radians per meter off). */
+    steerKeep: 0.02,
   },
   skillPerStar: 0.009,
   /** No AI driver carries more than this: past it the car slides and loses time. */
