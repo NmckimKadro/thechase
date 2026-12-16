@@ -84,8 +84,17 @@ import {
 import {
   answerEffects,
   applyAnswer,
+  INTERVIEW,
+  answerCash,
+  comebackFor,
   interviewFor,
+  noteSeen,
+  preRaceInterview,
+  quoteOf,
+  type BigWeekend,
   type Interview,
+  type LastQuote,
+  type PointsNote,
   type InterviewAnswer,
 } from './interview';
 import {
@@ -100,6 +109,7 @@ import {
 import type { MakeId } from '../data/makes';
 import {
   addResult,
+  chasePicture,
   champion,
   newSeason,
   nextRace,
@@ -211,6 +221,14 @@ export interface Career {
   teamShops: Record<string, Shop>;
   /** The post-race interview waiting for an answer, or null (save version 11). */
   interview: Interview | null;
+  /** The interview lines used lately, so the next interviews pick others. Missing in older saves. */
+  interviewSeen?: string[];
+  /** What you said in the last interview you answered, for the callbacks. */
+  lastQuote?: LastQuote;
+  /** Your last answer as home's headline, until the next race (null: none). */
+  news?: Headline | null;
+  /** The big weekend already asked about before its race (`year/round`). */
+  preAsked?: string;
   /**
    * The team owner's goal for this season and the misses in a row before it
    * (owner.ts). Missing in older saves: `ownerOf` works it out.
@@ -449,6 +467,122 @@ export interface RaceSetup {
   gridSpot: number;
 }
 
+/** Your answer in the news on home, and a rival's comeback to it. */
+export interface Headline {
+  quote: string;
+  track: string;
+  /** Said before the race. */
+  pre: boolean;
+  rival?: { num: string; text: string };
+}
+
+/** Where the player stands in the season, for the interview's points questions; null before round 1. */
+export function pointsNote(series: Series, season: Season): PointsNote | null {
+  const run = season.results.length;
+  if (run === 0) return null;
+  const table = standings(season);
+  const me = table.findIndex((r) => r.num === PLAYER.number);
+  const mine = table[me];
+  if (!mine) return null;
+  const total = series.schedule.length;
+  const name = series.name;
+  const lead = (rows: { points: number }[], i: number) =>
+    i === 0 ? (rows[0]?.points ?? 0) - (rows[1]?.points ?? 0) : 0;
+  const behind = (rows: { points: number }[], pts: number) => (rows[0]?.points ?? pts) - pts;
+  if (run >= total) {
+    return {
+      phase: 'over',
+      rank: seasonRank(series, season, PLAYER.number),
+      behind: 0,
+      lead: 0,
+      racesLeft: 0,
+      series: name,
+    };
+  }
+  const pic = chasePicture(series, season);
+  const plain: PointsNote = {
+    phase: 'regular',
+    rank: me + 1,
+    behind: behind(table, mine.points),
+    lead: lead(table, me),
+    racesLeft: total - run,
+    series: name,
+  };
+  if (!pic) return plain;
+  if (pic.stage === 'regular') {
+    const left = pic.races - pic.racesRun;
+    const line = me < pic.size ? table[pic.size] : table[pic.size - 1];
+    return {
+      ...plain,
+      phase: left <= INTERVIEW.bubbleRaces ? 'cutoff' : 'regular',
+      racesLeft: left,
+      cutoff: pic.size,
+      gap: mine.points - (line?.points ?? 0),
+    };
+  }
+  const at = pic.table.findIndex((r) => r.num === PLAYER.number);
+  const row = pic.table[at];
+  if (pic.racesRun === 0)
+    return row
+      ? { ...plain, phase: 'made', rank: at + 1, behind: 0, lead: 0, racesLeft: pic.races }
+      : { ...plain, phase: 'missed', racesLeft: pic.races };
+  if (!row) return { ...plain, phase: 'out', racesLeft: pic.races - pic.racesRun };
+  return {
+    phase: 'chase',
+    rank: at + 1,
+    behind: behind(pic.table, row.points),
+    lead: lead(pic.table, at),
+    racesLeft: pic.races - pic.racesRun,
+    cutoff: pic.size,
+    series: name,
+  };
+}
+
+/** The next race's big weekend (asked about before it), or null for an ordinary one. */
+export function bigWeekend(series: Series, season: Season): BigWeekend | null {
+  const run = season.results.length;
+  const total = series.schedule.length;
+  if (run >= total) return null;
+  if (run === 0) return 'opener';
+  if (series.chase && run === series.chase.regular - 1) return 'cutoff';
+  if (series.chase && run === series.chase.regular) return 'chase';
+  if (run === total - 1) return 'finale';
+  return null;
+}
+
+/** The pre-race question for the next race, or null (no big weekend, or already asked). */
+export function preRaceFor(career: Career): Interview | null {
+  const series = seriesOf(career);
+  const weekend = bigWeekend(series, career.season);
+  const round = nextRace(series, career.season);
+  if (!weekend || !round) return null;
+  if (career.preAsked === `${career.year}/${round.round}`) return null;
+  const note = pointsNote(series, career.season);
+  return preRaceInterview(
+    {
+      weekend,
+      track: seriesTrack(series, round).name,
+      year: career.year,
+      ...(note ? { points: note } : {}),
+    },
+    (raceSeed(career, round.round) ^ 0x7f4a7c15) >>> 0,
+    career.interviewSeen,
+  );
+}
+
+/** Put the pre-race question in front of the driver: it waits like the post-race one. */
+export function askBeforeRace(career: Career): Career {
+  const iv = preRaceFor(career);
+  const round = nextRace(seriesOf(career), career.season);
+  if (!iv || !round) return career;
+  return {
+    ...career,
+    interview: iv,
+    preAsked: `${career.year}/${round.round}`,
+    interviewSeen: noteSeen(career.interviewSeen, iv),
+  };
+}
+
 /** A number per race from the career seed, the year and the round. */
 function raceSeed(career: Career, round: number): number {
   return (Math.imul(career.seed ^ 0x9e3779b9, 31) + career.year * 1009 + round * 7919) >>> 0;
@@ -601,6 +735,7 @@ export function finishRace(
   const fan = afterRace(career.fans, race);
   const wreckedNums = st.wrecked.map((id) => race.cars[id]?.num ?? '').filter(Boolean);
   const finishedAt = (num: string) => result.order.indexOf(num) + 1;
+  const note = pointsNote(series, season);
   const interview = interviewFor(
     {
       position: pos,
@@ -611,8 +746,17 @@ export function finishRace(
       beatRivals: career.fans.rivals.map((r) => r.num).filter((n) => finishedAt(n) > pos),
       streak: fan.state.streak,
       track: race.track.name,
+      lapsLed: st.lapsLed,
+      laps: race.config.laps,
+      wins: career.totals.wins + (pos === 1 ? 1 : 0),
+      field: race.cars.length,
+      ...(note ? { points: note } : {}),
+      ...(career.lastQuote
+        ? { quote: { ...career.lastQuote, ago: career.totals.starts + 1 - career.lastQuote.at } }
+        : {}),
     },
     (raceSeed(career, round.round) ^ 0x2c1b3c6d) >>> 0,
+    career.interviewSeen,
   );
   // Legend: the setup number run here is remembered, and hit once it's known for good.
   const numbers = setupNumberView(career);
@@ -633,6 +777,9 @@ export function finishRace(
     money: career.money + prize + sponsor - salary - bills,
     fans: fan.state,
     interview,
+    ...(interview ? { interviewSeen: noteSeen(career.interviewSeen, interview) } : {}),
+    // Last week's headline is old news once the next race runs.
+    news: null,
     ...(setupBook ? { setupBook } : {}),
     totals: {
       starts: career.totals.starts + 1,
@@ -691,10 +838,35 @@ export function answerInterview(
   const answer = index === null ? null : (iv.answers[index] ?? null);
   if (!answer)
     return { career: { ...career, interview: null }, answer: null, effects: 'No change' };
+  const series = seriesOf(career);
+  const deal = career.sponsor;
+  // The owner and the sponsor react: a small bonus, or a fine.
+  const cash = answerCash(answer, series.pay, deal?.bonus ?? 0, deal?.sponsor.name);
+  // Fire back at a rival and they fire back at you, in the news.
+  const comeback =
+    iv.rival && answer.rival === 'heat'
+      ? {
+          num: iv.rival,
+          text: comebackFor((raceSeed(career, career.season.results.length) ^ 0x51ed27) >>> 0),
+        }
+      : null;
+  const news: Headline = {
+    quote: answer.text,
+    track: iv.track ?? '',
+    pre: !!iv.pre,
+    ...(comeback ? { rival: comeback } : {}),
+  };
   return {
-    career: { ...career, fans: applyAnswer(career.fans, iv, answer), interview: null },
+    career: {
+      ...career,
+      fans: applyAnswer(career.fans, iv, answer),
+      money: Math.max(0, career.money + cash.owner + cash.sponsor),
+      interview: null,
+      lastQuote: quoteOf(iv, answer, career.totals.starts),
+      news,
+    },
     answer,
-    effects: answerEffects(answer, iv.rival),
+    effects: answerEffects(answer, iv.rival, cash),
   };
 }
 

@@ -1003,3 +1003,12 @@ Nolan: the slider is good, but on superspeedways it's too twitchy to stay in the
 
 `tools/chase-probe/hands` (a modelled thumb: corrects five times a second, a little off each time, sits on the bumper of the car ahead in its lane; 25 cars on Pro, three races a track, the old steering given the exact banking steer, which flatters it). Best thumb for each: off line 0.64/0.59/0.62 m to 0.43/0.35/0.42 m (Sand Coast, Thunder Flats, Peach State). The bigger change is how forgiving it is: with the old steering a thumb a little too eager (gain 0.25) fell to last every race and one a little too slow (0.03) ran 1.2 to 1.5 m off line; with the pack steering every thumb from 0.2 to 1.2 stayed 0.35 to 0.54 m off line and in the draft 30 to 54% of the time.
 
+
+## Interviews (Dec 16)
+
+`INTERVIEW` in `src/career/interview.ts` (Nolan: "add all 6"). Money is small on purpose: a regional win pays 15 CC.
+
+- **Owner:** an answer that credits the team pays `ownerCash` (2) × the series' pay; an excuse costs the same. Regional 2 CC, Premier 8 CC.
+- **Sponsor:** a clean, fan-friendly answer pays `sponsorShare` (25%) of the sponsor's Regular goal pay; a villain's answer holds the same back. Nothing without a sponsor.
+- **Rivals:** a career rival drives the chase race's `aggressive` style (it used to keep its roster style); one that fired back in the press (`heated`) also races `heatStars` (0.3) stars better. Careers only, so the balance tests don't see it.
+- **Points stories:** the cutoff bubble is the last `bubbleRaces` (3) before the Chase within `bubblePoints` (25) of the line; a title-fight question needs `closePoints` (20) or less behind. A bold quote comes back when the next race ends `burnedAt` (12th) or worse, or out.

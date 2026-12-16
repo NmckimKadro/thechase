@@ -139,6 +139,13 @@ const SCREENS = [
     ['wrecker', "{ position: 14, newRivals: ['24'] }", 2],
     ['cold', '{ position: 30, out: true, streak: -3 }', 4],
     ['charge', '{ position: 4, start: 31, streak: 2 }', 3],
+    ['firstwin', '{ position: 1, start: 22, wins: 1, lapsLed: 3, laps: 40 }', 5],
+    ['podium', '{ position: 2, start: 14 }', 6],
+    ['led', '{ position: 7, lapsLed: 18, laps: 40 }', 7],
+    ['fade', '{ position: 28, start: 2 }', 8],
+    ['season', "{ position: 3, points: { phase: 'over', rank: 1, behind: 0, lead: 0, racesLeft: 0, series: 'Premier Series' } }", 9],
+    ['bubble', "{ position: 14, start: 14, points: { phase: 'cutoff', rank: 17, behind: 80, lead: 0, racesLeft: 2, cutoff: 16, gap: -12, series: 'Premier Series' } }", 10],
+    ['callback', "{ position: 22, start: 8, quote: { text: 'Nobody is going to want to see us next season.', tone: 'bold', kind: 'win', at: 1, track: 'Sunflower Speedway', ago: 1 } }", 11],
   ].flatMap(([kind, over, seed]) =>
     ['mid', 'veteran'].map((s) => ({
       name: `interview-${kind}-${s}`,
@@ -147,6 +154,16 @@ const SCREENS = [
       acts: [['answered', (p) => tap(p, '#interview .iv-answer', /./)]],
     })),
   ),
+  // The pre-race question on a big weekend, and the headline on home.
+  ...['mid', 'veteran'].flatMap((s) => [
+    {
+      name: `interview-pre-${s}`,
+      save: s,
+      go: "chaseDev.preInterview('finale', { phase: 'chase', rank: 2, behind: 12, lead: 0, racesLeft: 1, cutoff: 16, series: 'Premier Series' }, 3)",
+    },
+    { name: `home-news-${s}`, save: s, go: 'chaseDev.news()' },
+    { name: `home-rival-${s}`, save: s, go: "chaseDev.news('x', '24')" },
+  ]),
   { name: 'home-hot', save: 'hot', go: 'chaseDev.home()' },
   { name: 'home-cold', save: 'cold', go: 'chaseDev.home()' },
   { name: 'race-hud', save: 'mid', race: true },
