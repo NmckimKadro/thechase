@@ -51,14 +51,19 @@ export interface SeasonRace {
   standalone?: true;
 }
 
-/** A playoff: a regular season, then rounds that cut the field down to a final. */
-export interface PlayoffFormat {
-  /** Races before the playoffs start. */
+/**
+ * The Chase (NASCAR's 2026 format): after the regular season the top `size` in
+ * points race for the title over the last races. Points are reset by seed
+ * (`chaseSeed` in season.ts) and the most points at the end wins. No
+ * eliminations, and a win doesn't lock anyone in.
+ */
+export interface ChaseFormat {
+  /** Races before the Chase starts. */
   regular: number;
-  /** Playoff points carried in for each regular-season win. */
-  bonusPerWin: number;
-  /** Each round: how many drivers start it and how many races it runs. The last is the final. */
-  rounds: readonly { size: number; races: number }[];
+  /** Drivers in the Chase. */
+  size: number;
+  /** Reset points between seeds from 3rd down to the last (2nd gets 2 steps over 3rd, 1st 5 over 2nd). */
+  step: number;
 }
 
 export interface Series {
@@ -72,8 +77,8 @@ export interface Series {
   fieldSize: number;
   teams: readonly Team[];
   schedule: readonly SeasonRace[];
-  /** The Premier Series' playoffs; other series crown the points leader. */
-  playoffs?: PlayoffFormat;
+  /** The Chase for the title (the top three series); the regional tour crowns the points leader. */
+  chase?: ChaseFormat;
   /** Money in this series against the regional tour: the purse and sponsor deals scale by it. */
   pay: number;
 }

@@ -384,11 +384,8 @@ export function ownerOf(career: Career): OwnerState {
 /** How the season went against the owner's goal (once it's over, the final word). */
 export function careerVerdict(career: Career): OwnerVerdict {
   const series = seriesOf(career);
-  const position = seasonOver(series, career.season)
-    ? seasonRank(series, career.season, PLAYER.number)
-    : career.season.results.length > 0
-      ? pointsPosition(career.season, PLAYER.number)
-      : 0;
+  const position =
+    career.season.results.length > 0 ? seasonRank(series, career.season, PLAYER.number) : 0;
   return ownerVerdict(ownerOf(career), position);
 }
 
@@ -652,7 +649,7 @@ export function finishRace(
     report: {
       round: round.round,
       position: pos,
-      points: pointsFor(pos, result.led.includes(P.num)),
+      points: pointsFor(pos, result.led.includes(P.num), season.seriesId),
       pointsPosition: pointsPosition(season, P.num),
       prize,
       sponsor,

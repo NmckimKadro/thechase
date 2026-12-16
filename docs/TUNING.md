@@ -760,18 +760,24 @@ Measured with `npm run balance:economy` (3 careers):
 
 `OWNER` in `src/career/owner.ts` (Nolan approved owner expectations, 2026-12-09). Each season your team's owner sets a points finish to reach, fixed when the season starts from the team's stars and the field size.
 
-- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With playoffs the final standings (`seasonRank`) count.
+- **Goal:** the field size × a share that runs from 85% for a 1-star team to 15% for a 5-star team, rounded to the nearest of 3, 5, 10, 15, 20, 25, 30 or 35 (ties go to the easier one, always inside the field). The starter teams (1 star, 24 cars) ask for the top 20; a 3-star Premier team the top 20 of 40; a 5-star Premier team the top 5. With the Chase its order (`seasonRank`) counts.
 - **Let go:** miss the goal 2 seasons in a row with the same team and it lets you go, even mid-contract: your row on the team board is locked ("Let you go") and any team can sign you as if your contract were up. If no team wants you, the weakest other team in your series offers one season. A new team starts with no misses; a met goal clears them.
 - Older saves without `career.owner` work the goal out from the current shop (`ownerOf`).
 
-## Premier Series playoffs
+## The Chase
 
-`playoffs` on `PREMIER_SERIES`. The top 12 in points after 14 races make the playoffs.
-- **Round of 12:** 3 races. Every driver starts the round with 5 points per regular-season win, then adds race points. A race win locks the driver into the next round, and the rest go on by points. The top 8 go on.
-- **Round of 8:** 2 races, the same way. The top 4 go on.
-- **Final:** 1 race. The best finisher of the four is the champion.
+`chase` on the Truck, National and Premier series (Nolan, 2026-12-16: "a chase format, playoff format just like NASCAR", in the top three series). It follows NASCAR's 2026 return to the Chase, scaled to our shorter seasons (the real Chase is the last 28% of the season in all three series). The regional tour has none: the points leader is champion.
 
-The season's final order puts the playoff drivers first, by how far they got, then everyone else by points.
+| Series | Regular season | Chase drivers | Chase races | Seed step |
+|---|---|---|---|---|
+| Truck (14 races, 34 cars) | 10 | 10 | 4 | 2 |
+| National (17 races, 38 cars) | 12 | 10 | 5 | 3 |
+| Premier (20 races, 40 cars) | 14 | 16 | 6 | 3 |
+
+- **Reset:** after the regular season the top drivers in points go to `CHASE_BASE` (2,000) plus their seed: the last seed 2,000, each place up one step, 2nd two steps over 3rd, 1st five steps over 2nd (`chaseSeed` in season.ts). With NASCAR's step of 5 that is its 2,100, 2,075, 2,065 ... 2,000; our steps are smaller because the Chase is shorter. Premier: 2,060, 2,045, 2,039, 2,036 ... 2,000.
+- **Win points:** a win pays 55 in these three series all season (`CHASE_WIN_POINTS`; 40 in the regional tour), as NASCAR did in 2026 when wins stopped guaranteeing a spot. Every other place pays as before.
+- **No eliminations, no locked spots:** the most points after the last race is champion. Ties go to more Chase wins, then the better seed.
+- **Final order:** the Chase drivers first, in Chase order, then everyone else by points (`seasonRank`). From the first Chase race the owner goal reads this order too.
 
 ## Economy
 

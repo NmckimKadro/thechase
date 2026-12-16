@@ -186,7 +186,7 @@ describe('schedule screen', () => {
     const c = afterRounds(2);
     const d = raceDetail(c, PREMIER, 1);
     expect(d?.rows).toHaveLength(PREMIER.fieldSize - 1);
-    expect(d?.rows[0]?.points).toBe(41);
+    expect(d?.rows[0]?.points).toBe(56);
     expect(d?.where).toBe('Round 1 of 20 · Weekend 1');
     expect(raceDetail(c, PREMIER, 4)?.note).toBe('Runs this weekend.');
     expect(raceDetail(c, REGIONAL_TOUR, 3)?.note).toBe('Your next race.');

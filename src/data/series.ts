@@ -528,6 +528,8 @@ export const TRUCK_SERIES: Series = {
   tier: 3,
   pay: 1.6,
   carClass: CAR_CLASSES.truck,
+  // The Chase: 10 regular-season races, then the top 10 race the last 4 for the title.
+  chase: { regular: 10, size: 10, step: 2 },
   fieldSize: 34,
   drivers: TRUCK.drivers,
   teams: TRUCK.teams,
@@ -555,6 +557,8 @@ export const NATIONAL_SERIES: Series = {
   tier: 4,
   pay: 2.4,
   carClass: CAR_CLASSES.national,
+  // The Chase: 12 regular-season races, then the top 10 race the last 5 for the title.
+  chase: { regular: 12, size: 10, step: 3 },
   fieldSize: 38,
   drivers: NATIONAL.drivers,
   teams: NATIONAL.teams,
@@ -585,16 +589,8 @@ export const PREMIER_SERIES: Series = {
   tier: 5,
   pay: 4,
   carClass: CAR_CLASSES.premier,
-  // 14 regular-season races, then rounds of 12 (3 races), 8 (2) and a final 4.
-  playoffs: {
-    regular: 14,
-    bonusPerWin: 5,
-    rounds: [
-      { size: 12, races: 3 },
-      { size: 8, races: 2 },
-      { size: 4, races: 1 },
-    ],
-  },
+  // The Chase: 14 regular-season races, then the top 16 race the last 6 for the title.
+  chase: { regular: 14, size: 16, step: 3 },
   fieldSize: 40,
   drivers: PREMIER.drivers,
   teams: PREMIER.teams,

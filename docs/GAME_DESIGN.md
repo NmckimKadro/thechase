@@ -83,7 +83,7 @@ All series, teams and drivers are **fictional**. Real series names, logos and dr
 | 2 | **Regional Stock Car Tour** (ARCA tier) | Stock car, 24–30 cars | 11 races | First trip to big tracks |
 | 3 | **Truck Series** | Pickup, 32–36 cars | 14 races | Big draft, tight packs |
 | 4 | **National Series** | Stock car, 36–38 cars | 17 races | Top teams scout you here |
-| 5 | **Premier Series** | Premier stock car, 40 cars | 20 races, including playoffs | The big show |
+| 5 | **Premier Series** | Premier stock car, 40 cars | 20 races, the last 6 the Chase | The big show |
 
 **Season length** grows as you climb, from 11 races in the regional tour to 20 in the Premier Series.
 

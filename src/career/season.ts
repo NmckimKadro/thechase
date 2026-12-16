@@ -2,7 +2,7 @@
  * A season: the calendar, the points table and the championship. Pure data and
  * functions, so a whole season can be tested (or simulated) without a screen.
  */
-import type { Series } from '../data/tour';
+import type { ChaseFormat, Series } from '../data/tour';
 import { playerCar, runningOrder, type RaceState } from '../sim';
 
 /** Points for 1st, 2nd, 3rd...; past the end of the list everyone gets 1. */
@@ -11,9 +11,20 @@ export const POINTS = [
 ];
 /** Bonus for leading at least one lap. */
 export const LED_BONUS = 1;
+/**
+ * A win in a series with the Chase pays more (NASCAR's 2026 change, 40 to 55),
+ * since a win no longer guarantees a place in it. Keyed by series id.
+ */
+export const CHASE_WIN_POINTS: Readonly<Record<string, number>> = {
+  truck: 55,
+  national: 55,
+  premier: 55,
+};
 
-export function pointsFor(position: number, ledALap = false): number {
-  const base = POINTS[position - 1] ?? 1;
+/** Points for a finish; `seriesId` picks the series' win points. */
+export function pointsFor(position: number, ledALap = false, seriesId = ''): number {
+  const base =
+    position === 1 ? (CHASE_WIN_POINTS[seriesId] ?? POINTS[0] ?? 1) : (POINTS[position - 1] ?? 1);
   return base + (ledALap ? LED_BONUS : 0);
 }
 
@@ -89,7 +100,7 @@ export function standings(season: Season): Standing[] {
     res.order.forEach((num, i) => {
       const r = row(num);
       const pos = i + 1;
-      r.points += pointsFor(pos, res.led.includes(num));
+      r.points += pointsFor(pos, res.led.includes(num), season.seriesId);
       r.starts++;
       if (pos === 1) r.wins++;
       if (pos <= 5) r.top5++;
@@ -112,142 +123,109 @@ export function pointsPosition(season: Season, num: string): number {
   return standings(season).findIndex((s) => s.num === num) + 1;
 }
 
-/** The champion once the season is over, or null. With playoffs, the final's best finisher. */
+/** The champion once the season is over, or null. With the Chase, its points leader. */
 export function champion(series: Series, season: Season): Standing | null {
   if (!seasonOver(series, season)) return null;
   const table = standings(season);
-  const picture = playoffPicture(series, season);
-  if (picture?.stage === 'done') return table.find((s) => s.num === picture.alive[0]) ?? null;
+  const picture = chasePicture(series, season);
+  if (picture?.stage === 'done') return table.find((s) => s.num === picture.table[0]?.num) ?? null;
   return table[0] ?? null;
 }
 
-/** A driver's row in a playoff round. */
-export interface PlayoffRow {
-  num: string;
-  /** Regular-season win bonus plus points in this round. */
-  points: number;
-  /** Won a race in this round: through to the next one. */
-  locked: boolean;
+/** Where the points reset to when the Chase starts. */
+export const CHASE_BASE = 2000;
+
+/**
+ * Reset points for a seed, from 1: the last seed gets `CHASE_BASE`, each place
+ * up adds `step`, 2nd gets 2 steps over 3rd and 1st 5 over 2nd. With NASCAR's
+ * step of 5 and 16 drivers that's its 2,100, 2,075, 2,065 ... 2,000.
+ */
+export function chaseSeed(fmt: ChaseFormat, seed: number): number {
+  const third = CHASE_BASE + fmt.step * (fmt.size - 3);
+  if (seed === 1) return third + 7 * fmt.step;
+  if (seed === 2) return third + 2 * fmt.step;
+  return CHASE_BASE + fmt.step * (fmt.size - seed);
 }
 
-export interface PlayoffPicture {
-  /** 'regular' before the playoffs, 'round' during one, 'done' after the final. */
-  stage: 'regular' | 'round' | 'done';
-  /** The round in play, from 0 (or the last one when done). -1 in the regular season. */
-  round: number;
-  /** Races run in this round (or in the regular season). */
+/** A driver's row in the Chase. */
+export interface ChaseRow {
+  num: string;
+  /** Place after the regular season, from 1. */
+  seed: number;
+  /** Reset points plus every Chase race's points. */
+  points: number;
+  /** Chase races won. */
+  wins: number;
+}
+
+export interface ChasePicture {
+  /** 'regular' before the Chase, 'chase' during it, 'done' after the last race. */
+  stage: 'regular' | 'chase' | 'done';
+  /** Races run in this stage. */
   racesRun: number;
-  /** Races in this round (or in the regular season). */
+  /** Races in this stage. */
   races: number;
-  /** How many go on from this round (into the playoffs, in the regular season); 1 in the final. */
-  advance: number;
-  /** Still in it, best first. When done, the champion is first. */
-  alive: string[];
-  /** This round's table, best first; empty in the regular season. */
-  table: PlayoffRow[];
-  /** Every playoff driver in final order once done: champion first, earliest out last. */
-  order: string[];
+  /** Drivers who make (or made) the Chase. */
+  size: number;
+  /** The Chase table, best first (the champion first when done); empty in the regular season. */
+  table: ChaseRow[];
 }
 
 /**
- * Where the playoffs stand, or null for a series without them. Each round
- * starts from the regular-season win bonus; a race win locks you into the next
- * round, and the rest go on by points. The final is one race: the best
- * finisher of the drivers left is the champion.
+ * Where the Chase stands, or null for a series without it. After the regular
+ * season the top `size` in points are reset to their seed's points (`chaseSeed`)
+ * and add race points from there; the most points after the last race wins.
+ * Ties go to more Chase wins, then the better seed.
  */
-export function playoffPicture(series: Series, season: Season): PlayoffPicture | null {
-  const fmt = series.playoffs;
+export function chasePicture(series: Series, season: Season): ChasePicture | null {
+  const fmt = series.chase;
   if (!fmt) return null;
   const results = season.results;
-  const first = fmt.rounds[0];
-  if (!first) return null;
+  const chaseRaces = Math.max(0, series.schedule.length - fmt.regular);
   if (results.length < fmt.regular) {
     return {
       stage: 'regular',
-      round: -1,
       racesRun: results.length,
       races: fmt.regular,
-      advance: first.size,
-      alive: [],
+      size: fmt.size,
       table: [],
-      order: [],
     };
   }
   const regular = standings({ ...season, results: results.slice(0, fmt.regular) });
-  const seed = (num: string) => regular.findIndex((r) => r.num === num);
-  const bonus = (num: string) => fmt.bonusPerWin * (regular.find((r) => r.num === num)?.wins ?? 0);
-  let alive = regular.slice(0, first.size).map((r) => r.num);
-  const out: string[][] = [];
-  let at = fmt.regular;
-  for (let i = 0; i < fmt.rounds.length; i++) {
-    const round = fmt.rounds[i];
-    if (!round) break;
-    const races = results.slice(at, at + round.races);
-    const final = i === fmt.rounds.length - 1;
-    const next = fmt.rounds[i + 1]?.size ?? 1;
-    const table: PlayoffRow[] = alive.map((num) => ({
-      num,
-      points:
-        bonus(num) +
-        races.reduce((sum, r) => {
-          const pos = r.order.indexOf(num) + 1;
-          return sum + (pos > 0 ? pointsFor(pos, r.led.includes(num)) : 0);
-        }, 0),
-      locked: races.some((r) => r.order[0] === num),
-    }));
-    const finish = (num: string) => {
-      const last = races[races.length - 1];
-      const pos = last ? last.order.indexOf(num) : -1;
-      return pos < 0 ? 999 : pos;
-    };
-    table.sort((a, b) =>
-      final
-        ? finish(a.num) - finish(b.num) || seed(a.num) - seed(b.num)
-        : Number(b.locked) - Number(a.locked) || b.points - a.points || seed(a.num) - seed(b.num),
-    );
-    if (races.length < round.races) {
-      return {
-        stage: 'round',
-        round: i,
-        racesRun: races.length,
-        races: round.races,
-        advance: next,
-        alive: table.map((r) => r.num),
-        table,
-        order: [],
-      };
+  const races = results.slice(fmt.regular);
+  const table: ChaseRow[] = regular.slice(0, fmt.size).map((r, i) => {
+    let points = chaseSeed(fmt, i + 1);
+    let wins = 0;
+    for (const res of races) {
+      const pos = res.order.indexOf(r.num) + 1;
+      if (pos > 0) points += pointsFor(pos, res.led.includes(r.num), season.seriesId);
+      if (pos === 1) wins++;
     }
-    if (final) {
-      const order = [...table.map((r) => r.num), ...out.reverse().flat()];
-      return {
-        stage: 'done',
-        round: i,
-        racesRun: races.length,
-        races: round.races,
-        advance: 1,
-        alive: table.map((r) => r.num),
-        table,
-        order,
-      };
-    }
-    out.push(table.slice(next).map((r) => r.num));
-    alive = table.slice(0, next).map((r) => r.num);
-    at += round.races;
-  }
-  return null;
+    return { num: r.num, seed: i + 1, points, wins };
+  });
+  table.sort((a, b) => b.points - a.points || b.wins - a.wins || a.seed - b.seed);
+  return {
+    stage: races.length >= chaseRaces ? 'done' : 'chase',
+    racesRun: races.length,
+    races: chaseRaces,
+    size: fmt.size,
+    table,
+  };
 }
 
 /**
- * A driver's final place in the season, from 1: with playoffs, the playoff
- * order first and everyone else by points; otherwise the points position.
+ * A driver's place in the season, from 1 (0 before their first start): once
+ * the Chase starts, its drivers first in Chase order and everyone else by
+ * points; otherwise the points position.
  */
 export function seasonRank(series: Series, season: Season, num: string): number {
-  const picture = playoffPicture(series, season);
-  if (picture?.stage !== 'done') return pointsPosition(season, num);
+  const picture = chasePicture(series, season);
+  if (!picture || picture.stage === 'regular') return pointsPosition(season, num);
+  const order = picture.table.map((r) => r.num);
   const rest = standings(season)
     .map((s) => s.num)
-    .filter((n) => !picture.order.includes(n));
-  return [...picture.order, ...rest].indexOf(num) + 1;
+    .filter((n) => !order.includes(n));
+  return [...order, ...rest].indexOf(num) + 1;
 }
 
 /**
