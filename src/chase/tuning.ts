@@ -55,7 +55,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     cornerK: 0.94,
     banking: 13,
     straightBank: 4,
-    lap: [480, 760],
+    lap: [480, 920],
     lapPace: 0.73,
     high: 2,
   },
@@ -74,7 +74,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     cornerK: 0.99,
     banking: 18,
     straightBank: 5,
-    lap: [820, 1500],
+    lap: [820, 1760],
     lapPace: 0.9,
     high: 3.4,
   },
@@ -152,6 +152,14 @@ export const CHASE = {
     /** A car drifting toward the grass lifts, but only when it is this far off the line. */
     breathe: 1.2,
   },
+  /**
+   * A wall groove (Homestead, Darlington, Vegas, Chicagoland, Bristol: every turn's groove the
+   * top lane): the bottom of the turns is slick (`grip` × the track's, `shortGrip` on a short track), the grip `high` adds is
+   * saved for the top (spread by the square of the way up, so the middle keeps about its grip)
+   * and comes to `gain` more at the wall (`shortGain` on a short track, where you still brake); the line stays within `band` of the wall. Flat out
+   * the wall is the quick lane there, the way it is at the real tracks (Nolan, Dec 16).
+   */
+  wall: { grip: 0.8, shortGrip: 0.92, gain: 1.1, shortGain: 0.6, pow: 2, band: 1.2 },
   /** Ovals that aren't pack tracks: the AI drives the least-bending line too (line.ts). */
   oval: {
     line: true,

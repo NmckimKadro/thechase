@@ -43,11 +43,12 @@ describe('track grooves', () => {
   });
 
   it('Phoenix: bottom in 1 and 2, top in 3 and 4', () => {
+    // The line is on the backstretch (since 2018): turns 3 and 4 come first round the lap.
     const rm = trackById('red-mesa');
-    expect(grooveAt(rm, midTurn('red-mesa', 0))).toEqual([0]);
-    expect(grooveAt(rm, midTurn('red-mesa', 3))).toEqual([2]);
+    expect(grooveAt(rm, midTurn('red-mesa', 0))).toEqual([2]);
+    expect(grooveAt(rm, midTurn('red-mesa', 1))).toEqual([0]);
     // On the straight before a turn, the groove is the next turn's.
-    expect(grooveAt(rm, (rm.turns?.[3]?.s0 ?? 0) - 5)).toEqual([2]);
+    expect(grooveAt(rm, (rm.turns?.[1]?.s0 ?? 0) - 5)).toEqual([0]);
   });
 
   it('superspeedways have no groove: the draft decides', () => {
