@@ -13,7 +13,16 @@ import type { Audio } from '../audio/audio';
 import { color, font } from '../ui/tokens';
 import { CHASE3D as K } from '../render/palette';
 import { CHASE } from './tuning';
-import { bodyMat, carObject, hullMat, shadowMat, type CarBody } from './car-model';
+import type { LogoIcon } from '../data/logos';
+import {
+  BRAKE_LIGHTS,
+  bodyMat,
+  brakeMat,
+  carObject,
+  hullMat,
+  shadowMat,
+  type CarBody,
+} from './car-model';
 import {
   aiEntry,
   chaseTrack,
@@ -38,6 +47,9 @@ export interface ChaseLook {
   secondary: string;
   /** The number shown on it. */
   num: string;
+  /** The sponsor's name and logo, for the spoiler, banner and hood. */
+  name?: string;
+  logo?: LogoIcon;
 }
 
 /** One race for the screen to run. */
@@ -495,8 +507,8 @@ function disposeTree(o: T.Object3D): void {
     m.geometry.dispose();
     const mats: T.Material[] = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats) {
-      if (mat === bodyMat || mat === hullMat || mat === shadowMat) continue;
-      if ((mat instanceof T.MeshBasicMaterial || mat instanceof T.MeshLambertMaterial) && mat.map)
+      if (mat === bodyMat || mat === hullMat || mat === shadowMat || mat === brakeMat) continue;
+      if ((mat instanceof T.MeshBasicMaterial || mat instanceof T.MeshPhongMaterial) && mat.map)
         mat.map.dispose();
       mat.dispose();
     }
@@ -1041,6 +1053,8 @@ export function createChaseScreen(
       if (o) {
         o.matrix.copy(m4);
         o.matrixWorldNeedsUpdate = true;
+        const lit = o.getObjectByName(BRAKE_LIGHTS);
+        if (lit) lit.visible = c.brake > 0.15;
       }
       if (c === p) {
         mine = ps;
