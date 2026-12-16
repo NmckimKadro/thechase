@@ -480,15 +480,31 @@ Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pr
 
 ## Race length
 
-The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's `lapSeconds` (a green-flag lap measured with the bot), at least 3.
+The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3. Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
 
-| | Lap time | Short (5 min) | Medium (10 min) | Long (15 min) |
-|---|---|---|---|---|
-| Cedar Hollow | 6.9 s | 43 laps | 87 laps | 130 laps |
-| Lone Pine | 11.4 s | 26 laps | 53 laps | 79 laps |
-| Bayshore | 21.9 s | 14 laps | 27 laps | 41 laps |
-
-Measured with the bot at 20 cars: 44 laps of Cedar Hollow took 303 s, 25 of Lone Pine 286 s and 13 of Bayshore 285 s, start included, so each length lands within a few seconds a lap of its target.
+| Laps, Short / Medium / Long | Regional car (power 0.84) | Premier car |
+|---|---|---|
+| State Line Motor Speedway | 19.9 s, 9 / 18 / 30 | 17.9 s, 10 / 20 / 34 |
+| Sunflower Speedway | 27.0 s, 7 / 13 / 22 | 23.2 s, 8 / 15 / 26 |
+| Sand Coast International Speedway | 37.2 s, 5 / 10 / 16 | 31.2 s, 6 / 12 / 19 |
+| Yellowhammer Superspeedway | 39.2 s, 5 / 9 / 15 | 32.9 s, 5 / 11 / 18 |
+| Peach State Motor Speedway | 31.9 s, 6 / 11 / 19 | 26.8 s, 7 / 13 / 22 |
+| Queen City Motor Speedway | 26.4 s, 7 / 14 / 23 | 22.6 s, 8 / 16 / 27 |
+| Neon Valley Speedway | 26.7 s, 7 / 13 / 22 | 23.0 s, 8 / 16 / 26 |
+| South Beach Speedway | 27.2 s, 7 / 13 / 22 | 23.4 s, 8 / 15 / 26 |
+| Windy City Speedway | 26.8 s, 7 / 13 / 22 | 23.0 s, 8 / 16 / 26 |
+| Music City Raceway | 24.9 s, 7 / 14 / 24 | 21.5 s, 8 / 17 / 28 |
+| Great Lakes International Speedway | 32.8 s, 5 / 11 / 18 | 27.5 s, 7 / 13 / 22 |
+| Valley of the Sun Raceway | 20.8 s, 9 / 17 / 29 | 18.0 s, 10 / 20 / 33 |
+| Palmetto Raceway | 24.7 s, 7 / 15 / 24 | 21.0 s, 9 / 17 / 29 |
+| First State Speedway | 20.7 s, 9 / 17 / 29 | 17.9 s, 10 / 20 / 34 |
+| Tri-Peaks Raceway | 33.9 s, 5 / 11 / 18 | 28.7 s, 6 / 13 / 21 |
+| Crossroads Motor Speedway | 35.0 s, 5 / 10 / 17 | 30.1 s, 6 / 12 / 20 |
+| Blue Ridge Speedway | 21.5 s, 8 / 17 / 28 | 19.3 s, 9 / 19 / 31 |
+| Moonshine Hill Speedway | 22.6 s, 8 / 16 / 27 | 20.3 s, 9 / 18 / 30 |
+| The Handle | 25.2 s, 7 / 14 / 24 | 21.8 s, 8 / 17 / 28 |
+| Granite State Speedway | 26.0 s, 7 / 14 / 23 | 23.2 s, 8 / 15 / 26 |
+| Seneca Hollow (road course) | 48.4 s, 4 / 7 / 12 | 45.5 s, 4 / 8 / 13 |
 
 ## Cautions
 
