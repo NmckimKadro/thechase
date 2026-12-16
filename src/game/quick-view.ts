@@ -41,7 +41,7 @@ export interface QuickState {
   length: RaceLength;
   field: FieldSize;
   difficulty: Difficulty;
-  /** Car setup, -2 (More low) to 2 (More high); `setupOk` is false on superspeedways. */
+  /** Car setup, -2 (More low) to 2 (More high); `setupOk` is false on superspeedways and road courses. */
   setup: number;
   setupOk: boolean;
   /** Laps at this length, and where you'd start on the grid shown. */
@@ -294,7 +294,11 @@ export function createQuickView(card: HTMLElement, cb: QuickCallbacks) {
             'small qr-setup',
             'Setup',
           )
-        : h('p', 'qr-line', 'No setups here: all draft.'),
+        : h(
+            'p',
+            'qr-line',
+            st.track.road ? 'No setups on a road course.' : 'No setups here: all draft.',
+          ),
     );
   }
 
