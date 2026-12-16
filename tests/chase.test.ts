@@ -13,7 +13,6 @@ import {
   stepChase,
   type ChaseRace,
 } from '../src/chase/sim';
-import { CHASE } from '../src/chase/tuning';
 
 function field(n: number) {
   return Array.from({ length: n }, (_, i) => aiEntry(String(i + 1), 2.5 + (i % 5) * 0.5, 0, 'pro'));
