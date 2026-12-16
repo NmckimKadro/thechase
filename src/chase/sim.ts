@@ -95,6 +95,8 @@ export interface ChaseCar {
   pace: number;
   gripMul: number;
   damageMul: number;
+  /** How much the damage slows the car: 1, or less for your car on the easier levels. */
+  hurtK: number;
   lane: number;
   passD: number | null;
   passO: ChaseCar | null;
@@ -161,6 +163,8 @@ export interface ChaseRace {
   tick: number;
   green: boolean;
   greenAt: number;
+  /** When the first green was due (restarts move greenAt). */
+  startAt: number;
   greenTime: number;
   caution: number;
   cautions: boolean;
@@ -192,6 +196,8 @@ export interface ChaseSetup {
   /** Your car's setup: the step (-2 low to 2 high) and the crew chief's quality, 0 to 1. */
   setup?: { step: number; quality: number };
   cautions?: boolean;
+  /** How much damage slows your car (CHASE.hurt by difficulty: none on Rookie, less on Pro); 1 without. */
+  hurt?: number;
 }
 
 function rng(seed: number): () => number {
@@ -577,6 +583,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       pace: (player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004) * tuneSpeed(e.tune),
       gripMul: (player ? (setup.car?.grip ?? 1) : 1) * tuneGrip(e.tune),
       damageMul: player ? (setup.car?.damage ?? 1) : 1,
+      hurtK: player ? (setup.hurt ?? 1) : 1,
       lane: t.pack ? i % 2 : t.road ? r() * 0.15 : laneFor(step, r()),
       passD: null,
       passO: null,
@@ -607,6 +614,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
     tick: 0,
     green: false,
     greenAt: CHASE.countdown,
+    startAt: CHASE.countdown,
     greenTime: 0,
     caution: 0,
     cautions: setup.cautions ?? true,
@@ -645,7 +653,7 @@ function gripOf(t: ChaseTrack, c: ChaseCar): number {
     c.gripMul *
     setupGrip(t, c) *
     (1 - CHASE.dirtyAir * c.draft * (t.pack ? 0.3 : 1)) *
-    (1 - CHASE.damageGrip * c.damage)
+    (1 - CHASE.damageGrip * c.damage * c.hurtK)
   );
 }
 
@@ -1044,7 +1052,7 @@ function stepCar(
   if (ai) c.dT = ai.dT;
   if (!hands || c.spin) c.keep = c.d;
   // Engine, drag, brake. The draft and a push from behind thin the air.
-  let vmax = t.vmax * c.pace * (1 - CHASE.damageSpeed * c.damage);
+  let vmax = t.vmax * c.pace * (1 - CHASE.damageSpeed * c.damage * c.hurtK);
   if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));
   const air = 1 - t.draft * c.draft - t.push * c.pushed;
   const q = (vf / vmax) * (vf / vmax);

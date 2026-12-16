@@ -181,7 +181,8 @@ export function runOf(race: ChaseRace, meta: RunMeta): RunRecord {
     field: race.n,
     start: meta.start,
     finish,
-    time: r2(race.time - race.greenAt),
+    // From the first green: a restart moves greenAt.
+    time: r2((p.done ? p.finishTime : race.time) - race.startAt),
     best: r2(st.bestLap),
     avg: r2(p.lapN ? p.lapSum / p.lapN : 0),
     lapTimes: st.laps.map(r2),

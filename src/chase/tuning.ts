@@ -52,7 +52,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     draft: 0.05,
     push: 0,
     pack: false,
-    cornerK: 0.94,
+    cornerK: 0.97,
     banking: 13,
     straightBank: 4,
     lap: [480, 760],
@@ -220,6 +220,11 @@ export const CHASE = {
   dirtyAir: 0.05,
   damageGrip: 0.0006,
   damageSpeed: 0.0012,
+  /**
+   * How much damage slows your car by difficulty (Nolan's logs, Dec 14: Rookie races at The Handle ended
+   * at 60 to 100 damage in four laps): Rookie damage is only for show, Pro's costs less, Legend's in full.
+   */
+  hurt: { rookie: 0, pro: 0.6, legend: 1 } satisfies Record<Difficulty, number>,
   /** Contact: knocks under this don't turn a car; over `bigHit` they can spin one. */
   knockFrom: 0.9,
   bigHit: 2.4,

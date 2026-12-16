@@ -14,7 +14,7 @@ it.skipIf(!process.env.LIMIT)('limit probe', { timeout: 900_000 }, () => {
   const rows: string[] = [];
   for (const track of TRACKS) {
     if (only && !only.includes(track.id)) continue;
-    const t = chaseTrack(track);
+    const t = chaseTrack(track, Number(process.env.CHASE_POWER ?? 1));
     const cells: string[] = [];
     for (const skill of SKILLS) {
       const solo = createChaseRace({ track: t, seed: 1, laps: 4, entries: [{ num: '1', skill, pace: 1 }], playerSlot: 0, cautions: false });

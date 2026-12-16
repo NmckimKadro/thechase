@@ -659,6 +659,7 @@ export function createChaseScreen(
       entries,
       playerSlot: run.playerSlot,
       cautions: run.cautions,
+      hurt: CHASE.hurt[run.level],
       ...(run.car ? { car: run.car } : {}),
       ...(run.setup ? { setup: run.setup } : {}),
     });
