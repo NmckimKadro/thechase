@@ -91,6 +91,18 @@ export interface Track {
   shape?: readonly Corner[];
   /** The turns, worked out from `shape` (absent on stadium ovals). */
   turns?: readonly Turn[];
+  /**
+   * The 3D race only (the lane race ignores these). `chaseShape` is its outline
+   * when it differs from `shape` (Sunflower keeps the prototype's stadium oval
+   * for the lane race's balance targets); `banks` the real banking by turn
+   * (in the order of the turns), on the straights and through a tri-oval's
+   * dogleg; `startAt` how far down the frontstretch the line is (0.5, halfway,
+   * when absent); `width` the track's width against its kind's (1 when absent).
+   */
+  chaseShape?: readonly Corner[];
+  banks?: Banks;
+  startAt?: number;
+  width?: number;
   /** Racing surface, for the look: asphalt unless set. */
   surface?: Surface;
   /** A road course: right and left turns, flat corners (the chase-view race only). */
@@ -132,6 +144,13 @@ export function grooveLanes(spec: GrooveSpec, lanes: number): number[] | null {
   return spec === 'equal' ? null : spec.split('+').map(lane);
 }
 
+/** Real banking, degrees: each turn (in the order of the turns), the straights, and a dogleg that isn't a turn. */
+export interface Banks {
+  turns?: readonly number[];
+  straight?: number;
+  dogleg?: number;
+}
+
 export interface OvalSpec {
   id?: string;
   name?: string;
@@ -148,6 +167,10 @@ export interface OvalSpec {
   scenery?: Scenery;
   laneSpread?: number;
   shape?: readonly Corner[];
+  chaseShape?: readonly Corner[];
+  banks?: Banks;
+  startAt?: number;
+  width?: number;
   surface?: Surface;
   road?: boolean;
   /** The groove: one for every turn, or one per turn in the order of the shape's turns. */
@@ -233,6 +256,10 @@ export function createOval(spec: OvalSpec): Track {
     laneSpread: spec.laneSpread ?? 1,
     ...(spec.shape && turns ? { shape: spec.shape, turns } : {}),
     ...(spec.surface ? { surface: spec.surface } : {}),
+    ...(spec.chaseShape ? { chaseShape: spec.chaseShape } : {}),
+    ...(spec.banks ? { banks: spec.banks } : {}),
+    ...(spec.startAt !== undefined ? { startAt: spec.startAt } : {}),
+    ...(spec.width !== undefined ? { width: spec.width } : {}),
     ...(spec.road ? { road: true } : {}),
     ...(spec.groove ? { grooves: grooveList(spec.groove, spec.lanes, turns?.length ?? 1) } : {}),
     ...(spec.straightGroove && spec.straightGroove !== 'equal'

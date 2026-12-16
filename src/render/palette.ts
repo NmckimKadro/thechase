@@ -166,13 +166,20 @@ export const CHASE3D = {
   cloud: '#ffffff',
   ink: '#141414',
   glass: '#1b2530',
+  /** The sky's streaks on the cars' glass. */
+  glint: '#4a6175',
   tire: '#1a1a1a',
   tail: '#ff3b30',
+  /** Tail lights while a car brakes. */
+  brakeLight: '#ff6a4d',
   /** The car bodies (src/chase/car-model.ts): bumpers, lamps, the pickup's bed, wheels, the number roundel. */
   chrome: '#c9cdd4',
   lamp: '#fff1b8',
   bed: '#2a2d33',
   rim: '#5a5f68',
+  /** The dark wheel well behind each tire, and the tire's sidewall marks. */
+  well: '#0b0b0c',
+  sidewall: '#e9e6da',
   lug: '#ffd23f',
   roundel: '#f6f5ef',
   smoke: '#ecece8',
@@ -183,4 +190,46 @@ export const CHASE3D = {
   brake: 'rgba(207,42,34,',
   pad: 'rgba(16,18,21,0.5)',
   padLine: 'rgba(255,255,255,0.8)',
+} as const;
+
+/**
+ * The 3D race's venues (src/chase/venue.ts): the sky and light by time of day,
+ * the racing surface, and the art for each track's skyline and landmarks.
+ */
+export const VENUE3D = {
+  day: { sky: '#8fc7ee', haze: '#b4d9f0', light: 1 },
+  dusk: { sky: '#e9a36b', haze: '#d8a483', light: 0.8 },
+  night: { sky: '#0d1430', haze: '#1c2547', light: 0.55 },
+  /** Asphalt, the rubbered groove and the apron by surface. */
+  asphalt: { road: '#3b3e46', groove: '#2f3138', apron: '#4d515b' },
+  concrete: { road: '#9c9d98', groove: '#7d7e7a', apron: '#b3b4ae' },
+  dirt: { road: '#8a5a33', groove: '#6f4526', apron: '#9b6a3f' },
+  /** Grass by region: lush, southern pine country, desert scrub. */
+  grass: {
+    lush: ['#4c9a4a', '#57a653'],
+    pine: ['#4a8d45', '#53984d'],
+    desert: ['#b9a06a', '#c4ab74'],
+  },
+  pine: '#24583a',
+  leaf: '#2f7a3a',
+  trunk: '#6b4a2e',
+  palm: '#2f8a4a',
+  city: ['#3a4256', '#4a5470', '#2c3346', '#56607c'],
+  window: '#ffd98a',
+  neon: ['#ff4fa3', '#39e6ff', '#ffd23f', '#9b6bff'],
+  mesa: '#b0573a',
+  mesaTop: '#c97a52',
+  mountain: '#5d7290',
+  ridge: '#476a5a',
+  snow: '#e8eef5',
+  hill: '#3f7a48',
+  water: '#2f6f9a',
+  sand: '#e3cf9a',
+  field: '#e9c13b',
+  bricks: '#9a3b2a',
+  pagoda: ['#e6e1d3', '#2a2d33'],
+  screen: '#10131a',
+  screenGlow: '#39a0ff',
+  pole: '#8d939c',
+  lamp: '#fffbe8',
 } as const;

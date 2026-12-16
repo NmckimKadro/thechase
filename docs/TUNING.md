@@ -850,9 +850,23 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 
 | Kind | Straight / radius | Width | Top speed | Pull | Grip | Draft / push | Banking (turn / straight) | Lap range | Lap pace |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Short | 120 / 42 | 15 | 40 | 7.5 | 16 | 0.05 / 0 | 13 / 4 | 480 to 760 | 0.73 |
-| Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1500 | 0.90 |
+| Short | 120 / 42 | 15 | 40 | 7.5 | 16 | 0.05 / 0 | 13 / 4 | 480 to 920 | 0.73 |
+| Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1760 | 0.90 |
 | Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
+
+**Real venues** (Nolan, Dec 16: "make them look and feel like the actual tracks"). Every oval's outline is built from its real venue's published straightaway lengths, turn radii and banking (`legs`, `eggLegs`, `threeTurns` in `src/data/track-shapes.ts`, the feet in comments in tracks.ts). Fixed on the way: Darlington's ends were swapped (turns 1 and 2 are the wide end), Pocono's straights were squashed to a third of their length by its turns, Phoenix's line is on the backstretch before the dogleg (since 2018), Talladega's is past the tri-oval toward turn 1 (`startAt`), and most tri-ovals and quad-ovals had the wrong proportions. The 3D race only (the lane race keeps its numbers): Sunflower runs Kansas's tri-oval (`chaseShape`; the lane race keeps the prototype oval for its balance targets), each turn has its own banking (`banks`: Pocono 14/8/6°, Darlington 25/23°, Phoenix 11/9°, Bristol 28°, tri-ovals and straights their own), which the view rolls through and which moves grip `gripPerDegree` a degree against the track's banking (`bankGrip` in banking.ts; the racing line plans on it), and Michigan (1.12), Talladega (1.06), Pocono (1.04) and Darlington (0.94) have their width. The longest laps the speedway and short templates are sized to went up (1500 → 1760, 760 → 920) so Pocono and Indianapolis are as long as Daytona and New Hampshire is longer than Dover, as they are. Laps a race runs follow (`chaseLapSeconds`). `tools/track-check/sheet` draws every outline with its turns, radii and banking.
+
+**Wall groove** (Nolan, Dec 16: "even in tracks like Miami where running the wall is usually the fast lane, the middle lane is actually the fastest"; `CHASE.wall`). He was right: a pair of hands flat out in one lane (`tools/track-check/hands`) was quickest in the middle on every intermediate, since the turns didn't bind there and the wall is the long way round. On tracks whose groove is the top lane in every turn (South Beach, Neon Valley, Windy City, Palmetto, State Line), the bottom of the turns is slick (`grip` 0.8 of the track's, `shortGrip` 0.92 at State Line, where you still brake) and the banking's grip is saved for the top (spread by the square of the way up, `pow` 2) to `gain` 1.1 more at the wall (`shortGain` 0.6); the AI's line stays within `band` 1.2 m of the top of its range, and the groove is drawn there.
+
+| Hands flat out, best lap (s) | Bottom | Middle | Wall |
+| --- | --- | --- | --- |
+| South Beach before / after | 24.80 / 26.93 | **22.55** / 24.32 | 23.32 / **23.27** |
+| Neon Valley before / after | 24.38 / 26.83 | **22.55** / 24.05 | 23.32 / **23.28** |
+| Windy City before / after | 25.00 / 27.00 | **22.57** / 24.55 | 23.32 / **23.28** |
+| Palmetto before / after | 21.93 / 23.58 | **21.05** / 21.90 | 21.77 / **21.72** |
+| State Line before / after | 18.92 / 20.13 | 18.05 / 19.00 | **17.35** (7 wall hits) / **17.52** |
+
+A lone Legend AI car on the line there: South Beach 23.27 s, Neon Valley and Windy City 23.1 to 23.3, Palmetto 21.70, State Line 18.15 (it was 17.50 at its best lane: about 0.6 s slower than a perfect run along the wall at Bristol now). With the field single file up top, it spreads less across the track (1.2 m mid-turn against 2.1) and lead changes hold (South Beach 4.0 a race, was 4.3); the bot from P13 (`tools/chase-probe`, Pro, 4 races) finished 8 to 15 at South Beach (was 7 to 16), 3 to 20 at Neon Valley with more damage (26 a race, was 0), 11 to 19 at State Line (was 6 to 9): passing on the wall tracks is harder, as it is at the real ones.
 
 **Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m; since Dec 16 it is traced from the real Watkins Glen 2.45-mile layout (OpenStreetMap): 12 arcs, radii 19.8 to 90 m, a lone car's lap 47.5 s (plan 47.0 s, skill 1) and 49.0 s at skill 0.945, no grass or wall (the old outline's lap was 44.7 s, so logged Seneca laps before Dec 16 aren't comparable). Hill Country (Dec 16, a Circuit of the Americas parody traced from the real turn positions, counterclockwise) is 3.41 mi, 2278 m, 20 arcs (11 lefts, 9 rights, like the real one), radii 21 to 55 m: a lone car's lap is 67.5 s (plan 66.7 s, skill 1) and 69.8 s at skill 0.945, no grass or wall.
 

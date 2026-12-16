@@ -9,17 +9,7 @@
  * to them), so some ids don't match the names any more.
  */
 import { createOval, type OvalSpec, type Track } from '../sim';
-import {
-  americas,
-  dOval,
-  egg,
-  glen,
-  oval,
-  quadOval,
-  rectangle,
-  triangle,
-  triOval,
-} from './track-shapes';
+import { americas, egg, eggLegs, glen, legs, oval, threeTurns } from './track-shapes';
 
 /** Short tracks: tight, slow corners where the brake point is your edge. */
 const SHORT = {
@@ -59,7 +49,13 @@ export const SAND_COAST = track({
   banking: 31,
   mph: 196,
   scenery: 'day',
-  shape: triOval(420, 170, 70, 600),
+  // 3,800 ft frontstretch round the tri-oval, 3,000 ft backstretch, 1,000 ft turns.
+  shape: legs([
+    { s: 660, a: 44, r: 3300 },
+    { s: 660, a: 158, r: 1000 },
+    { s: 3000, a: 158, r: 1000 },
+  ]),
+  banks: { turns: [31, 31], straight: 3, dogleg: 18 },
 });
 
 /** Talladega: the biggest, widest packs. */
@@ -74,14 +70,22 @@ export const YELLOWHAMMER = track({
   banking: 33,
   mph: 198,
   scenery: 'dusk',
-  shape: triOval(470, 175, 95, 650),
+  // 4,300 ft frontstretch with a long, shallow tri-oval, 4,000 ft back; the line is past the tri-oval, toward turn 1.
+  shape: legs([
+    { s: 1150, a: 36, r: 3300 },
+    { s: 1150, a: 162, r: 1030 },
+    { s: 4000, a: 162, r: 1030 },
+  ]),
+  banks: { turns: [33, 33], straight: 2, dogleg: 16.5 },
+  startAt: 0.68,
+  width: 1.06,
 });
 
 /** Atlanta since its repave: pack racing on a mile and a half, three lanes wide. */
 export const PEACH_STATE = track({
   ...SUPER,
   id: 'peach-state',
-  groove: ['equal', 'bottom+top', 'bottom+top'],
+  groove: 'bottom+top',
   name: 'Peach State Motor Speedway',
   lanes: 3,
   miles: 1.54,
@@ -91,7 +95,14 @@ export const PEACH_STATE = track({
   banking: 28,
   mph: 186,
   scenery: 'day',
-  shape: quadOval(190, 100, 22, 70, 260),
+  // A quad-oval: 2,332 ft frontstretch with a dogleg either side of the line, 1,800 ft back.
+  shape: legs([
+    { s: 260, a: 20, r: 2200 },
+    { s: 260, a: 20, r: 2200 },
+    { s: 260, a: 160, r: 716 },
+    { s: 1800, a: 160, r: 716 },
+  ]),
+  banks: { turns: [28, 28], straight: 5, dogleg: 5 },
 });
 
 // Intermediates
@@ -109,13 +120,20 @@ export const SUNFLOWER = track({
   banking: 22,
   mph: 172,
   scenery: 'dusk',
+  // The 3D race runs the real tri-oval: 2,685 ft frontstretch, 2,207 ft back, 17-20° turns.
+  chaseShape: legs([
+    { s: 820, a: 30, r: 2000 },
+    { s: 820, a: 165, r: 560 },
+    { s: 2207, a: 165, r: 560 },
+  ]),
+  banks: { turns: [20, 20], straight: 5, dogleg: 10 },
 });
 
 /** Charlotte: the city's quad-oval and the long night race. */
 export const QUEEN_CITY = track({
   ...MID,
   id: 'queen-city',
-  groove: ['equal', 'top', 'bottom'],
+  groove: ['top', 'bottom'],
   name: 'Queen City Motor Speedway',
   miles: 1.5,
   lapSeconds: 11.5,
@@ -124,7 +142,14 @@ export const QUEEN_CITY = track({
   banking: 24,
   mph: 176,
   scenery: 'night',
-  shape: quadOval(180, 95, 22, 70, 230),
+  // Quad-oval: 1,980 ft frontstretch, 1,500 ft back, 24° turns.
+  shape: legs([
+    { s: 180, a: 16, r: 2600 },
+    { s: 180, a: 16, r: 2600 },
+    { s: 180, a: 164, r: 790 },
+    { s: 1500, a: 164, r: 790 },
+  ]),
+  banks: { turns: [24, 24], straight: 5, dogleg: 5 },
 });
 
 /** Las Vegas: a desert tri-oval under the lights. */
@@ -140,7 +165,13 @@ export const NEON_VALLEY = track({
   banking: 20,
   mph: 174,
   scenery: 'night',
-  shape: triOval(190, 95, 30, 300),
+  // Tri-oval: 2,275 ft frontstretch, 1,572 ft back, 20° turns, 9° tri-oval.
+  shape: legs([
+    { s: 300, a: 40, r: 2400 },
+    { s: 300, a: 160, r: 730 },
+    { s: 1572, a: 160, r: 730 },
+  ]),
+  banks: { turns: [20, 20], straight: 9, dogleg: 9 },
 });
 
 /**
@@ -160,7 +191,9 @@ export const SOUTH_BEACH = track({
   banking: 20,
   mph: 170,
   scenery: 'day',
-  shape: oval(220, 100),
+  // 1,760 ft straights, 700 ft turns banked 18° at the bottom to 20° at the wall.
+  shape: oval(1760, 700),
+  banks: { turns: [20, 20], straight: 3 },
 });
 
 /** Chicagoland: a D-oval whose frontstretch never quite runs straight. */
@@ -176,7 +209,13 @@ export const WINDY_CITY = track({
   banking: 18,
   mph: 170,
   scenery: 'dusk',
-  shape: dOval(200, 95, 45),
+  // A D: the 2,400 ft frontstretch is one long curve; 1,700 ft back, 18° turns.
+  shape: legs([
+    { s: 70, a: 50, r: 2600 },
+    { s: 70, a: 155, r: 706 },
+    { s: 1700, a: 155, r: 706 },
+  ]),
+  banks: { turns: [18, 18], straight: 5, dogleg: 11 },
 });
 
 /** Nashville Superspeedway: flat-ish concrete. */
@@ -194,7 +233,13 @@ export const MUSIC_CITY = track({
   mph: 162,
   scenery: 'night',
   surface: 'concrete',
-  shape: dOval(170, 85, 40),
+  // Concrete, 2,300 ft straights, tight 14° turns and a gentle tri-oval.
+  shape: legs([
+    { s: 840, a: 22, r: 1600 },
+    { s: 840, a: 169, r: 420 },
+    { s: 2300, a: 169, r: 420 },
+  ]),
+  banks: { turns: [14, 14], straight: 6, dogleg: 9 },
 });
 
 /** Michigan: two wide, fast miles and four lanes. */
@@ -212,14 +257,21 @@ export const GREAT_LAKES = track({
   banking: 18,
   mph: 182,
   scenery: 'day',
-  shape: dOval(260, 125, 55),
+  // A wide D: 3,600 ft frontstretch, 2,242 ft back, 18° turns, 73 ft across.
+  shape: legs([
+    { s: 750, a: 40, r: 3000 },
+    { s: 750, a: 160, r: 845 },
+    { s: 2242, a: 160, r: 845 },
+  ]),
+  banks: { turns: [18, 18], straight: 5, dogleg: 12 },
+  width: 1.12,
 });
 
 /** Phoenix: tight turns 1 and 2, wider 3 and 4, and a dogleg on the back. */
 export const VALLEY_OF_THE_SUN = track({
   ...MID,
   id: 'red-mesa',
-  groove: ['bottom', 'bottom', 'equal', 'top'],
+  groove: ['top', 'bottom'],
   name: 'Valley of the Sun Raceway',
   miles: 1,
   lapSeconds: 9.7,
@@ -229,7 +281,15 @@ export const VALLEY_OF_THE_SUN = track({
   corner: 0.97,
   mph: 152,
   scenery: 'day',
-  shape: egg(150, 62, 82, 0.97, [{ x: -10, y: 105, r: 160 }]),
+  // The line is on the backstretch since 2018, just out of turn 2: then the dogleg, the wider
+  // turns 3 and 4 (11°), the 1,179 ft frontstretch and the tight turns 1 and 2 (9°).
+  shape: legs([
+    { s: 150, a: 30, r: 1300 },
+    { s: 720, a: 166, r: 480 },
+    { s: 1179, a: 164, r: 410 },
+  ]),
+  banks: { turns: [11, 9], straight: 3, dogleg: 10 },
+  startAt: 0.08,
 });
 
 /** Darlington: an egg, each end different, the wall right there. */
@@ -238,14 +298,17 @@ export const PALMETTO = track({
   id: 'palmetto',
   groove: 'top',
   name: 'Palmetto Raceway',
-  miles: 1.37,
+  miles: 1.366,
   lapSeconds: 10.2,
   straight: 180,
   radius: 85,
   banking: 24,
   mph: 166,
   scenery: 'dusk',
-  shape: egg(170, 70, 95, 0.88),
+  // An egg: turns 1 and 2 wide and 25°, turns 3 and 4 (by the pond) tighter, narrower and 23°.
+  shape: eggLegs(1229, 840, 670),
+  banks: { turns: [25, 23], straight: 3 },
+  width: 0.94,
 });
 
 /** Dover: a steep concrete mile. */
@@ -262,6 +325,9 @@ export const FIRST_STATE = track({
   mph: 158,
   scenery: 'day',
   surface: 'concrete',
+  // 1,076 ft straights, long 24° turns.
+  shape: oval(1076, 498),
+  banks: { turns: [24, 24], straight: 9 },
 });
 
 /** Pocono: three turns, each its own speed, and long straights. */
@@ -280,7 +346,10 @@ export const TRI_PEAKS = track({
   corner: 0.94,
   mph: 176,
   scenery: 'day',
-  shape: triangle(),
+  // 3,740 ft frontstretch, 3,055 ft Long Pond straight, 1,780 ft short chute; turn 1 14°, the Tunnel Turn 8°, turn 3 6°.
+  shape: threeTurns([3740, 3055, 1780], [750, 675, 800]),
+  banks: { turns: [14, 8, 6], straight: 2 },
+  width: 1.04,
 });
 
 /** Indianapolis: four flat 90° turns. Run the wall down the straights and swoop to the bottom. */
@@ -298,7 +367,14 @@ export const CROSSROADS = track({
   corner: 0.95,
   mph: 178,
   scenery: 'day',
-  shape: rectangle(),
+  // 3,300 ft straights, 660 ft short chutes, four quarter-mile turns at 9°.
+  shape: legs([
+    { s: 3300, a: 90, r: 840 },
+    { s: 660, a: 90, r: 840 },
+    { s: 3300, a: 90, r: 840 },
+    { s: 660, a: 90, r: 840 },
+  ]),
+  banks: { turns: [9, 9, 9, 9], straight: 0 },
 });
 
 // Short tracks
@@ -310,7 +386,7 @@ export const STATE_LINE = track({
   groove: 'top',
   aiCorner: 1.01,
   name: 'State Line Motor Speedway',
-  miles: 0.5,
+  miles: 0.53,
   lapSeconds: 6.9,
   straight: 110,
   radius: 55,
@@ -318,6 +394,9 @@ export const STATE_LINE = track({
   mph: 124,
   scenery: 'night',
   surface: 'concrete',
+  // 650 ft straights, 24-28° turns: a bowl.
+  shape: oval(650, 241),
+  banks: { turns: [28, 28], straight: 7 },
 });
 
 /** Martinsville: a paperclip. The hardest braking anywhere. */
@@ -326,7 +405,7 @@ export const BLUE_RIDGE = track({
   id: 'blue-ridge',
   groove: 'bottom',
   name: 'Blue Ridge Speedway',
-  miles: 0.53,
+  miles: 0.526,
   lapSeconds: 6.2,
   straight: 150,
   radius: 34,
@@ -334,7 +413,9 @@ export const BLUE_RIDGE = track({
   corner: 0.9,
   mph: 104,
   scenery: 'day',
-  shape: oval(150, 34),
+  // 800 ft straights, 12° turns: a paperclip.
+  shape: oval(800, 187),
+  banks: { turns: [12, 12], straight: 0 },
 });
 
 /** North Wilkesboro: old-school, worn-out asphalt. */
@@ -344,14 +425,16 @@ export const MOONSHINE_HILL = track({
   groove: 'bottom',
   aiCorner: 0.97,
   name: 'Moonshine Hill Speedway',
-  miles: 0.63,
+  miles: 0.625,
   lapSeconds: 6.1,
   straight: 95,
   radius: 50,
   banking: 14,
   mph: 114,
   scenery: 'dusk',
-  shape: egg(120, 50, 60, 0.95),
+  // 1,000 ft straights, 14° turns, 3 and 4 a little wider than 1 and 2.
+  shape: eggLegs(1000, 200, 214),
+  banks: { turns: [14, 14], straight: 3 },
 });
 
 /**
@@ -390,7 +473,9 @@ export const GRANITE_STATE = track({
   corner: 0.88,
   mph: 128,
   scenery: 'day',
-  shape: oval(230, 62),
+  // 1,500 ft straights, flat turns banked 2° low to 7° high.
+  shape: oval(1500, 411),
+  banks: { turns: [7, 7], straight: 1 },
 });
 
 /** Every track, the quick race defaults first. */
