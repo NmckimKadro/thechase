@@ -40,6 +40,8 @@ export interface Venue {
   screen: boolean;
   /** Fans on a hill outside a turn instead of stands (Phoenix). */
   hillside: boolean;
+  /** The observation tower over the stadium section (the Circuit of the Americas). */
+  tower: boolean;
 }
 
 const BASE: Omit<Venue, 'time' | 'surface' | 'stands' | 'skyline'> = {
@@ -53,6 +55,7 @@ const BASE: Omit<Venue, 'time' | 'surface' | 'stands' | 'skyline'> = {
   pagoda: false,
   screen: false,
   hillside: false,
+  tower: false,
 };
 
 /** Each track: what sets it apart. Anything left out comes from BASE. */
@@ -129,6 +132,16 @@ const PLACES: Record<string, Partial<Venue> & Pick<Venue, 'stands' | 'skyline'>>
   'granite-falls': { stands: { front: 18, back: 10, turns: 0 }, skyline: 'pines' },
   // Watkins Glen: wooded hills.
   'seneca-hollow': { stands: { front: 10, back: 0, turns: 0 }, skyline: 'woods' },
+  // The Circuit of the Americas: the main grandstand down the frontstretch, fans
+  // on the hill outside turn 1, the red observation tower over the stadium
+  // section, Texas hill country round it.
+  'hill-country': {
+    stands: { front: 12, back: 0, turns: 0 },
+    suites: true,
+    skyline: 'hills',
+    hillside: true,
+    tower: true,
+  },
 };
 
 const KIND: Record<Track['kind'], Pick<Venue, 'stands' | 'skyline'>> = {

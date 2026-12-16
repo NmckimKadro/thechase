@@ -480,7 +480,7 @@ Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pr
 
 ## Race length
 
-The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3, 6 on a road course and 8 on a superspeedway (`minLaps`, Dec 16: a 5-lap pack race was over the moment you lost the draft). Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
+The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3, 6 on a road course and 8 on a superspeedway (`minLaps`, Dec 16: a 5-lap pack race was over the moment you lost the draft). A road course's floor is about 4.5 minutes of laps, at most 6 (`ROAD_MIN_SECONDS` 270): Seneca Hollow keeps 6, Hill Country (a 74 s lap since its retrace) runs 4, 5 and 8 laps, so Short and Medium still differ. Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
 
 | Laps, Short / Medium / Long | Regional car (power 0.84) | Premier car |
 |---|---|---|

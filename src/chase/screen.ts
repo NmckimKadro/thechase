@@ -507,9 +507,11 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     const next = t.turns[(k + 1) % t.turns.length];
     if (!next) return;
     const from = u.s1 + 14;
-    let to = next.s0 - 14;
-    if (to < from) to += t.len;
-    if (to - from < 60 || to - from > t.len) return;
+    // Only the last turn's stretch runs over the line; two turns back to back (a
+    // road course's hairpin in two arcs) have no stretch between them at all,
+    // not one the whole way round the lap (stands everywhere, through the track).
+    const to = next.s0 - 14 + (k === t.turns.length - 1 ? t.len : 0);
+    if (to - from < 60) return;
     stretches.push({ from, to });
   });
   const has = (x: { from: number; to: number }, s: number) =>
@@ -658,16 +660,56 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     const u = t.turns[1] ?? t.turns[0];
     if (u) {
       const s = (u.s0 + u.s1) / 2;
-      const p = pos(t, s, st(70));
+      // On a road course the hill sits back past the runoff, on the ground there, with the crowd small on it.
+      const p = pos(t, s, st(t.road ? 95 : 70));
+      const fans = t.road ? crowd.clone() : crowd;
+      if (t.road) {
+        fans.wrapS = fans.wrapT = T.RepeatWrapping;
+        fans.repeat.set(10, 3);
+        fans.needsUpdate = true;
+      }
       const hill = new T.Mesh(
         new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        new T.MeshBasicMaterial({ map: crowd }),
+        new T.MeshBasicMaterial({ map: fans }),
       );
-      hill.scale.set(80, 22, 50);
-      hill.position.set(p.x, 0, -p.y);
+      if (t.road) hill.scale.set(64, 14, 40);
+      else hill.scale.set(80, 22, 50);
+      hill.position.set(p.x, t.road ? groundAt(t, p.x, p.y) - 3 : 0, -p.y);
       hill.rotation.y = tangent(t, s);
       world.add(hill);
     }
+  }
+  // The observation tower, inside the stadium section: past the hairpin at the
+  // end of the longest straight, on the infield side and clear of the track.
+  if (v.tower && longest) {
+    const s = longest.to + 40;
+    let d = -t.out * (o + RUNOFF + 30);
+    for (let k = 0; k < 12; k++) {
+      const q = pos(t, s, d);
+      if (Math.abs(toTrack(t, q.x, q.y).d) > o + RUNOFF + 14) break;
+      d -= t.out * 8;
+    }
+    const q = pos(t, s, d);
+    const [shaftC, veilC] = VENUE3D.tower;
+    const g = new T.Group();
+    const shaft = new T.Mesh(
+      new T.CylinderGeometry(1.6, 2.2, 64, 8),
+      new T.MeshLambertMaterial({ color: far(shaftC) }),
+    );
+    shaft.position.y = 32;
+    const deck = new T.Mesh(
+      new T.CylinderGeometry(7, 5, 4, 12),
+      new T.MeshLambertMaterial({ color: far(shaftC) }),
+    );
+    deck.position.y = 64;
+    const veil = new T.Mesh(
+      new T.ConeGeometry(11, 60, 12, 1, true),
+      new T.MeshBasicMaterial({ color: far(veilC), side: T.DoubleSide, wireframe: true }),
+    );
+    veil.position.y = 32;
+    g.add(shaft, deck, veil);
+    g.position.set(q.x, groundAt(t, q.x, q.y), -q.y);
+    world.add(g);
   }
   // Light towers round the outside for a race under the lights.
   if (v.lights && !t.road) {

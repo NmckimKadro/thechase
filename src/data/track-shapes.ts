@@ -112,34 +112,43 @@ export const glen = (): Corner[] => [
 ];
 
 /**
- * A road course in the spirit of the Circuit of the Americas, traced
- * counterclockwise from the last turn (north is up, in meters from the turn
- * centers on the real map): the frontstretch climbs to a left hairpin (turn 1),
- * then the esses snake up the hill to turn 11's hairpin, the long back
- * straight, the tight stadium section, the long right-hand carousel and two
- * lefts onto the frontstretch.
+ * A road course in the spirit of the Circuit of the Americas (Nolan, Dec 16:
+ * "really fix COTA"), from the real circuit: the OpenStreetMap raceway, 5.49 km
+ * (3.41 mi), cut into straights and turns by how it bends, in real meters, run
+ * counterclockwise from the frontstretch. Hairpins are opened to 46 m, the
+ * tightest the chase race takes at this lap's scale (turns 1, 11, 12, 13, 15
+ * and 20 are 18 to 33 m on the real map).
  */
 export const americas = (): Corner[] => [
-  { x: -760, y: -10, r: 70 },
-  { x: -80, y: -540, r: 52 },
-  { x: -100, y: -290, r: 110 },
-  { x: -20, y: -140, r: 90 },
-  { x: 110, y: -90, r: 80 },
-  { x: 160, y: 50, r: 80 },
-  { x: 320, y: 95, r: 80 },
-  { x: 450, y: 190, r: 70 },
-  { x: 580, y: 225, r: 60 },
-  { x: 670, y: 165, r: 60 },
-  { x: 860, y: 215, r: 120 },
-  { x: 1110, y: 530, r: 52 },
-  { x: -50, y: 305, r: 55 },
-  { x: 35, y: 110, r: 55 },
-  { x: -90, y: 110, r: 55 },
-  { x: -140, y: 245, r: 45 },
-  { x: -235, y: 200, r: 45 },
-  { x: -110, y: -20, r: 75 },
-  { x: -250, y: -110, r: 75 },
-  { x: -490, y: 95, r: 65 },
+  { x: -887.3, y: -34.7, r: 46.8 },
+  { x: -343.7, y: -453.1, r: 46.8 },
+  { x: -286.9, y: -412.3, r: 46.8 },
+  { x: -344.1, y: -246.1, r: 110.5 },
+  { x: -102.5, y: -98.8, r: 95.0 },
+  { x: -69.5, y: -8.6, r: 84.9 },
+  { x: 21.5, y: 24.6, r: 75.1 },
+  { x: 38.1, y: 150.0, r: 103.8 },
+  { x: 129.7, y: 200.8, r: 103.8 },
+  { x: 288.1, y: 128.9, r: 56.9 },
+  { x: 388.4, y: 239.7, r: 53.0 },
+  { x: 441.1, y: 235.0, r: 53.0 },
+  { x: 474.6, y: 181.4, r: 46.8 },
+  { x: 674.0, y: 224.7, r: 63.1 },
+  { x: 884.5, y: 478.0, r: 46.8 },
+  { x: 850.5, y: 535.1, r: 46.8 },
+  { x: -213.4, y: 323.2, r: 46.8 },
+  { x: -232.2, y: 275.6, r: 46.8 },
+  { x: -134.9, y: 139.5, r: 46.8 },
+  { x: -164.6, y: 87.2, r: 46.8 },
+  { x: -224.4, y: 92.2, r: 46.8 },
+  { x: -329.8, y: 380.3, r: 54.1 },
+  { x: -396.3, y: 388.0, r: 54.1 },
+  { x: -433.1, y: 332.0, r: 54.1 },
+  { x: -258.8, y: 30.3, r: 94.9 },
+  { x: -284.1, y: -49.7, r: 94.9 },
+  { x: -451.3, y: -127.1, r: 121.8 },
+  { x: -640.0, y: 124.5, r: 62.4 },
+  { x: -880.9, y: 18.5, r: 46.8 },
 ];
 
 /**
