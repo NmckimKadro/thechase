@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Chase: sponsors by number</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #8fc7ee;
+        overflow: hidden;
+        font-family: 'Jersey 10', sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .tag {
+        position: absolute;
+        text-align: center;
+        color: #fff;
+        text-shadow: 2px 2px 0 #10213f;
+        line-height: 1;
+      }
+      .tag b {
+        display: block;
+        font-size: 22px;
+        font-weight: 400;
+      }
+      .tag i {
+        display: block;
+        font-style: normal;
+        font-size: 15px;
+        color: #ffe27a;
+        margin-top: 2px;
+      }
+      h1 {
+        position: absolute;
+        left: 12px;
+        top: 6px;
+        margin: 0;
+        font-weight: 400;
+        font-size: 26px;
+        color: #fff;
+        text-shadow: 2px 2px 0 #10213f;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="labels"></div>
+    <script type="module" src="./sheet.ts"></script>
+  </body>
+</html>
