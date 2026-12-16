@@ -89,23 +89,26 @@ export function triangle(): Corner[] {
 export const rectangle = (): Corner[] => rect(943, 443, [159, 159, 159, 159]);
 
 /**
- * A road course in the spirit of Watkins Glen, traced clockwise (so most turns
- * are rights): a hard right off the frontstretch, the esses, the long back
- * straight with a bus stop, a long carousel, then a left and a right to the line.
+ * A road course in the spirit of Watkins Glen's 2.45-mile layout, traced
+ * clockwise from the real track's map (north is up, in meters, from
+ * OpenStreetMap): the frontstretch climbs north to the Ninety, the esses
+ * sweep down the east side onto the long back straight, the bus stop, the
+ * long Outer Loop at the south end, the diagonal back up, the fast lefthander
+ * and turn 11 onto the frontstretch.
  */
 export const glen = (): Corner[] => [
-  { x: -390, y: 0, r: 42 },
-  { x: 330, y: 0, r: 36 },
-  { x: 352, y: -100, r: 70 },
-  { x: 290, y: -180, r: 55 },
-  { x: 332, y: -262, r: 55 },
-  { x: 300, y: -335, r: 46 },
-  { x: -20, y: -335, r: 30 },
-  { x: -58, y: -297, r: 30 },
-  { x: -128, y: -297, r: 30 },
-  { x: -166, y: -335, r: 30 },
-  { x: -335, y: -335, r: 95 },
-  { x: -312, y: -165, r: 70 },
+  { x: -342, y: 47, r: 50 },
+  { x: -292, y: 824, r: 48 },
+  { x: 91, y: 754, r: 100 },
+  { x: 140, y: 489, r: 100 },
+  { x: 355, y: 300, r: 210 },
+  { x: 377, y: -385, r: 46 },
+  { x: 338, y: -430, r: 46 },
+  { x: 345, y: -495, r: 46 },
+  { x: 384, y: -550, r: 46 },
+  { x: 389, y: -752, r: 95 },
+  { x: 174, y: -758, r: 90 },
+  { x: -4, y: 32, r: 60 },
 ];
 
 /**

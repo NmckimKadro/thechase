@@ -231,6 +231,7 @@ Nolan picked a 3D chase-view race you steer to replace the lane race on track; t
 - [x] Race log: every run recorded on the device and online, pace by track at `/api/chase?op=pace`
 - [x] Seneca Hollow on the Truck, National and Premier schedules (weekend 14; Dec 11)
 - [x] A second road course: Hill Country, a Circuit of the Americas parody (Austin), counterclockwise, 3.41 mi, in Quick race (Dec 16)
+- [x] Seneca Hollow re-traced from the real Watkins Glen map: the Ninety, the esses, the bus stop, the Outer Loop, the fast lefthander (Dec 16)
 - [x] Bump drafting on superspeedways: AI cars push, hold their line when pushed (`CHASE.pack`); smoothed banking, no humps between turns
 - [ ] Road course polish: kerbs, hills, its own rating area
 - [ ] Win-rate targets by difficulty, measured and tuned
