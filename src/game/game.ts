@@ -2240,6 +2240,8 @@ export function startGame(): void {
           hub.setTab(tab);
           openHub();
         },
+        /** The chase-view race running now, or null. */
+        chaseRace: () => chase.race,
         /** Ends the running race where it stands, or in the place given. */
         finishNow(pos?: number, out = false) {
           finish(pos ?? position(race, playerCar(race)), out);
