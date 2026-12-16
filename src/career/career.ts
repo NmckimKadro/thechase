@@ -85,6 +85,7 @@ import {
   answerEffects,
   applyAnswer,
   interviewFor,
+  noteSeen,
   type Interview,
   type InterviewAnswer,
 } from './interview';
@@ -211,6 +212,8 @@ export interface Career {
   teamShops: Record<string, Shop>;
   /** The post-race interview waiting for an answer, or null (save version 11). */
   interview: Interview | null;
+  /** The interview lines used lately, so the next interviews pick others. Missing in older saves. */
+  interviewSeen?: string[];
   /**
    * The team owner's goal for this season and the misses in a row before it
    * (owner.ts). Missing in older saves: `ownerOf` works it out.
@@ -614,8 +617,13 @@ export function finishRace(
       beatRivals: career.fans.rivals.map((r) => r.num).filter((n) => finishedAt(n) > pos),
       streak: fan.state.streak,
       track: race.track.name,
+      lapsLed: st.lapsLed,
+      laps: race.config.laps,
+      wins: career.totals.wins + (pos === 1 ? 1 : 0),
+      field: race.cars.length,
     },
     (raceSeed(career, round.round) ^ 0x2c1b3c6d) >>> 0,
+    career.interviewSeen,
   );
   // Legend: the setup number run here is remembered, and hit once it's known for good.
   const numbers = setupNumberView(career);
@@ -636,6 +644,7 @@ export function finishRace(
     money: career.money + prize + sponsor - salary - bills,
     fans: fan.state,
     interview,
+    ...(interview ? { interviewSeen: noteSeen(career.interviewSeen, interview) } : {}),
     ...(setupBook ? { setupBook } : {}),
     totals: {
       starts: career.totals.starts + 1,

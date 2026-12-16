@@ -139,6 +139,10 @@ const SCREENS = [
     ['wrecker', "{ position: 14, newRivals: ['24'] }", 2],
     ['cold', '{ position: 30, out: true, streak: -3 }', 4],
     ['charge', '{ position: 4, start: 31, streak: 2 }', 3],
+    ['firstwin', '{ position: 1, start: 22, wins: 1, lapsLed: 3, laps: 40 }', 5],
+    ['podium', '{ position: 2, start: 14 }', 6],
+    ['led', '{ position: 7, lapsLed: 18, laps: 40 }', 7],
+    ['fade', '{ position: 28, start: 2 }', 8],
   ].flatMap(([kind, over, seed]) =>
     ['mid', 'veteran'].map((s) => ({
       name: `interview-${kind}-${s}`,
