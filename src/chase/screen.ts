@@ -1052,6 +1052,7 @@ export function createChaseScreen(
       ...(run.setup ? { setup: run.setup } : {}),
     });
     bot = !!run.bot;
+    roundel = (run.body ?? 'stock') === 'stock';
     if (world) {
       scene.remove(world);
       disposeTree(world);
@@ -1211,6 +1212,8 @@ export function createChaseScreen(
   let finalSaid = false;
   let rubAt = -1;
   let lessons: Lessons | null = null;
+  /** The regional tour's cars carry their number on a white roundel; the board's plates do too. */
+  let roundel = true;
 
   function rr(x: number, y: number, w: number, h: number, r: number): void {
     ctx.beginPath();
@@ -1262,6 +1265,36 @@ export function createChaseScreen(
     while (t.length > 1 && ctx.measureText(`${t}…`).width > w) t = t.slice(0, -1);
     return `${t}…`;
   }
+  /**
+   * A car's number as it's painted on its door, for the running order: the number in the
+   * car's second color with an ink outline on its body color, or black on the white
+   * roundel for the regional tour's cars.
+   */
+  function numberPlate(num: string, lk: ChaseLook | undefined, x: number, y: number): void {
+    const w = 26;
+    const h = 15;
+    rr(x, y, w, h, roundel ? h / 2 : 3);
+    ctx.fillStyle = roundel ? K.roundel : (lk?.primary ?? K.wall);
+    ctx.fill();
+    ctx.strokeStyle = color.outline;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = `16px ${font.display}`;
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(num).width;
+    ctx.save();
+    ctx.translate(x + w / 2, y + h - 2.5);
+    if (tw > w - 5) ctx.scale((w - 5) / tw, 1);
+    if (!roundel) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = color.outline;
+      ctx.strokeText(num, 0, 0);
+    }
+    ctx.fillStyle = roundel ? K.ink : (lk?.secondary ?? K.ink);
+    ctx.fillText(num, 0, 0);
+    ctx.restore();
+  }
   /** The pause button's box, top right beside the map. */
   const pauseBox = () => ({ x: W - safe.r - 12 - 150 - 8 - 44, y: safe.t + 12, w: 44, h: 44 });
 
@@ -1277,7 +1310,7 @@ export function createChaseScreen(
     ctx.clearRect(0, 0, W, H);
     ctx.textBaseline = 'alphabetic';
     // Position and lap. The board is wide enough for a driver's name and a gap.
-    const BW = 196;
+    const BW = 214;
     panel(L, Tp, BW, 56);
     big(`P${p.place}`, L + 10, Tp + 43, 46, color.flag);
     big(`/${r.n}`, L + 14 + ctx.measureText(`P${p.place}`).width, Tp + 43, 22, color.inkMuted);
@@ -1298,13 +1331,12 @@ export function createChaseScreen(
       const mine = c === p;
       const lk = looks[c.i];
       big(String(k + 1), L + 26, y, 18, mine ? color.flag : color.inkMuted, 'right');
-      ctx.fillStyle = lk?.primary ?? K.wall;
-      ctx.fillRect(L + 32, y - 11, 5, 12);
+      numberPlate(lk?.num ?? c.num, lk, L + 31, y - 13);
       // The driver's name, cut to fit before the gap column.
       ctx.font = `18px ${font.display}`;
       big(
-        fit(lk?.driver || (mine ? 'You' : `#${lk?.num ?? c.num}`), BW - 42 - 50),
-        L + 42,
+        fit(lk?.driver || (mine ? 'You' : `#${lk?.num ?? c.num}`), BW - 62 - 50),
+        L + 62,
         y,
         18,
         mine ? color.flag : color.ink,
