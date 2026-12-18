@@ -2,11 +2,11 @@
  * Bump drafting on the superspeedways: how much of the time AI cars are nose to
  * tail and pushing, how fast the lines run, lead changes and wrecks, and whether
  * a car you push stays in front of you.
- * `PUSH=4 npx vitest run tools/chase-probe/push --silent=false` (PUSH=n races; PROBE_TRACKS; PUSH_LEVEL; PUSH_FIELD).
+ * `PUSH=4 npx vitest run tools/chase-probe/push --silent=false` (PUSH=n races; PROBE_TRACKS; PUSH_LEVEL; PUSH_FIELD; PUSH_SET=k=v or pack.k=v for CHASE overrides).
  */
 import { it } from 'vitest';
 import { TRACKS } from '../../src/data/tracks';
-import { aiEntry, chaseTrack, createChaseRace, stepChase } from '../../src/chase/sim';
+import { aiEntry, chaseTrack, createChaseRace, lineD, stepChase } from '../../src/chase/sim';
 import { CHASE } from '../../src/chase/tuning';
 import type { Difficulty } from '../../src/sim';
 
@@ -15,13 +15,22 @@ const only = (process.env.PROBE_TRACKS ?? 'bayshore,thunder-flats,peach-state').
 const LEVEL = (process.env.PUSH_LEVEL ?? 'legend') as Difficulty;
 const FIELD = Number(process.env.PUSH_FIELD ?? 40);
 
-it.skipIf(!process.env.PUSH)('push probe', { timeout: 1_800_000 }, () => {
+it.skipIf(!process.env.PUSH)('push probe', { timeout: 3_600_000 }, () => {
+  // PUSH_SET=pack.late=0,draftReach=30 to try CHASE numbers.
+  for (const kv of (process.env.PUSH_SET ?? '').split(',').filter(Boolean)) {
+    const [k, v] = kv.split('=');
+    const path = (k ?? '').split('.');
+    let o = CHASE as unknown as Record<string, unknown>;
+    for (const p of path.slice(0, -1)) o = o[p] as Record<string, unknown>;
+    o[path[path.length - 1] ?? ''] = Number(v);
+  }
   const out: string[] = [];
   for (const track of TRACKS) {
     if (!only.includes(track.id)) continue;
     const t = chaseTrack(track);
     let locked = 0, pushing = 0, ticks = 0, lead = 0, cautions = 0, hits = 0, spins = 0, vLead = 0, vN = 0, dmg = 0;
     let tandem = 0, tandemN = 0, myLocked = 0, myTicks = 0;
+    const wide = [0, 0, 0, 0];
     const finishes: number[] = [];
     for (let seed = 1; seed <= N; seed++) {
       const entries = Array.from({ length: FIELD }, (_, i) => aiEntry(String(i), 3 + (i % 5) * 0.5, 0, LEVEL));
@@ -40,6 +49,13 @@ it.skipIf(!process.env.PUSH)('push probe', { timeout: 1_800_000 }, () => {
           if (leader >= 0) lead++;
           leader = l.i;
         }
+        // How many lanes the front of the field (its first 12 cars) is using.
+        const used = new Set<number>();
+        for (const c of r.order.slice(0, 12)) {
+          const lane = Math.round((c.d - lineD(t, c.s, 0)) / 3.3);
+          used.add(Math.max(0, Math.min(2, lane)));
+        }
+        wide[used.size]++;
         if (l) {
           vLead += l.v / t.vmax;
           vN++;
@@ -75,6 +91,7 @@ it.skipIf(!process.env.PUSH)('push probe', { timeout: 1_800_000 }, () => {
     out.push(
       `${track.id.padEnd(14)} on a bumper ${((100 * locked) / ticks).toFixed(0)}% of the time, on the gas there ${((100 * pushing) / Math.max(1, locked)).toFixed(0)}% | ` +
         `leader ${((100 * vLead) / vN).toFixed(1)}% of top speed, cars on a bumper ${((100 * tandem) / Math.max(1, tandemN)).toFixed(1)}% | ` +
+        `front 12 in 1/2/3 lanes ${[1, 2, 3].map((k) => ((100 * (wide[k] ?? 0)) / Math.max(1, vN)).toFixed(0)).join('/')}% | ` +
         `lead changes ${(lead / N).toFixed(1)} cautions ${(cautions / N).toFixed(1)} hard hits ${(hits / N).toFixed(1)} spins ${(spins / N).toFixed(1)} | ` +
         `test car on a bumper ${((100 * myLocked) / Math.max(1, myTicks)).toFixed(0)}%, finishes ${finishes.join(',')} dmg ${(dmg / N).toFixed(0)}`,
     );

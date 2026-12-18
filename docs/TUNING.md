@@ -1073,6 +1073,29 @@ Follow-up the same day (`wake` 4.5 m): a car that pulled out lost the whole draf
 
 Two cars locked together run 104.8% of a lone car's top speed, three about 106.5%. Lead changes fell because cars used to swap places by pulling out constantly; now a line stays together. Open: more passing between lines.
 
+
+**Three wide, and going for the win** (Nolan, Dec 18: "we want the AI cars to try and win the races, not be content with just sitting in a drafting line. We want it to be 3 wide drafting races", and lane 2 "is definitely slower than the bottom even in perfect 2 wide racing"). He was right: a lone car held in a lane lost 0.37 s a lap in lane 2 and 0.74 s in lane 3, since a higher lane is the longer way round the turns. Now, in the turns, a car's top speed rises by `CHASE.pack.laneEven` 0.9 of how much longer its way round is than the bottom lane's (its height over the bottom lane over the turn's radius), so every lane laps the same. And nobody is content in line: a car that hasn't gained a spot in `content` 10 s looks for a run (pulling out, or taking its line out with it) `restless` 1 more times as often, and in the last `lateLaps` 2 laps every car `late` 2 more times as often.
+
+`PACKLANES=1 npx vitest run tools/chase-probe/pack-lanes --silent=false`, a lone Legend car held in each lane, best lap (s):
+
+| | Lane 1 | Lane 2 before / after | Lane 3 before / after |
+| --- | --- | --- | --- |
+| Sand Coast | 30.57 | 30.95 / 30.58 | 31.30 / 30.53 |
+| Thunder Flats | 32.18 | 32.55 / 32.18 | 32.92 / 32.10 |
+| Peach State | 26.12 | 26.48 / 26.15 | 26.85 / 26.08 |
+
+`PUSH=6` (40 Legend cars, 8 laps, 6 races a track; the front 12 cars' lanes counted from the bottom lane in 3.3 m steps), Sand Coast / Thunder Flats / Peach State:
+
+| | Before | Lanes even | Both |
+| --- | --- | --- | --- |
+| Front 12 single file | 17 / 16 / 15% | 3 / 2 / 6% | 5 / 6 / 10% |
+| Front 12 three wide | 41 / 36 / 35% | 56 / 54 / 46% | 47 / 50 / 48% |
+| Lead changes | 4.0 / 7.7 / 4.3 | 4.5 / 8.2 / 6.2 | 6.8 / 8.7 / 7.2 |
+| Hard hits | 13.8 / 14.0 / 4.8 | 32.8 / 15.8 / 11.5 | 23.5 / 16.7 / 10.2 |
+| Spins | 0.8 / 0.7 / 0.0 | 2.2 / 0.5 / 0.8 | 1.3 / 1.2 / 0.7 |
+
+Three wide costs more contact: about 50% more hard hits and a spin a race, close to a big one every race.
+
 ### Your steering on pack tracks (`CHASE.pack.steerAngle`, `steerGain`, `steerKeep`, Dec 16)
 
 Nolan: the slider is good, but on superspeedways it's too twitchy to stay in the draft. At 200 mph a thumb a few pixels off was a big sideways drift, and you had to hold the exact steer the banking needed. On pack tracks only, the car now follows the banking by itself and holds the lane you let go in (`steerKeep` 0.02 rad a meter, at most 0.03 rad), and the slider sets how far the nose points across the track: full lock `steerAngle` 0.11 rad (about 6 m/s sideways at top speed), reached at `steerGain` 3 a second. Still grip-limited (`overHands`). Other tracks are unchanged. AI cars and the balance bot (null input) aren't touched, so the balance numbers don't move.

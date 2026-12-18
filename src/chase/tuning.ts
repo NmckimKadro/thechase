@@ -353,6 +353,21 @@ export const CHASE = {
     breakaway: 0.25,
     wake: 4.5,
     /**
+     * In the turns a car's top speed rises by this share of how much longer its way round is than
+     * the bottom lane's (Nolan, Dec 18), so every lane laps about the same. Over 1 makes up for
+     * the time it takes to get up to the turn's speed.
+     */
+    laneEven: 0.9,
+    /**
+     * Going for the win (Nolan, Dec 18): a car that hasn't gained a spot in `content` s looks for a
+     * run `restless` times more often (pulling out of line, or taking its line out with it), and in
+     * the last `lateLaps` laps every car `late` times more.
+     */
+    content: 10,
+    restless: 1,
+    lateLaps: 2,
+    late: 2,
+    /**
      * Your steering on a pack track (Nolan, Dec 16: too twitchy to hold a draft at 200 mph):
      * the car follows the banking on its own, and the slider sets how far the nose points
      * across the track, full lock `steerAngle` radians, reached at `steerGain` per second

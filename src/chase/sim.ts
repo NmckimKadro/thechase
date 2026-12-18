@@ -121,6 +121,9 @@ export interface ChaseCar {
   passT: number;
   /** Seconds stuck close behind the same car (the AI pulls out to pass after `CHASE.stuck`). */
   stuck: number;
+  /** Pack tracks: seconds since this car last gained a spot (it gets restless sitting in line). */
+  content: number;
+  lastPlace: number;
   bold: number;
   /** The car's setup: -2 (built for the bottom) to 2 (built for the wall), and how well it was done, 0 to 1. */
   setup: number;
@@ -691,6 +694,8 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       passO: null,
       passT: 0,
       stuck: 0,
+      content: 0,
+      lastPlace: i + 1,
       passGap: 0,
       bold: clamp(S.bold[0] + r() * (S.bold[1] - S.bold[0]), 0, 1),
       setup: step,
@@ -804,6 +809,17 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   else c.passD = null;
   if (front && frontGap < CHASE.carLength + 14) c.stuck += DT;
   else c.stuck = 0;
+  // Pack tracks: nobody's content to ride in line. Time without gaining a spot, and the last laps,
+  // make a driver go looking for a run (Nolan, Dec 18: "we want the AI cars to try and win the races").
+  let urge = 1;
+  if (t.pack) {
+    if (c.place < c.lastPlace) c.content = 0;
+    else c.content += DT;
+    c.lastPlace = c.place;
+    const toGo = race.laps - Math.floor(c.prog / t.len);
+    if (c.content > P.content) urge += P.restless;
+    if (toGo <= P.lateLaps) urge += P.late;
+  }
   const F = CHASE.fight;
   if (front) {
     const room = frontGap - CHASE.carLength;
@@ -837,7 +853,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       const pick = inOk && (preferIn || !outOk) ? inD : outOk ? outD : inOk ? inD : null;
       // In a pack the default is to tuck in and push; pulling out is the exception.
       const slow = front.v < t.vmax * P.slow;
-      const rate = t.pack && !slow ? P.pull * DT * c.bold : 0.08 * c.bold;
+      const rate = t.pack && !slow ? P.pull * DT * c.bold * urge : 0.08 * c.bold;
       if (pick !== null && (!t.pack || race.rand() < rate + (front.spin ? 1 : 0))) {
         c.passD = pick - front.d;
         c.passO = front;
@@ -851,7 +867,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       room < P.locked &&
       c.pushed > 0.5 &&
       front.draft < 0.2 &&
-      race.rand() < P.breakaway * DT * c.bold
+      race.rand() < P.breakaway * DT * c.bold * urge
     ) {
       // Second in line with a pusher behind and only the leader ahead: pull out and take the line along.
       const up = front.d + 2.7;
@@ -1202,6 +1218,15 @@ function stepCar(
   // Engine, drag, brake. The draft and a push from behind thin the air.
   let vmax =
     t.vmax * c.pace * balanceSpeed(c.balance) * (1 - CHASE.damageSpeed * c.damage * c.hurtK);
+  if (t.pack && race.green && CHASE.pack.laneEven > 0) {
+    // Pack tracks: a higher lane is a longer way round the turns, and the banking up there pays
+    // for it (Nolan, Dec 18: lane 2 was clearly slower than the bottom even in a perfect two-wide race).
+    const ti = turnInfo(t, c.s);
+    if (ti.u >= 0) {
+      const up = c.d * ti.dir - lineD(t, c.s, 0) * ti.dir;
+      if (up > 0) vmax *= 1 + (CHASE.pack.laneEven * up) / (ti.r + lineD(t, c.s, 0) * ti.dir);
+    }
+  }
   if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));
   const air = 1 - t.draft * c.draft - t.push * c.pushed;
   const q = (vf / vmax) * (vf / vmax);
