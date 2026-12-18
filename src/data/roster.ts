@@ -77,20 +77,6 @@ export const NO_SPONSOR: Sponsor = {
   logo: 'wrench',
 };
 
-/**
- * Stars mean the same in every series (Nolan, Dec 7): most regional tour
- * drivers are 1.5 to 2.5 stars, Truck 2.5 to 3.5, National 3 to 4 and Premier
- * 3.5 to 4.5, with the front of the Premier field at 4 to 5. An AI driver
- * with this many stars runs at neutral pace; every race with a roster sets it.
- */
-export const STAR_PAR = 2.4;
-/**
- * Pace per star for roster drivers: twice the drawn-traits value, since the
- * tour's field spans half as many stars as it used to and the field's spread
- * should stay the same. Higher series, a star or two up, are faster.
- */
-export const STAR_PACE = 0.012;
-
 /** The player's car. The signed sponsor paints it (`setPlayerCar`). */
 export const PLAYER: Driver = {
   first: 'You',
@@ -101,7 +87,7 @@ export const PLAYER: Driver = {
   sponsor: HOUSE_SPONSOR,
 };
 
-/** AI drivers in grid order. The first nine keep the prototype's numbers and colors. */
+/** AI drivers in grid order. */
 /**
  * Old regional car numbers to new: drivers on tour teams took their real
  * team's numbers (save version 7), and a few others moved out of the way.

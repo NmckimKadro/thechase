@@ -5,8 +5,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  // The prototype is a frozen reference and the harness evals it; neither is linted.
-  { ignores: ['dist/', 'node_modules/', 'prototype/', 'tools/', 'ios/', 'android/'] },
+  // Tools are dev scripts and probes, run by hand.
+  { ignores: ['dist/', 'node_modules/', 'tools/', 'ios/', 'android/'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

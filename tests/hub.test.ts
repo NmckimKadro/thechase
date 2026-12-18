@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishRace, newCareer, raceSetup, type Career } from '../src/career/career';
-import { runBotRace } from '../src/sim';
+import { raceOf } from './race-helper';
 import {
   chiefMarket,
   costsLine,
@@ -23,8 +23,8 @@ function afterOneRace(): Career {
   const career = newCareer(11, 'pro', 'short');
   const setup = raceSetup(career);
   if (!setup) throw new Error('no race');
-  const bot = runBotRace(setup.config, 600);
-  return finishRace(career, bot.race, setup.goal).career;
+  const bot = raceOf(setup.config, 2);
+  return finishRace(career, bot, setup.goal).career;
 }
 
 describe('career hub', () => {

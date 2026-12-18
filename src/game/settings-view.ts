@@ -19,9 +19,9 @@ import {
   lengthLine,
   restartWarning,
   TOGGLE_GROUPS,
+  controlLines,
   type ToggleKey,
 } from '../ui/settings';
-import { controlLines } from '../ui/controls';
 
 export interface SettingsActions {
   back(): void;
@@ -124,7 +124,7 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
     });
   }
 
-  /** The race controls: the swoop on the left, how it drives on the right. */
+  /** The race controls: driving on the left, the pads and keys on the right. */
   function controlPanels(): HTMLElement[] {
     const how = h('div', 'set-how');
     for (const l of controlLines()) {
@@ -134,19 +134,19 @@ export function createSettingsView(card: HTMLElement, actions: SettingsActions) 
       h(
         'section',
         'hub-panel',
-        h('h3', 'eyebrow', 'The swoop'),
+        h('h3', 'eyebrow', 'Driving'),
         h(
           'p',
           'hub-line',
-          'The car is always flat out. Drop a lane as each turn starts and drift back up on the way out.',
+          'Brake before the turn, turn in, and get back to the gas on the way out. Too fast and the car slides.',
         ),
         h(
           'p',
           'hub-line set-about',
-          'Get it right and you never need Brake. It is there for traffic and the tight ends of short tracks.',
+          'Tuck in behind a car on the straights to catch its draft, then pull out late to pass.',
         ),
       ),
-      h('section', 'hub-panel', h('h3', 'eyebrow', 'How it drives'), how),
+      h('section', 'hub-panel', h('h3', 'eyebrow', 'Controls'), how),
     ];
   }
 

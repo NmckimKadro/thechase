@@ -14,8 +14,7 @@
  * the same race (`race.stats.fieldBest`), with your car's speed from shops and
  * crew taken back out, so a better car doesn't buy Skill.
  */
-import type { RaceState } from '../sim';
-import { playerCar, position } from '../sim';
+import type { RaceResult } from '../sim';
 import { RATING_KEYS, type RatingKey } from '../career/driver';
 
 export type SkillArea = RatingKey;
@@ -80,15 +79,14 @@ export function lapKey(seriesId: string, trackId: string): string {
 }
 
 /** A race's score per area, before the difficulty cap. Areas the race can't judge are left out. */
-export function raceScores(race: RaceState): Partial<Record<SkillArea, number>> {
-  const P = playerCar(race);
+export function raceScores(race: RaceResult): Partial<Record<SkillArea, number>> {
   const st = race.stats;
-  const field = race.cars.length;
-  const pos = race.player.out ? field : position(race, P);
-  const minutes = Math.max(1, race.clock / 60);
-  const kind = race.track.kind;
+  const field = race.order.length;
+  const pos = race.position;
+  const minutes = Math.max(1, race.seconds / 60);
+  const kind = race.config.track.kind;
   const scores: Partial<Record<SkillArea, number>> = {};
-  const fieldBest = st.fieldBest ?? 0;
+  const fieldBest = st.fieldBest;
   if (st.bestLap > 0 && fieldBest > 0) {
     const speed = race.config.car?.speed ?? 1;
     const ratio = (st.bestLap * speed) / fieldBest;
@@ -103,8 +101,10 @@ export function raceScores(race: RaceState): Partial<Record<SkillArea, number>> 
       st.contacts * SKILL.perContact -
       st.wrecked.length * SKILL.perWreck,
   );
-  if (kind !== 'short' && race.clock > 0) {
-    scores.drafting = clamp(SKILL.draftBase + (st.draftSeconds / race.clock) * SKILL.draftPerShare);
+  if (kind !== 'short' && race.seconds > 0) {
+    scores.drafting = clamp(
+      SKILL.draftBase + (st.draftSeconds / race.seconds) * SKILL.draftPerShare,
+    );
   }
   if (st.cautions > 0) {
     scores.restarts = clamp(
@@ -128,7 +128,7 @@ export interface SkillChange {
 /** Fold a finished race into the profile. Returns a new profile. */
 export function addRace(
   profile: SkillProfile,
-  race: RaceState,
+  race: RaceResult,
   where: 'career' | 'quick',
   seriesId: string,
   date: string,
@@ -157,7 +157,7 @@ export function addRace(
   let newBest: SkillChange['newBest'] = null;
   const best = race.stats.bestLap;
   if (best > 0 && difficulty !== 'rookie') {
-    const key = lapKey(seriesId, race.track.id);
+    const key = lapKey(seriesId, race.config.track.id);
     const old = laps[key];
     if (!old || best < old.time) {
       laps[key] = { time: best, date, where, difficulty };

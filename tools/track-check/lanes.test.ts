@@ -37,7 +37,7 @@ it.skipIf(!process.env.LANES)('fastest lane', { timeout: 900_000 }, () => {
       return car.best;
     });
     const best = Math.min(...laps);
-    const groove = track.grooves?.map((g) => (g ? g.join('+') : '=')).join(',') ?? '-';
+    const groove = track.wallGroove ? 'wall' : '-';
     rows.push(
       `${track.id.padEnd(14)} groove ${groove.padEnd(12)} ${laps.map((l, i) => `L${LANES[i]} ${l.toFixed(3)}${l === best ? '*' : ' '}`).join('  ')}`,
     );

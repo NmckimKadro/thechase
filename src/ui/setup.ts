@@ -1,19 +1,17 @@
 /**
- * Car setup words (Nolan, Dec 9): the five steps, the turn speed each lane
- * gets with a pick and a crew chief, what the pack runs, and the chief's word
- * on the pick from your starting spot. Pure, so it can be tested.
+ * Car setup words (Nolan, Dec 9): the five steps, the grip each part of the
+ * track gets with a pick and a crew chief (`setupGripAt` in the race), what the
+ * field runs, and the chief's word on the pick from your starting spot. Pure,
+ * so it can be tested.
  */
 import {
   chiefQuality,
-  grooveSide,
-  setupFactor,
   setupMatters,
-  tuning,
+  SETUP_STEPS_EACH_WAY,
   type Difficulty,
   type Track,
 } from '../sim';
-
-const { SETUP } = tuning;
+import { setupGripAt } from '../chase/sim';
 
 export interface SetupStep {
   step: number;
@@ -31,35 +29,39 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   { step: 2, label: 'More high', note: '' },
 ];
 
+/** Where on the track a setup's grip is read, top first (as it sits on the screen). */
+const LINES: readonly { name: string; up: number }[] = [
+  { name: 'Top', up: 1 },
+  { name: 'Middle', up: 0 },
+  { name: 'Bottom', up: -1 },
+];
+
+/** Which way the quick line leans: up by the wall (1) on a wall-groove track, else the bottom (-1). */
+export function grooveSide(track: Track): -1 | 1 {
+  return track.wallGroove ? 1 : -1;
+}
+
+/** The front and back thirds of the grid, for the chief's advice. */
+const FRONT = 1 / 3;
+const BACK = 1 / 3;
+
 export function setupLabel(step: number): string {
   return SETUP_STEPS.find((s) => s.step === step)?.label ?? 'Balanced';
 }
 
 /** One step later or earlier, held to the ends. */
 export function stepSetup(step: number, dir: 1 | -1): number {
-  return Math.max(-SETUP.steps, Math.min(SETUP.steps, step + dir));
+  return Math.max(-SETUP_STEPS_EACH_WAY, Math.min(SETUP_STEPS_EACH_WAY, step + dir));
 }
 
 export interface LaneBar {
   lane: string;
-  /** Turn speed change, in percent (+1.2 is 1.2% quicker). */
+  /** Grip change, in percent (+1.2 is 1.2% more). */
   pct: number;
-  /** "+1.2%", "-4.0%" or "0". */
+  /** "+1.2%", "-4.0%" or "Even". */
   text: string;
-  /** A groove lane (left out on Legend, where you find the groove yourself). */
+  /** Where the quick line runs (left out on Legend, where you find it yourself). */
   groove: boolean;
-}
-
-const LANE_NAMES: Record<number, readonly string[]> = {
-  3: ['Bottom', 'Middle', 'Top'],
-  4: ['Bottom', 'Second', 'Third', 'Top'],
-};
-
-/** Every lane where some turn's groove is. */
-function grooveLanes(track: Track): Set<number> {
-  const out = new Set<number>();
-  for (const g of track.grooves ?? []) for (const l of g ?? []) out.add(l);
-  return out;
 }
 
 export function pctText(pct: number): string {
@@ -68,46 +70,33 @@ export function pctText(pct: number): string {
   return `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%`;
 }
 
-/** Turn speed by lane with a setup, top lane first (as it sits on the screen). */
+/** Grip at the top, middle and bottom of the track with a setup, top first. */
 export function laneBars(
   track: Track,
   step: number,
   chiefStars: number,
   difficulty: Difficulty,
 ): LaneBar[] {
-  const names = LANE_NAMES[track.lanes] ?? LANE_NAMES[3] ?? [];
-  const grooves = difficulty === 'legend' ? new Set<number>() : grooveLanes(track);
   const quality = chiefQuality(chiefStars);
-  const out: LaneBar[] = [];
-  for (let lane = track.lanes - 1; lane >= 0; lane--) {
-    const pct = (setupFactor(track.lanes, lane, { step, quality }) - 1) * 100;
-    out.push({
-      lane: names[lane] ?? `Lane ${lane + 1}`,
+  const side = grooveSide(track);
+  return LINES.map(({ name, up }) => {
+    const pct = (setupGripAt(step, quality, up) - 1) * 100;
+    return {
+      lane: name,
       pct,
       text: pctText(pct),
-      groove: grooves.has(lane),
-    });
-  }
-  return out;
+      groove: difficulty !== 'legend' && up === side,
+    };
+  });
 }
 
-const SIDE_WORDS: Record<-1 | 0 | 1, string> = {
-  [-1]: 'low',
-  0: 'balanced',
-  1: 'high',
-};
-
-/** What most of the field sets up for: "Most cars set up high." */
+/** What the field sets up for. */
 export function packLine(track: Track, difficulty: Difficulty = 'pro'): string {
   if (track.road) return 'No setups on a road course: it comes down to braking and the line.';
   if (!setupMatters(track)) return 'No setups here: it all comes down to the draft.';
-  // On Legend the groove is yours to find, so the pack doesn't give it away.
   if (difficulty === 'legend')
-    return 'The cars starting up front set up for the fast lane. Half the cars at the back try the other side.';
-  const side = grooveSide(track);
-  if (side === 0) return 'Most cars run balanced: the groove is in the middle, or anywhere.';
-  const word = SIDE_WORDS[side];
-  return `The cars starting up front set up ${word}, for the fast lane. Half the cars at the back try ${side > 0 ? 'low' : 'high'}.`;
+    return 'Every crew picks its own setup, and each car runs the lane it was built for.';
+  return `Every crew picks its own setup. The quick line is ${grooveSide(track) > 0 ? 'up by the wall' : 'at the bottom'}, so cars built for it are hard to pass there.`;
 }
 
 /**
@@ -119,8 +108,8 @@ export function suggestedStep(track: Track, gridSpot: number, fieldSize: number)
   if (!setupMatters(track)) return 0;
   const side = grooveSide(track);
   const at = (gridSpot - 1) / Math.max(1, fieldSize);
-  if (at < SETUP.aiFront) return side * 2;
-  if (at >= 1 - SETUP.aiBack) return side === 0 ? -1 : -side;
+  if (at < FRONT) return side * 2;
+  if (at >= 1 - BACK) return -side;
   return side;
 }
 
@@ -162,24 +151,18 @@ export function setupAdvice(
 /** What a chief's stars do to a setup, in a line. */
 export function chiefSetupLine(chiefStars: number): string {
   const q = chiefQuality(chiefStars);
-  if (q >= 0.8) return 'The lanes you set up for get quicker. The others stay as fast as before.';
-  if (q >= 0.4)
-    return 'The lanes you set up for get quicker. The lanes on the other side get a little slower.';
-  return 'The lanes you set up for get a little quicker. The lanes on the other side get slower.';
+  if (q >= 0.8)
+    return 'The side you set up for gets more grip. The other side loses only a little.';
+  if (q >= 0.4) return 'The side you set up for gets more grip. The other side loses some.';
+  return 'The side you set up for gets a little more grip. The other side loses more.';
 }
 
-/** Where the groove is, in a word or two ("Top", "Changes by turn"); Legend: find it yourself. */
+/** Where the quick line is, in a word or two; Legend: find it yourself. */
 export function grooveWord(track: Track, difficulty: Difficulty): string {
   if (track.road) return 'One racing line';
   if (!setupMatters(track)) return 'None, all draft';
   if (difficulty === 'legend') return 'Find it yourself';
-  const turns = (track.grooves ?? []).filter((g): g is readonly number[] => !!g && g.length > 0);
-  if (turns.length === 0) return 'Anywhere';
-  const key = (g: readonly number[]) => g.join('+');
-  const first = turns[0] ?? [];
-  if (turns.some((g) => key(g) !== key(first))) return 'Changes by turn';
-  const names = LANE_NAMES[track.lanes] ?? LANE_NAMES[3] ?? [];
-  return first.map((l) => names[l] ?? '').join(' and ');
+  return grooveSide(track) > 0 ? 'Top, by the wall' : 'Bottom';
 }
 
 const KIND_PLURAL: Record<Track['kind'], string> = {

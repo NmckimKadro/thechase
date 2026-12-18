@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  aiSetupStep,
-  chiefQuality,
-  createRace,
-  grooveSide,
-  setupFactor,
-  setupMatters,
-  step,
-  turnLimit,
-  playerCar,
-} from '../src/sim';
+import { chiefQuality, setupMatters } from '../src/sim';
+import { setupGripAt } from '../src/chase/sim';
 import { trackById } from '../src/data/tracks';
 import {
+  grooveSide,
   laneBars,
   packLine,
   pctText,
@@ -24,29 +16,22 @@ import { newCareer, pickSetup, raceSetup } from '../src/career/career';
 import { chiefSetup, starterChief } from '../src/career/crew-chief';
 import { teamStrength } from '../src/data/team-strengths';
 
-describe('setupFactor', () => {
+describe('setup grip', () => {
   it('is neutral when balanced', () => {
-    for (let l = 0; l < 3; l++) expect(setupFactor(3, l, { step: 0, quality: 0 })).toBe(1);
+    for (const up of [-1, 0, 1]) expect(setupGripAt(0, 0, up)).toBe(1);
   });
 
-  it('a 5-star chief helps your side and costs the far side nothing', () => {
-    const s = { step: -2, quality: 1 };
-    expect(setupFactor(3, 0, s)).toBeCloseTo(1.012);
-    expect(setupFactor(3, 1, s)).toBeCloseTo(1.006);
-    expect(setupFactor(3, 2, s)).toBe(1);
-  });
-
-  it('a half-star chief helps a little and hurts the far side a lot', () => {
-    const s = { step: -2, quality: 0 };
-    expect(setupFactor(3, 0, s)).toBeCloseTo(1.006);
-    expect(setupFactor(3, 1, s)).toBeCloseTo(1.003);
-    expect(setupFactor(3, 2, s)).toBeCloseTo(0.96);
+  it('helps the side it was built for and costs the other, less with a better chief', () => {
+    expect(setupGripAt(-2, 1, -1)).toBeGreaterThan(setupGripAt(-2, 0, -1));
+    expect(setupGripAt(-2, 0, -1)).toBeGreaterThan(1);
+    expect(setupGripAt(-2, 0, 1)).toBeLessThan(setupGripAt(-2, 1, 1));
+    expect(setupGripAt(-2, 1, 1)).toBeLessThan(1);
+    expect(setupGripAt(-2, 0.5, 0)).toBe(1);
   });
 
   it('mirrors for high setups', () => {
-    const lo = setupFactor(4, 0, { step: -1, quality: 0.5 });
-    const hi = setupFactor(4, 3, { step: 1, quality: 0.5 });
-    expect(hi).toBeCloseTo(lo);
+    expect(setupGripAt(2, 0.4, 1)).toBeCloseTo(setupGripAt(-2, 0.4, -1));
+    expect(setupGripAt(1, 0.4, -1)).toBeCloseTo(setupGripAt(-1, 0.4, 1));
   });
 
   it('chief quality runs half a star to 5', () => {
@@ -57,70 +42,15 @@ describe('setupFactor', () => {
 });
 
 describe('track setups', () => {
-  it('no setups on superspeedways', () => {
-    const t = trackById('thunder-flats');
-    expect(setupMatters(t)).toBe(false);
-    expect(aiSetupStep(t, 0, 40)).toBe(0);
+  it('no setups on superspeedways or road courses', () => {
+    expect(setupMatters(trackById('lone-pine'))).toBe(true);
+    expect(setupMatters({ kind: 'superspeedway' })).toBe(false);
+    expect(setupMatters({ kind: 'intermediate', road: true })).toBe(false);
   });
 
-  it('knows which side the groove is on', () => {
+  it('knows which side the quick line is on', () => {
     expect(grooveSide(trackById('windy-city'))).toBe(1);
-    expect(grooveSide(trackById('music-city'))).toBe(-1);
-  });
-
-  it('the front of the grid sets up for the groove, the back splits', () => {
-    const t = trackById('windy-city');
-    expect(aiSetupStep(t, 0, 30)).toBe(1);
-    expect(aiSetupStep(t, 15, 30)).toBe(0);
-    const back = [24, 25, 26, 27].map((i) => aiSetupStep(t, i, 30));
-    expect(back).toContain(-1);
-    expect(back).toContain(1);
-  });
-
-  it('AI cars set up for a side run that side', () => {
-    const t = trackById('windy-city');
-    const race = createRace({
-      seed: 7,
-      difficulty: 'pro',
-      fieldSize: 30,
-      laps: 3,
-      playerSlot: 15,
-      track: t,
-    });
-    const front = race.cars[0];
-    expect(front?.setup).toBe(1);
-    expect(front?.preferredLane).toBe(t.lanes - 1);
-  });
-
-  it("the player's setup changes the turn limit by lane", () => {
-    const t = trackById('music-city');
-    const make = (s: number) =>
-      createRace({
-        seed: 3,
-        difficulty: 'pro',
-        fieldSize: 10,
-        laps: 3,
-        playerSlot: 0,
-        track: t,
-        setup: { step: s, quality: 0 },
-      });
-    const a = make(0);
-    const b = make(2);
-    for (const r of [a, b]) {
-      const p = playerCar(r);
-      p.lane = 0;
-      p.s = t.length * 0.3;
-    }
-    // More high with a half-star chief: the bottom lane is much slower.
-    const pa = playerCar(a);
-    const pb = playerCar(b);
-    pa.s = pb.s = a.track.length - 1;
-    expect(
-      turnLimit(b, { ...pb, s: 0, lane: 0 }) / turnLimit(a, { ...pa, s: 0, lane: 0 }),
-    ).toBeLessThan(1);
-    // And it replays the same.
-    step(b);
-    expect(b.config.setup).toEqual({ step: 2, quality: 0 });
+    expect(grooveSide(trackById('lone-pine'))).toBe(-1);
   });
 });
 
@@ -138,7 +68,7 @@ describe('setup words', () => {
     const bars = laneBars(t, -2, 0.5, 'pro');
     expect(bars[0]?.lane).toBe('Top');
     expect(bars[0]?.groove).toBe(true);
-    expect(bars[0]?.pct).toBeCloseTo(-4);
+    expect(bars[0]?.pct).toBeCloseTo((setupGripAt(-2, 0, 1) - 1) * 100);
     expect(laneBars(t, -2, 0.5, 'legend').some((b) => b.groove)).toBe(false);
   });
 
@@ -153,7 +83,7 @@ describe('setup words', () => {
     const t = trackById('windy-city');
     expect(setupAdvice(t, 18, 30, -2, 0.5, 'Bud')).toMatch(/handful in the top lane/);
     expect(setupAdvice(t, 1, 30, 2, 5, 'Rosa')).toMatch(/More high is the call up front/);
-    expect(packLine(t)).toMatch(/up front set up high/);
+    expect(packLine(t)).toMatch(/up by the wall/);
   });
 });
 

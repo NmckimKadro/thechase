@@ -13,7 +13,9 @@ import {
   starProgress,
   starsOf,
 } from '../src/career/driver';
-import { NEUTRAL_CAR, runBotRace } from '../src/sim';
+import { NEUTRAL_CAR } from '../src/sim';
+import { fieldConfig, resultAt } from '../src/chase/plan';
+import { trackById } from '../src/data/tracks';
 
 describe('driver ratings', () => {
   it('starts a new driver at 52, a star and a half, age 19', () => {
@@ -42,9 +44,7 @@ describe('driver ratings', () => {
     expect(driverSetup(newDriver(2.5).ratings, 'short')).toEqual(NEUTRAL_CAR);
     const star = driverSetup(newDriver(5).ratings, 'short');
     expect(star.grip).toBeGreaterThan(1);
-    expect(star.draft).toBeGreaterThan(1);
     expect(star.damage).toBeLessThan(1);
-    expect(star.launch).toBeGreaterThan(1);
   });
 
   it('moves 6 points for a full unit of progress, and stays in range', () => {
@@ -82,17 +82,19 @@ describe('driver ratings', () => {
   });
 
   it('grows the track-type rating with a good finish', () => {
-    const r = runBotRace({
+    const config = fieldConfig({
       seed: 1004,
       difficulty: 'rookie',
       fieldSize: 10,
       laps: 5,
       playerSlot: 6,
+      track: trackById('lone-pine'),
     });
-    const g = raceGrowth(r.race);
-    expect(g.position).toBe(r.position);
+    const r = resultAt(config, 1, { stats: { passes: 6, draftSeconds: 40 } });
+    const g = raceGrowth(r);
+    expect(g.position).toBe(1);
     expect(g.cap).toBe(DRIVER.cap.rookie);
-    if (r.position === 1) expect(g.gains[r.race.track.kind]).toBe(DRIVER.finish[0]);
+    expect(g.gains[config.track.kind]).toBe(DRIVER.finish[0]);
     expect(g.gains.drafting).toBeGreaterThan(0);
     expect(g.gains.racecraft).toBeGreaterThan(0);
   });

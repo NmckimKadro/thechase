@@ -18,78 +18,6 @@
   </head>
   <body>
     <main class="game" id="game">
-      <canvas id="track" aria-label="Chase camera view of the race"></canvas>
-
-      <section class="standing" aria-label="Race position">
-        <div class="head">
-          <p class="pos px"><span id="hud-pos">P7</span><span class="of" id="hud-of">/10</span></p>
-          <p class="meta">
-            <span>Lap <b class="px" id="hud-lap">1/5</b></span>
-          </p>
-        </div>
-        <ol class="board" id="board" aria-label="Running order"></ol>
-      </section>
-
-      <div class="say px" id="say" aria-live="polite"></div>
-
-      <div class="lapflash" id="lapflash" aria-live="polite" hidden>
-        <small id="lapflash-title">Lap 1</small>
-        <p class="px"><b id="lapflash-time">--.--</b> <span id="lapflash-note"></span></p>
-      </div>
-
-      <div class="tip" id="tip" aria-live="polite" hidden>
-        <small class="tip-step" id="tip-step"></small>
-        <b class="px" id="tip-title"></b>
-        <span id="tip-body"></span>
-        <small id="tip-note"></small>
-      </div>
-
-      <button class="pausebtn" id="btn-pause" aria-label="Pause" hidden><i></i><i></i></button>
-
-      <dl class="laptimes" id="laptimes" aria-label="Lap times">
-        <div>
-          <dt>Last</dt>
-          <dd class="px" id="lap-last">--.--</dd>
-        </div>
-        <div>
-          <dt>Best</dt>
-          <dd class="px" id="lap-best">--.--</dd>
-        </div>
-      </dl>
-
-      <div class="speedo" id="speedo" aria-hidden="true">
-        <p class="read"><b class="px" id="hud-mph">0</b><span>mph</span></p>
-        <div class="dial">
-          <i id="speedo-fill"></i>
-          <em id="speedo-mark" hidden></em>
-        </div>
-        <span class="label" id="speedo-label"></span>
-      </div>
-
-      <div class="cluster left">
-        <div class="pill" id="draft-pill">
-          <span id="draft-word">Draft</span><i class="draft-meter"><b id="draft-fill"></b></i>
-        </div>
-        <div class="lanes">
-          <button class="pad lane px" id="btn-low" aria-label="Move down a lane">
-            Low<small id="spot-low">Clear</small>
-          </button>
-          <button class="pad lane px" id="btn-high" aria-label="Move up a lane">
-            High<small id="spot-high">Clear</small>
-          </button>
-        </div>
-      </div>
-
-      <div class="cluster right">
-        <div class="meter" id="car-meter">
-          <span class="label" id="car-label">Car</span>
-          <div class="bar"><i id="car-fill"></i></div>
-        </div>
-        <div class="pedals">
-          <button class="pad brake px" id="btn-brake">Brake<small>Hold</small></button>
-        </div>
-      </div>
-
       <div class="overlay" id="overlay">
         <div class="card hub full quick" id="menu" hidden>
           <header class="screen-top">
@@ -118,15 +46,6 @@
           </footer>
         </div>
         <div class="card hub full settings" id="settings" hidden></div>
-        <div class="card" id="paused" hidden>
-          <h2 class="px">Paused</h2>
-          <p id="paused-sub">The race waits for you.</p>
-          <button class="go px" id="btn-resume">Resume</button>
-          <div class="row gap-top">
-            <button class="ghost px" id="btn-restart">Restart race</button>
-            <button class="ghost px" id="btn-quit">Quit to menu</button>
-          </div>
-        </div>
         <div class="card" id="results" hidden></div>
         <div class="card hub" id="hub" hidden></div>
         <div class="card homescreen startscreen" id="start" hidden></div>

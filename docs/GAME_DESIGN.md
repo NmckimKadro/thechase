@@ -1,13 +1,13 @@
 # The Chase: Game Design
 
-*"The Chase" is the name. "Last 5 to Go" is the name of the prototype's restart-with-five-to-go scenario.* A mobile stock car racing game in the spirit of Retro Bowl: easy for a 7-year-old to pick up and win on Rookie, with enough depth to keep a serious racing fan coming back on Pro and Legend.
+*"The Chase" is the name.* A mobile stock car racing game in the spirit of Retro Bowl: easy for a 7-year-old to pick up and win on Rookie, with enough depth to keep a serious racing fan coming back on Pro and Legend.
 
 ## Pillars
 
-1. **Simple to play, deep to master.** Two thumbs: one picks the lane, the other holds the brake when it's needed. The car is always flat out, like Draftmasters; the skill is the line, above all timing the swoop down into each corner and back up out of it.
+1. **Simple to play, deep to master.** Two thumbs: the left steers, the right works Gas and Brake. The view sits behind your car like every stock car game; the skill is the line, how much speed you carry into each turn and when you get back to the gas.
 2. **Full races, short distances.** You drive every lap from the green flag to the checkered flag. Races are far shorter than the real thing: you pick Short, Medium or Long (about 3, 6 or 10 minutes).
 3. **The career is the hook.** You start in a regional tour and work your way up to the top series. Rides, sponsors, rivals, driver ratings and team facilities give you a reason to race again.
-4. **Close racing.** Racing is bumper to bumper and three wide. Passing comes from the draft, the bump and picking your lane, not from raw speed.
+4. **Close racing.** Racing is bumper to bumper and three wide where the track allows. Passing comes from the draft, the bump and the line, not from raw speed.
 5. **Crisp retro look.** Low-poly, flat-shaded, chase camera, dusk and night races. It should look designed, not generated.
 
 ## Core loop
@@ -25,10 +25,10 @@ Every race is a full race, driven live from start to finish. Nothing is simulate
 | Part | What you do | Notes |
 |---|---|---|
 | **Starting grid** | No qualifying. The game sets the grid from ratings (see below) | You see your starting spot and why before the race |
-| **Start** | Time the green-flag launch, pick a lane, survive lap 1 | Built in the prototype |
-| **Green-flag runs** | Work through traffic and hit your swoop into every turn | Prototype mechanics, longer runs |
-| **Cautions and restarts** | Incidents bring out the yellow; the caution laps are skipped and the field restarts double file like the start, odd spots inside and even spots outside | Pro and up |
-| **Final laps** | Draft, bump and nail your corners to the win | The prototype's whole scenario |
+| **Start** | A rolling start: your car rolls on its own until the green, which comes just short of the line | |
+| **Green-flag runs** | Work through traffic, hit your marks into every turn, use the draft | |
+| **Cautions and restarts** | Incidents bring out the yellow; the caution laps are skipped and the field restarts double file in running order, and your car rolls on its own until the green | Pro and up |
+| **Final laps** | Draft, bump and nail your corners to the win | |
 
 **Starting grid.** There's no qualifying session. Each driver gets a grid score from:
 
@@ -50,27 +50,22 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 
 | Input | Action |
 |---|---|
-| **Low / High** (left thumb, or ← →) | Move down or up a groove. Each track has 3 or 4 lanes |
-| **Speed** | Always flat out. There's no Gas button |
-| **Brake** (right thumb, or Space / Shift / S) | A tap lifts, a hold brakes. For traffic, getting out of a box and the tight ends of short tracks |
-| **Corners** | Each lane has a corner speed limit: the bottom is shortest but carries the least speed, the top carries the most speed but is longer. Come in too fast and the car goes loose, scrubs speed and slides up a lane, into anyone there; in the top lane it pushes against the wall (no crash) |
-| **The swoop** | Drop a lane as a turn starts and the dive straightens it, so you carry flat-out speed in; drift back up past the middle of the turn to keep it on the way out. Dive late and you push up; dive early and you give up the straight. At some tracks (Crossroads, Tri-Peaks, Great Lakes, Music City, Granite State) the wall is a little faster down the straights, so the line is wall, bottom, wall |
-| **Car setup** (before the race) | Five steps on Next race (and on the quick race menu): More low, Low, Balanced, High, More high. Each step makes the lanes on that side quicker through the turns. A strong crew chief makes your line quicker and keeps the rest of the track good; a green one gives your side a little and makes the far side hard to drive (all the way low can ruin a top groove). Leading, lean into the groove; from the back, set up the other way for a lane of your own to work the draft in. The AI field sets up by starting spot: the front for the groove, the back split. None on superspeedways |
-| **Draft** (automatic) | Sit behind a car in its lane for a little extra speed. It's strong on superspeedways (pack racing) and weak on short tracks, where the field strings out. No slingshot |
-| **Launch** | Hold Brake on the countdown and let go as the green flag drops for a jump |
+| **Steer** (left half of the screen, or ← → / A D) | Slide your thumb left and right. The car turns as hard as its grip allows; ask for more and it slides, scrubbing speed |
+| **Gas** (far right, or ↑ / W) | Hold for speed. Stay hard on it through a slide and the car can spin |
+| **Brake** (beside Gas, or Space / S) | Into the tight turns, in traffic and to save a slide |
+| **The line** | Each oval has a quick line through its turns, worked out from its shape: the bottom on most, by the wall on a few (Neon Valley, South Beach, Windy City, Palmetto, State Line). Road courses have their own racing line with braking zones |
+| **Car setup** (before the race) | Five steps on Next race (and on the quick race menu): More low, Low, Balanced, High, More high. Each step gives the car more grip on that side of the track and costs some on the other; a strong crew chief makes your side better and keeps the rest of the track good. Leading, lean into the quick line; from the back, set up the other way for a lane of your own. None on superspeedways or road courses. On Legend careers it's tight or loose instead: a setting you guess from the crew's call and change under cautions |
+| **Draft** (automatic) | Tuck in behind a car for a tow. It's strong on superspeedways (pack racing and bump drafting) and weaker on smaller tracks, where the field strings out |
 
-**Spotter.** Every lane button shows *Clear* / *Car low* / *Car high*. Red arrows on screen show cars alongside, and a track map shows the whole field.
-
-**Running order.** A compact board in the top-left corner, above the lane buttons, shows the race order live. It always shows the leader. If you're back in the pack, it also shows the two cars ahead of you and the two behind, each with its gap to you in seconds (for example "+0.4" and "−1.2"). When you're near the front, it shows the top five in order. Each row has the position, number, driver name and the sponsor color as a chip. Positions update as cars pass, with a short slide so you can see who moved. It flips to the right side with the left-handed layout.
+**On screen.** Position and lap, the running order by car number and driver name, a track map with Last and Best lap times, a small speed readout and car damage. No spotter or pass callouts: only Green, Caution and Final lap.
 
 ## Difficulty
 
 | | Rookie | Pro | Legend |
 |---|---|---|---|
-| Bad lane change | Spotter blocks it | Contact | Contact, possible spin or DNF |
-| AI | Slower, moves over under pressure | Races hard, yields slowly | Blocks, holds grudges |
-| Damage | Cosmetic | Lighter: hurts aero and costs speed | Heavier: hurts aero, costs more speed, can end your race |
-| Target win rate (skilled player, from mid-pack) | ~80% | ~25–30% | ~10% |
+| AI | Slower, gives you room | Races hard | Quickest, races for every spot |
+| Cautions | None | A spin brings out the yellow | A spin brings out the yellow |
+| Damage | Cosmetic | Lighter: costs some speed | Full: costs speed, and enough of it ends your race |
 
 ## Career ladder
 
@@ -105,16 +100,16 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
   | Short track | Grid spot and a small grip bonus at short tracks | Finishes at short tracks |
   | Intermediate | Same, at intermediates | Finishes at intermediates |
   | Superspeedway | Same, at superspeedways | Finishes at superspeedways |
-  | Drafting | More speed from the draft | Laps spent drafting and passes made from the draft |
-  | Racecraft | Less speed lost in contact, quicker tuck-in after a pass | Clean passes |
-  | Restarts | Wider window for a perfect launch | Positions gained on restarts |
+  | Drafting | Counts toward your stars | Time spent drafting |
+  | Racecraft | Contact does less damage | Clean passes |
+  | Restarts | Counts toward your stars | Positions gained on restarts |
 
 - **Team facilities:** levels 1 to 10, bought with money. They belong to the team: a better team comes with a better shop, and the levels you paid for stay with the team you leave (they're still there if you go back).
 
   | Facility | Retro Bowl equivalent | What it does |
   |---|---|---|
   | Engine shop | Training facilities | Top speed |
-  | Chassis shop | Training facilities | Handling (corner speed) and draft strength |
+  | Chassis shop | Training facilities | Grip (corner speed) |
   | Body shop | Rehab facilities | Contact does less damage, so you lose less speed |
 
 - **No fan zone** (Nolan, 2026-12-09): fans come from results, hot streaks and post-race interviews, so shop money all goes into the car.
@@ -128,23 +123,22 @@ The feel to aim for is Retro Bowl's: player star ratings that grow as you play, 
 
 ## Tracks
 
-Each track is defined by data: length, corner radius, banking, lane count, draft strength and scenery.
+Each track is data: kind, outline, banking, length and scenery. The 20 tracks are parodies of real venues with their real shapes, plus road courses.
 
-| Type | Example (fictional) | Racing style |
+| Type | Example | Racing style |
 |---|---|---|
-| Short track, ~0.5 mi | Riverbend Speedway | Bumping, brake points, few drafts |
-| Intermediate, ~1.5 mi | Prairie Motor Speedway | Balanced, lane choice matters |
-| Superspeedway, ~2.5 mi | Gulf Coast Superspeedway | Huge pack, draft-heavy |
-| Road course (later) | — | Needs braking zones and a new control layer |
+| Short track, ~0.5 mi | Blue Ridge Speedway | Bumping, braking, few drafts |
+| Intermediate, ~1.5 mi | Sunflower Speedway | Balanced, the line matters |
+| Superspeedway, ~2.5 mi | Yellowhammer Superspeedway | Huge pack, bump drafting |
+| Road course | Seneca Hollow | Braking zones, rights and lefts, hills |
 
 ## Art and audio direction
 
-- Landscape only. Pseudo-3D chase camera, pulled back so you see the pack, with one camera view for everyone.
-- Low-poly, flat-shaded cars. You mostly see rear bumpers, so each car shows its sponsor's colors and mark on the rear bumper with a small number in the corner. The car ahead and cars alongside get a short name tag; rivals get a colored tag.
-- Dusk or night lighting with light towers.
-- Paint schemes: you pick a car number and colors. Sponsor logos are simple invented marks.
-- Audio: engine pitch tied to speed, a spotter voice ("clear high!", "car low!", "white flag"), and a crowd swell on a pass for the lead.
-- Haptics: a light tick on lane changes, a thud on contact, a pulse when you go loose in a corner.
+- Landscape only. A 3D chase camera behind your car, the same view for everyone.
+- Low-poly cars, one body per series, painted by the sponsor on the car's number, with numbers on the doors and roof.
+- Each venue has its own look: time of day, grandstands, skyline and landmarks.
+- Audio: engine pitch tied to speed, the pack, wind and the crowd, all synthesized.
+- Haptics: a thud on contact.
 
 ## Monetization
 

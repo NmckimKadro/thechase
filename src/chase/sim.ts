@@ -307,13 +307,8 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
     road ? 0 : Math.max(straightBank + 2, track.banks?.turns?.[i] ?? track.banking),
   );
   const W = tpl.W * (track.width ?? 1);
-  // A wall groove: every turn's groove is the top lane.
-  const top = track.lanes - 1;
-  const wall =
-    !road &&
-    !tpl.pack &&
-    !!track.grooves?.length &&
-    track.grooves.every((g) => !!g && g.length === 1 && g[0] === top);
+  // A wall groove: the quick way round is up by the wall in every turn.
+  const wall = !road && !tpl.pack && !!track.wallGroove;
   // How wide the part of the track the setup's grip spreads over is (limits(): wall to apron edge).
   const range = W / 2 - 1.15 - (-W / 2 + 1.3);
   return {
@@ -611,15 +606,20 @@ export function setupGrip(t: ChaseTrack, c: ChaseCar): number {
   const lim = limits(t);
   const range = lim.hi - lim.loTrack;
   const up = clamp((c.d - (lim.loTrack + lim.hi) / 2) / (range / 2), -1, 1);
+  return highGrip(t, c.d) * setupGripAt(c.setup, c.setupQ, up);
+}
+
+/**
+ * Grip × from a setup `step` (-2 low to 2 high) and the crew chief's `quality` (0 to 1) at `up`
+ * across the track (-1 the bottom, 0 the middle, 1 the wall): more on the side it was built for,
+ * less on the other, by how well the chief did it.
+ */
+export function setupGripAt(step: number, quality: number, up: number): number {
   const L = CHASE.setup;
-  const high = highGrip(t, c.d);
-  const m = (c.setup / 2) * up;
-  return (
-    high *
-    (m >= 0
-      ? 1 + L.gain * (0.5 + 0.5 * c.setupQ) * m
-      : 1 + (L.gain * 0.5 + L.loss * (1 - c.setupQ)) * m)
-  );
+  const m = (step / 2) * clamp(up, -1, 1);
+  return m >= 0
+    ? 1 + L.gain * (0.5 + 0.5 * quality) * m
+    : 1 + (L.gain * 0.5 + L.loss * (1 - quality)) * m;
 }
 
 /** How much a setup miss costs, 0 (none) to 1 (the worst car): (rounds / reach)^2. */
@@ -632,7 +632,6 @@ export function balanceCost(balance: number | null | undefined): number {
 export function balanceGrip(balance: number | null | undefined): number {
   return 1 - CHASE.balance.grip * balanceCost(balance);
 }
-/** Top speed × from the same. */
 /** Top speed × from a car's setup miss. */
 export function balanceSpeed(balance: number | null | undefined): number {
   return 1 - CHASE.balance.speed * balanceCost(balance);

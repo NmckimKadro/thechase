@@ -1,37 +1,8 @@
-import { color } from '../ui/tokens';
-
 /**
- * Colors the renderer draws with. Scenery colors are art and live here; anything
- * that is also UI (the player's red, flag yellow) comes from the design tokens.
+ * Art colors: the menus' car art (SCENE), faces, and the 3D race (CHASE3D, VENUE3D).
+ * Anything that is also UI (the player's red, flag yellow) comes from the design tokens.
  */
 export const SCENE = {
-  skyTop: '#141c36',
-  skyMid: '#3b3d70',
-  skyHorizon: '#f08a5d',
-  haze: '240,138,93',
-  standsBase: '#262838',
-  stands: '#30334a',
-  standsLights: 'rgba(255,255,255,.14)',
-  pole: '#1b1d29',
-  lamp: '#fff6d8',
-  lampGlow: 'rgba(255,246,216,.08)',
-  grass: '#2c6834',
-  grassAlt: '#2f6e37',
-  apron: '#8d9399',
-  apronAlt: '#9aa0a6',
-  asphalt: '#3a3d43',
-  asphaltAlt: '#3e4147',
-  apronLine: '#f2c230',
-  wallLine: '#e9e9e4',
-  laneLine: 'rgba(255,255,255,.35)',
-  wall: '#d9d9d2',
-  wallAlt: '#f2f2ee',
-  fence: 'rgba(190,200,215,.16)',
-  fencePost: 'rgba(30,32,40,.7)',
-  checkerDark: '#111',
-  checkerLight: '#fff',
-  /** The restart zone line across the track before the start/finish line. */
-  zoneLine: color.flag,
   shadow: 'rgba(0,0,0,.4)',
   tire: '#141618',
   taillight: '#ff3b30',
@@ -40,16 +11,6 @@ export const SCENE = {
   carInk: '#121317',
   carGlass: '#2e3d5c',
   carGlare: 'rgba(255,255,255,.12)',
-  roofNumber: '#fff',
-  spotterArrow: '232,51,42',
-  /** Color-blind setting: flag yellow (color.flag) instead of red. */
-  spotterArrowSafe: '255,210,63',
-  mapBack: 'rgba(10,12,14,.6)',
-  mapTrack: 'rgba(220,224,230,.75)',
-  mapPlayer: color.flag,
-  mapField: 'rgba(163,167,173,.55)',
-  mapLeader: '#f1f0ea',
-  mapOutline: '#141619',
 } as const;
 
 /** Driver portraits (face.ts): skin tones and hair colors, by the numbers in `faceLook`. */
@@ -72,7 +33,7 @@ export const FACE = {
 /** The player's car when no paint is set: the default paint's red. */
 export const PLAYER_COLOR = '#e8332a';
 
-/** The prototype's nine AI colors, then evenly spread hues for bigger fields. */
+/** Nine hand-picked AI colors, then evenly spread hues for bigger fields. */
 const AI_COLORS = [
   '#1f6feb',
   '#f2c230',

@@ -3,7 +3,7 @@ import { CAR_CLASSES, classTrack } from '../src/data/car-class';
 import { lapsFor, RACE_MINUTES } from '../src/data/race-length';
 import { chaseLapSeconds } from '../src/chase/sim';
 import { SAND_COAST, STATE_LINE, SUNFLOWER } from '../src/data/tracks';
-import { baseSpeed, looseMargin, playerCar, runBotRace, toMph } from '../src/sim';
+import { fieldConfig, runRace } from '../src/chase/plan';
 
 /** Each item with the next one. */
 function pairs<T>(xs: readonly T[]): [T, T][] {
@@ -13,24 +13,22 @@ function pairs<T>(xs: readonly T[]): [T, T][] {
 const ORDER = [CAR_CLASSES.stock, CAR_CLASSES.truck, CAR_CLASSES.national, CAR_CLASSES.premier];
 
 describe('car classes', () => {
-  it('climb the ladder: more power and less forgiveness each series up', () => {
+  it('climb the ladder: more power each series up', () => {
     for (const [lower, upper] of pairs(ORDER)) {
       expect(upper.power).toBeGreaterThan(lower.power);
-      expect(upper.handling).toBeLessThan(lower.handling);
       expect(upper.mph).toBeGreaterThan(lower.mph);
     }
-    // The Premier car is the sim's reference car: the balance targets were set on it.
+    // The Premier car is the race's reference car.
     expect(CAR_CLASSES.premier.power).toBe(1);
     expect(CAR_CLASSES.premier.power / CAR_CLASSES.stock.power).toBeGreaterThan(1.15);
   });
 
-  it('scale the sim speeds and the loose margin', () => {
+  it('carry their power and mph onto the track', () => {
     const stock = classTrack(SUNFLOWER, CAR_CLASSES.stock);
     const premier = classTrack(SUNFLOWER, CAR_CLASSES.premier);
-    expect(baseSpeed(stock)).toBeLessThan(baseSpeed(premier));
-    expect(looseMargin(stock)).toBeGreaterThan(looseMargin(premier));
-    // At its own base speed each class shows its own mph.
-    expect(toMph(baseSpeed(stock), stock)).toBe(stock.mph);
+    expect(stock.power).toBe(CAR_CLASSES.stock.power);
+    expect(premier.power).toBe(1);
+    expect(chaseLapSeconds(stock, stock.power)).toBeGreaterThan(chaseLapSeconds(premier, 1));
     expect(stock.mph).toBeLessThan(premier.mph);
   });
 
@@ -44,26 +42,21 @@ describe('car classes', () => {
     }
   });
 
-  it('run slower laps and lower top speeds in the lower series', () => {
+  it('run slower laps in the lower series', () => {
     const laps = ORDER.map((cls) => {
-      const t = classTrack(SUNFLOWER, cls);
-      let best = 0;
-      let top = 0;
-      runBotRace(
-        { seed: 7, difficulty: 'rookie', fieldSize: 10, laps: 6, playerSlot: 0, track: t },
-        400,
-        (race) => {
-          best = race.stats.bestLap;
-          top = Math.max(top, toMph(playerCar(race).v, t));
-        },
-      );
-      if (process.env.CLASS_LAPS)
-        console.log(`${cls.id}: best lap ${best.toFixed(2)} s, top ${top.toFixed(0)} mph`);
-      return { best, top };
+      const track = classTrack(SUNFLOWER, cls);
+      const config = fieldConfig({
+        seed: 7,
+        difficulty: 'rookie',
+        fieldSize: 1,
+        laps: 3,
+        playerSlot: 0,
+        track,
+      });
+      const best = runRace(config).result.stats.bestLap;
+      if (process.env.CLASS_LAPS) console.log(`${cls.id}: best lap ${best.toFixed(2)} s`);
+      return best;
     });
-    for (const [lower, upper] of pairs(laps)) {
-      expect(upper.best).toBeLessThan(lower.best);
-      expect(upper.top).toBeGreaterThan(lower.top);
-    }
+    for (const [lower, upper] of pairs(laps)) expect(upper).toBeLessThan(lower);
   });
 });
