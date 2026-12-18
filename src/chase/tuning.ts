@@ -198,11 +198,13 @@ export const CHASE = {
     laneMax: 2.6,
   },
   /**
-   * The setup number (Legend career, career/setup-number.ts): a car whose setup missed the
-   * track's number by everything (`tune` 0) loses this share of its grip and of its top speed;
-   * a perfect one (1) loses nothing. Grip decides the turns, speed the flat-out tracks.
+   * Tight or loose (Legend career, career/balance.ts; Nolan, Dec 18): a car's setup misses the
+   * ideal by `balance` rounds (+ loose, - tight). `reach` rounds off is the worst car: it loses
+   * `grip` of its grip and `speed` of its top speed, by (miss / reach)^2. Your car also feels it:
+   * each round tight takes `tight` off how hard it turns in the turns (it pushes up), each round
+   * loose takes `loose` off the rear's bite on the gas from the middle of a turn out (it steps out).
    */
-  tune: { grip: 0.12, speed: 0.03 },
+  balance: { reach: 8, grip: 0.12, speed: 0.03, tight: 0.06, loose: 0.015 },
   /**
    * Driving styles: how bold (passes, lunges, defending), the gap left to the car ahead (x),
    * how late they brake (x the planned braking) and how much their corner skill moves lap to lap.

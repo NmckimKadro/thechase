@@ -61,8 +61,8 @@ export interface ChaseEntry {
   pace: number;
   /** How they race (drawn from the seed when left out). */
   style?: DriverStyle;
-  /** How close the car's setup came to the track's number, 0 to 1 (Legend career; none: no effect). */
-  tune?: number;
+  /** Rounds the car's setup misses the ideal by, + loose, - tight (Legend career; none: no effect). */
+  balance?: number;
   /** An AI car's grip from its team's chassis and its driver's rating, × (yours is `ChaseSetup.car`). */
   grip?: number;
 }
@@ -125,6 +125,8 @@ export interface ChaseCar {
   /** The car's setup: -2 (built for the bottom) to 2 (built for the wall), and how well it was done, 0 to 1. */
   setup: number;
   setupQ: number;
+  /** Rounds the setup misses the ideal by (+ loose, - tight), or null where setups don't count. */
+  balance: number | null;
   /** How they race, and what that does: the gap they leave, how late they brake, how much their laps vary. */
   style: DriverStyle;
   room: number;
@@ -146,6 +148,8 @@ export type ChaseEvent =
   | { type: 'green'; restart: boolean }
   | { type: 'caution' }
   | { type: 'restart' }
+  /** The crew's read of how your car feels: + loose, - tight, in rounds. */
+  | { type: 'feel'; feel: number }
   | { type: 'out' }
   | { type: 'spin'; car: number }
   | { type: 'wall'; car: number; x: number; y: number; mag: number }
@@ -206,6 +210,11 @@ export interface ChaseRace {
   /** Damage that ends your race, and whether it did. */
   outAt: number;
   out: boolean;
+  /** Rounds changed under this caution, and all race. */
+  cautionAdjust: number;
+  adjusted: number;
+  /** Your lap the crew radios how the car feels after (Infinity: said already). */
+  feelLap: number;
 }
 
 export interface ChaseSetup {
@@ -604,13 +613,20 @@ export function setupGrip(t: ChaseTrack, c: ChaseCar): number {
   );
 }
 
-/** Grip × from how close a car's setup came to the track's number (`tune` 0 to 1; none: 1). */
-export function tuneGrip(tune: number | undefined): number {
-  return tune === undefined ? 1 : 1 - CHASE.tune.grip * (1 - clamp(tune, 0, 1));
+/** How much a setup miss costs, 0 (none) to 1 (the worst car): (rounds / reach)^2. */
+export function balanceCost(balance: number | null | undefined): number {
+  if (balance === null || balance === undefined) return 0;
+  return Math.min(1, (balance / CHASE.balance.reach) ** 2);
+}
+
+/** Grip × from a car's setup miss (`balance`, rounds; none: 1). */
+export function balanceGrip(balance: number | null | undefined): number {
+  return 1 - CHASE.balance.grip * balanceCost(balance);
 }
 /** Top speed × from the same. */
-export function tuneSpeed(tune: number | undefined): number {
-  return tune === undefined ? 1 : 1 - CHASE.tune.speed * (1 - clamp(tune, 0, 1));
+/** Top speed × from a car's setup miss. */
+export function balanceSpeed(balance: number | null | undefined): number {
+  return 1 - CHASE.balance.speed * balanceCost(balance);
 }
 
 export function createChaseRace(setup: ChaseSetup): ChaseRace {
@@ -665,8 +681,9 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       place: i + 1,
       finishTime: 0,
       skill,
-      pace: (player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004) * tuneSpeed(e.tune),
-      gripMul: (player ? (setup.car?.grip ?? 1) : (e.grip ?? 1)) * tuneGrip(e.tune),
+      pace: player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004,
+      gripMul: player ? (setup.car?.grip ?? 1) : (e.grip ?? 1),
+      balance: e.balance ?? null,
       damageMul: player ? (setup.car?.damage ?? 1) : 1,
       hurtK: player ? (setup.hurt ?? 1) : 1,
       lane: t.pack ? i % 2 : t.road ? r() * 0.15 : laneFor(step, r()),
@@ -733,6 +750,9 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
     trace: newTrace(t, cars.length),
     outAt: setup.outAt ?? Infinity,
     out: false,
+    cautionAdjust: 0,
+    adjusted: 0,
+    feelLap: Infinity,
   };
 }
 
@@ -741,6 +761,7 @@ function gripOf(t: ChaseTrack, c: ChaseCar): number {
     t.grip *
     bankGrip(t, c.s) *
     c.gripMul *
+    balanceGrip(c.balance) *
     setupGrip(t, c) *
     (1 - CHASE.dirtyAir * c.draft * (t.pack ? 0.3 : 1)) *
     (1 - CHASE.damageGrip * c.damage * c.hurtK)
@@ -1165,7 +1186,8 @@ function stepCar(
   if (ai) c.dT = ai.dT;
   if (!hands || c.spin) c.keep = c.d;
   // Engine, drag, brake. The draft and a push from behind thin the air.
-  let vmax = t.vmax * c.pace * (1 - CHASE.damageSpeed * c.damage * c.hurtK);
+  let vmax =
+    t.vmax * c.pace * balanceSpeed(c.balance) * (1 - CHASE.damageSpeed * c.damage * c.hurtK);
   if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));
   const air = 1 - t.draft * c.draft - t.push * c.pushed;
   const q = (vf / vmax) * (vf / vmax);
@@ -1179,9 +1201,14 @@ function stepCar(
   // Steering
   let yawWant = 0;
   if (!c.spin) {
+    // A tight car (your setup) won't turn as hard in the turns: it pushes up the track.
+    const push =
+      hands && c.balance !== null && c.balance < 0 && turnInfo(t, c.s).u >= 0
+        ? 1 - CHASE.balance.tight * -c.balance
+        : 1;
     const cap = Math.min(
       Math.max(vf, 0) / 7,
-      ((hands ? CHASE.overHands : CHASE.overAi) * grip) / Math.max(vf, 6),
+      ((hands ? CHASE.overHands : CHASE.overAi) * grip * push) / Math.max(vf, 6),
     );
     if (hands && t.pack && CHASE.pack.steerAngle > 0) {
       // Pack tracks: hands off holds your lane round the banking; the slider drifts you across.
@@ -1234,7 +1261,13 @@ function stepCar(
   // Yours is caught only off the gas: stay in it past the limit and the slide grows into a spin.
   const hold = hands ? 1 - CHASE.slideGas * clamp(gas - brake, 0, 1) : 1;
   const caught = Math.abs(c.w) < 0.6 ? Math.max(0, sl0 - CHASE.slideHold) * 9 * hold : 0;
-  const bite = (c.spin ? 0.45 : 1 + caught) * grip * DT;
+  // A loose car (your setup) has less rear bite on the gas from the middle of a turn out.
+  let loose = 1;
+  if (hands && c.balance !== null && c.balance > 0) {
+    const u = turnInfo(t, c.s).u;
+    if (u >= 0.4) loose = 1 - CHASE.balance.loose * c.balance * clamp(gas - brake, 0, 1);
+  }
+  const bite = (c.spin ? 0.45 : (1 + caught) * loose) * grip * DT;
   vl -= clamp(vl, -bite, bite);
   vf -=
     Math.abs(vl) *
@@ -1464,6 +1497,32 @@ function lineUp(race: ChaseRace): void {
   race.events.push({ type: 'restart' });
 }
 
+/** Rounds you can change your setup by under one caution. */
+export const CHASE_ADJUST = 2;
+
+/** Whether you can change your setup now: under a caution, until the green. */
+export function canAdjust(race: ChaseRace): boolean {
+  return (
+    race.player.balance !== null &&
+    !race.over &&
+    (race.caution > 0 || (!race.green && race.stats.cautions > 0))
+  );
+}
+
+/**
+ * Change your setup under a caution by one round: +1 looser, -1 tighter, up
+ * to `CHASE_ADJUST` rounds either way under each caution.
+ */
+export function adjustSetup(race: ChaseRace, by: 1 | -1): boolean {
+  const p = race.player;
+  if (!canAdjust(race) || p.balance === null) return false;
+  if (Math.abs(race.cautionAdjust + by) > CHASE_ADJUST) return false;
+  p.balance += by;
+  race.adjusted += by;
+  race.cautionAdjust += by;
+  return true;
+}
+
 /** One 1/60 s tick. `input` drives your car; without it the AI does (the bot, and after the flag). */
 export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
   const t = race.t;
@@ -1475,6 +1534,8 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
     race.green = true;
     race.greenTime = race.time;
     race.events.push({ type: 'green', restart: st.cautions > 0 });
+    // The crew radios how the car feels two laps in, and a lap after each restart.
+    if (p.balance !== null) race.feelLap = p.lap + (st.cautions > 0 ? 1 : 2);
   }
   air(race);
   for (const c of race.cars) {
@@ -1505,6 +1566,10 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
         const leader = race.order[0];
         if (leader) st.leaders.push(leader.i);
         if (leader === c) st.lapsLed++;
+        if (c.lap >= race.feelLap && c.balance !== null && race.caution === 0) {
+          race.feelLap = Infinity;
+          race.events.push({ type: 'feel', feel: c.balance });
+        }
       }
     }
   }
@@ -1545,6 +1610,11 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
     race.caution = CHASE.cautionShow;
     st.cautions++;
     race.events.push({ type: 'caution' });
+    // Under the yellow every crew can make a change: you pick yours, the AI's come a round closer.
+    race.cautionAdjust = 0;
+    race.feelLap = Infinity;
+    for (const c of race.cars)
+      if (!c.player && c.balance !== null && c.balance !== 0) c.balance -= Math.sign(c.balance);
   }
   if (race.caution > 0) {
     race.caution -= DT;

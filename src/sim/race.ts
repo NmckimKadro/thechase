@@ -72,8 +72,8 @@ export interface DriverTraits {
   car?: number;
   /** Corner grip from the team's chassis and the driver's rating, × (the chase race; career only). */
   grip?: number;
-  /** How close the team got to the track's setup number (Legend career), 0 to 1: `setup-number.ts`. */
-  tune?: number;
+  /** Rounds the team's setup misses the ideal by, + loose, - tight (Legend career): `career/balance.ts`. */
+  balance?: number;
 }
 
 export interface RaceConfig {
@@ -106,10 +106,11 @@ export interface RaceConfig {
   /** The player's car setup (SETUP): balanced when missing. Not on superspeedways. */
   setup?: LaneSetup;
   /**
-   * How close your guess came to the track's setup number (Legend career), 0
-   * to 1 (`setup-number.ts`); the chase race reads it. Missing: no setup number.
+   * Tight or loose (Legend career, `career/balance.ts`): your setting, the
+   * rounds it misses the ideal by (+ loose, - tight) and the radio's read; the
+   * chase race reads it. Missing: setups by the slider.
    */
-  tune?: number;
+  balance?: { setting: number; miss: number; read: 0 | 1 | 2 };
 }
 
 /**
@@ -242,7 +243,7 @@ export interface RaceState {
     Required<
       Omit<
         RaceConfig,
-        'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace' | 'setup' | 'tune'
+        'aiNumbers' | 'aiTraits' | 'car' | 'rivals' | 'starPar' | 'starPace' | 'setup' | 'balance'
       >
     >
   > & {

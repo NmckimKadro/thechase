@@ -25,8 +25,18 @@ export const RACE_MINUTES: Record<RaceLength, number> = { short: 3, medium: 6, l
  * draft back after a mistake, and a road course needs a few laps to learn, so a Short race there
  * runs a little past 3 minutes.
  */
+/** The least a road course race runs, in seconds of laps. */
+const ROAD_MIN_SECONDS = 270;
+
 export function minLaps(track: Track): number {
-  return track.road ? 6 : track.kind === 'superspeedway' ? 8 : 3;
+  // A long road course's laps are long: about four and a half minutes at the least, so Short and
+  // Medium still differ at Hill Country (73 s a lap) and Seneca Hollow keeps its 6.
+  if (track.road)
+    return Math.min(
+      6,
+      Math.max(3, Math.round(ROAD_MIN_SECONDS / chaseLapSeconds(track, track.power ?? 1))),
+    );
+  return track.kind === 'superspeedway' ? 8 : 3;
 }
 
 export function lapsFor(track: Track, length: RaceLength): number {

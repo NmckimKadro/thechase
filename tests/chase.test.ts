@@ -389,10 +389,12 @@ describe('hills', () => {
     const track = chaseTrack(HILL_COUNTRY);
     const h = track.hill;
     if (!h) throw new Error('no hill');
-    // The steepest climb and drop, each coasted from the same speed.
+    // The steepest climb and drop on a straight (a turn scrubs speed of its own), each coasted from the same speed.
+    const inTurn = (s: number) => track.turns.some((u) => s > u.s0 - 30 && s < u.s1 + 10);
     let up = 0;
     let down = 0;
     for (let i = 0; i < h.n; i++) {
+      if (inTurn(i * h.ds)) continue;
       if ((h.slope[i] ?? 0) > (h.slope[up] ?? 0)) up = i;
       if ((h.slope[i] ?? 0) < (h.slope[down] ?? 0)) down = i;
     }

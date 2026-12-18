@@ -228,6 +228,8 @@ export const VENUE3D = {
   field: '#e9c13b',
   bricks: '#9a3b2a',
   pagoda: ['#e6e1d3', '#2a2d33'],
+  /** The Circuit of the Americas' observation tower: the white shaft and deck, the red veil. */
+  tower: ['#eceae4', '#d23a2e'],
   screen: '#10131a',
   screenGlow: '#39a0ff',
   pole: '#8d939c',

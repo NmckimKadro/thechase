@@ -341,21 +341,24 @@ The setup probe (`tools/setup-probe`, Pro, 20 cars, 20 seeds; the bot drives the
 
 The chase race applies the slider through `CHASE.setup` (`setupGrip` in `src/chase/sim.ts`: grip on the setup's side of the track, `gain` 0.03, `loss` 0.04 with the worst chief), in career and quick races alike. A lone car (`tools/setup-check`, Premier power, Legend skill) held in a lane: at the bottom More low to More high is 23.05 → 23.35 s at Sunflower with a 5-star chief and 23.15 → 23.63 s with a half-star one; in the middle 22.68 → 22.87 s; Crossroads and The Handle move the same way. In the top lane on intermediates the car is flat out all lap at every series' power, so the slider changes nothing there.
 
-## Setup number (Legend career, Dec 14)
+## Tight or loose (Legend career, Dec 18)
 
-`SETUP_NUMBER` in `src/career/setup-number.ts`, `CHASE.tune` in `src/chase/tuning.ts`. Each track has a hidden number per series, fixed for the career (from the career seed): 0 to 100 regional, 200 Truck, 250 National, 500 Premier. On Legend careers it replaces the slider (every track, superspeedways and the road course too). The crew calls out a range that holds it: `widthWorst` 30% of the numbers with a half-star chief to `widthBest` 6% with a 5-star chief (even by ratio), × `specialty` 0.15 when the chief's specialty is the track's kind, × 1.2 to 0.8 from the team's shops (level 1 to 10) and × 1.2 to 0.8 from the driver's rating there (40 to 100); never under `minWidth` 2. Premier: half-star chief 150 wide, 5-star 30, a 5-star specialist 4 or 5. The guess's `tune` = 1 - (miss / (`reach` 0.3 × the numbers))^`curve` 2, 0 to 1 (Nolan, Dec 14: flat by the number, steep further out). A car loses `CHASE.tune.grip` (0.12) × (1 - tune) of its grip and `CHASE.tune.speed` (0.03) × (1 - tune) of its top speed. On the Premier's 0 to 500: 1 off costs 0.0005% grip, 2 off 0.002%, 10 off 0.05%, 30 off 0.5%, 60 off 1.9%, 114 off 7%, 150 or more 12%. Hit the number once and it shows there from then on (`career.setupBook`).
+`BALANCE` in `src/career/balance.ts`, `CHASE.balance` in `src/chase/tuning.ts`. It replaced the Dec 14 setup number (a hidden 0 to 500 number; Nolan: his rating of 100 shrank the crew's range to 2 numbers, so the setup was always perfect, and the only feedback came after the race). The setup is a knob from -8 (tighter) to +8 (looser). Each track's ideal per series is fixed for the career, -5 to 5 (`base`), and the weekend's weather moves it up to 2 rounds (`weather`: hot is tighter). The crew's guess is off by up to round(3 - 2 × quality) rounds (`errWorst` 3, `errBest` 1), quality 0 to 1 from the chief's stars (0.5), a specialty that matches (0.2), the team's shops (0.15) and your rating there (0.15); the best crew is right on about a third of the time. A chief under 3 stars (`weatherStars`) doesn't allow for the weather. The radio's read: rating 60 for words (`readFair`), 85 for the rounds (`readSharp`), and a 4-star chief adds a step (`readChief`). Under each caution you change it up to 2 rounds; each AI crew comes a round closer.
 
-AI teams: a range from the team's shops (chief stars = shops / 2) and the driver's stars, and a guess anywhere in it (`aiTune`); a top team is nearly always within 0.99, a weak one averages about 0.9 and sometimes misses badly.
+A miss of m rounds costs `grip` 0.12 and `speed` 0.03 × (m / `reach` 8)^2: 1 round 0.19% grip, 2 rounds 0.75%, 4 rounds 3%. Your car also feels it: tight takes `tight` 0.06 a round off how hard it turns in the turns, loose takes `loose` 0.015 a round off the rear's bite on the gas from mid-turn out.
 
-The test driver from 13th of 20, Legend, Premier power, 12 races a track (`TUNE_RACES=12 npx vitest run tools/setup-check/tune --silent=false`), average finish by its tune (none is the race without setup numbers; on the Premier's numbers 0.9 is about 47 off, 0.75 about 75, 0.5 about 106, 0.25 about 130):
+A lone lap with the playtest critic's braking thumb (`NAIVE=1 NAIVE_BALANCE=m NAIVE_STYLES=brake`, Legend, Premier power), Sunflower, Cedar Hollow, Red Mesa and Blue Ridge, summed (on the ideal: 81.86 s):
 
-| Track | none | 1 | 0.9 | 0.75 | 0.5 | 0.25 |
-|---|---|---|---|---|---|---|
-| Sunflower | 17.1 | 13.0 | 15.2 | 17.5 | 18.8 | 19.1 |
-| Crossroads | 13.2 | 12.3 | 13.8 | 15.7 | 18.0 | 19.8 |
-| Millbrook | 16.7 | 15.9 | 17.0 | 19.7 | 19.8 | 19.9 |
+| Miss | Sum of four laps | Cost |
+| --- | --- | --- |
+| 2 tight | 82.12 | +0.26 s |
+| 4 tight | 83.99 | +2.13 s |
+| 2 loose | 82.50 | +0.64 s |
+| 4 loose | 84.00 | +2.14 s |
 
-AI cars' average finish: tune over 0.9 P10.0, 0.75 to 0.9 P12.3, under 0.75 P14.5. Before the curve (straight-line falloff, grip 0.10, speed 0.025) it was P9.7, P9.8, P12.7, and at grip 0.05, speed 0.012 P10.2, P9.8, P11.5. The field's setups average just under 1, so a car on the number is a little quicker than in a race without setup numbers. The lane race's balance test doesn't use it (it never sets `tune`), so its win rates don't move.
+Tried first: tight 0.025 and loose 0.035 a round made 2 tight free (+0.06 s) and 2 loose cost +0.73 s and wrecks; 0.045 and 0.02 still left 2 tight at +0.06 s.
+
+The test driver from 13th of 20, Legend, 6 races a track (`TUNE_RACES=6 npx vitest run tools/setup-check/tune`, grip and speed only, the AI's misses from `aiBalance`): Sunflower none P11.5, on the ideal P12.5, 1 off P11.8, 2 off P14.0, 3 off P16.2, 4 off P17.8; Millbrook none P16.0, 0 P14.8, 1 P15.7, 2 P16.5, 3 P16.5, 4 P18.5. AI cars' average finish by miss: 0 P9.8, 1 P10.4, 2 or more P10.6. The lane race's balance test doesn't use it, so its win rates don't move.
 
 ## Brake that builds up (Dec 8)
 
@@ -492,7 +495,7 @@ Superspeedway numbers swing a lot at 30 seeds (pack racing). Intermediates on Pr
 
 ## Race length
 
-The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3, 6 on a road course and 8 on a superspeedway (`minLaps`, Dec 16: a 5-lap pack race was over the moment you lost the draft). Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
+The player picks minutes, not laps (`src/data/race-length.ts`): laps = minutes × 60 ÷ the track's lap time (`chaseLapSeconds`, a lone car's lap in the chase race), at least 3, 6 on a road course and 8 on a superspeedway (`minLaps`, Dec 16: a 5-lap pack race was over the moment you lost the draft). A road course's floor is about 4.5 minutes of laps, at most 6 (`ROAD_MIN_SECONDS` 270): Seneca Hollow keeps 6, Hill Country (a 74 s lap since its retrace) runs 4, 5 and 8 laps, so Short and Medium still differ. Short, Medium and Long are 3, 6 and 10 minutes (Nolan, Dec 16: 13 laps of Sunflower in the Truck took 6.5 minutes, too long; they were 5, 10 and 15). The live race log agrees with the estimate: Short races at the old 5 minutes ran 260 to 313 s of green on every track.
 
 | Laps, Short / Medium / Long | Regional car (power 0.84) | Premier car |
 |---|---|---|

@@ -395,6 +395,14 @@ const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string
       interview: null,
     };
   },
+  // 11 → 12: the setup number became tight or loose (Nolan, 2026-12-18); its
+  // guess and notebook don't carry over.
+  11: (old) => {
+    const rest = { ...old };
+    delete rest.setupGuess;
+    delete rest.setupBook;
+    return rest;
+  },
 };
 
 export function saveCareer(store: KeyValueStore | null, career: Career): boolean {

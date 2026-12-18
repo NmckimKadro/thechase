@@ -27,8 +27,12 @@ import {
   shadowMat,
   type CarBody,
 } from './car-model';
+import { radioCall, settingText } from '../career/balance';
 import {
+  adjustSetup,
   aiEntry,
+  canAdjust,
+  CHASE_ADJUST,
   chaseTrack,
   createChaseRace,
   DT,
@@ -73,15 +77,18 @@ export interface ChaseRun {
     car: number;
     grip?: number;
     style?: DriverStyle;
-    tune?: number;
+    balance?: number;
   }[];
   playerNum: string;
   /** Your car: top speed, grip, how easily it damages. */
   car?: { speed: number; grip: number; damage: number };
   /** Your car's setup: step (-2 low to 2 high) and the crew chief's quality. */
   setup?: { step: number; quality: number };
-  /** How close your setup number came, 0 to 1 (Legend career). */
-  tune?: number;
+  /**
+   * Tight or loose (Legend career): your setting, the rounds it misses the
+   * ideal by (+ loose, - tight) and how sharp the crew's radio read is.
+   */
+  balance?: { setting: number; miss: number; read: 0 | 1 | 2 };
   /** The series' car: lower series are slower. */
   power: number;
   cautions: boolean;
@@ -515,9 +522,11 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     const next = t.turns[(k + 1) % t.turns.length];
     if (!next) return;
     const from = u.s1 + 14;
-    let to = next.s0 - 14;
-    if (to < from) to += t.len;
-    if (to - from < 60 || to - from > t.len) return;
+    // Only the last turn's stretch runs over the line; two turns back to back (a
+    // road course's hairpin in two arcs) have no stretch between them at all,
+    // not one the whole way round the lap (stands everywhere, through the track).
+    const to = next.s0 - 14 + (k === t.turns.length - 1 ? t.len : 0);
+    if (to - from < 60) return;
     stretches.push({ from, to });
   });
   const has = (x: { from: number; to: number }, s: number) =>
@@ -666,16 +675,56 @@ function buildWorld(t: ChaseTrack, v: Venue): T.Group {
     const u = t.turns[1] ?? t.turns[0];
     if (u) {
       const s = (u.s0 + u.s1) / 2;
-      const p = pos(t, s, st(70));
+      // On a road course the hill sits back past the runoff, on the ground there, with the crowd small on it.
+      const p = pos(t, s, st(t.road ? 95 : 70));
+      const fans = t.road ? crowd.clone() : crowd;
+      if (t.road) {
+        fans.wrapS = fans.wrapT = T.RepeatWrapping;
+        fans.repeat.set(10, 3);
+        fans.needsUpdate = true;
+      }
       const hill = new T.Mesh(
         new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        new T.MeshBasicMaterial({ map: crowd }),
+        new T.MeshBasicMaterial({ map: fans }),
       );
-      hill.scale.set(80, 22, 50);
-      hill.position.set(p.x, 0, -p.y);
+      if (t.road) hill.scale.set(64, 14, 40);
+      else hill.scale.set(80, 22, 50);
+      hill.position.set(p.x, t.road ? groundAt(t, p.x, p.y) - 3 : 0, -p.y);
       hill.rotation.y = tangent(t, s);
       world.add(hill);
     }
+  }
+  // The observation tower, inside the stadium section: past the hairpin at the
+  // end of the longest straight, on the infield side and clear of the track.
+  if (v.tower && longest) {
+    const s = longest.to + 40;
+    let d = -t.out * (o + RUNOFF + 30);
+    for (let k = 0; k < 12; k++) {
+      const q = pos(t, s, d);
+      if (Math.abs(toTrack(t, q.x, q.y).d) > o + RUNOFF + 14) break;
+      d -= t.out * 8;
+    }
+    const q = pos(t, s, d);
+    const [shaftC, veilC] = VENUE3D.tower;
+    const g = new T.Group();
+    const shaft = new T.Mesh(
+      new T.CylinderGeometry(1.6, 2.2, 64, 8),
+      new T.MeshLambertMaterial({ color: far(shaftC) }),
+    );
+    shaft.position.y = 32;
+    const deck = new T.Mesh(
+      new T.CylinderGeometry(7, 5, 4, 12),
+      new T.MeshLambertMaterial({ color: far(shaftC) }),
+    );
+    deck.position.y = 64;
+    const veil = new T.Mesh(
+      new T.ConeGeometry(11, 60, 12, 1, true),
+      new T.MeshBasicMaterial({ color: far(veilC), side: T.DoubleSide, wireframe: true }),
+    );
+    veil.position.y = 32;
+    g.add(shaft, deck, veil);
+    g.position.set(q.x, groundAt(t, q.x, q.y), -q.y);
+    world.add(g);
   }
   // Light towers round the outside for a race under the lights.
   if (v.lights && !t.road) {
@@ -1039,14 +1088,14 @@ export function createChaseScreen(
     const entries = run.entries.map((e) => ({
       ...aiEntry(e.num, e.stars, e.car, run.level),
       ...(e.style ? { style: e.style } : {}),
-      ...(e.tune !== undefined ? { tune: e.tune } : {}),
+      ...(e.balance !== undefined ? { balance: e.balance } : {}),
       ...(e.grip !== undefined ? { grip: e.grip } : {}),
     }));
     entries.splice(run.playerSlot, 0, {
       num: run.playerNum,
       skill: 0.985,
       pace: 1,
-      ...(run.tune !== undefined ? { tune: run.tune } : {}),
+      ...(run.balance ? { balance: run.balance.miss } : {}),
     });
     race = createChaseRace({
       track: t,
@@ -1110,6 +1159,25 @@ export function createChaseScreen(
     acc = 0;
     msg = { text: '', until: 0, color: color.ink };
     lessons = run.lessons && !bot ? createLessons() : null;
+    tuning = run.balance ?? null;
+    radio = { text: '', until: 0 };
+  }
+  /** Your setup (Legend career) and the crew's last radio call. */
+  let tuning: ChaseRun['balance'] | null = null;
+  let radio = { text: '', until: 0 };
+  /** The Tighter and Looser buttons under a caution. */
+  const adjustBoxes = () => {
+    const w = 96;
+    const y = H * 0.36 + 44;
+    return {
+      tighter: { x: W / 2 - 80 - w, y, w, h: 44 },
+      looser: { x: W / 2 + 80, y, w, h: 44 },
+    };
+  };
+  const inBox = (l: { x: number; y: number }, b: { x: number; y: number; w: number; h: number }) =>
+    l.x >= b.x && l.x <= b.x + b.w && l.y >= b.y && l.y <= b.y + b.h;
+  function adjust(by: 1 | -1): void {
+    if (race && tuning) adjustSetup(race, by);
   }
 
   function tick(r: ChaseRace): void {
@@ -1181,6 +1249,8 @@ export function createChaseScreen(
         rubAt = r.time;
         opts.audio.event({ type: 'contact', otherId: -1, kind: e.type === 'hit' ? 'bump' : 'rub' });
       }
+      if (e.type === 'feel' && tuning && !bot)
+        radio = { text: radioCall(e.feel, tuning.read), until: performance.now() + 6000 };
       if (e.type === 'green') say('Green', 1.4, color.clear);
       else if (e.type === 'caution') say('Caution', 2.6, color.caution);
       else if (e.type === 'out') say('Too much damage: out', 3, color.caution);
@@ -1515,6 +1585,55 @@ export function createChaseScreen(
       ctx.fillText(lesson.text, W / 2, y + 54, w - 16);
       ctx.textAlign = 'left';
     }
+    if (tuning && !bot && canAdjust(r)) {
+      // Under the yellow: one change, a round or two either way.
+      const b = adjustBoxes();
+      const pw = b.looser.x + b.looser.w - b.tighter.x + 16;
+      panel(W / 2 - pw / 2, b.tighter.y - 8, pw, 60);
+      label(
+        `SETUP ${settingText(tuning.setting + r.adjusted)}`,
+        W / 2,
+        b.tighter.y + 16,
+        color.flag,
+        12,
+        'center',
+      );
+      const left = CHASE_ADJUST - Math.abs(r.cautionAdjust);
+      label(
+        r.cautionAdjust === 0 ? `CHANGE UP TO ${CHASE_ADJUST}` : left > 0 ? `${left} MORE` : 'SET',
+        W / 2,
+        b.tighter.y + 34,
+        color.ink,
+        10,
+        'center',
+      );
+      for (const [box, word, by] of [
+        [b.tighter, 'TIGHTER', -1],
+        [b.looser, 'LOOSER', 1],
+      ] as const) {
+        const on = Math.abs(r.cautionAdjust + by) <= CHASE_ADJUST;
+        rr(box.x, box.y, box.w, box.h, 10);
+        ctx.fillStyle = on ? K.pad : color.glass;
+        ctx.fill();
+        ctx.strokeStyle = on ? color.flag : color.outline;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        label(word, box.x + box.w / 2, box.y + 27, on ? color.ink : color.inkMuted, 12, 'center');
+      }
+    }
+    if (tuning && !bot && r.green && performance.now() < radio.until) {
+      // The crew's read of the car, top middle under the callouts.
+      ctx.font = `14px ${font.body}`;
+      const w = Math.max(220, ctx.measureText(radio.text).width + 32);
+      const y = Tp + 50;
+      panel(W / 2 - w / 2, y, w, 44);
+      label('CREW', W / 2, y + 15, color.inkMuted, 9, 'center');
+      ctx.font = `14px ${font.body}`;
+      ctx.fillStyle = color.ink;
+      ctx.textAlign = 'center';
+      ctx.fillText(radio.text, W / 2, y + 34, w - 16);
+      ctx.textAlign = 'left';
+    }
     if (!r.green) {
       const n = Math.ceil(r.greenAt - r.time);
       if (r.stats.cautions) label('RESTART', W / 2, H * 0.36 - 58, color.flag, 12, 'center');
@@ -1705,6 +1824,14 @@ export function createChaseScreen(
       pause();
       return;
     }
+    if (race && tuning && !bot && canAdjust(race)) {
+      const b = adjustBoxes();
+      if (inBox(l, b.tighter) || inBox(l, b.looser)) {
+        adjust(inBox(l, b.tighter) ? -1 : 1);
+        e.preventDefault();
+        return;
+      }
+    }
     try {
       hud.setPointerCapture(e.pointerId);
     } catch {
@@ -1757,6 +1884,11 @@ export function createChaseScreen(
       return;
     }
     if (paused) return;
+    // T and L: tighter and looser under a caution.
+    if ((e.code === 'KeyT' || e.code === 'KeyL') && race && tuning && canAdjust(race)) {
+      adjust(e.code === 'KeyT' ? -1 : 1);
+      return;
+    }
     held = false;
     keys.add(e.code);
     if (DRIVE_KEYS.includes(e.code)) e.preventDefault();
