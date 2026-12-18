@@ -191,6 +191,47 @@ describe('the chase-view race', () => {
     expect(rec.time).toBeGreaterThan(5 * 20);
   });
 
+  it('restarts go green before the line, and your car rolls on its own until then', () => {
+    const r = race('lone-pine', 11, 6);
+    const t = r.t;
+    const p = r.player;
+    // Hard right and full brake through the countdown: nothing should happen.
+    const hands = { steer: 1, gas: 0, brake: 1 };
+    const greens: number[] = [];
+    let restarted = false;
+    let spun = false;
+    for (let i = 0; i < 60 * 60 && greens.length < 2; i++) {
+      const was = r.green;
+      if (i === 60 * 20) {
+        const victim = r.order[3];
+        if (!victim) throw new Error('no car');
+        victim.w = 9;
+        victim.spin = true;
+        r.events.push({ type: 'spin', car: victim.i });
+        spun = true;
+      }
+      const d0 = p.d;
+      stepChase(r, r.green ? null : hands);
+      if (!r.green && restarted) expect(Math.abs(p.d - d0)).toBeLessThan(0.05);
+      if (!was && r.green) {
+        const lead = r.order[0];
+        if (!lead) throw new Error('no leader');
+        // Distance to the next start/finish line crossing.
+        greens.push(Math.ceil(lead.prog / t.len) * t.len - lead.prog);
+        if (spun) break;
+      }
+      if (r.events.some((e) => e.type === 'restart')) restarted = true;
+      r.events.length = 0;
+    }
+    expect(restarted).toBe(true);
+    expect(greens.length).toBe(2);
+    for (const g of greens) {
+      expect(g).toBeGreaterThan(5);
+      expect(g).toBeLessThan(40);
+    }
+    expect(p.v).toBeGreaterThan(t.vmax * CHASE.paceSpeed * 0.9);
+  });
+
   it('damage slows your car in full on Legend, less on Pro and not at all on Rookie', () => {
     const lap = (hurt: number) => {
       const track = TRACKS.find((t) => t.id === 'lone-pine');
