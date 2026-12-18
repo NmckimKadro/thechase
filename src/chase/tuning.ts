@@ -220,12 +220,34 @@ export const CHASE = {
   >,
   /** Seconds an AI car follows the same car closely before it pulls out to pass anyway (Dec 16: trains). */
   stuck: 1.5,
-  /** Seconds a pass gets to gain on the car before it's given up. */
-  passGive: 1.4,
   /** An AI car this close beside a car whose nose is ahead (m, center to center) lifts and drops in behind. */
   leanGap: 2.15,
   /** How far a blocker moves over on a car coming up behind. */
   blockMove: 1.2,
+  /**
+   * Racing for position on the ovals that aren't pack tracks (Nolan, Dec 18: "the AI should be more
+   * aggressive for position. They should fight more for position than for the line"). Following a
+   * car into a turn, an AI driver drops back to `hang` m of room (out of its dirty air) and gets a
+   * run off the turn in the draft; with the next turn at least `straight` m off it pulls out once it
+   * is within `reach` m and closing at `closing` m/s, or whenever it would have to lift for the car
+   * ahead and the side is free (`lift`: the chance a second, times its boldness). A pass gets `time`
+   * s and is given up only when it has lost `lose` m on the car after `give` s; off the line while
+   * passing costs `offLine` of what it costs otherwise, and a car alongside holds its ground.
+   */
+  fight: {
+    hang: 6,
+    hangFrom: 70,
+    straight: 60,
+    reach: 3,
+    closing: 0.4,
+    lunge: 2,
+    lungeClosing: 1.2,
+    lift: 6,
+    time: 5,
+    give: 2.6,
+    lose: 2,
+    offLine: 0.35,
+  },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,

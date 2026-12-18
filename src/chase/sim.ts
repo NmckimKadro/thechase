@@ -804,6 +804,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   else c.passD = null;
   if (front && frontGap < CHASE.carLength + 14) c.stuck += DT;
   else c.stuck = 0;
+  const F = CHASE.fight;
   if (front) {
     const room = frontGap - CHASE.carLength;
     const closing = c.v - front.v;
@@ -811,12 +812,21 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     const fedUp = !t.pack && c.stuck > CHASE.stuck;
     // In a pack a car with a pusher on its bumper stays in line unless it has a real run.
     const run = t.pack ? (c.pushed > 0.5 ? P.runPushed : P.run) : 0;
-    if (
-      (!t.pack || (closing > run && room > P.locked) || front.spin) &&
-      room < 10 + Math.max(0, closing) * 2 &&
-      (closing > 0.15 || front.spin || fedUp) &&
-      c.passD === null
-    ) {
+    // Off the pack tracks, a run down a straight: close enough and closing, or about to lift for it.
+    const straight = !t.pack && ti.u < 0 && ti.dist > F.straight;
+    const want0 = 1.5 * c.room + Math.max(0, closing) * 0.9;
+    const slingshot =
+      straight &&
+      ((room < F.reach * (0.6 + 0.8 * c.bold) + closing && closing > F.closing) ||
+        (room < want0 && race.rand() < F.lift * DT * c.bold));
+    // Off the pack tracks a look starts close: a run on a straight, a late lunge, or fed up behind it.
+    const look = t.pack
+      ? room < 10 + Math.max(0, closing) * 2 && (closing > 0.15 || front.spin)
+      : slingshot ||
+        front.spin ||
+        (room < F.lunge && closing > F.lungeClosing) ||
+        (room < F.reach && fedUp);
+    if ((!t.pack || (closing > run && room > P.locked) || front.spin) && look && c.passD === null) {
       const inD = front.d - 2.7 * ti.dir;
       const outD = front.d + 2.7 * ti.dir;
       // Each side only has its own edge to mind.
@@ -828,10 +838,10 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       // In a pack the default is to tuck in and push; pulling out is the exception.
       const slow = front.v < t.vmax * P.slow;
       const rate = t.pack && !slow ? P.pull * DT * c.bold : 0.08 * c.bold;
-      if (pick !== null && race.rand() < rate + (front.spin ? 1 : 0)) {
+      if (pick !== null && (!t.pack || race.rand() < rate + (front.spin ? 1 : 0))) {
         c.passD = pick - front.d;
         c.passO = front;
-        c.passT = 3;
+        c.passT = t.pack ? 3 : F.time;
         c.passGap = frontGap;
       }
     }
@@ -863,7 +873,9 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       if (room < P.tuck) dT = clamp(front.d, lim.loTrack, lim.hi);
       if (closing > P.arrive && room < closing * P.arriveRoom) gas = 0;
     } else if (c.passD === null) {
-      const want = 1.5 * c.room + Math.max(0, closing) * 0.9;
+      // Into a turn behind a car: drop back out of its dirty air and get a run off the turn.
+      const hang = !t.pack && (ti.u >= 0 || ti.dist < F.hangFrom) ? F.hang : 0;
+      const want = Math.max(want0, hang);
       if (room < want) {
         gas = 0;
         if (closing > 0.8 && room < 1 + closing * 1.3) brake = 0.8;
@@ -914,7 +926,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     const ds = gap(t, c, c.passO);
     // A pass that isn't gaining is given up: back in line behind, and wait before the next look
     // (Dec 16: cars spent half the race beside the car ahead on the slow lane, and fell back).
-    const going = !t.pack && c.passT < 3 - CHASE.passGive && ds > c.passGap - 1.5;
+    const going = !t.pack && c.passT < F.time - F.give && ds > c.passGap + F.lose;
     if (ds < -8 || ds > 45 || going) {
       c.passD = null;
       c.passT = 0;
@@ -944,7 +956,9 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       else if (o.d <= c.d && dT < o.d + 2.45) dT = Math.max(dT, o.d + 2.45);
       // Door to door and touching with its nose ahead: give it up and drop in behind, rather
       // than lean on it lap after lap (Dec 16, the playtest critic: both cars bled speed).
-      if (!t.pack && ds > 0.3 && Math.abs(o.d - c.d) < CHASE.leanGap) leaning = true;
+      // A car that's racing it for the spot holds its ground.
+      if (!t.pack && ds > 0.3 && Math.abs(o.d - c.d) < CHASE.leanGap && c.passO !== o)
+        leaning = true;
     }
   }
   const offLine = c.passD !== null || Math.abs(dT - lineD(t, ahead, c.lane)) > 0.4;
@@ -960,7 +974,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       c.skill *
       wider *
       Math.sqrt(gripOf(t, c) / (t.grip * planGrip(t, c.s))) *
-      (1 - CHASE.oval.offLine * clamp(off - 0.7, 0, 6));
+      (1 - CHASE.oval.offLine * (c.passD !== null ? F.offLine : 1) * clamp(off - 0.7, 0, 6));
     const decel = CHASE.oval.planBrake * c.late;
     const { target, far } = lineSpeed(L, c, f, decel);
     const p = linePedals(c.v - target, far, decel);
