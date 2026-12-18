@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { color, text, textLarge } from '../src/ui/tokens';
-import { createTutorial, tutorialProgress, TUTORIAL_STEPS } from '../src/ui/tutorial';
 import { defaultSettings, loadSettings, SETTINGS_KEY } from '../src/game/settings';
 
 /** WCAG relative luminance of a #rrggbb color. */
@@ -63,12 +62,5 @@ describe('accessibility', () => {
     const store = new Map([[SETTINGS_KEY, JSON.stringify({ largeText: true })]]);
     const s = loadSettings({ getItem: (k) => store.get(k) ?? null, setItem: () => undefined });
     expect(s.largeText).toBe(true);
-  });
-
-  it('numbers the lessons and stops counting at the end', () => {
-    const t = createTutorial();
-    expect(tutorialProgress(t)).toEqual({ step: 1, of: TUTORIAL_STEPS.length - 1 });
-    t.index = TUTORIAL_STEPS.length - 1;
-    expect(tutorialProgress(t)).toBeNull();
   });
 });

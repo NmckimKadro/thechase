@@ -13,7 +13,7 @@ import type { Series } from '../data/tour';
 import type { RaceLength } from '../data/race-length';
 import type { MakeId } from '../data/makes';
 import { drawPreview, sponsorLivery } from '../render/cars';
-import { at, worldFor } from '../render/world';
+import { chaseTrack, pos } from '../chase/sim';
 import { makeBadge } from '../ui/make-badge';
 import { starRow } from './hub-view';
 import type { FieldSize } from './settings';
@@ -135,10 +135,11 @@ const maps = new Map<string, { box: string; d: string; sw: number }>();
 function outline(track: Track): { box: string; d: string; sw: number } {
   const hit = maps.get(track.id);
   if (hit) return hit;
-  const w = worldFor(track);
+  // The outline the race drives, as the race's minimap draws it.
+  const t = chaseTrack(track);
   const pts: [number, number][] = [];
-  for (let s = 0; s < track.length; s += track.length / 240) {
-    const p = at(w, s);
+  for (let k = 0; k < 240; k++) {
+    const p = pos(t, (k / 240) * t.len, 0);
     pts.push([p.x, -p.y]);
   }
   const xs = pts.map((p) => p[0]);

@@ -3,6 +3,7 @@
  * career alone. Pure, so it's tested without a page; `src/game/hub-view.ts`
  * turns it into buttons and rows.
  */
+import { fieldOf } from '../sim';
 import { rosterSeries } from '../career/silly-season';
 import { kindWords } from './quick';
 import { shortName } from '../career/identity';
@@ -129,12 +130,12 @@ export function nextRaceView(career: Career, setup: RaceSetup): NextRaceView {
     name: setup.round.name,
     track: t.name,
     detail: `${kindWords(t)}, ${t.miles} mi. ${laps} laps.`,
-    grid: `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}.`,
+    grid: `You start ${ordinal(setup.gridSpot)} of ${fieldOf(setup.config)}.`,
     facts: [
       { label: 'Track', value: kindWords(t) },
       { label: 'Length', value: `${t.miles} mi` },
       { label: 'Laps', value: String(laps) },
-      { label: 'You start', value: `${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}` },
+      { label: 'You start', value: `${ordinal(setup.gridSpot)} of ${fieldOf(setup.config)}` },
     ],
     goal: goalText(setup.goal),
     bonus: career.sponsor
@@ -345,7 +346,7 @@ const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 /** What one level of a shop does to the car (the playtest critic: upgrades showed no effect). */
 export function upgradeGain(key: FacilityKey): string {
   if (key === 'engine') return `+${pct(FACILITY.speed)} top speed`;
-  if (key === 'chassis') return `+${pct(FACILITY.grip)} grip, +${pct(FACILITY.draft)} draft`;
+  if (key === 'chassis') return `+${pct(FACILITY.grip)} grip`;
   return `−${pct(FACILITY.damage)} damage`;
 }
 

@@ -1,34 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { runBotRace } from '../src/sim';
+import { plainRace } from './race-helper';
+import { trackById } from '../src/data/tracks';
+import { chaseLapSeconds } from '../src/chase/sim';
 import { earningsFor, LAP_LED_SHARE, money, WINNER_PURSE } from '../src/data/purse';
+
+const track = trackById('lone-pine');
 
 describe('race stats for the results screen', () => {
   it('counts laps led, passes and a best lap', () => {
-    const r = runBotRace(
-      { seed: 3, difficulty: 'rookie', fieldSize: 10, laps: 6, playerSlot: 6 },
-      400,
-    );
-    const st = r.race.stats;
-    expect(r.finished).toBe(true);
-    // Started P7: a win means at least six spots gained.
-    if (r.position === 1) expect(st.passes).toBeGreaterThanOrEqual(6);
+    const r = plainRace({
+      seed: 3,
+      difficulty: 'rookie',
+      fieldSize: 10,
+      laps: 4,
+      playerSlot: 6,
+      track,
+    });
+    const st = r.stats;
+    expect(r.order).toHaveLength(10);
+    expect(r.order[r.position - 1]).toBe(r.playerNumber);
     expect(st.passes).toBeGreaterThanOrEqual(7 - r.position);
-    expect(st.lapsLed).toBeLessThanOrEqual(6);
-    // A lap of Lone Pine at racing speed takes about 11 seconds.
-    expect(st.bestLap).toBeGreaterThan(9);
-    expect(st.bestLap).toBeLessThan(14);
+    expect(st.lapsLed).toBeLessThanOrEqual(4);
+    // A lap at racing speed is close to the track's lap time.
+    const lap = chaseLapSeconds(track);
+    expect(st.bestLap).toBeGreaterThan(lap * 0.85);
+    expect(st.bestLap).toBeLessThan(lap * 1.25);
+    expect(st.fieldBest).toBeGreaterThan(0);
   });
 
-  it('a car that leads from the front leads laps', () => {
-    let led = 0;
-    for (let seed = 1; seed <= 10; seed++) {
-      const r = runBotRace(
-        { seed, difficulty: 'rookie', fieldSize: 6, laps: 5, playerSlot: 0 },
-        400,
-      );
-      led += r.race.stats.lapsLed;
-    }
-    expect(led).toBeGreaterThan(10);
+  it('a car that leads laps is named a leader', () => {
+    const r = plainRace({
+      seed: 5,
+      difficulty: 'rookie',
+      fieldSize: 6,
+      laps: 3,
+      playerSlot: 0,
+      track,
+    });
+    expect(r.stats.leaders.length).toBeGreaterThan(0);
+    if (r.stats.lapsLed > 0) expect(r.stats.leaders).toContain(r.playerNumber);
   });
 });
 

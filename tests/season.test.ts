@@ -12,7 +12,7 @@ import {
 } from '../src/career/season';
 import { REGIONAL_TOUR, seriesDrivers, raceTrack } from '../src/data/tour';
 import { PLAYER } from '../src/data/roster';
-import { runBotRace } from '../src/sim';
+import { raceOf } from './race-helper';
 
 const nums = [PLAYER.number, ...seriesDrivers(REGIONAL_TOUR).map((d) => d.number)];
 
@@ -63,22 +63,18 @@ describe('season and points', () => {
 
   it('turns a finished race into a result with every car', () => {
     const drivers = seriesDrivers(REGIONAL_TOUR);
-    const r = runBotRace(
-      {
-        seed: 4,
-        difficulty: 'pro',
-        fieldSize: 24,
-        laps: 4,
-        playerSlot: 14,
-        track: raceTrack(
-          REGIONAL_TOUR.schedule[2] ?? { round: 3, weekend: 4, name: '', trackId: 'lone-pine' },
-        ),
-        aiNumbers: drivers.map((d) => d.number),
-        playerNumber: PLAYER.number,
-      },
-      300,
-    );
-    const res = raceResult(r.race);
+    const r = raceOf({
+      seed: 4,
+      difficulty: 'pro',
+      laps: 2,
+      playerSlot: 14,
+      track: raceTrack(
+        REGIONAL_TOUR.schedule[2] ?? { round: 3, weekend: 4, name: '', trackId: 'lone-pine' },
+      ),
+      aiNumbers: drivers.map((d) => d.number),
+      aiTraits: drivers.map((d) => ({ rating: d.rating, style: d.style })),
+    });
+    const res = raceResult(r);
     expect(res.order).toHaveLength(24);
     expect(new Set(res.order)).toEqual(new Set(nums));
     expect(res.order.indexOf(PLAYER.number) + 1).toBe(r.position);

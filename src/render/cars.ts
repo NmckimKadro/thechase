@@ -1,14 +1,9 @@
 /**
- * Stock car art: chunky cars with a thick ink outline and flat sponsor paint.
- *
- * Each car is painted once per livery and viewing angle into a cached sprite,
- * then scaled to the car's projected width at the rear bumper. The angle comes
- * from how far round you can see the car (lane offset and turns), so cars
- * beside you and in the corners show their side and door number.
- *
- * Pure drawing: reads the car's place and livery, never writes sim state.
+ * Stock car art for the menus (home, Garage, Deals, Quick race): chunky cars
+ * with a thick ink outline and flat sponsor paint. Each car is painted once per
+ * livery and viewing angle into a cached sprite; `drawPreview` draws it into a
+ * canvas, straight behind or turned to show the side and door number.
  */
-import { tuning } from '../sim';
 import type { CarClass } from '../data/car-class';
 import type { PaintPattern, Sponsor, SponsorMark } from '../data/roster';
 import { ICONS, logoIcon, type LogoIcon } from '../data/logos';
@@ -37,25 +32,6 @@ export function sponsorLivery(sp: Sponsor): Livery {
     liveries.set(sp, lv);
   }
   return lv;
-}
-
-export interface Projected {
-  X: number;
-  Y: number;
-  s: number;
-}
-
-/** Projects a point: distance along the track, lateral offset, height. */
-export type Project = (s: number, lat: number, h: number) => Projected | null;
-
-export interface CarArt {
-  s: number;
-  lat: number;
-  livery: Livery;
-  num: string;
-  damage: number;
-  /** The series' body; the regional stock car when unset. */
-  body?: CarBody;
 }
 
 type XY = [number, number];
@@ -179,8 +155,11 @@ const BODIES: Record<CarBody, BodySpec> = {
 const RADIUS = 4;
 const OUTLINE = 2.4;
 
-/** Sprite units per track unit, across the car. */
-const UNIT = 100 / tuning.CAR_WIDTH;
+/** A car's size, length by width (a stock car is about 13 by 7). */
+const CAR_LENGTH = 13;
+const CAR_WIDTH = 7;
+/** Sprite units per car unit, across the car. */
+const UNIT = 100 / CAR_WIDTH;
 /** The ground line under the rear bumper, in sprite units from the top. */
 const GROUND = 92;
 /** The view the art is drawn from: a little above and behind, with some perspective. */
@@ -189,11 +168,8 @@ const ELEV_Z = 0.31 * UNIT;
 const PERSP = 60;
 /** Sprite pixels per sprite unit: about twice the player's car on a phone. */
 const RES = 1.5;
-/** How far round you can see a car: the front's sideways shift, in sprite units. */
+/** Sprite units the front shifts sideways per step round the car (the side shows from two steps). */
 const YAW_STEP = 8;
-const YAW_MAX = 48;
-/** Below this many screen pixels across, a car is drawn as a plain block. */
-const BLOCK_BELOW = 7;
 const INK = SCENE.carInk;
 const GLASS = SCENE.carGlass;
 const GLARE = SCENE.carGlare;
@@ -210,7 +186,7 @@ function spriteFor(lv: Livery, num: string, S: number, body: CarBody): Sprite {
   const key = `${body}|${lv.primary}|${lv.secondary}|${lv.accent ?? ''}|${lv.pattern ?? ''}|${lv.mark}|${lv.logo ?? ''}|${num}|${S}`;
   const hit = sprites.get(key);
   if (hit) return hit;
-  const ff = PERSP / (PERSP + tuning.CAR_LENGTH);
+  const ff = PERSP / (PERSP + CAR_LENGTH);
   const xmin = Math.min(-50, -50 * ff + S) - 8;
   const xmax = Math.max(50, 50 * ff + S) + 8;
   const canvas = document.createElement('canvas');
@@ -253,7 +229,7 @@ function roundedPath(g: CanvasRenderingContext2D, pts: XY[], r: number) {
 
 /** Paints one car into a sprite, far parts first. */
 function paint(g: CanvasRenderingContext2D, lv: Livery, num: string, S: number, sh: BodySpec) {
-  const L = tuning.CAR_LENGTH;
+  const L = CAR_LENGTH;
   const P = (x: number, z: number, h: number): XY => {
     const f = PERSP / (PERSP + z);
     return [x * f + (S * z) / L, GROUND - (h * ELEV_H + z * ELEV_Z) * f];
@@ -629,75 +605,6 @@ function tailPanel(
   g.fillText(num, bx + bw * 0.81, by + bh * 0.55);
 }
 
-/**
- * Draws one car: picks the sprite for how far round you can see it, and
- * scales it to the car's projected width at the rear bumper.
- */
-export function drawCar(ctx: CanvasRenderingContext2D, car: CarArt, P3: Project): void {
-  const hw = tuning.CAR_WIDTH / 2;
-  const zr = car.s - tuning.CAR_LENGTH / 2;
-  const rl = P3(zr, car.lat - hw, 0);
-  const rr = P3(zr, car.lat + hw, 0);
-  if (!rl || !rr) return;
-  const w = rr.X - rl.X;
-  if (w < 1) return;
-  const cx = (rl.X + rr.X) / 2;
-  if (w < BLOCK_BELOW) {
-    // A few pixels across: an outlined block of the sponsor color is all that reads.
-    ctx.fillStyle = INK;
-    ctx.fillRect(cx - w / 2 - 0.5, rl.Y - w * 0.55 - 0.5, w + 1, w * 0.55 + 1);
-    ctx.fillStyle = car.livery.primary;
-    ctx.fillRect(cx - w / 2, rl.Y - w * 0.55, w, w * 0.55);
-    return;
-  }
-  const fc = P3(car.s + tuning.CAR_LENGTH / 2, car.lat, 0);
-  const raw = fc ? ((fc.X - cx) / w) * 100 : 0;
-  const S = Math.max(-YAW_MAX, Math.min(YAW_MAX, Math.round(raw / YAW_STEP) * YAW_STEP));
-  const body = car.body ?? 'stock';
-  const sp = spriteFor(car.livery, car.num, S, body);
-  const u = w / 100;
-  ctx.drawImage(
-    sp.canvas,
-    cx + sp.x0 * u,
-    rl.Y - GROUND * u,
-    (sp.canvas.width / RES) * u,
-    (sp.canvas.height / RES) * u,
-  );
-  if (car.damage > 0) {
-    const sh = BODIES[body];
-    const top = rl.Y - sh.deck * ELEV_H * u;
-    const height = (sh.deck - sh.sill) * ELEV_H * u;
-    scuffs(ctx, cx - 48 * u, top, 96 * u, height, car.damage, shade(car.livery.primary, 0.4));
-  }
-}
-
-// Fixed scuff spots on the rear (x, y as fractions of the face), revealed one
-// at a time as damage builds. Purely cosmetic: the sim owns the real damage.
-const SCUFFS = [
-  [0.08, 0.62],
-  [0.78, 0.7],
-  [0.3, 0.12],
-  [0.62, 0.08],
-  [0.02, 0.2],
-  [0.86, 0.3],
-] as const;
-
-function scuffs(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  damage: number,
-  col: string,
-): void {
-  const n = Math.min(SCUFFS.length, Math.ceil(damage / (100 / SCUFFS.length)));
-  ctx.fillStyle = col;
-  for (const [fx, fy] of SCUFFS.slice(0, n)) {
-    ctx.fillRect(x + fx * w, y + fy * h, Math.max(2, w * 0.14), Math.max(1, h * 0.14));
-  }
-}
-
 const logoPaths = new Map<LogoIcon, Path2D>();
 
 /** A sponsor logo's icon in a `size` square at x, y. */
@@ -779,7 +686,7 @@ function drawMark(
 }
 
 /**
- * Draws a car into a canvas for the paint editor: the sprite seen from
+ * Draws a car into a canvas for the menus: the sprite seen from
  * `S` (0 is straight behind, 48 is the most side), centered and scaled to fit.
  */
 export function drawPreview(

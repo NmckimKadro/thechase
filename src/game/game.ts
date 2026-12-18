@@ -1,26 +1,16 @@
 /**
- * The race screen: menu → countdown → race → results. Owns the fixed-timestep
- * loop, feeds player input to the sim, and hands sim state to the renderer.
+ * The game: the start screen, the career's screens, the quick race menu, the
+ * race (the 3D chase view in `src/chase/`) and the results. It builds each
+ * race's plan, hands it to the race screen and scores what comes back.
  */
 import { goalWords } from '../career/owner';
 import { stepSetup } from '../ui/setup';
-import { CAMERAS, createRenderer, DEFAULT_CAMERA, type CameraName } from '../render/renderer';
 import {
-  createRace,
-  currentLap,
-  drainEvents,
-  playerCar,
-  position,
-  setBrake,
-  setPush,
-  shiftLane,
-  spotter,
-  step,
-  tuning,
-  type Difficulty,
-  type RaceState,
   startingGrid,
+  type Difficulty,
   type GridEntry,
+  type RaceConfig,
+  type RaceResult,
   type Track,
   chiefQuality,
   setupMatters,
@@ -34,8 +24,6 @@ import {
   type Driver,
   setActiveRoster,
   setPlayerCar,
-  STAR_PACE,
-  STAR_PAR,
   HOUSE_SPONSOR,
   NO_SPONSOR,
   activeBody,
@@ -57,32 +45,15 @@ import {
 import { createQuickView } from './quick-view';
 import { createChaseScreen, type ChaseRun } from '../chase/screen';
 import type { ChaseRace } from '../chase/sim';
+import { resultAt, resultOf, runFor } from '../chase/plan';
 import { paceLine, runOf, type RunRecord, type ViewStats } from '../chase/run-log';
 import { saveRun } from './run-log-save';
 import { sponsorLivery } from '../render/cars';
 import { lapsFor, type RaceLength } from '../data/race-length';
 import { earningsFor, money } from '../data/purse';
-import { createBoard } from '../ui/board';
-import { calloutFor, finishLine } from '../ui/callouts';
-import { grooveTip } from '../ui/grooves';
-
-import { speedoReading } from '../ui/speedo';
-import { LAP_BANNER_SECONDS, lapBanner, lapBox } from '../ui/lap-times';
-import {
-  createTutorial,
-  currentStep,
-  QUIET_DURING_LESSONS,
-  TUTORIAL_RACE,
-  tutorialProgress,
-  tutorialTip,
-  updateTutorial,
-  type Tutorial,
-} from '../ui/tutorial';
-import { color } from '../ui/tokens';
+import { finishLine } from '../ui/results';
+import { TUTORIAL_RACE } from '../ui/chase-lessons';
 import { createAudio } from '../audio/audio';
-import { packLevel, spotterCall, type SpotState } from '../audio/cues';
-import { advance, createFixedStep } from './loop';
-import { clearSavedRace, saveLastRace, saveRace } from './saved-race';
 import {
   aiTraitsWithCars,
   closeSeason,
@@ -97,7 +68,6 @@ import {
   raceSetup,
   setRaceOptions,
   signSponsor,
-  carTeam,
   pickGoal,
   pickSetup,
   pickBalance,
@@ -110,7 +80,6 @@ import { sponsorLook, type SponsorGoal } from '../career/sponsor';
 import { costsLine, RATING_LABELS } from '../ui/hub';
 import { balanceNote } from '../ui/balance';
 import { clearCareer, loadCareer, saveCareer } from './career-save';
-import { autoGas, autoGasStart, swipeLane } from '../ui/controls';
 import { createSettingsView, type SettingsState } from './settings-view';
 import { createHubView } from './hub-view';
 import type { HubTab } from '../ui/hub';
@@ -131,7 +100,6 @@ import { createTourView } from './tour-view';
 import { showCoins } from './coin';
 import type { Identity } from '../career/identity';
 import { teamSeat } from '../career/contracts';
-import { addFrame, budgetScale, createBudget } from './frame-budget';
 import { keepAwake, onBackground } from '../platform/device';
 import { addRace, type SkillChange, type SkillProfile } from '../skill/skill';
 import {
@@ -175,17 +143,6 @@ import {
   type Settings,
 } from './settings';
 
-/** How long the spotter's groove hint stays up at the start. */
-const GROOVE_TIP_SECONDS = 2.6;
-
-/** Your team rating (1-10) until the career has teams: mid-pack. */
-
-/** Camera from ?cam=close|mid|far, for comparing distances on a phone. */
-function cameraFromUrl(): CameraName {
-  const name = new URLSearchParams(window.location.search).get('cam');
-  return name && name in CAMERAS ? (name as CameraName) : DEFAULT_CAMERA;
-}
-
 function el<T extends HTMLElement>(id: string): T {
   const e = document.getElementById(id);
   if (!e) throw new Error(`missing #${id}`);
@@ -193,14 +150,10 @@ function el<T extends HTMLElement>(id: string): T {
 }
 
 export function startGame(): void {
-  const canvas = el<HTMLCanvasElement>('track');
-  let camera = cameraFromUrl();
-  const renderer = createRenderer(canvas, camera);
   const overlay = el('overlay');
   showCoins(overlay);
   const menu = el('menu');
   const results = el('results');
-  const pausedCard = el('paused');
   const hubCard = el('hub');
   const homeCard = el('home');
   const startCard = el('start');
@@ -208,40 +161,6 @@ export function startGame(): void {
   const newCareerCard = el('newcareer');
   const interviewCard = el('interview');
   const settingsCard = el('settings');
-  const pauseBtn = el<HTMLButtonElement>('btn-pause');
-  const say = el('say');
-  const low = el<HTMLButtonElement>('btn-low');
-  const high = el<HTMLButtonElement>('btn-high');
-  const brake = el<HTMLButtonElement>('btn-brake');
-  const hud = {
-    pos: el('hud-pos'),
-    of: el('hud-of'),
-    lap: el('hud-lap'),
-    mph: el('hud-mph'),
-    speedo: el('speedo'),
-    speedoFill: el('speedo-fill'),
-    speedoMark: el('speedo-mark'),
-    speedoLabel: el('speedo-label'),
-    carMeter: el('car-meter'),
-    carLabel: el('car-label'),
-    carFill: el('car-fill'),
-    draftPill: el('draft-pill'),
-    draftWord: el('draft-word'),
-    draftFill: el('draft-fill'),
-    spotLow: el('spot-low'),
-    spotHigh: el('spot-high'),
-    lapLast: el('lap-last'),
-    lapBest: el('lap-best'),
-    lapFlash: el('lapflash'),
-    lapFlashTitle: el('lapflash-title'),
-    lapFlashTime: el('lapflash-time'),
-    lapFlashNote: el('lapflash-note'),
-  };
-
-  // Career races show each car's make on the board; quick races don't.
-  const board = createBoard(el('board'), (num) =>
-    career && careerGoal ? (carTeam(career, num)?.make ?? null) : null,
-  );
   const store = deviceStore();
   const settings: Settings = loadSettings(
     store,
@@ -265,34 +184,16 @@ export function startGame(): void {
       };
     },
   });
-  let spotWas: [SpotState, SpotState] = ['clear', 'clear'];
   let difficulty: Difficulty = settings.difficulty;
   let fieldSize: FieldSize = settings.fieldSize;
   let track: Track = trackById(settings.trackId);
   let raceLength: RaceLength = settings.raceLength;
-  /** True while `race` is the one the menu shows (its grid hasn't been raced yet). */
+  /** True while `plan` is the one the menu shows (its grid hasn't been raced yet). */
   let fresh = false;
-  let race: RaceState = newRace();
-  let running = false;
-  /** Paused mid-race: the sim stops stepping and input is ignored. */
-  let paused = false;
-  const loop = createFixedStep();
-  let prevS = new Float64Array(race.cars.length);
-  let prevLane = new Float64Array(race.cars.length);
-  let sayTimer = 0;
-  let hudKey = '';
-  /** Lap times: the race and timed lap last shown, and the banner's time left. */
-  let lapRace: RaceState | null = null;
-  let lapSeen = -1;
-  let lapFlashTimer = 0;
-  /** The tutorial in progress, or null for a normal race. */
-  let tutorial: Tutorial | null = null;
-  const tip = el('tip');
-  const tipTitle = el('tip-title');
-  const tipBody = el('tip-body');
-  const tipNote = el('tip-note');
-  const tipStep = el('tip-step');
-  let tipShown = '';
+  /** The race the menu shows, or the one about to run. */
+  let plan: RaceConfig = newRace();
+  /** Learn to drive is on: the next race runs the lessons. */
+  let lessons = false;
   /** The career on this device, if one has started. */
   let career: Career | null = loadCareer(store);
   /** Set while the race on track is the career's next race: its sponsor goal. */
@@ -300,24 +201,20 @@ export function startGame(): void {
   /** Set while the race on track is the weekly crew race. */
   let weekly: WeeklyRace | null = null;
 
-  /** The tutorial race: Rookie at Sunflower Speedway, a small field, you start at the back. */
-  function tutorialRace(): RaceState {
+  /** The Learn to drive race: Rookie at Sunflower Speedway, a small field, you start at the back. */
+  function tutorialPlan(): RaceConfig {
     const ai = fieldFor(TUTORIAL_RACE.fieldSize);
     setActiveRoster(DRIVERS);
     applyCar();
-    return createRace({
+    return {
       seed: 2026,
       difficulty: TUTORIAL_RACE.difficulty,
-      fieldSize: TUTORIAL_RACE.fieldSize,
       laps: TUTORIAL_RACE.laps,
       track: trackById(TUTORIAL_RACE.trackId),
       playerSlot: TUTORIAL_RACE.playerSlot,
       aiNumbers: ai.map((d) => d.number),
       aiTraits: ai.map((d) => ({ rating: d.rating, style: d.style })),
-      starPar: STAR_PAR,
-      starPace: STAR_PACE,
-      playerNumber: PLAYER.number,
-    });
+    };
   }
 
   function goLabel() {
@@ -326,7 +223,7 @@ export function startGame(): void {
   }
 
   function endTutorial() {
-    tutorial = null;
+    lessons = false;
     settings.tutorialDone = true;
     saveSettings(store, settings);
     goLabel();
@@ -334,9 +231,6 @@ export function startGame(): void {
 
   function finishTutorial(pos: number) {
     endTutorial();
-    setBrakeHeld(false);
-    running = false;
-    pauseBtn.hidden = true;
     results.innerHTML = '';
     // A win gets its moment: the card goes gold under a checkered band.
     results.classList.toggle('won', pos === 1);
@@ -367,7 +261,7 @@ export function startGame(): void {
     again.className = 'ghost px';
     again.textContent = 'Tutorial again';
     again.onclick = () => {
-      tutorial = createTutorial();
+      lessons = true;
       start();
     };
     row.append(menuBtn, again);
@@ -378,23 +272,7 @@ export function startGame(): void {
     menuBtn.focus({ preventScroll: true });
   }
 
-  /** Show the tutorial's current tip (only when it changes). */
-  function updateTip() {
-    if (!tutorial || !running) return;
-    updateTutorial(tutorial, race);
-    const t = tutorialTip(tutorial);
-    const key = `${t.title}|${tutorial.note}`;
-    if (key === tipShown) return;
-    tipShown = key;
-    const progress = tutorialProgress(tutorial);
-    tipStep.textContent = progress ? `Lesson ${progress.step} of ${progress.of}` : 'Lessons done';
-    tipTitle.textContent = t.title;
-    tipBody.textContent = t.body;
-    tipNote.textContent = tutorial.note;
-    tipNote.hidden = !tutorial.note;
-  }
-
-  function newRace(): RaceState {
+  function newRace(): RaceConfig {
     // The seed comes from the clock here, outside the sim; the race itself is deterministic.
     const seed = (Date.now() ^ (performance.now() * 1000)) >>> 0;
     // The grid comes from ratings, not qualifying. Until the career has teams,
@@ -412,10 +290,9 @@ export function startGame(): void {
     const aiInOrder = order.filter((i) => i > 0).map((i) => ai[i - 1] ?? PLAYER);
     fresh = true;
     applyQuickCar();
-    return createRace({
+    return {
       seed,
       difficulty,
-      fieldSize: ai.length + 1,
       laps: lapsFor(classTrack(track, series.carClass), raceLength),
       track: classTrack(track, series.carClass),
       playerSlot: order.indexOf(0),
@@ -424,14 +301,11 @@ export function startGame(): void {
         aiInOrder,
         aiInOrder.map((d) => gridTeam(series, d)),
       ),
-      starPar: STAR_PAR,
-      starPace: STAR_PACE,
-      playerNumber: PLAYER.number,
       // A 3-star crew chief sets up a quick-race car.
       ...(setupMatters(track)
         ? { setup: { step: settings.quickSetup, quality: chiefQuality(3) } }
         : {}),
-    });
+    };
   }
 
   /** The weekly race's grid: the same for everyone, from the week's seed. */
@@ -450,15 +324,14 @@ export function startGame(): void {
     );
     setPlayerCar(w.driver.sponsor, w.driver.number);
   }
-  function weeklyState(w: WeeklyRace): RaceState {
+  function weeklyPlan(w: WeeklyRace): RaceConfig {
     const order = weeklyGrid(w);
     const aiInOrder = order.filter((i) => i > 0).map((i) => w.field[i - 1] ?? PLAYER);
     const t = classTrack(w.track, w.series.carClass);
     applyWeeklyCar(w);
-    return createRace({
+    return {
       seed: w.seed,
       difficulty: WEEKLY_DIFFICULTY,
-      fieldSize: w.field.length + 1,
       laps: lapsFor(t, WEEKLY_LENGTH),
       track: t,
       playerSlot: order.indexOf(0),
@@ -467,53 +340,23 @@ export function startGame(): void {
         aiInOrder,
         aiInOrder.map((d) => gridTeam(w.series, d)),
       ),
-      starPar: STAR_PAR,
-      starPace: STAR_PACE,
-      playerNumber: PLAYER.number,
-    });
-  }
-
-  function snapshot() {
-    if (prevS.length !== race.cars.length) {
-      prevS = new Float64Array(race.cars.length);
-      prevLane = new Float64Array(race.cars.length);
-    }
-    for (const c of race.cars) {
-      prevS[c.id] = c.s;
-      prevLane[c.id] = c.lane;
-    }
+    };
   }
 
   function start() {
     audio.unlock();
-    spotWas = ['clear', 'clear'];
     enterFullscreen();
     // Race the grid the menu showed; "Race again" gets a new one.
     if (!fresh)
-      race = tutorial
-        ? tutorialRace()
-        : (careerRace() ?? (weekly ? weeklyState(weekly) : newRace()));
+      plan = lessons ? tutorialPlan() : (careerPlan() ?? (weekly ? weeklyPlan(weekly) : newRace()));
     // A quick race: the menu's screens may have swapped the roster and your car since.
     else if (weekly) applyWeeklyCar(weekly);
-    else if (!tutorial && !careerGoal) applyQuickCar();
+    else if (!lessons && !careerGoal) applyQuickCar();
     fresh = false;
-    tipShown = '';
-    tip.hidden = !tutorial;
-    snapshot();
-    loop.carry = 0;
-    // The chase-view race runs it: the lane race only holds the grid and takes the result.
-    running = false;
-    paused = false;
-    pauseBtn.hidden = true;
-    tip.hidden = true;
-    hudKey = '';
     overlay.hidden = true;
-    pausedCard.hidden = true;
     homeCard.hidden = true;
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
-    setBrakeHeld(false);
-    clearSavedRace(store);
     runId = newRunId();
     chase.run(chaseRun(), {
       done: chaseDone,
@@ -530,7 +373,7 @@ export function startGame(): void {
       },
       // A career race is run once: no restarting it for a better finish.
       ...(careerGoal ? {} : { restart: chaseRun }),
-      quitLabel: careerGoal ? 'Back to career' : tutorial ? 'Quit to home' : 'Quit to menu',
+      quitLabel: careerGoal ? 'Back to career' : lessons ? 'Quit to home' : 'Quit to menu',
     });
   }
 
@@ -538,90 +381,30 @@ export function startGame(): void {
   const query = new URLSearchParams(location.search);
   const DEV_BOT = query.has('bot');
   const DEV_LAPS = Math.max(0, Math.floor(Number(query.get('laps')) || 0));
-  /** The chase-view race for the grid in `race`: same track, field, order and laps. */
+  /** The race for the plan: its track, field, grid and laps, your car and the series' body. */
   function chaseRun(): ChaseRun {
-    const traits = race.setup.aiTraits ?? [];
-    const heated = new Set(
-      careerGoal && career ? career.fans.rivals.filter((r) => r.heated).map((r) => r.num) : [],
-    );
-    const car = race.config.car;
+    const heated =
+      careerGoal && career ? career.fans.rivals.filter((r) => r.heated).map((r) => r.num) : [];
+    // A rival who fired back in the press is a little faster too.
+    const run = runFor(plan, { playerNum: PLAYER.number, heated, heat: INTERVIEW.heatStars });
     return {
-      track: race.track,
-      seed: race.config.seed,
-      laps: tutorial ? 3 : DEV_LAPS || race.config.laps,
-      playerSlot: race.playerIndex,
-      level: race.config.difficulty,
-      cautions: !tutorial && race.config.difficulty !== 'rookie',
-      ...(tutorial ? { lessons: true } : {}),
-      entries: race.cars
-        .filter((c) => !c.isPlayer)
-        .map((c, i) => {
-          const d = driverByNumber(c.num);
-          return {
-            num: c.num,
-            // A rival who fired back in the press is a little faster too.
-            stars: (d?.rating ?? 3) + (heated.has(c.num) ? INTERVIEW.heatStars : 0),
-            car: traits[i]?.car ?? 0,
-            // A career car's grip: its team's chassis and its driver's rating, like yours.
-            ...(traits[i]?.grip !== undefined ? { grip: traits[i]?.grip } : {}),
-            // The roster's driving style carries into the race; a rival races you hard.
-            ...(c.rival ? { style: 'aggressive' as const } : d ? { style: d.style } : {}),
-            // How far the team's setup missed, tight or loose (Legend career).
-            ...(traits[i]?.balance !== undefined ? { balance: traits[i]?.balance } : {}),
-          };
-        }),
-      // Your team's shops, your ratings and the crew chief, as speed, grip and toughness.
-      ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
-      ...(race.config.setup ? { setup: race.config.setup } : {}),
-      ...(race.setup.balance ? { balance: race.setup.balance } : {}),
-      playerNum: PLAYER.number,
-      power: race.track.power ?? 1,
+      ...run,
+      laps: lessons ? TUTORIAL_RACE.laps : DEV_LAPS || plan.laps,
+      cautions: !lessons && run.cautions,
+      ...(lessons ? { lessons: true } : {}),
       body: activeBody(),
       bot: DEV_BOT,
     };
   }
 
-  /** The chase-view race is over: write its result into the lane race and score it as before. */
+  /** The race is over: score it. */
   function chaseDone(cr: ChaseRace, view: ViewStats) {
-    const byNum = new Map(race.cars.map((c) => [c.num, c]));
-    const L = race.track.length;
-    // The results count laps as the race ran them.
-    (race.config as { laps: number }).laps = cr.laps;
-    // Out on damage (Legend): classified behind every car still running.
-    const order = cr.out ? [...cr.order.filter((c) => c !== cr.player), cr.player] : cr.order;
-    order.forEach((cc, i) => {
-      const c = byNum.get(cc.num);
-      if (c) c.s = race.track.startLine + L * (cr.laps + 1) - i * 0.01 * L;
-    });
-    const ids = (idx: number[]) =>
-      idx
-        .map((i) => byNum.get(cr.cars[i]?.num ?? '')?.id)
-        .filter((n): n is number => n !== undefined);
-    const st = cr.stats;
-    const stats = race.stats;
-    stats.passes = st.passes;
-    stats.lapsLed = st.lapsLed;
-    stats.leaders = ids(st.leaders);
-    stats.contacts = st.contacts;
-    stats.hits = ids(st.hits);
-    stats.wrecked = ids(st.wrecked);
-    stats.draftSeconds = st.draftSeconds;
-    stats.bestLap = st.bestLap;
-    stats.lastLap = st.lastLap;
-    stats.fieldBest = st.fieldBest;
-    stats.cautions = st.cautions;
-    stats.restartGains = st.restartGains;
-    race.player.damage = cr.player.damage;
     chaseAdjusted = cr.adjusted;
-    race.clock = cr.time;
-    race.phase = 'finished';
     chaseLap = cr.t.len;
     chaseTop = cr.t.vmax;
-    const pos = order.indexOf(cr.player) + 1;
-    if (cr.out) race.player.out = true;
     logRun(cr, 'done', view);
     chase.close();
-    finish(pos, cr.out);
+    finish(resultOf(cr, plan));
   }
   /** Rounds your setup was changed under cautions in the last chase race (Legend career). */
   let chaseAdjusted = 0;
@@ -638,7 +421,7 @@ export function startGame(): void {
    */
   function logRun(cr: ChaseRace, state: RunRecord['state'], view: ViewStats) {
     if (state === 'done') lastRun = null;
-    if (tutorial) return;
+    if (lessons) return;
     const inCareer = !!(career && careerGoal);
     const run = runOf(cr, {
       id: runId,
@@ -651,10 +434,10 @@ export function startGame(): void {
           : weekly
             ? weekly.series.id
             : quickSeries(settings.quickSeries).id,
-      level: race.config.difficulty,
+      level: plan.difficulty,
       where: inCareer ? 'career' : weekly ? 'weekly' : 'quick',
       build: typeof __BUILD__ === 'string' ? __BUILD__ : 'dev',
-      start: race.config.playerSlot + 1,
+      start: plan.playerSlot + 1,
       stars: (num) => driverByNumber(num)?.rating ?? 3,
     });
     if (state === 'done') lastRun = run;
@@ -694,73 +477,29 @@ export function startGame(): void {
       });
   }
 
-  function showCallout(text: string, seconds: number) {
-    say.textContent = text;
-    say.classList.toggle('long', text.length > 22);
-    say.classList.add('on');
-    sayTimer = seconds;
-  }
-
-  function nudge(b: HTMLElement) {
-    b.classList.remove('nope');
-    void b.offsetWidth;
-    b.classList.add('nope');
-  }
-
-  function handleEvents() {
-    for (const e of drainEvents(race)) {
-      if (e.type === 'blocked') nudge(e.dir < 0 ? low : high);
-      if (e.type === 'finished') finish(e.position, e.out);
-      // Saved every lap, and on pause, in case the app is closed.
-      if (e.type === 'lap' && !tutorial) saveRace(store, race);
-      audio.event(e);
-      // During the lessons, the tip has the floor: chatter waits.
-      const lesson = tutorial && currentStep(tutorial) !== 'go';
-      if (lesson && QUIET_DURING_LESSONS.includes(e.type)) continue;
-      const c = calloutFor(e, race);
-      if (c) showCallout(c.text, c.seconds);
-      // The spotter's word on the groove, once the start callouts clear.
-      if (e.type === 'green' && !e.restart && !tutorial) {
-        const hint = grooveTip(race.track, race.config.difficulty);
-        if (hint) {
-          window.setTimeout(() => {
-            if (!running || race.phase !== 'race') return;
-            showCallout(hint, GROOVE_TIP_SECONDS);
-            audio.say(hint);
-          }, 1200);
-        }
-      }
-    }
-  }
-
-  function finish(pos: number, out: boolean) {
-    clearSavedRace(store);
-    tip.hidden = true;
-    if (tutorial) {
+  function finish(r: RaceResult) {
+    const pos = r.position;
+    const out = r.out;
+    if (lessons) {
       finishTutorial(pos);
       return;
     }
-    // Kept for bug reports: the seed, the field and every input replay the race.
-    saveLastRace(store, race, pos);
-    const skill = rateSkill(!!(career && careerGoal));
-    const banner = bestBanner(skill, race.track.name);
+    const skill = rateSkill(r, !!(career && careerGoal));
+    const banner = bestBanner(skill, r.config.track.name);
     if (career && careerGoal) {
-      const done = finishRace(career, race, careerGoal, chaseAdjusted);
+      const done = finishRace(career, r, careerGoal, chaseAdjusted);
       chaseAdjusted = 0;
       career = done.career;
       careerGoal = null;
       saveCareer(store, career);
-      careerResults(pos, out, done.report, skill, banner);
+      careerResults(r, done.report, skill, banner);
       return;
     }
     if (weekly) {
-      weeklyResults(weekly, pos, out, skill, banner);
+      weeklyResults(weekly, r, skill, banner);
       return;
     }
-    setBrakeHeld(false);
-    running = false;
-    pauseBtn.hidden = true;
-    const startPos = race.config.playerSlot + 1;
+    const startPos = r.config.playerSlot + 1;
     const moved =
       pos < startPos
         ? `Gained ${startPos - pos} ${startPos - pos === 1 ? 'spot' : 'spots'}`
@@ -768,20 +507,18 @@ export function startGame(): void {
           ? `Lost ${pos - startPos} ${pos - startPos === 1 ? 'spot' : 'spots'}`
           : 'Held position';
     const extra =
-      race.config.difficulty !== 'rookie'
-        ? ` Contact ${race.stats.contacts}, damage ${Math.round(race.player.damage)}%.`
+      r.config.difficulty !== 'rookie'
+        ? ` Contact ${r.stats.contacts}, damage ${Math.round(r.damage)}%.`
         : '';
-    const st = race.stats;
-    const pay = earningsFor(pos, race.cars.length, st.lapsLed);
+    const st = r.stats;
+    const field = r.order.length;
+    const pay = earningsFor(pos, field, st.lapsLed);
     const best = st.bestLap > 0 ? st.bestLap : 0;
     // The game's laps are shorter than the real thing, so show the average speed.
-    const bestMph = best > 0 && chaseLap > 0 ? (chaseLap / best / chaseTop) * race.track.mph : 0;
+    const bestMph =
+      best > 0 && chaseLap > 0 ? (chaseLap / best / chaseTop) * r.config.track.mph : 0;
     const tiles: [string, string, string][] = [
-      [
-        'Laps led',
-        String(st.lapsLed),
-        st.lapsLed > 0 ? `of ${race.config.laps}` : 'Lead one next time',
-      ],
+      ['Laps led', String(st.lapsLed), st.lapsLed > 0 ? `of ${r.laps}` : 'Lead one next time'],
       [
         'Passes',
         String(st.passes),
@@ -811,9 +548,7 @@ export function startGame(): void {
     big.textContent = `P${pos}`;
     const h = document.createElement('h2');
     h.className = 'px';
-    h.textContent = out
-      ? 'Too much damage. Your race is over.'
-      : finishLine(pos, race.config.playerSlot + 1, race.cars.length);
+    h.textContent = out ? 'Too much damage. Your race is over.' : finishLine(pos, startPos, field);
     const p = document.createElement('p');
     p.textContent = [
       `${moved} from P${startPos}.${extra}`,
@@ -873,18 +608,17 @@ export function startGame(): void {
    */
   function weeklyResults(
     w: WeeklyRace,
-    pos: number,
-    out: boolean,
+    r: RaceResult,
     skill: SkillChange,
     banner: RecordBanner | null,
   ) {
-    setBrakeHeld(false);
-    running = false;
-    pauseBtn.hidden = true;
-    const st = race.stats;
+    const pos = r.position;
+    const out = r.out;
+    const st = r.stats;
+    const field = r.order.length;
     const best = st.bestLap > 0 ? st.bestLap : 0;
     const was = online.week && online.week.week === w.week ? online.week : null;
-    keepOnline(addWeekRun(online, w.week, { finish: pos, field: race.cars.length, bestLap: best }));
+    keepOnline(addWeekRun(online, w.week, { finish: pos, field, bestLap: best }));
     const mine = online.week;
     const newBest = !!mine && (!was || mine.finish !== was.finish || mine.bestLap !== was.bestLap);
     const t = weeklyTitle(w);
@@ -913,10 +647,10 @@ export function startGame(): void {
       [
         'Laps led',
         String(st.lapsLed),
-        st.lapsLed > 0 ? `of ${race.config.laps}` : weekLeft(w.week, Date.now()),
+        st.lapsLed > 0 ? `of ${r.laps}` : weekLeft(w.week, Date.now()),
       ],
     ];
-    const startPos = race.config.playerSlot + 1;
+    const startPos = r.config.playerSlot + 1;
     const moved =
       pos < startPos
         ? `Gained ${startPos - pos} from P${startPos}.`
@@ -933,9 +667,7 @@ export function startGame(): void {
     const h = mk(
       'h2',
       'px',
-      out
-        ? 'Too much damage. Your race is over.'
-        : finishLine(pos, race.config.playerSlot + 1, race.cars.length),
+      out ? 'Too much damage. Your race is over.' : finishLine(pos, startPos, field),
     );
     const place = online.boards.map((b) => crewPlace(b, online.id)).find(Boolean);
     const p = mk(
@@ -976,203 +708,41 @@ export function startGame(): void {
     refreshBoards();
   }
 
-  /** Meter color for "fine": green, or blue with the color-blind setting. */
-  function good() {
-    return settings.colorBlind ? color.draft : color.clear;
-  }
-
-  /** The Last / Best box, and the banner when a new lap is timed. */
-  function updateLapTimes() {
-    const st = race.stats;
-    if (race !== lapRace) {
-      // A new race, or a saved one loaded: no banner for a lap already run.
-      lapRace = race;
-      lapSeen = -1;
-      hud.lapFlash.hidden = true;
-      lapFlashTimer = 0;
-    }
-    if (st.lastLapNo === lapSeen) return;
-    const fresh = lapSeen !== -1;
-    lapSeen = st.lastLapNo;
-    const box = lapBox(st);
-    hud.lapLast.textContent = box.last;
-    hud.lapLast.dataset.state = box.state;
-    hud.lapBest.textContent = box.best;
-    const banner = fresh ? lapBanner(st) : null;
-    // The lessons have the top middle to themselves.
-    if (!banner || (tutorial && currentStep(tutorial) !== 'go')) return;
-    hud.lapFlashTitle.textContent = banner.title;
-    hud.lapFlashTime.textContent = banner.time;
-    hud.lapFlashNote.textContent = banner.note;
-    hud.lapFlash.dataset.state = banner.state;
-    hud.lapFlash.hidden = false;
-    lapFlashTimer = LAP_BANNER_SECONDS;
-  }
-
-  function updateHud() {
-    updateLapTimes();
-    const P = playerCar(race);
-    const lap = currentLap(race);
-    // The board's place for you: it holds an order a moment while cars swap.
-    const pos = board.shownPosition() ?? position(race, P);
-    const live = race.phase === 'race';
-    const ls = live && !race.caution ? spotter(race, -1) : 'clear';
-    const hs = live && !race.caution ? spotter(race, 1) : 'clear';
-    // The spotter calls a car alongside, and "Clear" once it's gone.
-    const callLow = spotterCall(-1, spotWas[0], ls);
-    const callHigh = spotterCall(1, spotWas[1], hs);
-    spotWas = [ls, hs];
-    const call = callLow && callLow !== 'Clear' ? callLow : (callHigh ?? callLow);
-    if (call && live) audio.say(call);
-    const drafting = P.drafting && live;
-    // The draft meter fills with the draft's strength, in fifths.
-    const draftLevel = live ? Math.round((P.draft ?? 0) * 5) : 0;
-    const sp = speedoReading(race);
-    const key = [
-      pos,
-      lap,
-      Math.round(P.v * 4),
-      sp.state,
-      sp.markMph,
-      Math.round(race.player.damage),
-      drafting,
-      draftLevel,
-      ls,
-      hs,
-      difficulty,
-      race.phase,
-      P.lane,
-      P.laneTarget,
-      race.caution ? 'yellow' : 'green',
-    ].join('|');
-    if (key === hudKey) return;
-    hudKey = key;
-    hud.pos.textContent = `P${pos}`;
-    hud.of.textContent = `/${race.cars.length}`;
-    hud.lap.textContent = `${lap}/${race.config.laps}`;
-    hud.mph.textContent = `${sp.mph}`;
-    hud.speedoFill.style.width = `${sp.fill * 100}%`;
-    hud.speedoMark.hidden = sp.mark === null;
-    if (sp.mark !== null) hud.speedoMark.style.left = `${sp.mark * 100}%`;
-    hud.speedo.dataset.state = sp.state;
-    hud.speedoLabel.textContent = sp.label;
-    // Rookie damage is cosmetic, so there's nothing to watch.
-    const health = 100 - race.player.damage;
-    hud.carMeter.hidden = race.config.difficulty === 'rookie';
-    hud.carLabel.textContent = `Car ${Math.round(health)}%`;
-    hud.carFill.style.width = `${health}%`;
-    hud.carFill.style.backgroundColor =
-      health > 70 ? good() : health > 35 ? color.caution : color.danger;
-    // Under yellow the pill carries the flag instead of the draft.
-    const yellow = race.caution;
-    hud.draftPill.classList.toggle('on', drafting && !yellow);
-    hud.draftPill.classList.toggle('yellow', !!yellow);
-    hud.draftWord.textContent = yellow ? 'Caution' : drafting ? 'In the draft' : 'Draft';
-    hud.draftFill.style.width = yellow ? '0%' : `${draftLevel * 20}%`;
-    // Legend has no draft cue (assists off): only the yellow flag shows.
-    hud.draftPill.hidden = race.config.difficulty === 'legend' && !yellow;
-    for (const [b, s, st, word] of [
-      [low, hud.spotLow, ls, 'low'],
-      [high, hud.spotHigh, hs, 'high'],
-    ] as const) {
-      b.classList.toggle('car', st === 'car');
-      b.classList.toggle('wall', st === 'wall');
-      // Lined up for the start or a restart, the lanes are set until green.
-      s.textContent =
-        !live || race.caution
-          ? 'In line'
-          : st === 'car'
-            ? `Car ${word}`
-            : st === 'wall'
-              ? word === 'low'
-                ? 'Apron'
-                : 'Wall'
-              : 'Clear';
-    }
-  }
-
-  // Pause: from the button, Escape or P, or when the phone sends the game to
-  // the background. The race only moves again when the player taps Resume.
-  function pause() {
-    if (!running || paused) return;
-    setBrakeHeld(false);
-    paused = true;
-    if (!tutorial) saveRace(store, race);
-    const lap = Math.min(currentLap(race), race.config.laps);
-    el('paused-sub').textContent =
-      race.phase === 'countdown'
-        ? 'Lined up and waiting for green.'
-        : `Lap ${lap} of ${race.config.laps}, running P${position(race, playerCar(race))}.`;
-    menu.hidden = true;
-    homeCard.hidden = true;
-    results.hidden = true;
-    el('btn-quit').textContent = careerGoal
-      ? 'Back to career'
-      : tutorial
-        ? 'Quit to home'
-        : 'Quit to menu';
-    pausedCard.hidden = false;
-    overlay.hidden = false;
-    el('btn-resume').focus({ preventScroll: true });
-  }
-  function resume() {
-    if (!paused) return;
-    paused = false;
-    loop.carry = 0;
-    pausedCard.hidden = true;
-    overlay.hidden = true;
-  }
+  /** Leave the race or its results: back to the screen it was started from. */
   function quit() {
-    clearSavedRace(store);
-    const wasTutorial = tutorial !== null;
-    if (tutorial) endTutorial();
-    tip.hidden = true;
-    paused = false;
-    running = false;
-    pauseBtn.hidden = true;
-    pausedCard.hidden = true;
+    const wasLessons = lessons;
+    if (lessons) endTutorial();
     results.hidden = true;
     if (weekly) {
       // Back to the weekly race screen.
       weekly = null;
-      race = newRace();
-      snapshot();
-      hudKey = '';
+      plan = newRace();
       openCrew('week');
       return;
     }
     if (careerGoal) {
       // Back to the hub; the race waits, same grid, until it's run.
       careerGoal = null;
-      race = newRace();
-      snapshot();
-      hudKey = '';
+      plan = newRace();
       openHub();
       return;
     }
-    race = newRace();
-    snapshot();
+    plan = newRace();
     menuText();
-    hudKey = '';
-    // The tutorial is the career's first step; a quick race goes back to the start.
-    if (wasTutorial) showHome();
+    // Learn to drive is the career's first step; a quick race goes back to the start.
+    if (wasLessons) showHome();
     else showStart();
-  }
-
-  /** A race saved mid-way by an older version (the lane race) can't be picked up: drop it. */
-  function resumeSaved() {
-    clearSavedRace(store);
   }
 
   // Career.
   /** The career's next race, ready to run, or null outside a career race. */
-  function careerRace(): RaceState | null {
+  function careerPlan(): RaceConfig | null {
     if (!career || !careerGoal) return null;
     const next = raceSetup(career);
     if (!next) return null;
     careerGoal = next.goal;
     setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
-    return createRace(next.config);
+    return next.config;
   }
   /** Run the career's next race, from the hub or home. */
   function raceCareer() {
@@ -1192,7 +762,7 @@ export function startGame(): void {
     hubCard.hidden = true;
     homeCard.hidden = true;
     setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
-    race = createRace(next.config);
+    plan = next.config;
     fresh = true;
     start();
   }
@@ -1373,7 +943,6 @@ export function startGame(): void {
     hubCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
-    pausedCard.hidden = true;
     newCareerCard.hidden = true;
     overlay.hidden = false;
     interviewCard.hidden = false;
@@ -1388,7 +957,6 @@ export function startGame(): void {
     hubCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
-    pausedCard.hidden = true;
     overlay.hidden = false;
     newCareerCard.hidden = false;
     applyCar();
@@ -1396,7 +964,7 @@ export function startGame(): void {
   }
   const tour = createTourView(el('game'), {
     screen() {
-      if (overlay.hidden || running) return null;
+      if (overlay.hidden || chase.open) return null;
       if (!homeCard.hidden) return 'home';
       if (!hubCard.hidden && career) return hub.tab;
       return null;
@@ -1415,7 +983,7 @@ export function startGame(): void {
     },
     learn() {
       homeCard.hidden = true;
-      tutorial = createTutorial();
+      lessons = true;
       fresh = false;
       start();
     },
@@ -1473,7 +1041,7 @@ export function startGame(): void {
   /** Your name on the race's running order: your career driver's last name, or in a
    *  quick race the driver whose car you took. */
   function myRaceName(): string {
-    if (!tutorial && !weekly && !careerGoal) {
+    if (!lessons && !weekly && !careerGoal) {
       return quickDriver(quickSeries(settings.quickSeries), settings.quickDriver).last;
     }
     const own = career?.name.last.trim() || online.name.trim().split(/\s+/).pop();
@@ -1677,7 +1245,7 @@ export function startGame(): void {
     weekly = weeklyRace(weekIndex(Date.now()));
     crewCard.hidden = true;
     startCard.hidden = true;
-    race = weeklyState(weekly);
+    plan = weeklyPlan(weekly);
     fresh = true;
     start();
   }
@@ -1720,7 +1288,6 @@ export function startGame(): void {
     menu.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
-    pausedCard.hidden = true;
     hubCard.hidden = true;
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
@@ -1741,7 +1308,6 @@ export function startGame(): void {
     menu.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
-    pausedCard.hidden = true;
     hubCard.hidden = true;
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
@@ -1774,7 +1340,6 @@ export function startGame(): void {
     interviewCard.hidden = true;
     results.hidden = true;
     settingsCard.hidden = true;
-    pausedCard.hidden = true;
     // The hub shows numbers and names from the career's series.
     if (career) setActiveRoster(seriesOf(career).drivers, seriesOf(career).carClass.id);
     renderHub();
@@ -1784,7 +1349,7 @@ export function startGame(): void {
 
   /** Results of a career race: the finish, points, money, and what changed. */
   /** Fold the race into the Skill profile (every race counts) and save it. */
-  function rateSkill(inCareer: boolean): SkillChange {
+  function rateSkill(r: RaceResult, inCareer: boolean): SkillChange {
     const seriesId =
       inCareer && career
         ? career.seriesId
@@ -1792,7 +1357,7 @@ export function startGame(): void {
           ? weekly.series.id
           : quickSeries(settings.quickSeries).id;
     const today = new Date().toISOString().slice(0, 10);
-    const change = addRace(loadSkill(store), race, inCareer ? 'career' : 'quick', seriesId, today);
+    const change = addRace(loadSkill(store), r, inCareer ? 'career' : 'quick', seriesId, today);
     saveSkill(store, change.profile);
     syncAfterRace(change.profile);
     return change;
@@ -1821,15 +1386,13 @@ export function startGame(): void {
   }
 
   function careerResults(
-    pos: number,
-    out: boolean,
+    race: RaceResult,
     r: RaceReport,
     skill: SkillChange,
     banner: RecordBanner | null,
   ) {
-    setBrakeHeld(false);
-    running = false;
-    pauseBtn.hidden = true;
+    const pos = race.position;
+    const out = race.out;
     const st = race.stats;
     const ord = (n: number) =>
       `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
@@ -1872,7 +1435,7 @@ export function startGame(): void {
     h.className = 'px';
     h.textContent = out
       ? 'Too much damage. Your race is over.'
-      : finishLine(pos, race.config.playerSlot + 1, race.cars.length);
+      : finishLine(pos, race.config.playerSlot + 1, race.order.length);
     const p = document.createElement('p');
     p.textContent = notes.join(' ');
     const head = document.createElement('div');
@@ -1899,9 +1462,7 @@ export function startGame(): void {
     // A big moment: the reporter is waiting.
     go.textContent = career?.interview ? 'Interview' : 'Continue';
     go.onclick = () => {
-      race = newRace();
-      snapshot();
-      hudKey = '';
+      plan = newRace();
       hub.setTab('race');
       if (!openInterview()) showHome();
     };
@@ -1912,35 +1473,6 @@ export function startGame(): void {
     go.focus({ preventScroll: true });
   }
 
-  // Input.
-  function live() {
-    return running && !paused;
-  }
-  function setBrakeHeld(down: boolean) {
-    if (brakeHeld && !down) brakeLetGo = true;
-    brakeHeld = down;
-    brake.classList.toggle('on', down && live());
-    if (live()) setBrake(race, down);
-  }
-  /** Whether Brake is down, and whether it was let go since the last tick. */
-  let brakeHeld = false;
-  let brakeLetGo = false;
-  let autoGasRace: RaceState | null = null;
-  let autoGasState = autoGasStart();
-  /** Before each tick, hold Gas whenever Brake isn't (after the launch). */
-  function syncAutoGas() {
-    if (autoGasRace !== race) {
-      autoGasRace = race;
-      autoGasState = autoGasStart();
-      brakeLetGo = false;
-    }
-    const gas = autoGas(autoGasState, race, brakeHeld, brakeLetGo);
-    brakeLetGo = false;
-    setPush(race, gas);
-  }
-  function shift(dir: -1 | 1) {
-    if (live()) shiftLane(race, dir);
-  }
   function setDifficulty(d: Difficulty) {
     difficulty = d;
     settings.difficulty = d;
@@ -1948,117 +1480,17 @@ export function startGame(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.difficulty === d));
     });
-    if (!running) {
-      race = newRace();
-      snapshot();
+    if (!chase.open) {
+      plan = newRace();
       menuText();
     }
-    hudKey = '';
   }
 
-  for (const [b, d] of [
-    [low, -1],
-    [high, 1],
-  ] as const) {
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      shift(d);
-    });
-    b.addEventListener('click', (e) => {
-      if (e.detail === 0) shift(d); // keyboard activation
-    });
-  }
-  // Brake is a hold button.
-  for (const [b, set] of [[brake, setBrakeHeld]] as const) {
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      try {
-        b.setPointerCapture(e.pointerId);
-      } catch {
-        // Capture can fail if the pointer is already gone; holding still works.
-      }
-      set(true);
-    });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      b.addEventListener(ev, () => set(false));
-    }
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
-  }
-  // iOS shows its text magnifier on a long press unless the touch itself is
-  // cancelled; pointer events still fire, so holds keep working.
-  for (const b of [low, high, brake]) {
-    b.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-  }
-  // Swipes change lanes: anywhere on the race screen, or by sliding a held
-  // Brake sideways. Each SWIPE_PX of
-  // sideways travel is one lane, so a long drag can cross two.
-  const swipes = new Map<number, { x: number; y: number }>();
-  const gameRoot = el('game');
-  gameRoot.addEventListener('pointerdown', (e) => {
-    if (!live()) return;
-    const t = e.target as Element | null;
-    if (t?.closest('.overlay, .pausebtn, .lane')) return;
-    swipes.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  });
-  gameRoot.addEventListener('pointermove', (e) => {
-    const from = swipes.get(e.pointerId);
-    if (!from) return;
-    const dir = swipeLane(e.clientX - from.x, e.clientY - from.y);
-    if (!dir) return;
-    shift(dir);
-    swipes.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  });
-  for (const ev of ['pointerup', 'pointercancel'] as const) {
-    gameRoot.addEventListener(ev, (e) => swipes.delete(e.pointerId));
-  }
-  window.addEventListener('blur', () => setBrakeHeld(false));
-  pauseBtn.addEventListener('click', pause);
-  el('btn-resume').addEventListener('click', resume);
-  el('btn-restart').addEventListener('click', start);
-  el('btn-quit').addEventListener('click', quit);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) pause();
-  });
-  window.addEventListener('pagehide', pause);
-  onBackground(pause);
+  // The race pauses when the app leaves the foreground.
+  onBackground(() => chase.pause());
   // Browsers only start sound after a tap or key press.
   window.addEventListener('pointerdown', () => audio.unlock());
-  /** Keys typed into a text field (the driver's name) aren't race controls. */
-  const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement;
-  window.addEventListener('keydown', (e) => {
-    audio.unlock();
-    if (typing(e)) return;
-    if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
-      if (paused) resume();
-      else pause();
-      return;
-    }
-    if (paused) return;
-    if (e.key === ' ') {
-      if (running) {
-        e.preventDefault();
-        // There's no Gas (the car is flat out): Space brakes.
-        setBrakeHeld(true);
-      }
-      return;
-    }
-    if (e.key === 'Shift' || e.key === 's' || e.key === 'S') {
-      if (running) setBrakeHeld(true);
-      return;
-    }
-    if (e.repeat) return;
-    if (['ArrowLeft', 'ArrowDown', 'a', 'A'].includes(e.key)) {
-      if (running) e.preventDefault();
-      shift(-1);
-    } else if (['ArrowRight', 'ArrowUp', 'd', 'D'].includes(e.key)) {
-      if (running) e.preventDefault();
-      shift(1);
-    }
-  });
-  window.addEventListener('keyup', (e) => {
-    if (e.key === ' ') setBrakeHeld(false);
-    if (e.key === 'Shift' || e.key === 's' || e.key === 'S') setBrakeHeld(false);
-  });
+  window.addEventListener('keydown', () => audio.unlock());
   document.querySelectorAll<HTMLButtonElement>('[data-difficulty]').forEach((b) => {
     b.addEventListener('click', () =>
       setDifficulty(
@@ -2112,7 +1544,7 @@ export function startGame(): void {
       setup: settings.quickSetup,
       setupOk: setupMatters(track),
       laps: lapsFor(classTrack(track, series.carClass), raceLength),
-      start: race.playerIndex + 1,
+      start: plan.playerSlot + 1,
       learn: !settings.tutorialDone,
     });
   }
@@ -2128,12 +1560,8 @@ export function startGame(): void {
   }
   /** A new grid for the menu after any pick changes. */
   function remake() {
-    if (!running) {
-      race = newRace();
-      snapshot();
-    }
+    if (!chase.open) plan = newRace();
     menuText();
-    hudKey = '';
   }
   function setQuickSeries(id: string) {
     settings.quickSeries = quickSeries(id).id;
@@ -2166,25 +1594,13 @@ export function startGame(): void {
     remake();
   }
 
-  // Settings: saved on change, applied to the page and the renderer.
+  // Settings: saved on change, applied to the page and the sound.
   function applySettings() {
     const root = el('game');
-    root.classList.toggle('lefty', settings.leftHanded);
-    setBrakeHeld(false);
-    // The car meter sits over the right-hand cluster: the pedals, or the
-    // lanes when left-handed (the board fills the top left).
-    const meters = root.querySelector(settings.leftHanded ? '.cluster.left' : '.cluster.right');
-    meters?.prepend(el('car-meter'));
     root.classList.toggle('calm', settings.reducedMotion);
-    root.classList.toggle('cb', settings.colorBlind);
     root.classList.toggle('large-text', settings.largeText);
     audio.setSound(settings.sound);
     audio.setHaptics(settings.haptics);
-    renderer.setOptions({
-      reducedMotion: settings.reducedMotion,
-      colorBlind: settings.colorBlind,
-    });
-    hudKey = '';
   }
   function settingsState(): SettingsState {
     return {
@@ -2195,9 +1611,7 @@ export function startGame(): void {
       toggles: {
         sound: settings.sound,
         haptics: settings.haptics,
-        leftHanded: settings.leftHanded,
         reducedMotion: settings.reducedMotion,
-        colorBlind: settings.colorBlind,
         largeText: settings.largeText,
       },
     };
@@ -2225,8 +1639,6 @@ export function startGame(): void {
       settingsView.render(settingsState());
     },
     restart() {
-      // A career race saved mid-race goes with the career.
-      if (career && careerGoal && !running) clearSavedRace(store);
       careerGoal = null;
       career = null;
       clearCareer(store);
@@ -2241,7 +1653,7 @@ export function startGame(): void {
     },
     tutorial() {
       settingsCard.hidden = true;
-      tutorial = createTutorial();
+      lessons = true;
       fresh = false;
       start();
     },
@@ -2254,7 +1666,6 @@ export function startGame(): void {
     homeCard.hidden = true;
     hubCard.hidden = true;
     results.hidden = true;
-    pausedCard.hidden = true;
     newCareerCard.hidden = true;
     interviewCard.hidden = true;
     overlay.hidden = false;
@@ -2266,19 +1677,10 @@ export function startGame(): void {
   setFieldSize(fieldSize);
   setTrack(track);
   setRaceLength(raceLength);
-  resumeSaved();
-  if (!running) showStart();
-  // C cycles the camera distance (a testing aid while the distance is being picked).
-  window.addEventListener('keydown', (e) => {
-    if (typing(e) || (e.key !== 'c' && e.key !== 'C')) return;
-    const names = Object.keys(CAMERAS) as CameraName[];
-    camera = names[(names.indexOf(camera) + 1) % names.length] ?? DEFAULT_CAMERA;
-    renderer.setCamera(camera);
-    showCallout(`Camera: ${camera}`, 1);
-  });
+  showStart();
   el('btn-go').addEventListener('click', () => {
-    // The first time, the main button runs the tutorial.
-    if (!settings.tutorialDone) tutorial = createTutorial();
+    // The first time, the main button runs Learn to drive.
+    if (!settings.tutorialDone) lessons = true;
     fresh = false;
     start();
   });
@@ -2308,9 +1710,10 @@ export function startGame(): void {
         },
         /** The chase-view race running now, or null. */
         chaseRace: () => chase.race,
-        /** Ends the running race where it stands, or in the place given. */
+        /** Ends the race in the place given (the starting spot by default), for layout checks. */
         finishNow(pos?: number, out = false) {
-          finish(pos ?? position(race, playerCar(race)), out);
+          if (chase.open) chase.close();
+          finish(resultAt(plan, pos ?? plan.playerSlot + 1, { playerNum: PLAYER.number, out }));
         },
         /** A post-race interview for a made-up race (`over` changes the race), for layout checks. */
         interview(over: Partial<InterviewContext> = {}, seed = 1) {
@@ -2368,8 +1771,8 @@ export function startGame(): void {
           openCrew(mode);
         },
         weekly: raceWeekly,
-        /** The race on track, to set up damage and the like for a check. */
-        race: () => race,
+        /** The race about to run (or last run): its grid, track and field. */
+        plan: () => plan,
       },
     });
   }
@@ -2382,72 +1785,10 @@ export function startGame(): void {
       b.classList.contains('ghost') && /back|quit/i.test(b.textContent ?? '') ? 'back' : 'tap',
     );
   });
-  /** Distances to the other cars, reused every frame for the pack's engine sound. */
-  const gaps: number[] = [];
-  // Frame budget: drops the render resolution on phones that can't hold 60 fps.
-  const budget = createBudget();
-  // ?fps shows a small readout: frames per second, frame time and render scale.
-  const fpsBox = new URLSearchParams(location.search).has('fps')
-    ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fps' }))
-    : null;
-  let fpsFrames = 0;
-  let fpsSince = performance.now();
-
-  // Frame loop: whole 60 Hz sim ticks, then draw between the last two.
-  let last = performance.now();
-  function frame(t: number) {
-    const elapsed = Math.max(0, (t - last) / 1000);
-    last = t;
-    if (fpsBox) {
-      fpsFrames++;
-      if (t - fpsSince >= 500) {
-        const fps = (fpsFrames * 1000) / (t - fpsSince);
-        fpsBox.textContent = `${fps.toFixed(0)} fps · ${budget.avg.toFixed(1)} ms · ${budgetScale(budget)}x · ${race.cars.length} cars`;
-        fpsFrames = 0;
-        fpsSince = t;
-      }
-    }
-    // The chase-view race draws and steps itself.
-    if (chase.open) {
-      keepAwake(true);
-      requestAnimationFrame(frame);
-      return;
-    }
-    let alpha = 1;
-    if (live()) {
-      const a = advance(loop, elapsed, tuning.SIM_DT);
-      for (let i = 0; i < a.steps && running; i++) {
-        snapshot();
-        syncAutoGas();
-        step(race);
-        handleEvents();
-      }
-      alpha = running ? a.alpha : 1;
-      updateTip();
-    }
-    if (live()) {
-      const me = playerCar(race);
-      const lap = race.track.length;
-      gaps.length = 0;
-      for (const c of race.cars) {
-        if (c === me) continue;
-        const d = c.s - me.s;
-        gaps.push(d - lap * Math.round(d / lap));
-      }
-      audio.engine(me.v / tuning.BASE_SPEED, race.push, packLevel(gaps));
-    } else audio.idle();
-    if (sayTimer > 0 && (sayTimer -= elapsed) <= 0) say.classList.remove('on');
-    if (lapFlashTimer > 0 && (lapFlashTimer -= elapsed) <= 0) hud.lapFlash.hidden = true;
-    renderer.draw({ race, prevS, prevLane, alpha, dt: elapsed, now: t });
-    board.update(race);
-    updateHud();
-    // The screen stays on while a race is running, and may sleep in the menus.
-    keepAwake(live());
-    if (live() && addFrame(budget, elapsed * 1000, performance.now() - t)) {
-      renderer.setScale(budgetScale(budget));
-    }
+  // The screen stays on while a race is running, and may sleep in the menus.
+  function frame() {
+    keepAwake(chase.open);
     requestAnimationFrame(frame);
   }
-  snapshot();
   requestAnimationFrame(frame);
 }

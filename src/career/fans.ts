@@ -4,7 +4,7 @@
  * Wrecking people costs rep and makes rivals: drivers who race you harder and
  * won't give you room (the sim's `rivals` config) for a few races.
  */
-import { playerCar, position, type RaceState } from '../sim';
+import type { RaceResult } from '../sim';
 
 export interface Rival {
   num: string;
@@ -101,9 +101,8 @@ export interface FanResult {
 }
 
 /** After a race: fans and rep from the finish, how clean it was and the streak, and new rivals. */
-export function afterRace(state: FanState, race: RaceState): FanResult {
-  const P = playerCar(race);
-  const pos = race.player.out ? race.cars.length : position(race, P);
+export function afterRace(state: FanState, race: RaceResult): FanResult {
+  const pos = race.position;
   const st = race.stats;
   const f = FANS.finish;
   let fans: number = pos === 1 ? f[0] : pos <= 5 ? f[1] : pos <= 10 ? f[2] : f[3];
@@ -111,8 +110,8 @@ export function afterRace(state: FanState, race: RaceState): FanResult {
   if (clean) fans *= 1 + FANS.cleanBonus;
   const streak = nextStreak(
     state.streak ?? 0,
-    pos <= 10 && !race.player.out,
-    race.player.out || st.wrecked.length > 0,
+    pos <= 10 && !race.out,
+    race.out || st.wrecked.length > 0,
   );
   const streakFans = Math.round(fans * hotBonus(streak)) - coldCost(streak);
   fans += streakFans;
@@ -125,17 +124,9 @@ export function afterRace(state: FanState, race: RaceState): FanResult {
     Math.max(0, st.contacts - FANS.freeContacts) * FANS.repContact;
 
   // Rivals: anyone wrecked, or hit again and again.
-  const num = (id: number) => race.cars[id]?.num;
   const count = new Map<string, number>();
-  for (const id of st.hits) {
-    const n = num(id);
-    if (n) count.set(n, (count.get(n) ?? 0) + 1);
-  }
-  const angry = new Set<string>();
-  for (const id of st.wrecked) {
-    const n = num(id);
-    if (n) angry.add(n);
-  }
+  for (const n of st.hits) count.set(n, (count.get(n) ?? 0) + 1);
+  const angry = new Set<string>(st.wrecked);
   for (const [n, c] of count) if (c >= FANS.rivalHits) angry.add(n);
 
   // Old rivals cool off one race at a time; a new incident starts the clock again.

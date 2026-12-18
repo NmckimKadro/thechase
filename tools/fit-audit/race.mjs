@@ -1,15 +1,13 @@
-// Fit audit for the race screen: the HUD in many states (countdown, callouts,
-// a caution, damage, lapped cars, 40 cars on a 4-lane track, the tutorial tip,
-// left-handed and larger text), the pause card, results for quick, career and
-// tutorial races (P1, P40, out), the season-complete screens after the last
-// race, and the rotate notice in portrait. Same phones and checks as audit.mjs.
+// Fit audit for the race screen: the 3D race in a quick race, a career race and
+// Learn to drive, its pause card, results for quick, career and Learn to drive
+// races (P1, P40, out), the season-complete screens after the last race, and
+// the rotate notice in portrait. Same phones and checks as audit.mjs.
 //
 //   npx vite --port 5176 --strictPort      # in another terminal
 //   FIT_URL=http://localhost:5176/ FIT_SAVES=/tmp/fit-saves node tools/fit-audit/race.mjs [out-dir] [filter]
 //
-// Some states are staged in the page: the race is paused, the pause card
-// hidden, and the HUD text set to its longest case (a long callout, the yellow
-// flag, lapped gaps), since the sim won't reach them on cue.
+// The race's HUD is drawn on a canvas, so the checks cover its pause card and
+// the screens around it; the screenshots show the HUD itself.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { audit, guides } from './checks.mjs';
@@ -30,9 +28,8 @@ const PORTRAIT = { width: 402, height: 874, safe: { l: 0, r: 0, t: 62, b: 34 } }
 const save = (name) => (existsSync(`${SAVES}/${name}.json`) ? readFileSync(`${SAVES}/${name}.json`, 'utf8') : null);
 const wait = (p, ms) => p.waitForTimeout(ms);
 
-const LONG_CALLOUT = 'Too hard! That was a dump, not a bump';
 const LONG_NOTES =
-  'Up half a star: Superspeedways, Drafting, Restarts. Down half a star: Tire saving. +1,234 fans. New rivals: #12, #48, #9.';
+  'Ratings: Superspeedways +2, Drafting +1, Restarts −1. +1,234 fans (3 top 10s in a row). New rivals: #12, #48, #9.';
 
 async function quick(p) {
   await p.evaluate(() => chaseDev.quick());
@@ -41,53 +38,22 @@ async function quick(p) {
 async function career(p) {
   await p.evaluate(() => chaseDev.hub('race'));
   await p.click('#hub .hub-go:not([disabled]), #hub .go:not([disabled])');
-}
-/** Pauses and hides the pause card, so the HUD holds still for staging. */
-async function freeze(p) {
-  await p.keyboard.press('Escape');
-  await wait(p, 200);
-  await p.evaluate(() => {
-    document.getElementById('overlay').hidden = true;
-  });
-}
-async function callout(p, text = LONG_CALLOUT) {
-  await p.evaluate((t) => {
-    const s = document.getElementById('say');
-    s.textContent = t;
-    // As game.ts showCallout does.
-    s.classList.toggle('long', t.length > 22);
-    s.classList.add('on');
-  }, text);
+  // Big weekends ask a question first (Race day): answer it, then Race.
   await wait(p, 300);
+  await answer(p);
 }
-async function caution(p) {
-  await p.evaluate(() => {
-    const pill = document.getElementById('draft-pill');
-    document.getElementById('draft-word').textContent = 'Caution';
-    pill.className = 'pill yellow';
-    for (const id of ['spot-low', 'spot-high']) document.getElementById(id).textContent = 'In line';
-    const gaps = [...document.querySelectorAll('#board .b-gap')];
-    gaps.forEach((g, i) => {
-      if (g.textContent) g.textContent = i < 2 ? '−2 laps' : '+1 lap';
-    });
-  });
-}
-async function hurt(p) {
-  await p.evaluate(() => {
-    const r = chaseDev.race();
-    r.player.damage = 58;
-  });
+/** Answers an interview if one is up, and goes on. */
+async function answer(p, shot) {
+  if (!(await p.isVisible('#interview .iv-answer'))) return;
+  if (shot) await shot('interview');
+  await p.click('#interview .iv-answer');
+  await wait(p, 300);
+  await p.click('#interview .hub-go');
   await wait(p, 400);
 }
-/** Ends the race in a place; the staged pause card goes first (a race can't finish paused). */
+/** Ends the race in a place. */
 async function finishAt(p, pos, out = false) {
-  await p.evaluate(
-    ([pos, out]) => {
-      document.getElementById('paused').hidden = true;
-      chaseDev.finishNow(pos, out);
-    },
-    [pos ?? null, out],
-  );
+  await p.evaluate(([pos, out]) => chaseDev.finishNow(pos, out), [pos ?? null, out]);
 }
 async function notes(p) {
   await p.evaluate((t) => {
@@ -104,15 +70,9 @@ const SCENARIOS = [
     async run(p, shot) {
       await quick(p);
       await wait(p, 1400);
-      await shot('race-countdown');
+      await shot('race-rolling');
       await wait(p, 7000);
-      await shot('race-hud-40-4lane');
-      await hurt(p);
-      await freeze(p);
-      await callout(p);
-      await shot('race-hud-callout-damage');
-      await caution(p);
-      await shot('race-hud-caution-lapped');
+      await shot('race-40');
       await finishAt(p, 1);
       await wait(p, 400);
       await shot('results-quick-p1');
@@ -140,11 +100,7 @@ const SCENARIOS = [
     async run(p, shot) {
       await career(p);
       await wait(p, 8000);
-      await shot('race-hud-veteran');
-      await freeze(p);
-      await caution(p);
-      await callout(p, 'Caution. #48 is around');
-      await shot('race-hud-veteran-caution');
+      await shot('race-veteran');
       await finishAt(p, 1);
       await wait(p, 400);
       await shot('results-veteran-p1');
@@ -165,34 +121,19 @@ const SCENARIOS = [
     },
   },
   {
-    name: 'lefty-large',
-    settings: { leftHanded: true, largeText: true },
-    save: 'veteran',
-    async run(p, shot) {
-      await career(p);
-      await wait(p, 7000);
-      await hurt(p);
-      await shot('race-hud-lefty-large');
-      await freeze(p);
-      await callout(p);
-      await caution(p);
-      await shot('race-hud-lefty-large-callout');
-      await finishAt(p, 3);
-      await wait(p, 400);
-      await notes(p);
-      await shot('results-large');
-    },
-  },
-  {
-    name: 'large-paused',
+    name: 'large',
     settings: { largeText: true },
-    save: 'mid',
+    save: 'veteran',
     async run(p, shot) {
       await career(p);
       await wait(p, 4000);
       await p.keyboard.press('Escape');
       await wait(p, 300);
       await shot('race-paused-large');
+      await finishAt(p, 3);
+      await wait(p, 400);
+      await notes(p);
+      await shot('results-large');
     },
   },
   {
@@ -203,26 +144,12 @@ const SCENARIOS = [
       await wait(p, 300);
       await p.click('#home .btn.race');
       await wait(p, 1500);
-      await shot('race-tutorial-countdown');
+      await shot('race-lessons-rolling');
       await wait(p, 6000);
-      await shot('race-tutorial-tip');
+      await shot('race-lessons-tip');
       await finishAt(p, 1);
       await wait(p, 400);
       await shot('results-tutorial-p1');
-    },
-  },
-  {
-    name: 'tutorial-large',
-    settings: { tutorialDone: false, largeText: true, leftHanded: true },
-    async run(p, shot) {
-      await p.evaluate(() => chaseDev.home());
-      await wait(p, 300);
-      await p.click('#home .btn.race');
-      await wait(p, 7000);
-      await shot('race-tutorial-tip-large');
-      await finishAt(p, 6);
-      await wait(p, 400);
-      await shot('results-tutorial-p6');
     },
   },
   {
@@ -237,6 +164,7 @@ const SCENARIOS = [
       await shot('results-seasonend-p1');
       await p.click('#results button.go');
       await wait(p, 500);
+      await answer(p, shot);
       await shot('season-home');
       await p.evaluate(() => chaseDev.hub('race'));
       await wait(p, 400);

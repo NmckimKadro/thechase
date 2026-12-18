@@ -11,7 +11,7 @@ import {
 import { FANS, newFans } from '../src/career/fans';
 import { answerInterview, finishRace, newCareer, raceSetup } from '../src/career/career';
 import { migrateCareer } from '../src/game/career-save';
-import { runBotRace } from '../src/sim';
+import { raceOf } from './race-helper';
 
 const quiet: InterviewContext = {
   position: 14,
@@ -109,8 +109,8 @@ describe('post-race interviews', () => {
     for (let i = 0; i < 6; i++) {
       const setup = raceSetup(c);
       if (!setup) break;
-      const bot = runBotRace(setup.config, 3000);
-      c = finishRace(c, bot.race, setup.goal).career;
+      const bot = raceOf(setup.config, 2);
+      c = finishRace(c, bot, setup.goal).career;
       if (c.interview) {
         asked++;
         const fans = c.fans.fans;

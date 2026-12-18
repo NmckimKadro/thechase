@@ -24,7 +24,8 @@ import {
   migrateCareer,
   saveCareer,
 } from '../src/game/career-save';
-import { runBotRace } from '../src/sim';
+import { fieldOf } from '../src/sim';
+import { raceOf } from './race-helper';
 import { PLAYER } from '../src/data/roster';
 import { seriesById } from '../src/data/ladder';
 
@@ -62,11 +63,10 @@ describe('career', () => {
       const setup = raceSetup(career);
       expect(setup?.round.round).toBe(r);
       if (!setup) break;
-      expect(setup.config.fieldSize).toBe(24);
+      expect(fieldOf(setup.config)).toBe(24);
       expect(setup.config.car).toBeDefined();
-      const bot = runBotRace(setup.config, 600);
-      expect(bot.race.phase).toBe('finished');
-      const out = finishRace(career, bot.race, setup.goal);
+      const bot = raceOf(setup.config, 2);
+      const out = finishRace(career, bot, setup.goal);
       career = out.career;
       expect(out.report.position).toBe(bot.position);
       expect(out.report.prize).toBeGreaterThan(0);
@@ -103,8 +103,8 @@ describe('career', () => {
     if (!hired) throw new Error('not hired');
     const setup = raceSetup(hired);
     if (!setup) throw new Error('no race');
-    const bot = runBotRace(setup.config, 600);
-    expect(finishRace(hired, bot.race, setup.goal).report.salary).toBe(0);
+    const bot = raceOf(setup.config, 2);
+    expect(finishRace(hired, bot, setup.goal).report.salary).toBe(0);
     // At the season's end the next one is paid at the series' rate, or the chief leaves.
     let done = hired;
     for (let r = 0; r < 11; r++) {
@@ -128,8 +128,8 @@ describe('career', () => {
     };
     const setup = raceSetup(rich);
     if (!setup) throw new Error('no race');
-    const bot = runBotRace(setup.config, 600);
-    const out = finishRace(rich, bot.race, setup.goal);
+    const bot = raceOf(setup.config, 2);
+    const out = finishRace(rich, bot, setup.goal);
     expect(out.report.bills).toBe(shopBills(rich.shop.facilities, 1));
     expect(out.career.money).toBe(
       rich.money + out.report.prize + out.report.sponsor - out.report.salary - out.report.bills,
@@ -145,12 +145,10 @@ describe('career', () => {
     expect(setup.goal).toEqual(setup.goals.hard);
     expect(setup.goals.hard.target).toBeLessThan(setup.goals.easy.target);
     expect(setup.goals.hard.bonus).toBeGreaterThan(setup.goals.easy.bonus);
-    const bot = runBotRace(setup.config, 600);
-    const out = finishRace(hard, bot.race, setup.goal);
+    const bot = raceOf(setup.config, 2);
+    const out = finishRace(hard, bot, setup.goal);
     expect(out.report.sponsor).toBe(out.report.goalMet ? setup.goal.bonus : 0);
-    expect(out.report.goalMet).toBe(
-      !bot.race.player.out && out.report.position <= setup.goal.target,
-    );
+    expect(out.report.goalMet).toBe(!bot.out && out.report.position <= setup.goal.target);
   }, 60_000);
 
   it('pays nothing toward goals without a sponsor', () => {

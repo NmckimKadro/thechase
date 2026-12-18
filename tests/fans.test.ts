@@ -10,32 +10,37 @@ import {
   rivalNumbers,
   STREAK,
 } from '../src/career/fans';
-import { createRace, playerCar, replayRace, runBotRace, type RaceState } from '../src/sim';
+import type { RaceResult } from '../src/sim';
+import { fieldConfig, resultAt, runFor } from '../src/chase/plan';
+import { trackById } from '../src/data/tracks';
 
-/** A finished-looking race: the bot drives, then the stats are set by hand. */
-function race(over: Partial<RaceState['stats']> = {}): RaceState {
-  const r = runBotRace(
-    { seed: 1004, difficulty: 'pro', fieldSize: 10, laps: 2, playerSlot: 0 },
-    120,
-  );
-  Object.assign(r.race.stats, { contacts: 0, hits: [], wrecked: [] }, over);
-  return r.race;
+const config = fieldConfig({
+  seed: 1004,
+  difficulty: 'pro',
+  fieldSize: 10,
+  laps: 2,
+  playerSlot: 0,
+  track: trackById('lone-pine'),
+});
+
+/** A finished race in 5th, with the stats set by hand. */
+function race(over: Partial<RaceResult['stats']> = {}): RaceResult {
+  return resultAt(config, 5, { stats: over });
 }
 
 describe('fans, rep and rivals', () => {
   it('grows fans more for a clean race', () => {
     const clean = afterRace(newFans(), race());
-    const dirty = afterRace(newFans(), race({ contacts: 1, hits: [3] }));
+    const dirty = afterRace(newFans(), race({ contacts: 1, hits: ['3'] }));
     expect(clean.fans).toBeGreaterThan(dirty.fans);
     expect(clean.rep).toBe(FANS.repClean);
     expect(clean.state.fans).toBe(FANS.startFans + clean.fans);
   });
 
   it('makes a rival of a car you wreck, or hit three times, and it cools off', () => {
-    const r = race({ contacts: 4, wrecked: [2], hits: [2, 5, 5, 5] });
-    const num = (id: number) => r.cars[id]?.num ?? '';
+    const r = race({ contacts: 4, wrecked: ['2'], hits: ['2', '5', '5', '5'] });
     const res = afterRace(newFans(), r);
-    expect(new Set(res.newRivals)).toEqual(new Set([num(2), num(5)]));
+    expect(new Set(res.newRivals)).toEqual(new Set(['2', '5']));
     expect(res.rep).toBe(FANS.repWreck + 2 * FANS.repContact);
     let state = res.state;
     for (let i = 0; i < FANS.rivalRaces - 1; i++) state = afterRace(state, race()).state;
@@ -44,21 +49,13 @@ describe('fans, rep and rivals', () => {
     expect(rivalNumbers(state)).toHaveLength(0);
   });
 
-  it('starts rivals in the race with a grudge that lasts', () => {
-    const r = createRace({
-      seed: 3,
-      difficulty: 'pro',
-      fieldSize: 10,
-      laps: 3,
-      playerSlot: 6,
-      rivals: ['3'],
-    });
-    const rival = r.cars.find((c) => c.num === '3');
-    expect(rival?.rival).toBe(true);
-    expect(r.cars.filter((c) => c.rival)).toHaveLength(1);
-    const again = replayRace(r.setup, []);
-    expect(again.cars.find((c) => c.num === '3')?.rival).toBe(true);
-    expect(playerCar(r).rival).toBeFalsy();
+  it('starts rivals in the race racing you hard', () => {
+    const num = config.aiNumbers[2] ?? '';
+    const run = runFor({ ...config, rivals: [num] });
+    expect(run.entries.find((e) => e.num === num)?.style).toBe('aggressive');
+    expect(run.entries.filter((e) => e.style === 'aggressive').length).toBeLessThanOrEqual(
+      runFor(config).entries.filter((e) => e.style === 'aggressive').length + 1,
+    );
   });
 
   it('rates appeal from fans, rep and stars', () => {
@@ -90,7 +87,7 @@ describe('fans, rep and rivals', () => {
     expect(hot.state.streak).toBe(STREAK.hotFrom);
     expect(hot.streakFans).toBeGreaterThan(0);
     expect(hot.fans).toBeGreaterThan(cool.fans);
-    const wreck = race({ wrecked: [2] });
+    const wreck = race({ wrecked: ['2'] });
     const run = afterRace({ ...newFans(), streak: -1 }, wreck);
     expect(run.state.streak).toBe(-2);
     expect(run.streakFans).toBe(-STREAK.coldFans);

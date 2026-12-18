@@ -7,7 +7,7 @@ import {
   signSponsor,
   type Career,
 } from '../src/career/career';
-import { runBotRace } from '../src/sim';
+import { raceOf } from './race-helper';
 import {
   fanPercent,
   homeView,
@@ -26,7 +26,7 @@ function afterRaces(n: number): Career {
   for (let i = 0; i < n; i++) {
     const setup = raceSetup(c);
     if (!setup) throw new Error('no race');
-    c = finishRace(c, runBotRace(setup.config, 600).race, setup.goal).career;
+    c = finishRace(c, raceOf(setup.config, 2), setup.goal).career;
   }
   return c;
 }

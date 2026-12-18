@@ -18,7 +18,7 @@ import {
   type Career,
 } from '../../src/career/career';
 import { RATING_KEYS } from '../../src/career/driver';
-import { runBotRace } from '../../src/sim';
+import { runRace } from '../../src/chase/plan';
 
 const OUT = process.env.FIT_SAVES ?? '';
 
@@ -31,9 +31,10 @@ function sponsor(c: Career): Career {
 function race(c: Career): Career | null {
   const setup = raceSetup(c);
   if (!setup) return null;
-  const bot = runBotRace(setup.config, 400);
+  // Two laps is enough for the saves: the screens need results, not whole races.
+  const result = runRace(setup.config, { laps: 2 }).result;
   // Interviews answered: the saves show the screens, not a waiting question.
-  return { ...finishRace(c, bot.race, setup.goal).career, interview: null };
+  return { ...finishRace(c, result, setup.goal).career, interview: null };
 }
 
 /** Runs races until `left` remain in the season. */

@@ -3,22 +3,19 @@
  * - your engine, whose pitch follows your speed and opens up on the gas;
  * - the pack: other engines, louder the closer and the more cars around you;
  * - wind and road noise that rise with speed;
- * - the crowd, a quiet bed that roars at the green, wrecks and the finish;
- * - tones for the countdown, contact and menu taps;
- * - the spotter, through the browser's speech voice.
+ * - the crowd, a quiet bed under it all;
+ * - a crunch for contact and tones for menu taps.
  * Nothing plays until the first tap (browsers require it), and everything is
  * muted when Sound is off. What plays when is in `cues.ts`.
  */
 import { haptic } from '../platform/device';
-import type { RaceEvent } from '../sim';
 import {
   CROWD_BED,
-  crowdFor,
   engineTone,
   hapticFor,
-  radioFor,
   UI_TONES,
   windLevel,
+  type SoundEvent,
   type UiTone,
 } from './cues';
 
@@ -26,16 +23,15 @@ export interface Audio {
   /** Call from a tap or key press: creates or wakes the audio context. */
   unlock(): void;
   /**
-   * Every frame while racing. `speed` is a fraction of base speed; `pack` is
-   * how loud the cars around you are (`packLevel`).
+   * Every frame while racing. `speed` is a fraction of top speed; `pack` is
+   * how loud the cars around you are, 0 to 1.
    */
   engine(speed: number, gas: boolean, pack: number): void;
   /** Fade the engines, wind and crowd out (results, menu, pause). */
   idle(): void;
   /** A menu tap. */
   ui(kind: UiTone): void;
-  event(e: RaceEvent): void;
-  say(text: string): void;
+  event(e: SoundEvent): void;
   setSound(on: boolean): void;
   setHaptics(on: boolean): void;
 }
@@ -50,10 +46,6 @@ export function createAudio(): Audio {
   let oscs: { osc: OscillatorNode; mult: number }[] = [];
   let sound = true;
   let haptics = true;
-  let lastSpoken = '';
-  let lastSpokenAt = 0;
-  /** Picks among a call's ways of saying it. */
-  let radioCount = 0;
   let packGain: GainNode | null = null;
   let packFilter: BiquadFilterNode | null = null;
   let packOscs: { osc: OscillatorNode; mult: number }[] = [];
@@ -137,19 +129,6 @@ export function createAudio(): Audio {
     return buf;
   }
 
-  /** The crowd swells to `level` and settles back to its bed over a few seconds. */
-  function swell(level: number) {
-    if (!ctx || !crowdGain) return;
-    const t = ctx.currentTime;
-    crowd = Math.max(crowd, level);
-    crowdGain.gain.cancelScheduledValues(t);
-    crowdGain.gain.setTargetAtTime(0.16 * crowd, t, 0.25);
-    crowdGain.gain.setTargetAtTime(0.16 * CROWD_BED, t + 1.6, 1.2);
-    setTimeout(() => {
-      crowd = CROWD_BED;
-    }, 1600);
-  }
-
   function tone(freq: number, seconds: number, type: OscillatorType = 'square', level = 0.12) {
     if (!ctx || !master) return;
     const t = ctx.currentTime;
@@ -182,21 +161,6 @@ export function createAudio(): Audio {
   function vibrate(pattern: number | number[] | null) {
     if (!haptics || pattern === null) return;
     haptic(pattern);
-  }
-
-  function say(text: string) {
-    if (!sound || typeof speechSynthesis === 'undefined') return;
-    const now = performance.now();
-    // Don't stack calls: a newer call replaces one still waiting, and the same call isn't repeated quickly.
-    if (text === lastSpoken && now - lastSpokenAt < 1500) return;
-    lastSpoken = text;
-    lastSpokenAt = now;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.25;
-    u.pitch = 0.9;
-    u.volume = 0.9;
-    speechSynthesis.speak(u);
   }
 
   return {
@@ -245,36 +209,11 @@ export function createAudio(): Audio {
     },
     event(e) {
       vibrate(hapticFor(e));
-      switch (e.type) {
-        case 'countdown':
-          tone(440, 0.18);
-          break;
-        case 'green':
-          tone(880, 0.4);
-          break;
-        case 'contact':
-          {
-            const light = e.kind === 'side' || e.kind === 'rub' || e.kind === 'bump';
-            crunch(light ? 0.15 : 0.3, light ? 0.25 : 0.4);
-          }
-          break;
-        case 'blocked':
-          if (e.reason === 'car') tone(220, 0.12, 'triangle', 0.1);
-          break;
-      }
-      const cheer = crowdFor(e);
-      if (cheer !== null) swell(cheer);
-      const radio = radioFor(e, radioCount);
-      if (radio) {
-        radioCount++;
-        say(radio);
-      }
+      if (e.type === 'contact') crunch(0.15, 0.25);
     },
-    say,
     setSound(on) {
       sound = on;
       if (ctx && master) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.05);
-      if (!on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     },
     setHaptics(on) {
       haptics = on;

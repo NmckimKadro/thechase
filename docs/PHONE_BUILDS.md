@@ -55,7 +55,7 @@ After changing game code, run `npm run cap:sync` (or the `cap:android` / `cap:io
 
 ## What to check on the phones (Phase 0 exit check)
 
-- Touch lag: lane changes and Push feel instant.
+- Touch lag: steering, Gas and Brake feel instant.
 - The game holds 60 fps with 10 cars on the Android phone.
 - Safe areas: nothing hides under the notch or the home indicator.
 - Audio unlocking (once audio exists in Phase 1).
