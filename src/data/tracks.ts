@@ -523,16 +523,17 @@ export const SENECA_HOLLOW = track({
 
 /**
  * The Circuit of the Americas (Nolan, Dec 16): a road course run
- * counterclockwise, so most of its 20 turns are lefts. A hairpin at the top of
- * the frontstretch, the esses, a hairpin onto the longest straight in the game,
- * the stadium section and a long right-hand carousel. Quick race only for now.
+ * counterclockwise, so most of its turns are lefts. The climb to the hairpin
+ * at turn 1, the esses, a hairpin onto the longest straight in the game, the
+ * stadium section and the long right-hand carousel; traced from the real
+ * circuit (Dec 16: "really fix COTA"). Quick race only for now.
  */
 export const HILL_COUNTRY = track({
   ...MID,
   id: 'hill-country',
   name: 'Hill Country',
   miles: 3.41,
-  lapSeconds: 66,
+  lapSeconds: 73,
   straight: 480,
   radius: 150,
   banking: 0,
