@@ -422,7 +422,7 @@ export function newCareer(
       seriesId: series.id,
       teamId: team.id,
       teamName: team.name,
-      seasons: 1,
+      seasons: Math.max(1, who.seasons ?? 1),
       salary: 0,
     },
     teamShops: {},

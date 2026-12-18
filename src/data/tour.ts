@@ -31,6 +31,13 @@ export interface Team {
    * no AI driver takes (Nolan, 2026-12-08). Never one of `drivers`.
    */
   seat: string;
+  /**
+   * The organization this team feeds (Nolan, 2026-12-18): a lower-series team
+   * that develops drivers for a bigger one, like a Joe Gibbs feeder in ARCA.
+   * The id of the big team (it keeps one id in every series it runs). Teams of
+   * one organization favor each other's drivers (`orgOf`, contracts.ts).
+   */
+  parent?: string;
 }
 
 export interface SeasonRace {
@@ -135,6 +142,13 @@ export const STARTER_TEAMS: readonly StarterTeam[] = [
   },
 ];
 
+/**
+ * The tour's teams (Nolan, 2026-12-18): most are development teams for a big
+ * organization, running that organization's make and copying its numbers, so
+ * a driver can come up through one camp (`parent`). A few run on their own,
+ * like the single-car outfits of the real ARCA field. Ids are kept from the
+ * first teams so saves hold; the car numbers are the tour's own drivers.
+ */
 const TEAMS: readonly Team[] = [
   {
     id: 'kettle-creek',
@@ -149,63 +163,79 @@ const TEAMS: readonly Team[] = [
     name: 'Venturetti Motorsports',
     make: 'kaze',
     facilities: f(7, 6, 6),
-    drivers: ['20', '25', '55'], // Venturini's numbers
-    seat: '70',
-  },
-  {
-    id: 'redline-works',
-    name: 'Rev Up Racing',
-    make: 'crestline',
-    facilities: f(6, 6, 5),
-    drivers: ['2', '4', '6'], // Rev Racing
-    seat: '33',
-  },
-  {
-    id: 'bayou-speed',
-    name: 'Peak Racing Group',
-    make: 'crestline',
-    facilities: f(5, 6, 5),
-    drivers: ['28', '18', '82'], // Pinnacle Racing Group
-    seat: '30',
+    drivers: ['20', '18', '19'], // Venturini, Joe Gibbs's numbers
+    seat: '54',
+    parent: 'coach-gibb-racing',
   },
   {
     id: 'northstar-racing',
     name: 'Kimball Racing',
     make: 'pioneer',
+    facilities: f(6, 6, 5),
+    drivers: ['2', '12', '22'], // Penske's numbers
+    seat: '30',
+    parent: 'captain-s-racing',
+  },
+  {
+    id: 'redline-works',
+    name: 'Rev Up Racing',
+    make: 'crestline',
+    facilities: f(6, 5, 5),
+    drivers: ['24', '48', '17'], // Hendrick's numbers
+    seat: '5',
+    parent: 'hen-house-motorsports',
+  },
+  {
+    id: 'bayou-speed',
+    name: 'Peak Racing Group',
+    make: 'crestline',
     facilities: f(5, 5, 5),
-    drivers: ['68', '69', '19'], // Kimmel Racing
-    seat: '67',
+    drivers: ['3', '21', '28'], // Pinnacle, Childress's numbers
+    seat: '33',
+    parent: 'childers-racing',
+  },
+  {
+    id: 'tri-county',
+    name: 'Second Row Racing',
+    make: 'pioneer',
+    facilities: f(4, 4, 3),
+    drivers: ['4', '34', '38'], // Front Row's numbers
+    seat: '37',
+    parent: 'back-row-motorsports',
   },
   {
     id: 'hollis-brothers',
     name: 'Turbo Motorsports',
     make: 'crestline',
-    facilities: f(4, 5, 4),
-    drivers: ['17', '21', '27'],
-    seat: '71',
-  },
-  {
-    id: 'tri-county',
-    name: 'Mulligan Racing',
-    make: 'pioneer',
-    facilities: f(4, 4, 4),
-    drivers: ['7', '31', '38'],
-    seat: '73',
+    facilities: f(3, 3, 3),
+    drivers: ['1', '7', '27'], // Trackhouse's 1
+    seat: '97',
+    parent: 'pithouse-racing',
   },
   {
     id: 'switchback',
     name: 'Country Clubb Racing',
     make: 'pioneer',
-    facilities: f(3, 4, 3),
-    drivers: ['86', '3', '47'], // Clubb Racing (86 and 03)
-    seat: '40',
+    facilities: f(2, 3, 3),
+    drivers: ['6', '86'], // Clubb Racing, RFK's 6
+    seat: '60',
+    parent: 'rfd-racing',
+  },
+  {
+    id: 'corner-store',
+    name: 'Corner Store Racing',
+    make: 'kaze',
+    facilities: f(3, 2, 3),
+    drivers: ['23', '45'], // 23XI's numbers
+    seat: '35',
+    parent: '27-14-racing',
   },
   {
     id: 'prairie-fire',
     name: 'Slow Track Racing',
     make: 'pioneer',
-    facilities: f(3, 3, 3),
-    drivers: ['10', '11'], // Fast Track Racing
+    facilities: f(3, 3, 2),
+    drivers: ['10'], // Fast Track Racing: on its own
     seat: '50',
   },
 ];
@@ -252,6 +282,23 @@ export function seriesDrivers(series: Series): Driver[] {
 /** The team a car number drives for. */
 export function teamOf(series: Series, num: string): Team | undefined {
   return series.teams.find((t) => t.drivers.includes(num));
+}
+
+/**
+ * The organization a team belongs to: its parent's id for a development team,
+ * else its own id (a team keeps one id in every series it runs).
+ */
+export function orgOf(team: Pick<Team, 'id' | 'parent'>): string {
+  return team.parent ?? team.id;
+}
+
+/** A team by id in any series of `ladder`, for its name. */
+export function orgName(ladder: readonly Series[], org: string): string | null {
+  for (let i = ladder.length - 1; i >= 0; i--) {
+    const t = ladder[i]?.teams.find((x) => x.id === org);
+    if (t) return t.name;
+  }
+  return null;
 }
 
 /** Team rating: the average shop level, 1 to 10. */

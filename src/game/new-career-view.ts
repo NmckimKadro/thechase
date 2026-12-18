@@ -1,6 +1,8 @@
 /**
  * Starting a career, Retro Bowl style: a welcome card, the New career screen
- * (name, face, team, or a random driver), then a news story about the signing.
+ * (name and face, or a random driver), the teams that want you (Nolan,
+ * 2026-12-18: offered a ride like at a season's end; the team you sign with
+ * makes you a driver for its make), then a news story about the signing.
  * Full screen like home. Hands the picks back to `game.ts` through `done`;
  * Back on the first two steps goes home without starting anything.
  */
@@ -16,9 +18,16 @@ import {
   type Identity,
 } from '../career/identity';
 import { DRIVER } from '../career/driver';
+import { rookieBoard, type TeamRow } from '../career/contracts';
+import { MAKES, type MakeId } from '../data/makes';
 import { HOUSE_SPONSOR } from '../data/roster';
-import { REGIONAL_TOUR, STARTER_TEAMS } from '../data/tour';
+import { REGIONAL_TOUR } from '../data/tour';
+import { campLine, dealLine, lineupRows, shopLevel, shortName } from '../ui/teams';
+import { makeBadge } from '../ui/make-badge';
+import { color } from '../ui/tokens';
 import { faceArt, paintFace } from './face-view';
+import { starRow } from './hub-view';
+import { nameInk } from './logo-view';
 import { backButton, screenFoot, screenTop } from './screen-frame';
 
 export interface NewCareerActions {
@@ -44,17 +53,31 @@ function button(cls: string, kids: Kids, onClick: () => void): HTMLButtonElement
   return b;
 }
 
+/** The big team a tour team develops drivers for, or null. */
+function campOf(teamId: string): string | null {
+  return rookieBoard(1).find((r) => r.teamId === teamId)?.parentName ?? null;
+}
+
+/** Each make the tour runs, in board order, with the big teams whose development teams race here. */
+function tourMakes(): { make: MakeId; camps: string[] }[] {
+  const out: { make: MakeId; camps: string[] }[] = [];
+  for (const r of rookieBoard(1)) {
+    let m = out.find((x) => x.make === r.make);
+    if (!m) out.push((m = { make: r.make, camps: [] }));
+    if (r.parentName && !m.camps.includes(r.parentName)) m.camps.push(r.parentName);
+  }
+  return out;
+}
+
 /** The portrait's size on the New career screen, in CSS pixels. */
 const FACE_SIZE = 132;
 
 export function createNewCareerView(card: HTMLElement, actions: NewCareerActions) {
-  let who: Identity = {
-    name: { first: '', last: '' },
-    face: 0,
-    teamId: STARTER_TEAMS[0]?.id ?? '',
-  };
+  let who: Identity = { name: { first: '', last: '' }, face: 0, teamId: '' };
   /** Seeds Random driver; moves on every tap. */
   let rolls = 0;
+  /** Seeds the team offers: a new career hears from a new mix of teams. */
+  let offerSeed = 1;
 
   const suit = HOUSE_SPONSOR;
 
@@ -83,12 +106,12 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
         h(
           'p',
           '',
-          'You are about to start your first season as a stock car driver, in the Regional Tour with a small team and a tight budget: 50 CC of Chase Cash.',
+          'You are about to start your first season as a stock car driver in the Regional Tour, on a tight budget: 50 CC of Chase Cash.',
         ),
         h(
           'p',
           '',
-          'Win races, build up the shop and sign better sponsors, and the bigger series will come calling.',
+          'Most tour teams are development teams for the big outfits. Sign with one and you drive for its make. Stay loyal and win, and the bigger series will come calling.',
         ),
         button('go px', ['Continue'], setup),
       ),
@@ -145,21 +168,32 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
     const next = button('step px nc-next', [h('i', 'chev')], () => step(1));
     next.setAttribute('aria-label', 'Next face');
 
-    const teams = h('div', 'seg three nc-teams');
-    teams.setAttribute('role', 'group');
-    teams.setAttribute('aria-label', 'Team');
-    const teamButtons = STARTER_TEAMS.map((t) => {
-      const b = button('', [h('b', 'px', t.name), h('span', '', t.pitch)], () => {
-        who = { ...who, teamId: t.id };
-        markTeam();
-      });
-      teams.append(b);
-      return [t.id, b] as const;
+    // The manufacturer (Nolan, 2026-12-18): picked first, then only its teams make offers.
+    const makes = tourMakes();
+    if (!who.make || !makes.some((m) => m.make === who.make))
+      who = { ...who, make: makes[0]?.make ?? 'crestline' };
+    const makeRow = h('div', 'seg three nc-teams nc-make-pick');
+    makeRow.setAttribute('role', 'group');
+    makeRow.setAttribute('aria-label', 'Manufacturer');
+    const makeButtons = makes.map((m) => {
+      const b = button(
+        '',
+        [
+          h('b', 'px', makeBadge(m.make, 18), h('span', '', MAKES[m.make].name)),
+          h('span', '', m.camps.length ? m.camps.map(shortName).join(', ') : 'Independents'),
+        ],
+        () => {
+          who = { ...who, make: m.make };
+          markMake();
+        },
+      );
+      makeRow.append(b);
+      return [m.make, b] as const;
     });
-    const markTeam = () => {
-      for (const [id, b] of teamButtons) b.setAttribute('aria-pressed', String(id === who.teamId));
+    const markMake = () => {
+      for (const [id, b] of makeButtons) b.setAttribute('aria-pressed', String(id === who.make));
     };
-    markTeam();
+    markMake();
 
     const random = button('ghost px hub-go', ['Random driver'], () => {
       rolls++;
@@ -171,12 +205,12 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       last.classList.remove('need');
       markGo();
       showFace();
-      markTeam();
+      markMake();
     });
     // Continue stays tappable: with a name missing it points at the empty box
     // (a greyed-out button gave no hint, the playtest critic said).
     const go = button('go px hub-go', ['Continue'], () => {
-      if (nameReady(who.name)) return news();
+      if (nameReady(who.name)) return offers();
       const empty = [first.input, last].filter((i) => cleanName(i.value).trim() === '');
       for (const i of empty.length ? empty : [first.input, last]) i.classList.add('need');
       (empty[0] ?? first.input).focus();
@@ -194,8 +228,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
           'hub-panel nc-who',
           h('h3', 'eyebrow', 'Your name'),
           h('div', 'nc-names', first.wrap, lastWrap),
-          h('h3', 'eyebrow', 'Team'),
-          teams,
+          h('h3', 'eyebrow', 'Manufacturer'),
+          makeRow,
         ),
         h(
           'section',
@@ -213,6 +247,107 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
     first.input.focus({ preventScroll: true });
   }
 
+  /** The teams that want a rookie: a list on the left, the picked one on the right. */
+  function offers() {
+    const rows = rookieBoard(offerSeed, who.make).filter((r) => r.state === 'wants');
+    let pick = rows.find((r) => r.teamId === who.teamId) ?? rows[0];
+    if (!pick) return news();
+    const choose = (r: TeamRow) => {
+      pick = r;
+      who = { ...who, teamId: r.teamId, seasons: r.seasons };
+    };
+    choose(pick);
+
+    const list = h('div', 'team-board');
+    const detail = h('section', 'hub-panel team-detail');
+    const draw = () => {
+      list.replaceChildren(
+        ...rows.map((r) => {
+          const b = button(
+            `team-row${r === pick ? ' on' : ''}`,
+            [
+              h('b', '', makeBadge(r.make, 14), h('span', '', r.teamName)),
+              h('span', 'team-row-sub', starRow(r.stars), h('small', 'wants', 'Wants you')),
+            ],
+            () => {
+              choose(r);
+              draw();
+            },
+          );
+          b.setAttribute('aria-pressed', String(r === pick));
+          return b;
+        }),
+      );
+      if (!pick) return;
+      detail.replaceChildren(
+        h('div', 'team-head', makeBadge(pick.make, 26), h('p', 'px team-name', pick.teamName)),
+        h(
+          'div',
+          'team-meta',
+          starRow(pick.stars),
+          h('span', 'make-name px', MAKES[pick.make].name),
+          h('span', 'tier-name', campLine(pick) ?? 'Runs on its own'),
+        ),
+        h('div', 'team-split', h('div', '', facts(pick)), h('div', '', lineup(pick))),
+        h('p', 'hub-line', dealLine(pick)),
+      );
+    };
+    draw();
+    frame(
+      `${MAKES[who.make ?? 'crestline'].name} teams that want you`,
+      h(
+        'div',
+        'hub-cols team-cols',
+        h(
+          'section',
+          'hub-panel nc-offers',
+          list,
+          h('p', 'hub-line nc-note', 'The bigger tour teams want a proven driver.'),
+        ),
+        detail,
+      ),
+      setup,
+      'your driver',
+      button('go px hub-go', ['Sign'], news),
+    );
+    focusFirst();
+  }
+
+  function facts(r: TeamRow): HTMLElement {
+    const fact = (label: string, value: string, unit = '') =>
+      h('div', '', h('dt', '', label), h('dd', 'px', value, unit ? h('small', '', unit) : null));
+    return h(
+      'dl',
+      'facts team-facts',
+      fact('Shop', String(shopLevel(r)), '/10'),
+      fact('Cars', String(r.lineup.length + 1)),
+      fact('Deal', String(r.seasons), r.seasons === 1 ? ' season' : ' seasons'),
+    );
+  }
+
+  function lineup(r: TeamRow): HTMLElement {
+    const list = h('ul', 'team-lineup');
+    for (const d of lineupRows(REGIONAL_TOUR, r.lineup)) {
+      const drv = REGIONAL_TOUR.drivers.find((x) => x.number === d.num);
+      const plate = h('span', 'plate px', d.num);
+      if (drv) {
+        plate.style.background = drv.sponsor.primary;
+        plate.style.color = nameInk(drv.sponsor, color.ink, color.inkOnAccent);
+      }
+      list.append(h('li', '', plate, h('b', '', d.name), h('span', 'stars-num px', `${d.stars}★`)));
+    }
+    list.append(
+      h(
+        'li',
+        'you',
+        h('span', 'plate px', starterTeam(r.teamId).seat),
+        h('b', '', 'You'),
+        h('span', 'stars-num px', 'Open seat'),
+      ),
+    );
+    return list;
+  }
+
   function news() {
     const team = starterTeam(who.teamId);
     const story = signingNews({
@@ -223,6 +358,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       number: team.seat,
       sponsor: '',
       opener: REGIONAL_TOUR.schedule[0]?.name ?? 'season opener',
+      make: MAKES[team.make].name,
+      camp: campOf(team.id),
     });
     frame(
       'News',
@@ -237,8 +374,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
           ...story.map((p) => h('p', '', p)),
         ),
       ),
-      setup,
-      'your driver',
+      offers,
+      'the team offers',
       button('go px hub-go', ['Find a sponsor'], () => actions.done(who)),
     );
     focusFirst();
@@ -251,7 +388,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
   return {
     /** Opens on the welcome card with a blank driver. */
     open() {
-      who = { name: { first: '', last: '' }, face: 0, teamId: STARTER_TEAMS[0]?.id ?? '' };
+      who = { name: { first: '', last: '' }, face: 0, teamId: '' };
+      offerSeed = Date.now() >>> 0 || 1;
       welcome();
     },
   };

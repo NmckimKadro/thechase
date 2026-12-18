@@ -9,7 +9,7 @@
  */
 import { it } from 'vitest';
 import { newCareer, raceSetup, type Career } from '../../src/career/career';
-import { addResult } from '../../src/career/season';
+import { addResult, seasonRank } from '../../src/career/season';
 import { newShop } from '../../src/career/facilities';
 import { ratingFor } from '../../src/career/driver';
 import { salaryFor } from '../../src/career/crew-chief';
@@ -123,6 +123,8 @@ it.skipIf(!process.env.CAREER_PROBE)('career probe', { timeout: 3_600_000 }, () 
       season: addResult(series, career.season, a.r.order.map((c) => c.num), []),
     };
   }
+  // Where the season's points left you (from your grid spot), Chase included.
+  rows.push(`points: ${seasonRank(series, career.season, '88')} of ${series.fieldSize}`);
   const avg = (x: number[]) => (x.reduce((p, q) => p + q, 0) / Math.max(1, x.length)).toFixed(1);
   rows.push(
     `${series.id} ${level} ${team.name} (shop ${teamRating(team).toFixed(1)}) stars ${stars} chief ${chiefStars} skill ${skill}: grid avg ${avg(tally.grid)}, finish avg ${avg(tally.fin)}, wins ${tally.wins}/${tally.fin.length} | from 13th avg ${avg(tally.fin13)}, wins ${tally.wins13} | lead changes a race ${avg(tally.changes)}`,
