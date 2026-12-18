@@ -252,6 +252,8 @@ export const CHASE = {
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,
   paceSpeed: 0.55,
+  /** Where the leader is when the green drops: this many m short of the start/finish line (Nolan, Dec 18: restarts went green past it). */
+  greenShort: 15,
   /** Full brake, m/s². */
   brake: 11,
   /** How far past the tires' limit the wheel can ask: by hand, and the AI. */

@@ -566,8 +566,14 @@ function gap(t: ChaseTrack, from: ChaseCar, to: ChaseCar): number {
   return ds - Math.round(ds / t.len) * t.len;
 }
 
+/**
+ * Spot `k` of the rolling double-file grid. The front row sits far enough back
+ * that the countdown at pace speed brings it to the green just short of the
+ * start/finish line, not past it.
+ */
 function gridSpot(t: ChaseTrack, k: number): { s: number; d: number } {
-  return { s: t.sf - 12 - Math.floor(k / 2) * 8.5, d: k % 2 === 0 ? -2.2 : 2.2 };
+  const roll = t.vmax * CHASE.paceSpeed * CHASE.countdown + CHASE.greenShort;
+  return { s: t.sf - roll - Math.floor(k / 2) * 8.5, d: k % 2 === 0 ? -2.2 : 2.2 };
 }
 
 /** A driving style from one seeded draw, for a field without a roster. */
@@ -1581,7 +1587,8 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
   air(race);
   for (const c of race.cars) {
     const before = c.lap;
-    if (c.player && input && !c.done) stepCar(race, c, null, input);
+    // Until the green your car rolls in line on its own: no steering or pedals on the pace laps.
+    if (c.player && input && !c.done && race.green) stepCar(race, c, null, input);
     else stepCar(race, c, drive(race, c), null);
     c.lap = Math.max(0, Math.floor(c.prog / t.len));
     traceCar(race, c);
