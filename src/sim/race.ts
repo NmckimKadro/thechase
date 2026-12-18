@@ -70,6 +70,8 @@ export interface DriverTraits {
   style: DriverStyle;
   /** Pace from the team's car (its shops), added to the driver's: `teamCarPace` in career/facilities.ts. */
   car?: number;
+  /** Corner grip from the team's chassis and the driver's rating, × (the chase race; career only). */
+  grip?: number;
   /** Rounds the team's setup misses the ideal by, + loose, - tight (Legend career): `career/balance.ts`. */
   balance?: number;
 }

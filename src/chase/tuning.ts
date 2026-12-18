@@ -49,7 +49,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 40,
     a0: 7.5,
     grip: 16,
-    draft: 0.05,
+    draft: 0.07,
     push: 0,
     pack: false,
     cornerK: 0.97,
@@ -68,7 +68,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 52,
     a0: 6,
     grip: 25,
-    draft: 0.07,
+    draft: 0.1,
     push: 0.01,
     pack: false,
     cornerK: 0.99,
@@ -87,7 +87,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 56,
     a0: 4,
     grip: 34,
-    draft: 0.15,
+    draft: 0.17,
     push: 0.05,
     pack: true,
     cornerK: 1,
@@ -106,7 +106,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 50,
     a0: 7,
     grip: 19,
-    draft: 0.06,
+    draft: 0.08,
     push: 0,
     pack: false,
     cornerK: 0.98,
@@ -220,12 +220,34 @@ export const CHASE = {
   >,
   /** Seconds an AI car follows the same car closely before it pulls out to pass anyway (Dec 16: trains). */
   stuck: 1.5,
-  /** Seconds a pass gets to gain on the car before it's given up. */
-  passGive: 1.4,
   /** An AI car this close beside a car whose nose is ahead (m, center to center) lifts and drops in behind. */
   leanGap: 2.15,
   /** How far a blocker moves over on a car coming up behind. */
   blockMove: 1.2,
+  /**
+   * Racing for position on the ovals that aren't pack tracks (Nolan, Dec 18: "the AI should be more
+   * aggressive for position. They should fight more for position than for the line"). Following a
+   * car into a turn, an AI driver drops back to `hang` m of room (out of its dirty air) and gets a
+   * run off the turn in the draft; with the next turn at least `straight` m off it pulls out once it
+   * is within `reach` m and closing at `closing` m/s, or whenever it would have to lift for the car
+   * ahead and the side is free (`lift`: the chance a second, times its boldness). A pass gets `time`
+   * s and is given up only when it has lost `lose` m on the car after `give` s; off the line while
+   * passing costs `offLine` of what it costs otherwise, and a car alongside holds its ground.
+   */
+  fight: {
+    hang: 6,
+    hangFrom: 70,
+    straight: 60,
+    reach: 3,
+    closing: 0.4,
+    lunge: 2,
+    lungeClosing: 1.2,
+    lift: 6,
+    time: 5,
+    give: 2.6,
+    lose: 2,
+    offLine: 0.35,
+  },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,
@@ -249,6 +271,16 @@ export const CHASE = {
    * flat out past the limit the catch is this much weaker, so the slide grows and the car spins.
    */
   slideGas: 0.8,
+  /**
+   * The draft (Nolan, Dec 18: a leader should have to work to stay there, and a tow should carry
+   * after you pull out instead of the car dropping straight back to its own top speed): it reaches
+   * `draftReach` m behind a car off the pack tracks (55 on them), and when you leave it the tow
+   * fades at `draftFade` a second; above the engine's own top speed the extra speed bleeds off at
+   * `carry` of the rate the air alone would take it (1 is the old car: gone in about a second).
+   */
+  draftReach: 40,
+  draftFade: 1,
+  carry: 0.4,
   /** Grip lost in dirty air, and per point of damage; top speed lost per point of damage. */
   dirtyAir: 0.05,
   damageGrip: 0.0012,
@@ -322,6 +354,21 @@ export const CHASE = {
     locked: 1.8,
     breakaway: 0.25,
     wake: 4.5,
+    /**
+     * In the turns a car's top speed rises by this share of how much longer its way round is than
+     * the bottom lane's (Nolan, Dec 18), so every lane laps about the same. Over 1 makes up for
+     * the time it takes to get up to the turn's speed.
+     */
+    laneEven: 0.9,
+    /**
+     * Going for the win (Nolan, Dec 18): a car that hasn't gained a spot in `content` s looks for a
+     * run `restless` times more often (pulling out of line, or taking its line out with it), and in
+     * the last `lateLaps` laps every car `late` times more.
+     */
+    content: 10,
+    restless: 1,
+    lateLaps: 2,
+    late: 2,
     /**
      * Your steering on a pack track (Nolan, Dec 16: too twitchy to hold a draft at 200 mph):
      * the car follows the banking on its own, and the slider sets how far the nose points

@@ -295,6 +295,18 @@ AI cars set up for a side prefer that side's edge lane (`preferredLane`) and get
 
 The crew chief's specialty track type adds `CREW_CHIEF.specialtySpeed` (0.5%) car speed there. Teams carry track-type strengths from their real teams' 2026 Cup records (`TEAM_STRENGTH` in `src/data/team-strengths.ts`, -1 to 1, × `TEAM_STRENGTH_SPEED` 0.3%): Average Joe (Gibbs) short and intermediate +1; 7/11 (23XI) superspeedway +1, intermediate +0.5; Captain's (Penske) short +1, intermediate +0.5, superspeedway -0.5; Hen House (Hendrick) intermediate +0.5, short -0.5, superspeedway -1. AI cars on those teams get it as pace.
 
+**AI career cars (Dec 18).** Nolan's logged races (40 kept: a Truck, a National and 3 Premier races on Legend) showed him winning 16 of 34 non-pack races, 12 of them from the first row, flat out all lap with the best lap in the field in 20 of 26. His car had the team's engine and chassis, his crew chief and his ratings (about +1.8% top speed and +1.9% grip on a top Premier team), while an AI car's pace only compared its team with the front-runners' teams (`teamCarPace`: the best AI teams +0%), with no chassis grip and no chief: his teammate in the same car was 1.5% slower. Now `aiCareerCar` in career.ts builds every AI career car by your rules: `carSetup` of its team's shops (speed and grip), a chief of half its team's level in stars with a specialty seeded by the team (`chiefSetup`), the team's strength, and its driver's stars as a rating through `driverSetup` (grip). Quick and weekly races keep `aiTraitsWithCars` (your car there is the neutral level 5).
+
+Measured with `CAREER_PROBE=1 npx vitest run tools/chase-probe/career` (the bot in your career car at a 5-star Legend AI driver's hands, 1.028, a 5-star intermediate chief; one season, non-pack races, from the career's grid and from 13th):
+
+| Season | Before: avg finish, wins | After | From 13th, before → after |
+|---|---|---|---|
+| Premier, Legend, Captain's Racing (shop 9.7), 5 stars | 5.4, 6 of 17 | 7.8, 4 of 17 | 11.7 → 11.3 |
+| National, Legend, Senior Motorsports (7.7), 5 stars | 4.4, 6 of 14 | 6.8, 3 of 14 | 8.3 → 11.5 |
+| Truck, Legend, LokiSport (6.7), 4 stars, 3-star chief | 2.5, 4 of 11 | 4.2, 2 of 11 | 9.9 → 11.5 |
+| Premier, Pro, Timber Brothers (7.7), 4 stars, 3-star chief, hands 1.0 | 16.1, 1 of 17 | 18.2, 0 of 17 | 11.0 → 13.0 |
+| Regional, Pro, Turbo Motorsports (4.3), 2.5 stars, 1-star chief, hands 0.995 | 3.7, 2 of 9 | 9.8, 1 of 9 | 10.9 → 12.1 |
+
 Before → after, with the bot balanced. The 5-lap test and the full races run on Sunflower, whose groove isn't to one side, so they don't change: 5-lap (300 seeds) Rookie 80.0%, Pro 22.7%, Legend 4.0%; full 20 cars Rookie 95.0%, Pro 43.3%, Legend 20.0%; 40 cars 63.3%, 20.0%, 0%.
 
 Per track, 20 cars from P13, 40 seeds (`npm run balance:tracks`). Superspeedways and middle-groove tracks don't change. On the others the back of the field splits off the groove, so traffic in it thins and the bot wins a little more on Pro:
@@ -609,7 +621,7 @@ The bot on Pro and Legend (20 cars, 10 minutes, 6 seeds) scores about 60 to 85 p
 
 ## Crew chiefs
 
-`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star (0.5% more at a track of their specialty type), works the car setup (Car setup), adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
+`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star (0.5% more at a track of their specialty type), works the car setup (Car setup), adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is 8 CC × stars² × the series' `pay` a season (Nolan, Dec 18: much dearer, and paid in full when you hire, mid-season too): 8 CC at 1 star, 72 at 3, 200 at 5 in the regional tour, 800 at 5 in the Premier Series. Hiring needs the whole season's salary in the bank (`hireChief`); there's no salary race by race. Each new season's salary is paid when it starts, at the new series' rate (`closeSeason`, `SeasonReport.chiefPaid`); if the money isn't there the chief leaves (`chiefLeft`) and the free half-star chief is back.
 
 With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 200 seeds): no chief 25.0% wins (P3.04), 3-star chief 27.0% (P2.85), 5-star chief 30.0% (P2.69).
 
@@ -856,9 +868,34 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 
 | Kind | Straight / radius | Width | Top speed | Pull | Grip | Draft / push | Banking (turn / straight) | Lap range | Lap pace |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Short | 120 / 42 | 15 | 40 | 7.5 | 16 | 0.05 / 0 | 13 / 4 | 480 to 920 | 0.73 |
-| Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.07 / 0.01 | 18 / 5 | 820 to 1760 | 0.90 |
-| Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.15 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
+| Short | 120 / 42 | 15 | 40 | 7.5 | 16 | 0.07 / 0 | 13 / 4 | 480 to 920 | 0.73 |
+| Speedway | 330 / 80 | 17 | 52 | 6 | 25 | 0.10 / 0.01 | 18 / 5 | 820 to 1760 | 0.90 |
+| Superspeedway | 520 / 135 | 18 | 56 | 4 | 34 | 0.17 / 0.05 | 27 / 9 | 1500 to 1950 | 0.99 |
+
+**A stronger draft that carries** (Nolan, Dec 18: "if a car is in the lead it's hard to stay there because the guy behind you is getting a strong draft. And allow that draft to carry momentum ... the second I was out of it my car would just go back down to [its] speed rather than slowly losing it"). The template drafts went up (short 0.05 → 0.07, speedway 0.07 → 0.10, superspeedway 0.15 → 0.17, road 0.06 → 0.08; the table above has the new ones), so a car tucked in at a Premier intermediate tows about 5% over the leader's top speed (was about 3.4%). The draft reaches `CHASE.draftReach` 40 m off pack tracks (was 30; pack tracks keep 55), and when you pull out it fades at `draftFade` 1 a second (it dropped at 1.6 before). The momentum: on the gas, speed over your car's own top speed bleeds off at `carry` 0.4 of the drag that would pull it back, so the tow carries you down the straight. Lone laps don't change (the draft needs a car ahead). `TOW=1 npx vitest run tools/chase-probe/tow --silent=false` measures it: three equal Legend AI cars (the follower's best speed over the leader, lead changes) and how long a car keeps half of 5% extra speed alone.
+
+| Half-life of 5% extra speed, alone on the gas | Before | After |
+| --- | --- | --- |
+| Neon Valley (1.5-mile) | 2.4 s | 4.7 s |
+| Sand Coast (superspeedway) | 4.3 s | 10.3 s |
+| Thunder Flats (superspeedway) | 4.6 s | 11.1 s |
+
+Short and flat tracks lift for the turns before the tow runs out, so the half-life doesn't apply there. Career probe (`CAREER_PROBE`, Legend, the bot in a top team's car, after the AI career cars above): Premier average finish 7.4 → 6.9 (wins 2 → 1 of 17), from 13th 10.2 → 9.8, lead changes 2.5 → 2.1 a race; National 5.3 → 7.1 (wins 3 → 2 of 14), from 13th 9.3 → 11.9, lead changes 2.4 → 2.6. Pack tracks (`tools/chase-probe/push`, 3 races, 40 cars): lead changes Sand Coast 6.3 → 5.7, Thunder Flats 5.0 → 9.0, Peach State 11.0 → 4.7; hard hits 3.3 → 7.0, 33 → 8.7, 8.7 → 5.7 (few races, noisy). The AI didn't use those runs to pass on its own; racing for position below does.
+
+**Racing for position** (Nolan, Dec 18: "I want the AI to be more aggressive for position. They should fight more for position than for the line"; `CHASE.fight`, ovals that aren't pack tracks). Before, the AI started a pass anywhere it was closing at all, most of them mid-turn from 10 m back and out of the draft, and gave it up after 1.4 s: 95% of passes failed (the end gap was usually 8 to 20 m back). Now an AI driver following a car drops back to `hang` 6 m of room into each turn (from `hangFrom` 70 m before it), out of the dirty air, and gets a run off the turn in the draft. With the next turn at least `straight` 60 m off it pulls out once it is within `reach` 3 m of room (× 0.6 + 0.8 × boldness, plus a meter per m/s of closing) and closing at `closing` 0.4 m/s or more, or when it would have to lift for the car (`lift` 6 a second × boldness); elsewhere only a late lunge (`lunge` 2 m of room closing at `lungeClosing` 1.2 m/s), a spun car, or 1.5 s stuck behind with 3 m of room. A pass gets `time` 5 s, is dropped only once it has lost `lose` 2 m on the car after `give` 2.6 s, costs `offLine` 0.35 of the usual off-line speed, and a car alongside the car it is passing holds its ground instead of lifting. Tried and left out: bold drivers defending like blockers (`defend` at 0.8 or 0.5 boldness: fewer lead changes, 1.9 to 2.1, and more hits, 9 a race).
+
+`FIGHT=6 npx vitest run tools/chase-probe/fight --silent=false` (20 Legend AI cars of 3 to 5 stars in a seeded grid order, 10 laps, six ovals: Sunflower, Neon Valley, Music City, Red Mesa, First State, Millbrook):
+
+| Per race | Before | After |
+| --- | --- | --- |
+| Passes started | 501 | 140 |
+| Passes that stick | 5% | 47% |
+| Lead changes | 1.8 | 2.5 |
+| Hard hits | 7.2 | 7.6 |
+| Spins | 0.5 | 0.1 |
+| Spots the five quickest cars gained | 0.0 | 0.6 |
+
+Career probe (the bot in a top team's 5-star car, Legend, pack tracks skipped): Premier average finish 6.9 → 9.8 (wins 1 → 1 of 17), from 13th 9.8 → 13.3, lead changes 2.1 → 2.8 a race; National 7.1 → 6.9 (wins 2 → 3 of 14), from 13th 11.9 → 13.2, lead changes 2.6 → 2.4.
 
 **Real venues** (Nolan, Dec 16: "make them look and feel like the actual tracks"). Every oval's outline is built from its real venue's published straightaway lengths, turn radii and banking (`legs`, `eggLegs`, `threeTurns` in `src/data/track-shapes.ts`, the feet in comments in tracks.ts). Fixed on the way: Darlington's ends were swapped (turns 1 and 2 are the wide end), Pocono's straights were squashed to a third of their length by its turns, Phoenix's line is on the backstretch before the dogleg (since 2018), Talladega's is past the tri-oval toward turn 1 (`startAt`), and most tri-ovals and quad-ovals had the wrong proportions. The 3D race only (the lane race keeps its numbers): Sunflower runs Kansas's tri-oval (`chaseShape`; the lane race keeps the prototype oval for its balance targets), each turn has its own banking (`banks`: Pocono 14/8/6°, Darlington 25/23°, Phoenix 11/9°, Bristol 28°, tri-ovals and straights their own), which the view rolls through and which moves grip `gripPerDegree` a degree against the track's banking (`bankGrip` in banking.ts; the racing line plans on it), and Michigan (1.12), Talladega (1.06), Pocono (1.04) and Darlington (0.94) have their width. The longest laps the speedway and short templates are sized to went up (1500 → 1760, 760 → 920) so Pocono and Indianapolis are as long as Daytona and New Hampshire is longer than Dover, as they are. Laps a race runs follow (`chaseLapSeconds`). `tools/track-check/sheet` draws every outline with its turns, radii and banking.
 
@@ -874,7 +911,7 @@ The race itself is now the 3D chase-view race in `src/chase/` (Nolan's pick, Dec
 
 A lone Legend AI car on the line there: South Beach 23.27 s, Neon Valley and Windy City 23.1 to 23.3, Palmetto 21.70, State Line 18.15 (it was 17.50 at its best lane: about 0.6 s slower than a perfect run along the wall at Bristol now). With the field single file up top, it spreads less across the track (1.2 m mid-turn against 2.1) and lead changes hold (South Beach 4.0 a race, was 4.3); the bot from P13 (`tools/chase-probe`, Pro, 4 races) finished 8 to 15 at South Beach (was 7 to 16), 3 to 20 at Neon Valley with more damage (26 a race, was 0), 11 to 19 at State Line (was 6 to 9): passing on the wall tracks is harder, as it is at the real ones.
 
-**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.06, and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m; since Dec 16 it is traced from the real Watkins Glen 2.45-mile layout (OpenStreetMap): 12 arcs, radii 19.8 to 90 m, a lone car's lap 47.5 s (plan 47.0 s, skill 1) and 49.0 s at skill 0.945, no grass or wall (the old outline's lap was 44.7 s, so logged Seneca laps before Dec 16 aren't comparable). Hill Country (Dec 16, a Circuit of the Americas parody traced from the real turn positions, counterclockwise) is 3.41 mi, 2278 m, 20 arcs (11 lefts, 9 rights, like the real one), radii 21 to 55 m: a lone car's lap is 67.5 s (plan 66.7 s, skill 1) and 69.8 s at skill 0.945, no grass or wall.
+**Road courses** (Dec 11): the `road` template is 14 wide with no apron, top speed 50, pull 7, grip 19 (flat, the same in every turn), draft 0.08 (0.06 before Dec 18), and `CHASE.runoff` 7 m of grass each side before the barrier (grass has 55% grip and drags). Seneca Hollow is 2.45 mi, 1721 m; since Dec 16 it is traced from the real Watkins Glen 2.45-mile layout (OpenStreetMap): 12 arcs, radii 19.8 to 90 m, a lone car's lap 47.5 s (plan 47.0 s, skill 1) and 49.0 s at skill 0.945, no grass or wall (the old outline's lap was 44.7 s, so logged Seneca laps before Dec 16 aren't comparable). Hill Country (Dec 16, a Circuit of the Americas parody traced from the real turn positions, counterclockwise) is 3.41 mi, 2278 m, 20 arcs (11 lefts, 9 rights, like the real one), radii 21 to 55 m: a lone car's lap is 67.5 s (plan 66.7 s, skill 1) and 69.8 s at skill 0.945, no grass or wall.
 
 **Hills** (Dec 16, Nolan: hills and elevation change; `CHASE.hills`, `src/chase/hills.ts`, heights in `src/data/elevation.ts`): the two road courses rise and fall with the real ground (SRTM 30 m survey along the real circuit), shrunk with the lap so the grades stay true, then drawn × `scale` 1.75 (a chase camera flattens hills; at 1.25 they barely showed) and felt × `feel` 0.7 of that (so the car feels about 1.25 × the real grades). As drawn, Hill Country climbs 23 m from the frontstretch to turn 1 (its high point), 18% at the steepest (13% felt); Seneca Hollow drops into the hollow at the Ninety and climbs 30 m through the esses to the Outer Loop, 15% at most (11% felt). `gravity` 9.8 m/s² × the felt grade slows a car up a climb and runs it on downhill; the tires' grip × `1 + v² × felt bend / gravity` (lighter over a crest, heavier in a dip), held between `loadMin` 0.55 and `loadMax` 1.3. The racing line plans with both (brakes later up a hill, earlier down one, slower over crests). The chase camera takes 45% of the grade, late (`HILL_CAM` in screen.ts), so a climb rises up in front of you. Road probe, 4 races (before, after): Seneca lone lap 47.48 → 47.68 s (plan 46.95 → 47.19), Hill Country 67.48 → 67.78 s (plan 66.68 → 66.85); no grass or wall hits in lone laps either way, and the 24-car races still run 1 to 3 lead changes and 5 to 9% side by side. Ovals have no hills.
 
@@ -895,7 +932,7 @@ Race lengths count laps from `chaseLapSeconds`: a lone car's lap worked out from
 
 **Driving** (`CHASE`): brake 11 m/s², ramped in by the screen over 0.7 s from 15%. A car can turn 1.1× its grip limit by hand, the same as the AI (`overHands`; it was 1.3× until Dec 16, which let a driver who never braked win Pro). Past the limit it slides, and a slide scrubs speed (`scrub` 0.45, `slideScrub` 9 past 0.1 rad). A slide is caught at `slideHold` 0.2 rad, but on the gas the catch weakens (`slideGas` 0.8: at full gas only a fifth of it holds), so a car driven in too fast and kept on the gas can spin; lift or brake and it's caught. Dirty air costs 5% grip. Damage costs 0.12% grip (was 0.06%) and 0.12% speed a point. On Legend, 80 damage ends your race (`outAt`; you're scored last).
 
-**Contact** (arcade, Nolan Dec 11): light contact costs nothing. A knock turns a car from impulse 0.9, a big hit from 2.4, and damage starts at a hard hit, 3.5 (4.5 on superspeedways), or a wall hit over 2.5 (`wallHard`, was 3.5). A wall hit costs speed once, by how hard it was (`wallCut` 6% a unit, at most 45%), and riding the wall costs 12% of your speed a second (`wallDrag`; it was 2.8% a tick, 82% a second, so a car on the wall couldn't drive off it). AI cars door to door with a car ahead of them back off the gas instead of leaning on it (`leanGap` 2.15 m), and an AI car stuck behind another for 1.5 s (`stuck`) looks for a pass anyway, giving it up after 1.4 s if it isn't gaining (`passGive`). A spin costs 8 damage and brings out the caution on Pro and Legend: 2.6 s to see it, then the field lines up double file in running order for a rolling 3-2-1 restart. The start and every restart roll at pace speed (`paceSpeed` 0.55 of top speed) with the front row placed so the green drops with the leader `greenShort` 15 m short of the start/finish line (Nolan, Dec 18: restarts went green 55 to 80 m past it); until the green your car rolls in line on its own, steering and pedals do nothing. Not on the leader's last lap. An AI car gets loose on its own about once every 230 s of green.
+**Contact** (arcade, Nolan Dec 11): light contact costs nothing. A knock turns a car from impulse 0.9, a big hit from 2.4, and damage starts at a hard hit, 3.5 (4.5 on superspeedways), or a wall hit over 2.5 (`wallHard`, was 3.5). A wall hit costs speed once, by how hard it was (`wallCut` 6% a unit, at most 45%), and riding the wall costs 12% of your speed a second (`wallDrag`; it was 2.8% a tick, 82% a second, so a car on the wall couldn't drive off it). AI cars door to door with a car ahead of them back off the gas instead of leaning on it (`leanGap` 2.15 m), and an AI car stuck behind another for 1.5 s (`stuck`) looks for a pass anyway (off the pack tracks it gives a pass up by `CHASE.fight`'s rules since Dec 18, below; `passGive` 1.4 s before). A spin costs 8 damage and brings out the caution on Pro and Legend: 2.6 s to see it, then the field lines up double file in running order for a rolling 3-2-1 restart. The start and every restart roll at pace speed (`paceSpeed` 0.55 of top speed) with the front row placed so the green drops with the leader `greenShort` 15 m short of the start/finish line (Nolan, Dec 18: restarts went green 55 to 80 m past it); until the green your car rolls in line on its own, steering and pedals do nothing. Not on the leader's last lap. An AI car gets loose on its own about once every 230 s of green.
 
 **AI** (`CHASE.ai`; raised Dec 11 after Nolan: he made a lot of mistakes and the field still couldn't catch him, even on Legend): skill (share of the perfect lap's corner speed) and pace by difficulty, plus 0.9% skill and 0.2% pace a star around 3 stars, capped at `skillCap` 1.02.
 
@@ -1035,6 +1072,29 @@ Legend, 40 cars, 8 laps, 3 races a track (`tools/chase-probe/push`), before and 
 Follow-up the same day (`wake` 4.5 m): a car that pulled out lost the whole draft 2.2 m to the side, so its run died before it was alongside. On pack tracks the draft now reaches 4.5 m to each side, so a car pulling out keeps part of the tow until its nose is ahead, and a line a little behind the one beside it gets a little tow too. Six races a track: lead changes 5.5 (Sand Coast), 10.0 (Thunder Flats), 8.7 (Peach State), up from 2 to 4; on a bumper 22 to 24%; hard hits 16 to 19 a race (26 before any of this).
 
 Two cars locked together run 104.8% of a lone car's top speed, three about 106.5%. Lead changes fell because cars used to swap places by pulling out constantly; now a line stays together. Open: more passing between lines.
+
+
+**Three wide, and going for the win** (Nolan, Dec 18: "we want the AI cars to try and win the races, not be content with just sitting in a drafting line. We want it to be 3 wide drafting races", and lane 2 "is definitely slower than the bottom even in perfect 2 wide racing"). He was right: a lone car held in a lane lost 0.37 s a lap in lane 2 and 0.74 s in lane 3, since a higher lane is the longer way round the turns. Now, in the turns, a car's top speed rises by `CHASE.pack.laneEven` 0.9 of how much longer its way round is than the bottom lane's (its height over the bottom lane over the turn's radius), so every lane laps the same. And nobody is content in line: a car that hasn't gained a spot in `content` 10 s looks for a run (pulling out, or taking its line out with it) `restless` 1 more times as often, and in the last `lateLaps` 2 laps every car `late` 2 more times as often.
+
+`PACKLANES=1 npx vitest run tools/chase-probe/pack-lanes --silent=false`, a lone Legend car held in each lane, best lap (s):
+
+| | Lane 1 | Lane 2 before / after | Lane 3 before / after |
+| --- | --- | --- | --- |
+| Sand Coast | 30.57 | 30.95 / 30.58 | 31.30 / 30.53 |
+| Thunder Flats | 32.18 | 32.55 / 32.18 | 32.92 / 32.10 |
+| Peach State | 26.12 | 26.48 / 26.15 | 26.85 / 26.08 |
+
+`PUSH=6` (40 Legend cars, 8 laps, 6 races a track; the front 12 cars' lanes counted from the bottom lane in 3.3 m steps), Sand Coast / Thunder Flats / Peach State:
+
+| | Before | Lanes even | Both |
+| --- | --- | --- | --- |
+| Front 12 single file | 17 / 16 / 15% | 3 / 2 / 6% | 5 / 6 / 10% |
+| Front 12 three wide | 41 / 36 / 35% | 56 / 54 / 46% | 47 / 50 / 48% |
+| Lead changes | 4.0 / 7.7 / 4.3 | 4.5 / 8.2 / 6.2 | 6.8 / 8.7 / 7.2 |
+| Hard hits | 13.8 / 14.0 / 4.8 | 32.8 / 15.8 / 11.5 | 23.5 / 16.7 / 10.2 |
+| Spins | 0.8 / 0.7 / 0.0 | 2.2 / 0.5 / 0.8 | 1.3 / 1.2 / 0.7 |
+
+Three wide costs more contact: about 50% more hard hits and a spin a race, close to a big one every race.
 
 ### Your steering on pack tracks (`CHASE.pack.steerAngle`, `steerGain`, `steerKeep`, Dec 16)
 

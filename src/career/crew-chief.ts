@@ -36,8 +36,12 @@ export const CREW_CHIEF = {
   boostShare: 0.2,
   /** Progress in the specialty grows this much faster per star. */
   growthPerStar: 0.15,
-  /** Salary per season: this times stars squared. */
-  salaryPerStar2: 5,
+  /**
+   * A season's salary: this times stars squared, times the series' pay (Nolan, Dec 18: hiring
+   * should cost much more, paid in full when you hire, mid-season too). A 5-star chief is 200 CC
+   * a season in the regional tour and 800 in the Premier Series.
+   */
+  salaryPerStar2: 8,
   /** How many chiefs are on the hiring list at a time. */
   marketSize: 4,
   /** What a fresh hiring list costs (Refresh hires). */
@@ -89,8 +93,9 @@ const LAST = [
   'Ybarra',
 ];
 
-export function salaryFor(stars: number): number {
-  return Math.round(CREW_CHIEF.salaryPerStar2 * stars * stars);
+/** A chief's salary for a season in a series with this `pay` (the series' money scale). */
+export function salaryFor(stars: number, pay = 1): number {
+  return Math.round(CREW_CHIEF.salaryPerStar2 * stars * stars * pay);
 }
 
 /**
@@ -102,6 +107,7 @@ export function crewChiefMarket(
   year: number,
   bestStars = 3.5,
   refresh = 0,
+  pay = 1,
 ): CrewChief[] {
   const rng = createRng(
     (seed ^ Math.imul(year + 1, 0x9e3779b1) ^ Math.imul(refresh, 0x85ebca6b)) >>> 0,
@@ -123,7 +129,7 @@ export function crewChiefMarket(
       name,
       stars,
       specialty: pick(SPECIALTIES),
-      salary: salaryFor(stars),
+      salary: salaryFor(stars, pay),
       age: 34 + Math.floor(nextFloat(rng) * 30),
     });
   }

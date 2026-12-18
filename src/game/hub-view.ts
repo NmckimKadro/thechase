@@ -1362,10 +1362,15 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
           'button',
           'ghost buy hire px',
           h('b', '', money(c.salary)),
-          h('small', '', 'a season'),
+          h('small', '', 'paid now'),
         );
-        foot.setAttribute('aria-label', `Hire ${c.name} for ${money(c.salary)} a season`);
-        foot.addEventListener('click', () => actions.hire(c));
+        foot.setAttribute(
+          'aria-label',
+          `Hire ${c.name} for ${money(c.salary)}, the season paid now`,
+        );
+        // The season's salary is paid on hiring (Nolan, Dec 18), so it has to be in the bank.
+        if (career.money < c.salary) (foot as HTMLButtonElement).disabled = true;
+        else foot.addEventListener('click', () => actions.hire(c));
       }
       list.append(staffCard(c, { mine: hired, foot }));
     }
