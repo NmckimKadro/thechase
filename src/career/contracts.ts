@@ -96,7 +96,7 @@ export const CONTRACTS = {
    * 2026-12-18): your own organization's teams, another team of your make, a
    * team of another make. A full star and more between staying and switching.
    */
-  tieStars: { org: 0.5, make: 0.25, switch: -0.75 },
+  tieStars: { org: 0.5, make: 0, switch: -0.75 },
   /** Chance of an open seat by tie (your organization always finds you one). */
   tieSeat: { org: 1, make: 0.85, switch: 0.6 },
   /** A team of another make pays this share of its salary and bonus. */
@@ -246,6 +246,8 @@ export function driverWorth(rec: DriverRecord, to: Series = rec.series): number 
 function lockReason(rec: DriverRecord, short: number, tie: Tie): string {
   const need = half(Math.ceil((rec.stars + short) * 2) / 2);
   if (tie === 'switch' && short + CONTRACTS.tieStars.switch <= 0) return 'Won’t take a switch';
+  // Your own camp still wants results (Nolan, 2026-12-18): it says so its own way.
+  if (tie === 'org' && need <= 5) return `Develop to ${starText(need)}`;
   if (need <= 5) return `Needs a ${starText(need)} driver`;
   return 'Needs a title season';
 }
@@ -503,9 +505,10 @@ export function teamOffers(rows: readonly TeamRow[]): TeamRow[] {
  * A new career's team board (Nolan, 2026-12-18: you get offered a ride, as at
  * the end of a season): every regional team, best first. Teams up to
  * `rookieStars` want a rookie, and so does each make's weakest team, so every
- * make the tour runs has a way in. The rest want a proven driver.
+ * make the tour runs has a way in. The rest want a proven driver. With `make`
+ * (picked on the New career screen) only that make's teams call.
  */
-export function rookieBoard(seed: number): TeamRow[] {
+export function rookieBoard(seed: number, make?: MakeId): TeamRow[] {
   const series = REGIONAL_TOUR;
   const teams = fieldTeams(series);
   const weakest = new Map<MakeId, Team>();
@@ -516,7 +519,9 @@ export function rookieBoard(seed: number): TeamRow[] {
   const rows = teams.map((t): TeamRow => {
     const stars = teamStars(series, t.facilities);
     const tier = tierFor(stars);
-    const wants = stars <= CONTRACTS.rookieStars || weakest.get(t.make) === t;
+    // With a manufacturer picked, only its teams call (Nolan, 2026-12-18).
+    const wants =
+      (!make || t.make === make) && (stars <= CONTRACTS.rookieStars || weakest.get(t.make) === t);
     return {
       seriesId: series.id,
       seriesName: series.name,
@@ -529,7 +534,7 @@ export function rookieBoard(seed: number): TeamRow[] {
       teammates: t.drivers.length,
       lineup: [...t.drivers],
       state: wants ? 'wants' : 'locked',
-      reason: wants ? '' : 'Wants a proven driver',
+      reason: wants ? '' : make && t.make !== make ? 'Another make' : 'Wants a proven driver',
       seasons: wants ? offerSeasons(seed, 1, `${series.id}/${t.id}`, tier) : 0,
       salary: 0,
       bonus: 0,

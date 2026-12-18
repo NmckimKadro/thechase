@@ -19,7 +19,7 @@ import {
 } from '../career/identity';
 import { DRIVER } from '../career/driver';
 import { rookieBoard, type TeamRow } from '../career/contracts';
-import { MAKES } from '../data/makes';
+import { MAKES, type MakeId } from '../data/makes';
 import { HOUSE_SPONSOR } from '../data/roster';
 import { REGIONAL_TOUR } from '../data/tour';
 import { campLine, dealLine, lineupRows, shopLevel, shortName } from '../ui/teams';
@@ -58,28 +58,15 @@ function campOf(teamId: string): string | null {
   return rookieBoard(1).find((r) => r.teamId === teamId)?.parentName ?? null;
 }
 
-/** Each make the tour runs, with the big teams whose development teams race here. */
-function makesList(): HTMLElement {
-  const camps = new Map<string, string[]>();
+/** Each make the tour runs, in board order, with the big teams whose development teams race here. */
+function tourMakes(): { make: MakeId; camps: string[] }[] {
+  const out: { make: MakeId; camps: string[] }[] = [];
   for (const r of rookieBoard(1)) {
-    const list = camps.get(r.make) ?? [];
-    if (r.parentName && !list.includes(r.parentName)) list.push(r.parentName);
-    camps.set(r.make, list);
+    let m = out.find((x) => x.make === r.make);
+    if (!m) out.push((m = { make: r.make, camps: [] }));
+    if (r.parentName && !m.camps.includes(r.parentName)) m.camps.push(r.parentName);
   }
-  const ul = h('ul', 'nc-makes');
-  for (const [make, list] of camps) {
-    const m = MAKES[make as keyof typeof MAKES];
-    ul.append(
-      h(
-        'li',
-        '',
-        makeBadge(m.id, 14),
-        h('b', 'make-name px', m.name),
-        h('span', '', list.length ? list.map(shortName).join(', ') : 'Independents'),
-      ),
-    );
-  }
-  return ul;
+  return out;
 }
 
 /** The portrait's size on the New career screen, in CSS pixels. */
@@ -181,6 +168,33 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
     const next = button('step px nc-next', [h('i', 'chev')], () => step(1));
     next.setAttribute('aria-label', 'Next face');
 
+    // The manufacturer (Nolan, 2026-12-18): picked first, then only its teams make offers.
+    const makes = tourMakes();
+    if (!who.make || !makes.some((m) => m.make === who.make))
+      who = { ...who, make: makes[0]?.make ?? 'crestline' };
+    const makeRow = h('div', 'seg three nc-teams nc-make-pick');
+    makeRow.setAttribute('role', 'group');
+    makeRow.setAttribute('aria-label', 'Manufacturer');
+    const makeButtons = makes.map((m) => {
+      const b = button(
+        '',
+        [
+          h('b', 'px', makeBadge(m.make, 18), h('span', '', MAKES[m.make].name)),
+          h('span', '', m.camps.length ? m.camps.map(shortName).join(', ') : 'Independents'),
+        ],
+        () => {
+          who = { ...who, make: m.make };
+          markMake();
+        },
+      );
+      makeRow.append(b);
+      return [m.make, b] as const;
+    });
+    const markMake = () => {
+      for (const [id, b] of makeButtons) b.setAttribute('aria-pressed', String(id === who.make));
+    };
+    markMake();
+
     const random = button('ghost px hub-go', ['Random driver'], () => {
       rolls++;
       const seed = (Date.now() ^ Math.imul(rolls, 0x9e3779b9)) >>> 0;
@@ -191,6 +205,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
       last.classList.remove('need');
       markGo();
       showFace();
+      markMake();
     });
     // Continue stays tappable: with a name missing it points at the empty box
     // (a greyed-out button gave no hint, the playtest critic said).
@@ -213,13 +228,8 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
           'hub-panel nc-who',
           h('h3', 'eyebrow', 'Your name'),
           h('div', 'nc-names', first.wrap, lastWrap),
-          h('h3', 'eyebrow', 'Makes in the tour'),
-          makesList(),
-          h(
-            'p',
-            'hub-line nc-note',
-            'Next, the teams that want you. The one you sign with sets your make.',
-          ),
+          h('h3', 'eyebrow', 'Manufacturer'),
+          makeRow,
         ),
         h(
           'section',
@@ -239,7 +249,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
 
   /** The teams that want a rookie: a list on the left, the picked one on the right. */
   function offers() {
-    const rows = rookieBoard(offerSeed).filter((r) => r.state === 'wants');
+    const rows = rookieBoard(offerSeed, who.make).filter((r) => r.state === 'wants');
     let pick = rows.find((r) => r.teamId === who.teamId) ?? rows[0];
     if (!pick) return news();
     const choose = (r: TeamRow) => {
@@ -284,7 +294,7 @@ export function createNewCareerView(card: HTMLElement, actions: NewCareerActions
     };
     draw();
     frame(
-      'Teams that want you',
+      `${MAKES[who.make ?? 'crestline'].name} teams that want you`,
       h(
         'div',
         'hub-cols team-cols',

@@ -5,6 +5,7 @@
  * with a seed.
  */
 import { REGIONAL_TOUR, STARTER_TEAMS, type StarterTeam } from '../data/tour';
+import type { MakeId } from '../data/makes';
 import { PLAYER } from '../data/roster';
 import { rookieBoard } from './contracts';
 
@@ -142,6 +143,8 @@ export interface Identity {
   teamId: string;
   /** Seasons on the first contract (1 when not given). */
   seasons?: number;
+  /** The manufacturer picked on the New career screen: only its teams make offers. */
+  make?: MakeId;
 }
 
 /** A random name, face and team from a seed (the New career screen's Random driver button). */
@@ -165,7 +168,7 @@ export function randomIdentity(seed: number): Identity {
     name: { first, last },
     face,
     teamId: team?.teamId ?? '',
-    ...(team ? { seasons: team.seasons } : {}),
+    ...(team ? { seasons: team.seasons, make: team.make } : {}),
   };
 }
 

@@ -390,6 +390,14 @@ describe('manufacturers and development teams (Nolan, 2026-12-18)', () => {
     }
   });
 
+  it('with a manufacturer picked, only its teams call a rookie', () => {
+    for (const make of ['crestline', 'pioneer', 'kaze'] as const) {
+      const offers = rookieBoard(4, make).filter((r) => r.state === 'wants');
+      expect(offers.length).toBeGreaterThan(0);
+      for (const r of offers) expect(r.make).toBe(make);
+    }
+  });
+
   it('marks each team as your camp, your make or a switch', () => {
     const board = teamBoard(
       rec(REGIONAL_TOUR, 1, 3),
@@ -450,7 +458,8 @@ describe('manufacturers and development teams (Nolan, 2026-12-18)', () => {
       rows.filter(
         (r) => r.seriesId === 'truck' && r.make === make && r.tie === tie && r.state === 'wants',
       ).length;
-    expect(CONTRACTS.tieStars.make - CONTRACTS.tieStars.switch).toBeGreaterThanOrEqual(1);
+    expect(CONTRACTS.tieStars.make - CONTRACTS.tieStars.switch).toBeGreaterThanOrEqual(0.75);
+    expect(CONTRACTS.tieStars.org).toBeGreaterThan(CONTRACTS.tieStars.make);
     expect(wants(asKaze, 'kaze', 'make') + wants(asKaze, 'kaze', 'org')).toBeGreaterThanOrEqual(
       wants(asPioneer, 'kaze', 'switch'),
     );

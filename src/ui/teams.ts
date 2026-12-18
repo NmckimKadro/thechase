@@ -68,7 +68,7 @@ export function campLine(r: Pick<TeamRow, 'parentName'>): string | null {
 /** How the team stands to your make, in one sentence (empty for your own team). */
 export function tieNote(r: TeamRow): string {
   const make = MAKES[r.make].name;
-  if (r.tie === 'org') return `Same camp as your team, so they look after you.`;
+  if (r.tie === 'org') return `Same camp as your team: easier to sign, and a seat is always open.`;
   if (r.tie === 'make') return `They run ${make}, your make.`;
   if (r.tie === 'switch') return `Switching to ${make} takes more stars to sign and pays half.`;
   if (r.tie === 'none')
