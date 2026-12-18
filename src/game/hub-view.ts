@@ -99,12 +99,21 @@ import {
   ownerOf,
   playerTeam,
   seriesOf,
-  setupNumberView,
+  balanceView,
   type RaceSetup,
-  type SetupNumberView,
+  type BalanceView,
 } from '../career/career';
-import { shopAverage, type Series } from '../data/tour';
-import { barPct, crewCall, GUESS_STEPS, lastLine, narrowRows, stepGuess } from '../ui/setup-number';
+import { type Series } from '../data/tour';
+import {
+  barPct,
+  crewLine,
+  HOW_IT_WORKS,
+  lastLine,
+  readLine,
+  stepPick,
+  weatherLine,
+} from '../ui/balance';
+import { settingText } from '../career/balance';
 import { setupMatters } from '../sim';
 import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
 import {
@@ -157,7 +166,7 @@ export interface HubActions {
   /** Pick the car setup, -2 (More low) to 2 (More high). */
   pickSetup(step: number): void;
   /** Pick the setup number (Legend careers). */
-  pickSetupNumber(value: number): void;
+  pickBalance(value: number): void;
   /** Sign a sponsor on the Pick your sponsor screen (the step after the team). */
   pickSponsor(deal: SponsorDeal): void;
   hire(chief: CrewChief): void;
@@ -337,9 +346,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       out.push(driversPage(career));
       return out;
     }
-    const numbers = setupNumberView(career);
-    if (racePage === 'setup' && numbers) {
-      out.push(numberPage(career, setup, numbers));
+    const tuning = balanceView(career);
+    if (racePage === 'setup' && tuning) {
+      out.push(balancePage(career, setup, tuning));
       return out;
     }
     if (racePage === 'setup' && setupMatters(setup.track)) {
@@ -529,9 +538,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   /** Next race's bottom row: Weekend, Drivers and Setup (not on superspeedways). */
   function raceFoot(career: Career): HTMLElement | null {
     const setup = nextSetup(career);
-    const numbers = setupNumberView(career);
+    const tuning = balanceView(career);
     if (!setup) return null;
-    const hasSetup = numbers !== null || setupMatters(setup.track);
+    const hasSetup = tuning !== null || setupMatters(setup.track);
     const seg = h('div', 'seg foot-pages');
     seg.setAttribute('role', 'group');
     seg.setAttribute('aria-label', 'Show');
@@ -542,7 +551,9 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
     if (hasSetup)
       pages.push([
         'setup',
-        numbers ? `Setup: ${numbers.guess}` : `Setup: ${setupLabel(career.setupPick ?? 0)}`,
+        tuning
+          ? `Setup: ${settingText(tuning.pick)}`
+          : `Setup: ${setupLabel(career.setupPick ?? 0)}`,
       ]);
     for (const [id, label] of pages) {
       const b = button('px', label, () => {
@@ -556,11 +567,11 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
   }
 
   /**
-   * The setup number page (Legend careers, Nolan, Dec 14): the crew's range and
-   * what narrows it on the left; the guess, its place on the series' numbers
-   * and the last run here on the right.
+   * Tight or loose (Legend careers, Nolan, Dec 18): the crew's suggestion,
+   * the weather and the notebook on the left; the setting from tighter to
+   * looser, the crew's range on the bar, and how it plays on the right.
    */
-  function numberPage(career: Career, setup: RaceSetup, v: SetupNumberView): HTMLElement {
+  function balancePage(career: Career, setup: RaceSetup, v: BalanceView): HTMLElement {
     const t = setup.track;
     const chief = chiefOf(career);
     const look = chiefLook(chief);
@@ -577,88 +588,81 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         'face-art',
         { chief: true, cap: look.cap, older: look.older },
       ),
-      h('p', 'hub-line', crewCall(v, first)),
+      h('p', 'hub-line', crewLine(v, first)),
     );
-    const rows = narrowRows({
-      chiefStars: chief.stars,
-      specialist: chief.specialty === t.kind,
-      specialtyName: chiefSpecialty(chief),
-      team: shopAverage(career.shop.facilities),
-      driver: career.driver.ratings[t.kind],
-    });
     const left = panel(
       t.name,
       chiefRow,
-      h('dl', 'facts', ...rows.map((r) => fact(r.label, r.value))),
-      h('p', 'hub-line', 'A better chief, their kind of track, shops and your rating narrow it.'),
+      h(
+        'dl',
+        'facts',
+        fact('Weather', v.sky),
+        fact('Crew’s guess', `Within ${v.error} ${v.error === 1 ? 'round' : 'rounds'}`),
+        fact('Radio read', readLine(v.read)),
+      ),
+      h('p', 'hub-line', weatherLine(v)),
+      h('p', 'hub-line', lastLine(v)),
     );
-    // Tap or drag along the bar to set the number (the ±1 and ±10 steps still fine-tune it).
+    // Tap or drag along the bar to set it (the steps still fine-tune it).
     const bar = h('div', 'num-bar');
-    if (v.known === null) {
-      bar.setAttribute('role', 'slider');
-      bar.setAttribute('aria-label', 'Setup number');
-      bar.setAttribute('aria-valuemin', '0');
-      bar.setAttribute('aria-valuemax', String(v.range));
-      bar.setAttribute('aria-valuenow', String(v.guess));
-      const at = (e: PointerEvent) => {
-        const r = bar.getBoundingClientRect();
-        const u = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
-        return Math.round(u * v.range);
-      };
-      let dragging = false;
-      bar.addEventListener('pointerdown', (e) => {
-        dragging = true;
-        bar.setPointerCapture(e.pointerId);
-        mark.style.left = `${barPct(at(e), v.range)}%`;
-        out.textContent = String(at(e));
-      });
-      bar.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        mark.style.left = `${barPct(at(e), v.range)}%`;
-        out.textContent = String(at(e));
-      });
-      bar.addEventListener('pointerup', (e) => {
-        if (!dragging) return;
-        dragging = false;
-        actions.pickSetupNumber(at(e));
-      });
-    }
+    bar.setAttribute('role', 'slider');
+    bar.setAttribute('aria-label', 'Setup, tighter to looser');
+    bar.setAttribute('aria-valuemin', String(-v.max));
+    bar.setAttribute('aria-valuemax', String(v.max));
+    bar.setAttribute('aria-valuenow', String(v.pick));
+    const at = (e: PointerEvent) => {
+      const r = bar.getBoundingClientRect();
+      const u = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+      return Math.round(u * 2 * v.max - v.max);
+    };
+    let dragging = false;
+    bar.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      bar.setPointerCapture(e.pointerId);
+      mark.style.left = `${barPct(at(e), v.max)}%`;
+      out.textContent = settingText(at(e));
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      mark.style.left = `${barPct(at(e), v.max)}%`;
+      out.textContent = settingText(at(e));
+    });
+    bar.addEventListener('pointerup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      actions.pickBalance(at(e));
+    });
     const band = h('i', 'num-band');
-    band.style.left = `${barPct(v.lo, v.range)}%`;
-    band.style.width = `${Math.max(1, barPct(v.hi, v.range) - barPct(v.lo, v.range))}%`;
+    band.style.left = `${barPct(v.crew.lo, v.max)}%`;
+    band.style.width = `${Math.max(1, barPct(v.crew.hi, v.max) - barPct(v.crew.lo, v.max))}%`;
     const mark = h('b', 'num-mark');
-    mark.style.left = `${barPct(v.guess, v.range)}%`;
+    mark.style.left = `${barPct(v.pick, v.max)}%`;
     bar.append(band, mark);
-    const scale = h('div', 'num-scale', h('span', '', '0'), h('span', '', String(v.range)));
-    const out = h('output', 'num-value', String(v.guess));
+    const scale = h(
+      'div',
+      'num-scale',
+      h('span', '', `Tighter ${settingText(-v.max)}`),
+      h('span', '', `Looser ${settingText(v.max)}`),
+    );
+    const out = h('output', 'num-value', settingText(v.pick));
     const pick = h('div', 'num-pick');
     pick.setAttribute('role', 'group');
-    pick.setAttribute('aria-label', 'Setup number');
-    const stepBtn = (by: number) => {
-      const b = button('step px', by > 0 ? `+${by}` : `${by}`, () =>
-        actions.pickSetupNumber(stepGuess(v, by)),
+    pick.setAttribute('aria-label', 'Setup');
+    const stepBtn = (by: number, word: string) => {
+      const b = button('step px', by > 0 ? `+${by}` : `−${-by}`, () =>
+        actions.pickBalance(stepPick(v, by)),
       );
-      (b as HTMLButtonElement).disabled = v.known !== null;
+      b.setAttribute('aria-label', word);
+      (b as HTMLButtonElement).disabled = Math.abs(v.pick + by) > v.max;
       return b;
     };
-    pick.append(
-      stepBtn(GUESS_STEPS[0] ?? -10),
-      stepBtn(GUESS_STEPS[1] ?? -1),
-      out,
-      stepBtn(GUESS_STEPS[2] ?? 1),
-      stepBtn(GUESS_STEPS[3] ?? 10),
-    );
+    pick.append(stepBtn(-1, 'Tighter'), out, stepBtn(1, 'Looser'));
     const right = panel(
-      `Setup number: 0 to ${v.range}`,
+      'Setup: tight or loose',
       pick,
       bar,
       scale,
-      h('p', 'hub-line', lastLine(v)),
-      h(
-        'p',
-        'hub-line',
-        `You start ${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}. The closer to the number, the faster the car.`,
-      ),
+      h('p', 'hub-line', HOW_IT_WORKS),
     );
     return h('div', 'hub-cols race-cols setup-cols', left, right);
   }

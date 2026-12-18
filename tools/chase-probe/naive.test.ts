@@ -6,7 +6,8 @@
  * share of the track's grip); `brake` steers for the middle and brakes the same way; `wall` and `inside` ride one edge. Each starts 11th of 20 and races Short-ish.
  * Also a lone lap per style against a lone 4-star AI car.
  * `NAIVE=4 npx vitest run tools/chase-probe/naive --silent=false`
- * (NAIVE_SET=a=1,b=2 to try CHASE numbers; NAIVE=n races per style; PROBE_TRACKS; NAIVE_LEVELS=rookie,pro,legend; NAIVE_STYLES; NAIVE_POWER; NAIVE_LAPS).
+ * (NAIVE_BALANCE=-3 sets your car's setup miss, tight or loose;
+ * NAIVE_SET=a=1,b=2 to try CHASE numbers; NAIVE=n races per style; PROBE_TRACKS; NAIVE_LEVELS=rookie,pro,legend; NAIVE_STYLES; NAIVE_POWER; NAIVE_LAPS).
  */
 import { it } from 'vitest';
 import { ALL_TRACKS } from '../../src/data/tracks';
@@ -40,6 +41,7 @@ const STYLES = (process.env.NAIVE_STYLES ?? 'middle,brake,wall,inside').split(',
 const POWER = Number(process.env.NAIVE_POWER ?? 1);
 const GRIP_USE = Number(process.env.NAIVE_GRIP ?? 1.1);
 const LAPS = Number(process.env.NAIVE_LAPS ?? 8);
+const BAL = process.env.NAIVE_BALANCE ? { balance: Number(process.env.NAIVE_BALANCE) } : {};
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -138,7 +140,7 @@ function field(level: Difficulty, n: number) {
 
 function race(track: ChaseTrack, style: string, level: Difficulty, seed: number) {
   const entries = field(level, 19);
-  entries.splice(10, 0, { num: 'P', skill: 1, pace: 1 });
+  entries.splice(10, 0, { num: 'P', skill: 1, pace: 1, ...BAL });
   // As the game sets it: Legend ends your race on heavy damage.
   const r = createChaseRace({ track, seed, laps: LAPS, entries, playerSlot: 10, ...(level === 'legend' ? { outAt: CHASE.outAt } : {}) });
   const drive = thumb(style, seed);
@@ -173,7 +175,7 @@ function race(track: ChaseTrack, style: string, level: Difficulty, seed: number)
 }
 
 function lone(track: ChaseTrack, style: string | null, level: Difficulty) {
-  const entries = style ? [{ num: 'P', skill: 1, pace: 1 }] : [aiEntry('A', 4, 0, level)];
+  const entries = style ? [{ num: 'P', skill: 1, pace: 1, ...BAL }] : [aiEntry('A', 4, 0, level)];
   const r = createChaseRace({ track, seed: 3, laps: 4, entries, playerSlot: 0, cautions: false });
   const drive = style ? thumb(style, 3) : null;
   while (!r.over && r.tick < 60 * 400) {
