@@ -9,8 +9,6 @@ import { hAt, slopeAt } from './hills';
 import { groundAt, terrainMesh } from './terrain';
 import './chase.css';
 import * as T from 'three';
-import type { Difficulty, DriverStyle } from '../sim';
-import type { Track } from '../sim/track';
 import type { Audio } from '../audio/audio';
 import { color, font } from '../ui/tokens';
 import { CHASE3D as K, VENUE3D, shade } from '../render/palette';
@@ -30,10 +28,8 @@ import {
 import { radioCall, settingText } from '../career/balance';
 import {
   adjustSetup,
-  aiEntry,
   canAdjust,
   CHASE_ADJUST,
-  chaseTrack,
   createChaseRace,
   DT,
   limits,
@@ -48,6 +44,7 @@ import {
   type ChaseTrack,
 } from './sim';
 import type { ViewStats } from './run-log';
+import { setupFor, type ChaseRun as PlanRun } from './plan';
 import { createLessons, lessonTip, updateLessons, type Lessons } from '../ui/chase-lessons';
 
 /** How a car is painted. */
@@ -64,36 +61,8 @@ export interface ChaseLook {
 }
 
 /** One race for the screen to run. */
-export interface ChaseRun {
-  track: Track;
-  seed: number;
-  laps: number;
-  playerSlot: number;
-  level: Difficulty;
-  /** The AI cars in grid order (your car's slot is skipped): number, stars, team car pace. */
-  entries: {
-    num: string;
-    stars: number;
-    car: number;
-    grip?: number;
-    style?: DriverStyle;
-    balance?: number;
-  }[];
-  playerNum: string;
-  /** Your car: top speed, grip, how easily it damages. */
-  car?: { speed: number; grip: number; damage: number };
-  /** Your car's setup: step (-2 low to 2 high) and the crew chief's quality. */
-  setup?: { step: number; quality: number };
-  /**
-   * Tight or loose (Legend career): your setting, the rounds it misses the
-   * ideal by (+ loose, - tight) and how sharp the crew's radio read is.
-   */
-  balance?: { setting: number; miss: number; read: 0 | 1 | 2 };
-  /** The series' car: lower series are slower. */
-  power: number;
-  cautions: boolean;
-  /** The test driver takes your car (checks without hands). */
-  bot?: boolean;
+/** A race for the screen: the plan's race (plan.ts), the series' car body and the lessons. */
+export interface ChaseRun extends PlanRun {
   /** The series' car body (the regional stock car when left out). */
   body?: CarBody;
   /** Learn to drive: lessons that wait for you to gas, steer, brake and draft. */
@@ -117,6 +86,8 @@ export interface ChaseScreen {
   readonly race: ChaseRace | null;
   run(run: ChaseRun, handlers: ChaseHandlers): void;
   close(): void;
+  /** Pause the race (the app left the foreground). */
+  pause(): void;
 }
 
 /** Grass each side of a road course before the barrier. */
@@ -1084,31 +1055,9 @@ export function createChaseScreen(
   }
 
   function begin(run: ChaseRun): void {
-    const t = chaseTrack(run.track, run.power);
-    const entries = run.entries.map((e) => ({
-      ...aiEntry(e.num, e.stars, e.car, run.level),
-      ...(e.style ? { style: e.style } : {}),
-      ...(e.balance !== undefined ? { balance: e.balance } : {}),
-      ...(e.grip !== undefined ? { grip: e.grip } : {}),
-    }));
-    entries.splice(run.playerSlot, 0, {
-      num: run.playerNum,
-      skill: 0.985,
-      pace: 1,
-      ...(run.balance ? { balance: run.balance.miss } : {}),
-    });
-    race = createChaseRace({
-      track: t,
-      seed: run.seed,
-      laps: run.laps,
-      entries,
-      playerSlot: run.playerSlot,
-      cautions: run.cautions,
-      ...(run.level === 'legend' && !run.bot ? { outAt: CHASE.outAt } : {}),
-      hurt: CHASE.hurt[run.level],
-      ...(run.car ? { car: run.car } : {}),
-      ...(run.setup ? { setup: run.setup } : {}),
-    });
+    const setup = setupFor(run);
+    const t = setup.track;
+    race = createChaseRace(setup);
     bot = !!run.bot;
     if (world) {
       scene.remove(world);
@@ -1247,7 +1196,7 @@ export function createChaseScreen(
         r.time - rubAt > 0.4
       ) {
         rubAt = r.time;
-        opts.audio.event({ type: 'contact', otherId: -1, kind: e.type === 'hit' ? 'bump' : 'rub' });
+        opts.audio.event({ type: 'contact', kind: e.type === 'hit' ? 'bump' : 'rub' });
       }
       if (e.type === 'feel' && tuning && !bot)
         radio = { text: radioCall(e.feel, tuning.read), until: performance.now() + 6000 };
@@ -1905,6 +1854,7 @@ export function createChaseScreen(
     get open() {
       return open;
     },
+    pause,
     get race() {
       return race;
     },

@@ -30,7 +30,8 @@ export function audit(safe) {
   const hasText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
   const content = els.filter(
     (el) =>
-      el.id !== 'track' &&
+      // The race's 3D view and HUD fill the screen: they're drawn, not laid out.
+      !(el.tagName === 'CANVAS' && el.getBoundingClientRect().width >= innerWidth - 1) &&
       !el.closest('.fit-guide') &&
       !(el.ownerSVGElement) &&
       (el.tagName === 'BUTTON' || hasText(el) || ['IMG', 'svg', 'CANVAS', 'INPUT', 'SELECT'].includes(el.tagName)),

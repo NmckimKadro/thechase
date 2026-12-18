@@ -101,8 +101,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
-        // The chase-cam prototype ships with the build until its port replaces it.
-        prototype: resolve(import.meta.dirname, 'prototype/index.html'),
       },
     },
   },

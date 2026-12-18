@@ -114,7 +114,7 @@ import {
   weatherLine,
 } from '../ui/balance';
 import { settingText } from '../career/balance';
-import { setupMatters } from '../sim';
+import { fieldOf, setupMatters } from '../sim';
 import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
 import {
   chiefSetupLine,
@@ -718,7 +718,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         'dl',
         'facts',
         fact('Groove', grooveWord(t, career.difficulty)),
-        fact('You start', `${ordinal(setup.gridSpot)} of ${setup.config.fieldSize}`),
+        fact('You start', `${ordinal(setup.gridSpot)} of ${fieldOf(setup.config)}`),
       ),
       h('p', 'hub-line', packLine(t, career.difficulty)),
       teamWords ? h('p', 'hub-line', teamWords) : null,
@@ -758,7 +758,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
       h(
         'p',
         'hub-line',
-        setupAdvice(t, setup.gridSpot, setup.config.fieldSize, step, chief.stars, first),
+        setupAdvice(t, setup.gridSpot, fieldOf(setup.config), step, chief.stars, first),
       ),
     );
     return h('div', 'hub-cols race-cols setup-cols', left, right);

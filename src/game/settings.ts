@@ -17,19 +17,15 @@ export interface Settings {
   trackId: string;
   /** Short, Medium or Long: about 3, 6 or 10 minutes. */
   raceLength: RaceLength;
-  /** Brake under the left thumb, lanes under the right. */
-  leftHanded: boolean;
   /** No camera roll or shake, no pulsing or sliding UI. */
   reducedMotion: boolean;
-  /** Spotter warnings in yellow and blue instead of red and green. */
-  colorBlind: boolean;
   /** Bigger small text: labels, tips, menus. */
   largeText: boolean;
-  /** Engine, tones and spotter calls. */
+  /** Engines, wind, the crowd and menu taps. */
   sound: boolean;
-  /** Vibration on contact, green and the finish (where the phone supports it). */
+  /** Vibration on contact (where the phone supports it). */
   haptics: boolean;
-  /** The first-run tutorial has been played (or skipped). */
+  /** Learn to drive has been played (or skipped). */
   tutorialDone: boolean;
   /** The player's car number (the sponsor paints the rest of the car). */
   number: string;
@@ -55,9 +51,7 @@ export function defaultSettings(prefersReducedMotion = false): Settings {
     fieldSize: 10,
     trackId: 'lone-pine',
     raceLength: 'short',
-    leftHanded: false,
     reducedMotion: prefersReducedMotion,
-    colorBlind: false,
     largeText: false,
     sound: true,
     haptics: true,
@@ -103,15 +97,7 @@ export function loadSettings(store: KeyValueStore | null, prefersReducedMotion =
   ) {
     out.quickSetup = r.quickSetup;
   }
-  for (const key of [
-    'leftHanded',
-    'reducedMotion',
-    'colorBlind',
-    'largeText',
-    'sound',
-    'haptics',
-    'tutorialDone',
-  ] as const) {
+  for (const key of ['reducedMotion', 'largeText', 'sound', 'haptics', 'tutorialDone'] as const) {
     const v = r[key];
     if (typeof v === 'boolean') out[key] = v;
   }

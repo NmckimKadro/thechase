@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runBotRace } from '../src/sim';
+import { plainRace } from './race-helper';
 import { trackById } from '../src/data/tracks';
 import {
   addRace,
@@ -15,7 +15,7 @@ import { bestBanner, skillNote } from '../src/ui/skill-words';
 
 const track = trackById('lone-pine');
 const bot = (difficulty: 'rookie' | 'pro' | 'legend', seed = 700) =>
-  runBotRace({ seed, difficulty, fieldSize: 12, laps: 12, playerSlot: 6, track }, 600).race;
+  plainRace({ seed, difficulty, fieldSize: 12, laps: 6, playerSlot: 6, track });
 
 describe('skill profile', () => {
   it('times the field: the best green lap by any other car', () => {

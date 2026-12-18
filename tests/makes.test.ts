@@ -18,7 +18,7 @@ import {
 import { addResult } from '../src/career/season';
 import { simulateRace } from '../src/career/schedule';
 import { teamRecord, lineupRows } from '../src/ui/teams';
-import { runBotRace } from '../src/sim';
+import { raceOf } from './race-helper';
 import { PLAYER } from '../src/data/roster';
 
 describe('car makes', () => {
@@ -68,7 +68,7 @@ describe('sponsor signing', () => {
     const setup = raceSetup(c);
     if (!setup) throw new Error('no race');
     expect(setup.goal.bonus).toBe(0);
-    const out = finishRace(c, runBotRace(setup.config, 300).race, setup.goal);
+    const out = finishRace(c, raceOf(setup.config, 2), setup.goal);
     expect(out.report.sponsor).toBe(0);
     const deal = careerSponsorOffers(out.career)[0];
     if (!deal) throw new Error('no offer');

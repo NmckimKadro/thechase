@@ -11,7 +11,19 @@ import {
   upgradeCost,
   upgradeShop,
 } from '../src/career/facilities';
-import { createRace, NEUTRAL_CAR, playerCar, replayRace, runBotRace, step } from '../src/sim';
+import { NEUTRAL_CAR } from '../src/sim';
+import { fieldConfig, runFor, runRace, setupFor } from '../src/chase/plan';
+import { createChaseRace, stepChase } from '../src/chase/sim';
+import { trackById } from '../src/data/tracks';
+
+const plain = {
+  seed: 3,
+  difficulty: 'pro' as const,
+  fieldSize: 1,
+  laps: 3,
+  playerSlot: 0,
+  track: trackById('lone-pine'),
+};
 
 const cost = (l: number) => upgradeCost(l) ?? Infinity;
 const even = (n: number) => ({ engine: n, chassis: n, body: n });
@@ -41,36 +53,24 @@ describe('facilities and money', () => {
     expect(top.speed).toBeGreaterThan(1);
     expect(top.grip).toBeGreaterThan(1);
     expect(top.damage).toBeLessThan(1);
-    expect(top.draft).toBeGreaterThan(1);
   });
 
-  it('makes the car faster down the straight', () => {
+  it('makes the car faster', () => {
     const run = (car = NEUTRAL_CAR) => {
-      const race = createRace({
-        seed: 3,
-        difficulty: 'pro',
-        fieldSize: 1,
-        laps: 3,
-        playerSlot: 0,
-        car,
-      });
-      race.push = true;
-      for (let i = 0; i < 60 * 30; i++) step(race);
-      return { s: playerCar(race).s };
+      const config = { ...fieldConfig({ ...plain, fieldSize: 1 }), car };
+      const race = createChaseRace(setupFor(runFor(config)));
+      for (let i = 0; i < 60 * 30; i++) stepChase(race, null);
+      return race.player.lap * race.t.len + race.player.s;
     };
-    const base = run();
-    const top = run(carSetup(even(10)));
-    expect(top.s).toBeGreaterThan(base.s);
+    expect(run(carSetup(even(10)))).toBeGreaterThan(run());
   });
 
-  it('replays a race with its car the same way', () => {
-    const car = carSetup(even(8));
-    const r = runBotRace(
-      { seed: 9, difficulty: 'pro', fieldSize: 10, laps: 2, playerSlot: 6, car },
-      200,
-    );
-    const again = replayRace(r.race.setup, r.race.inputs);
-    expect(playerCar(again).s).toBe(playerCar(r.race).s);
+  it('runs a race with its car the same way twice', () => {
+    const config = {
+      ...fieldConfig({ ...plain, fieldSize: 10, laps: 2, playerSlot: 6 }),
+      car: carSetup(even(8)),
+    };
+    expect(runRace(config).result).toEqual(runRace(config).result);
   });
 });
 
@@ -130,15 +130,10 @@ describe('facility upkeep', () => {
     expect(pace[0]).toBeCloseTo(2 * TEAM_CAR.perLevel);
     expect(pace[5]).toBeCloseTo(-4 * TEAM_CAR.perLevel);
     const run = (car: number) => {
-      const race = createRace({
-        seed: 4,
-        difficulty: 'pro',
-        fieldSize: 2,
-        laps: 3,
-        playerSlot: 0,
-        aiTraits: [{ rating: 3, style: 'clean', car }],
-      });
-      return race.cars.find((c) => !c.isPlayer)?.pace ?? 0;
+      const config = fieldConfig({ ...plain, fieldSize: 2 });
+      const traits = [{ rating: 3, style: 'clean' as const, car }];
+      const entries = setupFor(runFor({ ...config, aiTraits: traits })).entries;
+      return entries.find((e) => e.num !== '88')?.pace ?? 0;
     };
     expect(run(0.003) - run(0)).toBeCloseTo(0.003);
   });

@@ -23,8 +23,6 @@ export const FACILITY = {
   speed: 0.0015,
   /** Chassis shop: corner speed (handling). */
   grip: 0.002,
-  /** Chassis shop: draft bonus. */
-  draft: 0.03,
   /** Body shop: damage taken, less per level up. */
   damage: 0.06,
 } as const;
@@ -51,10 +49,8 @@ export function carSetup(f: Facilities): CarSetup {
   const d = (level: number) => level - NEUTRAL_LEVEL;
   return {
     speed: 1 + FACILITY.speed * d(f.engine),
-    draft: 1 + FACILITY.draft * d(f.chassis),
     damage: 1 - FACILITY.damage * d(f.body),
     grip: 1 + FACILITY.grip * d(f.chassis),
-    launch: 1,
   };
 }
 

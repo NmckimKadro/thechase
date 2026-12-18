@@ -82,14 +82,14 @@ describe('the career ladder', () => {
     expect(avg(2)).toBeLessThan(avg(3));
   });
 
-  it('races trucks with a bigger draft and premier cars faster', () => {
+  it('races trucks slower and premier cars faster on the same track', () => {
     const truck = seriesById('truck');
     const premier = seriesById('premier');
     if (!truck || !premier) throw new Error('missing series');
     const round = { round: 1, weekend: 1, name: '', trackId: 'bayshore' };
     const base = trackById('bayshore');
-    expect(seriesTrack(truck, round).draft).toBeGreaterThan(base.draft);
-    expect(seriesTrack(premier, round).mph).toBeGreaterThan(base.mph);
-    expect(seriesTrack(truck, round).length).toBe(base.length);
+    expect(seriesTrack(truck, round).power ?? 1).toBeLessThan(1);
+    expect(seriesTrack(premier, round).mph).toBeGreaterThan(seriesTrack(truck, round).mph);
+    expect(seriesTrack(truck, round).miles).toBe(base.miles);
   });
 });

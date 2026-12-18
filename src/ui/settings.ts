@@ -57,8 +57,7 @@ export function restartWarning(career: Career): { title: string; body: string } 
   };
 }
 
-export type ToggleKey =
-  'sound' | 'haptics' | 'leftHanded' | 'reducedMotion' | 'colorBlind' | 'largeText';
+export type ToggleKey = 'sound' | 'haptics' | 'reducedMotion' | 'largeText';
 
 export interface ToggleRow {
   key: ToggleKey;
@@ -69,23 +68,26 @@ export interface ToggleRow {
 /** The device toggles, grouped the way the screen shows them. */
 export const TOGGLE_GROUPS: readonly { title: string; rows: readonly ToggleRow[] }[] = [
   {
-    title: 'Sound and controls',
+    title: 'Sound',
     rows: [
-      { key: 'sound', label: 'Sound', about: 'Engine, crowd and spotter calls.' },
-      { key: 'haptics', label: 'Vibration', about: 'On contact, at the green and the flag.' },
-      { key: 'leftHanded', label: 'Left-handed', about: 'Gas and Brake on the left.' },
+      { key: 'sound', label: 'Sound', about: 'Engines, wind and the crowd.' },
+      { key: 'haptics', label: 'Vibration', about: 'On contact.' },
     ],
   },
   {
     title: 'Display',
     rows: [
-      { key: 'reducedMotion', label: 'Reduced motion', about: 'No camera roll or shake.' },
-      {
-        key: 'colorBlind',
-        label: 'Color-blind spotter',
-        about: 'Yellow and blue, not red and green.',
-      },
+      { key: 'reducedMotion', label: 'Reduced motion', about: 'Menus without slides and pulses.' },
       { key: 'largeText', label: 'Larger text', about: 'Bigger labels, tips and menus.' },
     ],
   },
 ];
+
+/** The race controls, for the Controls page. */
+export function controlLines(): readonly { what: string; how: string }[] {
+  return [
+    { what: 'Steer', how: 'Slide your left thumb left and right. Keys: arrows or A and D.' },
+    { what: 'Gas', how: 'The pad at the far right. Key: Up or W.' },
+    { what: 'Brake', how: 'The pad beside Gas. Keys: Space or S.' },
+  ];
+}

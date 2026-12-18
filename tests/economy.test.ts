@@ -1,5 +1,6 @@
 /**
- * The career economy, measured: bot careers on Pro that race every race, buy
+ * The career economy, measured: careers on Pro with the test driver in the 3D
+ * race (the AI in your car, at ECONOMY_SKILL), racing every race, that buy
  * the cheapest shop upgrade they can afford while keeping a reserve (and a few
  * races of shop bills), and take
  * the best ride offer. Prints money and shop levels season by season.
@@ -20,10 +21,11 @@ import {
 import { FACILITY_KEYS, shopBills, upgradeCost, upgradeShop } from '../src/career/facilities';
 import { seasonRank } from '../src/career/season';
 import { PLAYER } from '../src/data/roster';
-import { runBotRace } from '../src/sim';
+import { runRace, TEST_DRIVER_SKILL } from '../src/chase/plan';
 
 const CAREERS = Number(process.env.ECONOMY_CAREERS ?? 0);
 const SEASONS = Number(process.env.ECONOMY_SEASONS ?? 10);
+const SKILL = Number(process.env.ECONOMY_SKILL ?? TEST_DRIVER_SKILL);
 /** The bot keeps this much in the bank before it buys anything. */
 const RESERVE = 25;
 /** ...and this many races of shop bills at the level it would buy. */
@@ -74,8 +76,8 @@ function runCareer(seed: number): SeasonLine[] {
     for (;;) {
       const setup = raceSetup(career);
       if (!setup) break;
-      const bot = runBotRace(setup.config, 900);
-      const out = finishRace(career, bot.race, setup.goal);
+      const race = runRace(setup.config, { skill: SKILL }).result;
+      const out = finishRace(career, race, setup.goal);
       income += out.report.prize + out.report.sponsor - out.report.salary - out.report.bills;
       const b = buyUpgrades(out.career);
       spent += b.spent;
@@ -103,7 +105,7 @@ describe.skipIf(!CAREERS)('career economy', () => {
   it('prints money and shop levels by season', () => {
     for (let c = 1; c <= CAREERS; c++) {
       const lines = runCareer(c * 7919);
-      console.log(`\nCareer ${c}`);
+      console.log(`\nCareer ${c} (test driver at ${SKILL})`);
       console.log('year  series                     rank  income     spent      bank       shop');
       for (const l of lines) {
         console.log(

@@ -9,23 +9,19 @@ import {
   combineSetups,
   NEUTRAL_CAR,
   setupMatters,
-  tuning,
-  playerCar,
-  position,
+  SETUP_STEPS_EACH_WAY,
   startingGrid,
   type Difficulty,
   type DriverTraits,
   type GridEntry,
   type RaceConfig,
-  type RaceState,
-  type LaneSetup,
+  type RaceResult,
+  type TrackSetup,
   type Track,
   type TrackKind,
 } from '../sim';
 import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
-
-const { SETUP } = tuning;
-import { PLAYER, STAR_PACE, STAR_PAR } from '../data/roster';
+import { PLAYER } from '../data/roster';
 import { seriesById, seriesTrack } from '../data/ladder';
 import { earningsFor } from '../data/purse';
 import { lapsFor, type RaceLength } from '../data/race-length';
@@ -281,12 +277,12 @@ export function pickGoal(career: Career, level: GoalLevel): Career {
 
 /** Pick the car setup for the coming races (SETUP: -2 More low to 2 More high). */
 export function pickSetup(career: Career, step: number): Career {
-  const s = Math.max(-SETUP.steps, Math.min(SETUP.steps, Math.round(step)));
+  const s = Math.max(-SETUP_STEPS_EACH_WAY, Math.min(SETUP_STEPS_EACH_WAY, Math.round(step)));
   return { ...career, setupPick: s };
 }
 
 /** The player's lane setup for a track: the pick, worked by the crew chief (none on superspeedways). */
-export function careerLaneSetup(career: Career, track: Track): LaneSetup | undefined {
+export function careerTrackSetup(career: Career, track: Track): TrackSetup | undefined {
   if (!setupMatters(track)) return undefined;
   return { step: career.setupPick ?? 0, quality: chiefQuality(chiefOf(career).stars) };
 }
@@ -776,12 +772,11 @@ export function raceSetup(career: Career): RaceSetup | null {
   );
   // Legend: tight or loose in place of the slider, for you and for every AI team.
   const tuning = balanceSetup(career);
-  const laneSetup = tuning ? undefined : careerLaneSetup(career, track);
+  const trackSetup = tuning ? undefined : careerTrackSetup(career, track);
   const tuneRng = (k: number) => ((Math.imul(seed ^ 0x7f4a7c15, k + 1) >>> 0) % 100003) / 100003;
   const config: RaceConfig = {
     seed,
     difficulty: career.difficulty,
-    fieldSize: ai.length + 1,
     laps: lapsFor(track, career.length),
     track,
     playerSlot: gridSpot - 1,
@@ -800,12 +795,9 @@ export function raceSetup(career: Career): RaceSetup | null {
       const d = aiInOrder[i];
       return { ...withCar, balance: aiBalance(team(d?.number ?? ''), d?.rating ?? 3, tuneRng(i)) };
     }),
-    starPar: STAR_PAR,
-    starPace: STAR_PACE,
-    playerNumber: PLAYER.number,
     car,
     rivals: rivalNumbers(career.fans),
-    ...(laneSetup ? { setup: laneSetup } : {}),
+    ...(trackSetup ? { setup: trackSetup } : {}),
     ...(tuning
       ? {
           balance: {
@@ -817,7 +809,7 @@ export function raceSetup(career: Career): RaceSetup | null {
       : {}),
   };
   // No sponsor, no pay: the goals still show what a sponsor would ask.
-  const goals = raceGoals(career.sponsor ?? NO_DEAL, gridSpot, config.fieldSize);
+  const goals = raceGoals(career.sponsor ?? NO_DEAL, gridSpot, ai.length + 1);
   if (!career.sponsor) for (const g of Object.values(goals)) g.bonus = 0;
   return { round, track, config, goal: goals[career.goalPick], goals, gridSpot };
 }
@@ -854,7 +846,7 @@ export interface RaceReport {
 /** Fold a finished race into the career. Returns the new career and a report. */
 export function finishRace(
   career: Career,
-  race: RaceState,
+  race: RaceResult,
   goal: SponsorGoal,
   /** Rounds the setup was changed under cautions (the chase race's `adjusted`). */
   adjusted = 0,
@@ -862,13 +854,13 @@ export function finishRace(
   const series = seriesOf(career);
   const round = nextRace(series, career.season);
   if (!round) throw new Error('the season is over');
-  const P = playerCar(race);
-  const pos = race.player.out ? race.cars.length : position(race, P);
+  const pos = race.position;
+  const field = race.order.length;
   const result = raceResult(race);
   const season = addResult(series, career.season, result.order, result.led);
   const st = race.stats;
-  const prize = earningsFor(pos, race.cars.length, st.lapsLed, series.pay).total;
-  const outcome = { position: pos, out: race.player.out };
+  const prize = earningsFor(pos, field, st.lapsLed, series.pay).total;
+  const outcome = { position: pos, out: race.out };
   const sponsor = career.sponsor ? sponsorPay(goal, outcome) : 0;
   // The chief's salary is paid up front (on hiring and at each season's start), not race by race.
   const salary = 0;
@@ -879,23 +871,22 @@ export function finishRace(
     gains: chiefGrowth(growth.gains, chiefOf(career)),
   });
   const fan = afterRace(career.fans, race);
-  const wreckedNums = st.wrecked.map((id) => race.cars[id]?.num ?? '').filter(Boolean);
   const finishedAt = (num: string) => result.order.indexOf(num) + 1;
   const note = pointsNote(series, season);
   const interview = interviewFor(
     {
       position: pos,
       start: race.config.playerSlot + 1,
-      out: race.player.out,
-      wrecked: wreckedNums,
+      out: race.out,
+      wrecked: st.wrecked,
       newRivals: fan.newRivals,
       beatRivals: career.fans.rivals.map((r) => r.num).filter((n) => finishedAt(n) > pos),
       streak: fan.state.streak,
-      track: race.track.name,
+      track: race.config.track.name,
       lapsLed: st.lapsLed,
-      laps: race.config.laps,
+      laps: race.laps,
       wins: career.totals.wins + (pos === 1 ? 1 : 0),
-      field: race.cars.length,
+      field,
       ...(note ? { points: note } : {}),
       ...(career.lastQuote
         ? { quote: { ...career.lastQuote, ago: career.totals.starts + 1 - career.lastQuote.at } }
@@ -942,8 +933,8 @@ export function finishRace(
     report: {
       round: round.round,
       position: pos,
-      points: pointsFor(pos, result.led.includes(P.num), season.seriesId),
-      pointsPosition: pointsPosition(season, P.num),
+      points: pointsFor(pos, result.led.includes(race.playerNumber), season.seriesId),
+      pointsPosition: pointsPosition(season, race.playerNumber),
       prize,
       sponsor,
       goalMet: goalMet(goal, outcome),

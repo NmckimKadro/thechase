@@ -34,8 +34,8 @@ describe('settings save layer', () => {
       ...defaultSettings(),
       difficulty: 'legend' as const,
       fieldSize: 40 as const,
-      leftHanded: true,
-      colorBlind: true,
+      largeText: true,
+      sound: false,
     };
     saveSettings(store, s);
     expect(loadSettings(store)).toEqual(s);
@@ -48,11 +48,11 @@ describe('settings save layer', () => {
         [SETTINGS_KEY]: JSON.stringify({
           difficulty: 'impossible',
           fieldSize: 33,
-          leftHanded: true,
+          largeText: true,
         }),
       }),
     );
-    expect(s).toEqual({ ...defaultSettings(), leftHanded: true });
+    expect(s).toEqual({ ...defaultSettings(), largeText: true });
   });
 
   it('survives storage that throws', () => {
@@ -73,9 +73,7 @@ describe('settings screen', () => {
   it('shows every device toggle once', () => {
     const keys = TOGGLE_GROUPS.flatMap((g) => g.rows.map((r) => r.key));
     expect(new Set(keys).size).toBe(keys.length);
-    expect([...keys].sort()).toEqual(
-      ['colorBlind', 'haptics', 'largeText', 'leftHanded', 'reducedMotion', 'sound'].sort(),
-    );
+    expect([...keys].sort()).toEqual(['haptics', 'largeText', 'reducedMotion', 'sound'].sort());
   });
 
   it('changes the career race options from the next race on', () => {

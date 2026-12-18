@@ -17,6 +17,7 @@ import {
 } from '../src/career/identity';
 import { migrateCareer } from '../src/game/career-save';
 import { REGIONAL_TOUR, STARTER_TEAMS } from '../src/data/tour';
+import { fieldOf } from '../src/sim';
 import { DRIVERS } from '../src/data/roster';
 import { CAREER_TOUR } from '../src/ui/career-tour';
 
@@ -86,7 +87,7 @@ describe('new career identity', () => {
     });
     expect(playerTeam(c).make).toBe(row.make);
     const setup = raceSetup(c);
-    expect(setup?.config.fieldSize).toBe(REGIONAL_TOUR.fieldSize);
+    expect(setup && fieldOf(setup.config)).toBe(REGIONAL_TOUR.fieldSize);
   });
 
   it('gives every starter team the same number of shop levels', () => {

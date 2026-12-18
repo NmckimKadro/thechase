@@ -11,10 +11,9 @@ import {
   NEUTRAL_CAR,
   type CarSetup,
   type Difficulty,
-  type RaceState,
+  type RaceResult,
   type TrackKind,
 } from '../sim';
-import { playerCar, position } from '../sim';
 
 export type RatingKey =
   'short' | 'intermediate' | 'superspeedway' | 'drafting' | 'racecraft' | 'restarts';
@@ -53,12 +52,8 @@ export const DRIVER = {
   neutralRating: 64,
   /** Per star from neutral (12 points): corner speed (track-type rating). */
   grip: 0.003,
-  /** Per star: draft bonus. */
-  draft: 0.04,
   /** Per star: damage taken (racecraft), less per star up. */
   damage: 0.05,
-  /** Per star: launch window at the start and restarts. */
-  launch: 0.15,
   /** Points a full progress unit is worth (half a star). */
   unit: 6,
   /** Track-type progress for a finish: win, top 3, top 5, top 10, top half. */
@@ -152,9 +147,7 @@ export function driverSetup(r: Ratings, kind: TrackKind): CarSetup {
   return {
     ...NEUTRAL_CAR,
     grip: 1 + DRIVER.grip * d(r[kind]),
-    draft: 1 + DRIVER.draft * d(r.drafting),
     damage: 1 - DRIVER.damage * d(r.racecraft),
-    launch: 1 + DRIVER.launch * d(r.restarts),
   };
 }
 
@@ -197,10 +190,9 @@ export interface RaceGrowth {
 }
 
 /** Progress earned in a finished race, from its finish and stats. */
-export function raceGrowth(race: RaceState): RaceGrowth {
-  const P = playerCar(race);
-  const pos = race.player.out ? race.cars.length : position(race, P);
-  const field = race.cars.length;
+export function raceGrowth(race: RaceResult): RaceGrowth {
+  const pos = race.position;
+  const field = race.order.length;
   const st = race.stats;
   const f = DRIVER.finish;
   const finish =
@@ -216,7 +208,7 @@ export function raceGrowth(race: RaceState): RaceGrowth {
               ? f[4]
               : 0;
   const gains: Partial<Ratings> = {
-    [race.track.kind]: finish,
+    [race.config.track.kind]: finish,
     drafting: Math.min(DRIVER.draftMax, (st.draftSeconds / 60) * DRIVER.draftPerMinute),
     racecraft: Math.max(
       DRIVER.racecraftFloor,

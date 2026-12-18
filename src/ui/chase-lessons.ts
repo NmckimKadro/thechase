@@ -5,6 +5,15 @@
  * car is doing each tick and draws the tip it returns.
  */
 
+/** The Learn to drive race: Rookie at Sunflower Speedway, a small field, you start at the back. */
+export const TUTORIAL_RACE = {
+  trackId: 'lone-pine',
+  difficulty: 'rookie',
+  fieldSize: 6,
+  laps: 3,
+  playerSlot: 5,
+} as const;
+
 export type LessonStep = 'gas' | 'steer' | 'brake' | 'draft' | 'go';
 
 export const LESSON_STEPS: readonly LessonStep[] = ['gas', 'steer', 'brake', 'draft'];

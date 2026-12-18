@@ -6,7 +6,12 @@
  * back, and anyone can have a good or bad day.
  */
 import { createRng, nextFloat } from './rng';
-import { GRID } from './tuning';
+
+/** How the grid is set (TUNING.md, Starting grid): the team's share of the score, and the seeded spread. */
+export const GRID = {
+  teamWeight: 0.45,
+  spread: 0.35,
+} as const;
 
 export interface GridEntry {
   /** Team rating: the average facility level, 1-10. */

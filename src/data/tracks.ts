@@ -1,39 +1,21 @@
 /**
  * The tracks. All fictional, each a nod to a real stock car track (named in
  * the comments only). Quick race can run any of them; the career visits them
- * all. Geometry is in track units (a car is 13 long); `miles` and `mph` are
- * what the player sees. A `shape` gives the track its own outline and turns
- * (track-shapes.ts); without one it is a stadium oval.
+ * all. `miles` and `mph` are what the player sees. A `shape` gives the track
+ * its own outline and turns (track-shapes.ts); without one it is a stadium
+ * oval of its `straight` and `radius`. The race scales the outline to its lap.
  *
  * Track ids are kept from the first eight tracks (saves and schedules refer
  * to them), so some ids don't match the names any more.
  */
-import { createOval, type OvalSpec, type Track } from '../sim';
+import { createTrack, type TrackSpec, type Track } from '../sim';
 import { americas, egg, eggLegs, glen, legs, oval, threeTurns } from './track-shapes';
 
-/** Short tracks: tight, slow corners where the brake point is your edge. */
-const SHORT = {
-  kind: 'short',
-  laneWidth: 8,
-  lanes: 3,
-  corner: 0.92,
-  aiCorner: 0.98,
-} as const;
-/** Intermediates: the middle of everything. */
-const MID = { kind: 'intermediate', laneWidth: 9, lanes: 3, corner: 1 } as const;
-/**
- * Superspeedways: flat out all the way around (corners never bind), everyone
- * has nearly the same top speed. The draft decides it.
- */
-const SUPER = {
-  kind: 'superspeedway',
-  laneWidth: 9,
-  lanes: 4,
-  corner: 1.1,
-  topSpeed: 1.015,
-} as const;
+const SHORT = { kind: 'short' } as const;
+const MID = { kind: 'intermediate' } as const;
+const SUPER = { kind: 'superspeedway' } as const;
 
-const track = (spec: OvalSpec): Track => createOval(spec);
+const track = (spec: TrackSpec): Track => createTrack(spec);
 
 // Superspeedways
 
@@ -43,7 +25,6 @@ export const SAND_COAST = track({
   id: 'bayshore',
   name: 'Sand Coast International Speedway',
   miles: 2.5,
-  lapSeconds: 21.8,
   straight: 420,
   radius: 170,
   banking: 31,
@@ -64,7 +45,6 @@ export const YELLOWHAMMER = track({
   id: 'thunder-flats',
   name: 'Yellowhammer Superspeedway',
   miles: 2.66,
-  lapSeconds: 23.2,
   straight: 450,
   radius: 180,
   banking: 33,
@@ -85,11 +65,8 @@ export const YELLOWHAMMER = track({
 export const PEACH_STATE = track({
   ...SUPER,
   id: 'peach-state',
-  groove: 'bottom+top',
   name: 'Peach State Motor Speedway',
-  lanes: 3,
   miles: 1.54,
-  lapSeconds: 12.0,
   straight: 210,
   radius: 100,
   banking: 28,
@@ -107,14 +84,12 @@ export const PEACH_STATE = track({
 
 // Intermediates
 
-/** Kansas. The prototype's oval, where the balance targets were set: keep its geometry. */
+/** Kansas: the tri-oval, the quick race's intermediate. */
 export const SUNFLOWER = track({
   ...MID,
   id: 'lone-pine',
-  groove: 'bottom+top',
   name: 'Sunflower Speedway',
   miles: 1.5,
-  lapSeconds: 11.4,
   straight: 200,
   radius: 95,
   banking: 22,
@@ -133,10 +108,8 @@ export const SUNFLOWER = track({
 export const QUEEN_CITY = track({
   ...MID,
   id: 'queen-city',
-  groove: ['top', 'bottom'],
   name: 'Queen City Motor Speedway',
   miles: 1.5,
-  lapSeconds: 11.5,
   straight: 200,
   radius: 95,
   banking: 24,
@@ -156,10 +129,9 @@ export const QUEEN_CITY = track({
 export const NEON_VALLEY = track({
   ...MID,
   id: 'neon-valley',
-  groove: 'top',
+  wallGroove: true,
   name: 'Neon Valley Speedway',
   miles: 1.5,
-  lapSeconds: 11.4,
   straight: 200,
   radius: 95,
   banking: 20,
@@ -181,11 +153,9 @@ export const NEON_VALLEY = track({
 export const SOUTH_BEACH = track({
   ...MID,
   id: 'south-beach',
-  groove: 'top',
+  wallGroove: true,
   name: 'South Beach Speedway',
-  laneSpread: 1.25,
   miles: 1.5,
-  lapSeconds: 12.0,
   straight: 210,
   radius: 100,
   banking: 20,
@@ -200,10 +170,9 @@ export const SOUTH_BEACH = track({
 export const WINDY_CITY = track({
   ...MID,
   id: 'windy-city',
-  groove: 'top',
+  wallGroove: true,
   name: 'Windy City Speedway',
   miles: 1.5,
-  lapSeconds: 11.4,
   straight: 200,
   radius: 95,
   banking: 18,
@@ -222,11 +191,8 @@ export const WINDY_CITY = track({
 export const MUSIC_CITY = track({
   ...MID,
   id: 'music-city',
-  groove: 'bottom',
   name: 'Music City Raceway',
-  straightGroove: 'top',
   miles: 1.33,
-  lapSeconds: 10.3,
   straight: 175,
   radius: 85,
   banking: 14,
@@ -246,12 +212,8 @@ export const MUSIC_CITY = track({
 export const GREAT_LAKES = track({
   ...MID,
   id: 'harbor-lights',
-  groove: 'bottom+second',
   name: 'Great Lakes International Speedway',
-  straightGroove: 'top',
-  lanes: 4,
   miles: 2,
-  lapSeconds: 14.6,
   straight: 260,
   radius: 120,
   banking: 18,
@@ -271,14 +233,11 @@ export const GREAT_LAKES = track({
 export const VALLEY_OF_THE_SUN = track({
   ...MID,
   id: 'red-mesa',
-  groove: ['top', 'bottom'],
   name: 'Valley of the Sun Raceway',
   miles: 1,
-  lapSeconds: 9.7,
   straight: 170,
   radius: 80,
   banking: 10,
-  corner: 0.97,
   mph: 152,
   scenery: 'day',
   // The line is on the backstretch since 2018, just out of turn 2: then the dogleg, the wider
@@ -296,10 +255,9 @@ export const VALLEY_OF_THE_SUN = track({
 export const PALMETTO = track({
   ...MID,
   id: 'palmetto',
-  groove: 'top',
+  wallGroove: true,
   name: 'Palmetto Raceway',
   miles: 1.366,
-  lapSeconds: 10.2,
   straight: 180,
   radius: 85,
   banking: 24,
@@ -315,10 +273,8 @@ export const PALMETTO = track({
 export const FIRST_STATE = track({
   ...MID,
   id: 'first-state',
-  groove: 'middle',
   name: 'First State Speedway',
   miles: 1,
-  lapSeconds: 8.6,
   straight: 140,
   radius: 75,
   banking: 24,
@@ -334,16 +290,11 @@ export const FIRST_STATE = track({
 export const TRI_PEAKS = track({
   ...MID,
   id: 'tri-peaks',
-  groove: ['bottom', 'middle', 'bottom'],
   name: 'Tri-Peaks Raceway',
-  straightGroove: 'top',
-  lanes: 4,
   miles: 2.5,
-  lapSeconds: 17.9,
   straight: 330,
   radius: 140,
   banking: 14,
-  corner: 0.94,
   mph: 176,
   scenery: 'day',
   // 3,740 ft frontstretch, 3,055 ft Long Pond straight, 1,780 ft short chute; turn 1 14°, the Tunnel Turn 8°, turn 3 6°.
@@ -352,19 +303,15 @@ export const TRI_PEAKS = track({
   width: 1.04,
 });
 
-/** Indianapolis: four flat 90° turns. Run the wall down the straights and swoop to the bottom. */
+/** Indianapolis: four flat 90° turns at the end of long straights. */
 export const CROSSROADS = track({
   ...MID,
   id: 'crossroads',
-  groove: 'bottom',
   name: 'Crossroads Motor Speedway',
-  straightGroove: 'top',
   miles: 2.5,
-  lapSeconds: 19.5,
   straight: 360,
   radius: 150,
   banking: 9,
-  corner: 0.95,
   mph: 178,
   scenery: 'day',
   // 3,300 ft straights, 660 ft short chutes, four quarter-mile turns at 9°.
@@ -383,11 +330,9 @@ export const CROSSROADS = track({
 export const STATE_LINE = track({
   ...SHORT,
   id: 'cedar-hollow',
-  groove: 'top',
-  aiCorner: 1.01,
+  wallGroove: true,
   name: 'State Line Motor Speedway',
   miles: 0.53,
-  lapSeconds: 6.9,
   straight: 110,
   radius: 55,
   banking: 26,
@@ -403,14 +348,11 @@ export const STATE_LINE = track({
 export const BLUE_RIDGE = track({
   ...SHORT,
   id: 'blue-ridge',
-  groove: 'bottom',
   name: 'Blue Ridge Speedway',
   miles: 0.526,
-  lapSeconds: 6.2,
   straight: 150,
   radius: 34,
   banking: 12,
-  corner: 0.9,
   mph: 104,
   scenery: 'day',
   // 800 ft straights, 12° turns: a paperclip.
@@ -422,11 +364,8 @@ export const BLUE_RIDGE = track({
 export const MOONSHINE_HILL = track({
   ...SHORT,
   id: 'millbrook',
-  groove: 'bottom',
-  aiCorner: 0.97,
   name: 'Moonshine Hill Speedway',
   miles: 0.625,
-  lapSeconds: 6.1,
   straight: 95,
   radius: 50,
   banking: 14,
@@ -445,10 +384,8 @@ export const MOONSHINE_HILL = track({
 export const THE_HANDLE = track({
   ...MID,
   id: 'the-handle',
-  groove: ['top', 'bottom', 'bottom'],
   name: 'The Handle',
   miles: 1.37,
-  lapSeconds: 10.2,
   straight: 180,
   radius: 85,
   banking: 10,
@@ -462,15 +399,11 @@ export const THE_HANDLE = track({
 export const GRANITE_STATE = track({
   ...SHORT,
   id: 'granite-falls',
-  groove: ['bottom', 'middle'],
   name: 'Granite State Speedway',
-  straightGroove: 'top',
   miles: 1.06,
-  lapSeconds: 8.7,
   straight: 190,
   radius: 52,
   banking: 7,
-  corner: 0.88,
   mph: 128,
   scenery: 'day',
   // 1,500 ft straights, flat turns banked 2° low to 7° high.
@@ -504,14 +437,13 @@ export const TRACKS: readonly Track[] = [
 
 /**
  * Watkins Glen: a road course (Nolan, Dec 11). Right and left turns, flat, heavy
- * braking; only the chase-view race can run it. On the Truck, National and Premier schedules (weekend 14).
+ * braking. On the Truck, National and Premier schedules (weekend 14).
  */
 export const SENECA_HOLLOW = track({
   ...MID,
   id: 'seneca-hollow',
   name: 'Seneca Hollow',
   miles: 2.45,
-  lapSeconds: 48,
   straight: 360,
   radius: 150,
   banking: 0,
@@ -533,7 +465,6 @@ export const HILL_COUNTRY = track({
   id: 'hill-country',
   name: 'Hill Country',
   miles: 3.41,
-  lapSeconds: 73,
   straight: 480,
   radius: 150,
   banking: 0,
@@ -543,7 +474,7 @@ export const HILL_COUNTRY = track({
   road: true,
 });
 
-/** Road courses: in Quick race (and Seneca Hollow on the three higher series' schedules), not in `TRACKS` (the lane race's balance tests). */
+/** Road courses: in Quick race (and Seneca Hollow on the three higher series' schedules), not in `TRACKS` (the ovals). */
 export const ROAD_COURSES: readonly Track[] = [SENECA_HOLLOW, HILL_COUNTRY];
 export const ALL_TRACKS: readonly Track[] = [...TRACKS, ...ROAD_COURSES];
 

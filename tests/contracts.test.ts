@@ -1,4 +1,5 @@
 import { ratingFor } from '../src/career/driver';
+import { fieldOf } from '../src/sim';
 import { describe, expect, it } from 'vitest';
 import {
   bonusFor,
@@ -203,7 +204,7 @@ describe('signing at season end', () => {
     });
     expect(next.teamShops[`regional/${starter.id}`]?.facilities.engine).toBe(6);
     const setup = raceSetup(next);
-    expect(setup?.config.fieldSize).toBe(34);
+    expect(setup && fieldOf(setup.config)).toBe(34);
     expect(() => closeSeason(career, { ...offer, teamId: 'made-up' })).toThrow();
   });
 

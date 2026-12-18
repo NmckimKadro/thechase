@@ -3,7 +3,7 @@
  * functions, so a whole season can be tested (or simulated) without a screen.
  */
 import type { ChaseFormat, Series } from '../data/tour';
-import { playerCar, runningOrder, type RaceState } from '../sim';
+import type { RaceResult } from '../sim';
 
 /** Points for 1st, 2nd, 3rd...; past the end of the list everyone gets 1. */
 // One less a spot all the way down to 1 for 36th, like NASCAR (Dec 16, the playtest
@@ -235,12 +235,6 @@ export function seasonRank(series: Series, season: Season, num: string): number 
  * A finished race as a result: car numbers in running order when the player
  * took the flag. A player knocked out of the race (Legend damage) is last.
  */
-export function raceResult(race: RaceState): { order: string[]; led: string[] } {
-  const P = playerCar(race);
-  let cars = runningOrder(race);
-  if (race.player.out) cars = [...cars.filter((c) => c !== P), P];
-  const led = race.stats.leaders
-    .map((id) => race.cars[id]?.num)
-    .filter((n): n is string => n !== undefined);
-  return { order: cars.map((c) => c.num), led };
+export function raceResult(race: RaceResult): { order: string[]; led: string[] } {
+  return { order: [...race.order], led: [...race.stats.leaders] };
 }
