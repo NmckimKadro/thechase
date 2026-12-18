@@ -4,7 +4,9 @@
  * `src/render/face.ts` draws, and Random driver draws from fixed name pools
  * with a seed.
  */
-import { STARTER_TEAMS, type StarterTeam } from '../data/tour';
+import { REGIONAL_TOUR, STARTER_TEAMS, type StarterTeam } from '../data/tour';
+import { PLAYER } from '../data/roster';
+import { rookieBoard } from './contracts';
 
 export interface DriverName {
   first: string;
@@ -136,7 +138,10 @@ const LAST = [
 export interface Identity {
   name: DriverName;
   face: number;
+  /** The regional team that signed you (a starter team in older careers and tests). */
   teamId: string;
+  /** Seasons on the first contract (1 when not given). */
+  seasons?: number;
 }
 
 /** A random name, face and team from a seed (the New career screen's Random driver button). */
@@ -153,12 +158,32 @@ export function randomIdentity(seed: number): Identity {
   };
   const first = FIRST[next(FIRST.length)] ?? 'Joe';
   const last = LAST[next(LAST.length)] ?? 'Mercer';
-  const team = STARTER_TEAMS[next(STARTER_TEAMS.length)] ?? STARTER_TEAMS[0];
-  return { name: { first, last }, face: next(FACE_COUNT), teamId: team?.id ?? '' };
+  const face = next(FACE_COUNT);
+  const offers = rookieBoard(seed).filter((r) => r.state === 'wants');
+  const team = offers[next(Math.max(1, offers.length))];
+  return {
+    name: { first, last },
+    face,
+    teamId: team?.teamId ?? '',
+    ...(team ? { seasons: team.seasons } : {}),
+  };
 }
 
+/** The team a career starts with: a tour team that made an offer, or a starter team (older careers). */
 export function starterTeam(id: string): StarterTeam {
-  return STARTER_TEAMS.find((t) => t.id === id) ?? (STARTER_TEAMS[0] as StarterTeam);
+  const t = REGIONAL_TOUR.teams.find(
+    (x) => x.id === id && x.drivers.some((d) => d !== PLAYER.number),
+  );
+  if (t)
+    return {
+      id: t.id,
+      name: t.name,
+      make: t.make,
+      facilities: t.facilities,
+      seat: t.seat,
+      pitch: '',
+    };
+  return STARTER_TEAMS.find((x) => x.id === id) ?? (STARTER_TEAMS[0] as StarterTeam);
 }
 
 /** The news story after you sign, like Retro Bowl's hiring news. */
@@ -171,10 +196,18 @@ export function signingNews(o: {
   /** The car's sponsor, or empty when one is still to be signed. */
   sponsor: string;
   opener: string;
+  /** The team's make, when the story names it. */
+  make?: string;
+  /** The big team it develops drivers for, or null. */
+  camp?: string | null;
 }): string[] {
   const last = o.name.last.trim() || 'The rookie';
+  const make = o.make ? ` ${o.make}` : '';
+  const camp = o.camp
+    ? ` As a development driver for ${o.camp}, a few good finishes would get the big team calling.`
+    : ' The team is small and the budget is tight, but a few good finishes would get the bigger teams calling.';
   return [
-    `${o.teamName} has signed ${o.age}-year-old rookie ${fullName(o.name)} to drive the #${o.number} ${o.sponsor ? `${o.sponsor} ` : ''}car in the ${o.seriesName}.${o.sponsor ? '' : ' Next up: finding a sponsor to put on it.'}`,
-    `${last} makes a first start at the ${o.opener}. The team is small and the budget is tight, but a few good finishes would get the bigger teams calling.`,
+    `${o.teamName} has signed ${o.age}-year-old rookie ${fullName(o.name)} to drive the #${o.number}${make} ${o.sponsor ? `${o.sponsor} ` : ''}car in the ${o.seriesName}.${o.sponsor ? '' : ' Next up: finding a sponsor to put on it.'}`,
+    `${last} makes a first start at the ${o.opener}.${camp}`,
   ];
 }

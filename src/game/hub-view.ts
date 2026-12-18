@@ -138,6 +138,7 @@ import { makeBadge } from '../ui/make-badge';
 import { MAKES } from '../data/makes';
 import {
   boardGroups,
+  campLine,
   dealLine as teamDealLine,
   firstPick,
   lineupRows,
@@ -1642,7 +1643,7 @@ export function createHubView(card: HTMLElement, actions: HubActions) {
         'team-meta',
         starRow(pick.stars),
         h('span', 'make-name px', MAKES[pick.make].name),
-        h('span', 'tier-name', tierLine(pick)),
+        h('span', 'tier-name', campLine(pick) ?? tierLine(pick)),
       ),
       h(
         'div',

@@ -1,7 +1,9 @@
 import { ratingFor } from '../src/career/driver';
 import { describe, expect, it } from 'vitest';
 import {
+  bonusFor,
   CONTRACTS,
+  rookieBoard,
   salaryFor,
   teamBoard,
   teamOffers,
@@ -178,7 +180,7 @@ describe('signing at season end', () => {
 
   it('moving up takes the new team’s shop and the bonus, and the old team buys back your levels', () => {
     const career = careerAt(1, 2.5);
-    career.fans = { ...career.fans, rivals: [{ num: '3', races: 2 }] };
+    career.fans = { ...career.fans, rivals: [{ num: '6', races: 2 }] };
     career.shop = { ...career.shop, facilities: { engine: 6, chassis: 3, body: 2 } };
     const offer = careerOffers(career).find((o) => o.state === 'wants' && o.seriesId === 'truck');
     if (!offer) throw new Error('no truck offer');
@@ -207,7 +209,7 @@ describe('signing at season end', () => {
 
   it('a better team in the same series keeps the series and the rivals', () => {
     const career = careerAt(1, 2.5);
-    career.fans = { ...career.fans, rivals: [{ num: '3', races: 2 }] };
+    career.fans = { ...career.fans, rivals: [{ num: '6', races: 2 }] };
     const offer = careerOffers(career).find(
       (o) => o.state === 'wants' && o.seriesId === 'regional',
     );
@@ -345,5 +347,112 @@ describe('car numbers', () => {
     setPlayerCar(HOUSE_SPONSOR, '20');
     expect(carNumber(PLAYER.number)).toBe(PLAYER.number);
     setPlayerCar(HOUSE_SPONSOR, '88');
+  });
+});
+
+describe('manufacturers and development teams (Nolan, 2026-12-18)', () => {
+  const regionalShop = { engine: 5, chassis: 5, body: 5 };
+  const regional = (id: string): Contract => {
+    const t = REGIONAL_TOUR.teams.find((x) => x.id === id);
+    if (!t) throw new Error(id);
+    return { seriesId: 'regional', teamId: id, teamName: t.name, seasons: 1, salary: 0 };
+  };
+
+  it('most tour teams feed a big team of the same make', () => {
+    const teams = REGIONAL_TOUR.teams.filter((t) => t.drivers.some((d) => d !== PLAYER.number));
+    const fed = teams.filter((t) => t.parent);
+    expect(fed.length).toBeGreaterThanOrEqual(teams.length - 2);
+    for (const t of fed) {
+      const big = LADDER.flatMap((s) => s.teams).find((x) => x.id === t.parent);
+      expect(big, t.name).toBeDefined();
+      expect(big?.make).toBe(t.make);
+    }
+    // Every driver still has a seat, and the field is still 24 with you.
+    const nums = teams.flatMap((t) => t.drivers);
+    expect(new Set(nums).size).toBe(nums.length);
+    expect(nums.length + 1).toBe(REGIONAL_TOUR.fieldSize);
+    for (const n of nums) expect(DRIVERS.some((d) => d.number === n)).toBe(true);
+    for (const t of teams) expect(DRIVERS.some((d) => d.number === t.seat)).toBe(false);
+  });
+
+  it('a new career hears from a team of every make the tour runs', () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const rows = rookieBoard(seed);
+      const offers = rows.filter((r) => r.state === 'wants');
+      const makes = new Set(rows.map((r) => r.make));
+      expect(new Set(offers.map((r) => r.make))).toEqual(makes);
+      for (const r of offers) {
+        expect(r.salary).toBe(0);
+        expect(r.seasons).toBeGreaterThanOrEqual(1);
+      }
+      // The best teams want a proven driver.
+      expect(rows[0]?.state).toBe('locked');
+    }
+  });
+
+  it('marks each team as your camp, your make or a switch', () => {
+    const board = teamBoard(
+      rec(REGIONAL_TOUR, 1, 3),
+      regional('ashby-motorsports'),
+      regionalShop,
+      7,
+      2,
+    );
+    const at = (id: string) => board.find((r) => r.teamId === id);
+    expect(at('ashby-motorsports')?.tie).toBe('mine');
+    expect(at('trident-garage')?.tie).toBe('org'); // Average Joe's truck team
+    expect(at('holstein-friesian-racing')?.tie).toBe('make');
+    expect(at('corner-store')?.tie).toBe('make');
+    expect(at('lokisport-racing')?.tie).toBe('switch');
+    expect(at('northstar-racing')?.tie).toBe('switch');
+    expect(at('northstar-racing')?.parentName).toBe("Captain's Racing");
+  });
+
+  it('switching makes takes more stars and pays half', () => {
+    const truck = series('truck');
+    const stars = 3.5;
+    // The same driver as a Kaze driver and as a Pioneer driver: each truck team at once.
+    const asKaze = teamBoard(
+      rec(REGIONAL_TOUR, 1, stars),
+      regional('corner-store'),
+      regionalShop,
+      3,
+      2,
+    );
+    const asPioneer = teamBoard(
+      rec(REGIONAL_TOUR, 1, stars),
+      regional('prairie-fire'),
+      regionalShop,
+      3,
+      2,
+    );
+    let checked = 0;
+    for (const team of truck.teams) {
+      const k = asKaze.find((r) => r.teamId === team.id);
+      const p = asPioneer.find((r) => r.teamId === team.id);
+      if (!k || !p) continue;
+      const own = team.make === 'kaze' ? k : team.make === 'pioneer' ? p : null;
+      const other = team.make === 'kaze' ? p : team.make === 'pioneer' ? k : null;
+      if (!own || !other) continue;
+      expect(own.tie).not.toBe('switch');
+      expect(other.tie).toBe('switch');
+      if (other.state === 'wants') {
+        expect(other.salary).toBe(Math.round(salaryFor(truck, other.stars) * CONTRACTS.switchPay));
+        expect(other.bonus).toBe(
+          Math.round(bonusFor(truck, other.stars, false) * CONTRACTS.switchPay),
+        );
+      }
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    // Loyalty opens more doors than switching.
+    const wants = (rows: typeof asKaze, make: string, tie: string) =>
+      rows.filter(
+        (r) => r.seriesId === 'truck' && r.make === make && r.tie === tie && r.state === 'wants',
+      ).length;
+    expect(CONTRACTS.tieStars.make - CONTRACTS.tieStars.switch).toBeGreaterThanOrEqual(1);
+    expect(wants(asKaze, 'kaze', 'make') + wants(asKaze, 'kaze', 'org')).toBeGreaterThanOrEqual(
+      wants(asPioneer, 'kaze', 'switch'),
+    );
   });
 });

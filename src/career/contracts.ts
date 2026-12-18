@@ -8,12 +8,20 @@
  *
  * A team's shop comes with the seat (better teams have better shops), and the
  * levels you paid for stay with the team you leave (`Career.teamShops`).
+ *
+ * Manufacturers (Nolan, 2026-12-18): you drive for a make, the make of your
+ * team. Teams of the same make, and above all your own organization's teams
+ * (a development team and the big team it feeds), are readier to sign you.
+ * Switching makes takes more stars and pays less, so most drivers stay loyal.
  */
 import { LADDER, nextSeries } from '../data/ladder';
-import type { MakeId } from '../data/makes';
+import { MAKES, type MakeId } from '../data/makes';
 import { PLAYER } from '../data/roster';
 import {
+  REGIONAL_TOUR,
   STARTER_TEAMS,
+  orgName,
+  orgOf,
   shopAverage,
   teamRating,
   type Facilities,
@@ -83,7 +91,27 @@ export const CONTRACTS = {
   bonusPerStar: 4,
   /** Mid-contract, a team needs this many more stars than yours to buy you out. */
   buyoutStars: 1,
+  /**
+   * Stars added to what you bring, by how the team stands to yours (Nolan,
+   * 2026-12-18): your own organization's teams, another team of your make, a
+   * team of another make. A full star and more between staying and switching.
+   */
+  tieStars: { org: 0.5, make: 0.25, switch: -0.75 },
+  /** Chance of an open seat by tie (your organization always finds you one). */
+  tieSeat: { org: 1, make: 0.85, switch: 0.6 },
+  /** A team of another make pays this share of its salary and bonus. */
+  switchPay: 0.5,
+  /** A new career: teams up to these stars want a rookie, plus each make's weakest team. */
+  rookieStars: 2,
 } as const;
+
+/**
+ * How a team stands to the driver: `org` the driver's own organization (the
+ * team they drive for, its parent, or a development team of either), `make`
+ * another team of the same make, `switch` a team of another make. `mine` for
+ * the driver's own team and `none` before a career has a team.
+ */
+export type Tie = 'mine' | 'org' | 'make' | 'switch' | 'none';
 
 /** Your team's row when it lets you go after missing the owner's goal twice (owner.ts). */
 export const LET_GO = 'Let you go';
@@ -124,6 +152,10 @@ export interface TeamRow {
   salary: number;
   /** Paid once on signing. */
   bonus: number;
+  /** How the team stands to you: your make, your organization or a switch. */
+  tie: Tie;
+  /** The big team this one develops drivers for, or null. */
+  parentName: string | null;
 }
 
 /** What teams look at: the driver and the season just run. */
@@ -211,8 +243,9 @@ export function driverWorth(rec: DriverRecord, to: Series = rec.series): number 
 }
 
 /** Why a team is out of reach, in a few words. */
-function lockReason(rec: DriverRecord, short: number): string {
+function lockReason(rec: DriverRecord, short: number, tie: Tie): string {
   const need = half(Math.ceil((rec.stars + short) * 2) / 2);
+  if (tie === 'switch' && short + CONTRACTS.tieStars.switch <= 0) return 'Won’t take a switch';
   if (need <= 5) return `Needs a ${starText(need)} driver`;
   return 'Needs a title season';
 }
@@ -233,8 +266,50 @@ function teamHash(seed: number, year: number, key: string): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
-function seatOpen(seed: number, year: number, key: string): boolean {
-  return nextFloat(createRng(teamHash(seed, year, `seat/${key}`))) < CONTRACTS.openSeat;
+function seatOpen(seed: number, year: number, key: string, tie: Tie = 'make'): boolean {
+  const chance =
+    tie === 'org' || tie === 'make' || tie === 'switch'
+      ? CONTRACTS.tieSeat[tie]
+      : CONTRACTS.openSeat;
+  return nextFloat(createRng(teamHash(seed, year, `seat/${key}`))) < chance;
+}
+
+/** A team's org, make and parent from any series, or a starter team. */
+function findTeam(
+  seriesId: string,
+  teamId: string,
+): Pick<Team, 'id' | 'make' | 'parent'> | undefined {
+  const series = LADDER.find((s) => s.id === seriesId);
+  return (
+    series?.teams.find((x) => x.id === teamId) ??
+    STARTER_TEAMS.find((x) => x.id === teamId) ??
+    LADDER.flatMap((s) => s.teams).find((x) => x.id === teamId)
+  );
+}
+
+/** The organization of the team a contract is with. */
+export function contractOrg(contract: Pick<Contract, 'seriesId' | 'teamId'>): string {
+  const t = findTeam(contract.seriesId, contract.teamId);
+  return t ? orgOf(t) : contract.teamId;
+}
+
+/** How a team stands to a driver under `contract` (see `Tie`). */
+export function tieTo(
+  contract: Pick<Contract, 'seriesId' | 'teamId'>,
+  team: Pick<Team, 'id' | 'make' | 'parent'>,
+): Exclude<Tie, 'mine' | 'none'> {
+  if (orgOf(team) === contractOrg(contract)) return 'org';
+  return team.make === teamMake(contract.seriesId, contract.teamId) ? 'make' : 'switch';
+}
+
+/** The name of the big team a team develops drivers for, or null. */
+export function parentNameOf(team: Pick<Team, 'parent'>): string | null {
+  return team.parent ? orgName(LADDER, team.parent) : null;
+}
+
+/** Pay cut for a team of another make. */
+function tiePay(n: number, tie: Tie): number {
+  return tie === 'switch' ? Math.round(n * CONTRACTS.switchPay) : n;
 }
 
 function offerSeasons(seed: number, year: number, key: string, tier: TeamTier): number {
@@ -258,12 +333,12 @@ export function salaryFor(series: Series, stars: number): number {
 
 /** The make a team runs: any series' team, or a starter team. */
 export function teamMake(seriesId: string, teamId: string): MakeId {
-  const series = LADDER.find((s) => s.id === seriesId);
-  const t =
-    series?.teams.find((x) => x.id === teamId) ??
-    STARTER_TEAMS.find((x) => x.id === teamId) ??
-    LADDER.flatMap((s) => s.teams).find((x) => x.id === teamId);
-  return t?.make ?? 'crestline';
+  return findTeam(seriesId, teamId)?.make ?? 'crestline';
+}
+
+/** The make's name, for words. */
+export function makeName(make: MakeId): string {
+  return MAKES[make].name;
 }
 
 /**
@@ -314,12 +389,14 @@ export function teamBoard(
       make: MakeId;
       facilities: Facilities;
       lineup: string[];
+      parent?: string;
     }[] = fieldTeams(series).map((t) => ({
       id: t.id,
       name: t.name,
       make: t.make,
       facilities: t.facilities,
       lineup: t.drivers.filter((d) => d !== PLAYER.number),
+      ...(t.parent ? { parent: t.parent } : {}),
     }));
     if (series.id === here.id && !teams.some((t) => t.id === contract.teamId)) {
       teams.push({
@@ -351,6 +428,8 @@ export function teamBoard(
         seasons: 0,
         salary: 0,
         bonus: 0,
+        tie: mine ? 'mine' : tieTo(contract, t),
+        parentName: parentNameOf(t),
       };
       if (mine) {
         if (letGo) {
@@ -367,20 +446,21 @@ export function teamBoard(
         }
         return row;
       }
-      const short = teamBar(series, stars) - driverWorth(rec, series);
+      const tie = row.tie === 'mine' || row.tie === 'none' ? 'make' : row.tie;
+      const short = teamBar(series, stars) - driverWorth(rec, series) - CONTRACTS.tieStars[tie];
       const buyout =
         contractUp || series.id !== here.id || stars >= myStars + CONTRACTS.buyoutStars;
       const higher = seriesIndex(series) > seriesIndex(here);
-      if (short > 0) row.reason = lockReason(rec, short);
+      if (short > 0) row.reason = lockReason(rec, short, tie);
       else if (higher && finishShare(rec) < CONTRACTS.moveUpFinish)
         row.reason = 'Needs a top-half season';
       else if (!buyout) row.reason = 'You are under contract';
-      else if (!seatOpen(seed, year, `${series.id}/${t.id}`)) row.reason = 'No open seat';
+      else if (!seatOpen(seed, year, `${series.id}/${t.id}`, tie)) row.reason = 'No open seat';
       else {
         row.state = 'wants';
         row.seasons = offerSeasons(seed, year, `${series.id}/${t.id}`, tier);
-        row.salary = salaryFor(series, stars);
-        row.bonus = bonusFor(series, stars, false);
+        row.salary = tiePay(salaryFor(series, stars), tie);
+        row.bonus = tiePay(bonusFor(series, stars, false), tie);
       }
       return row;
     });
@@ -399,8 +479,8 @@ export function teamBoard(
         state: 'wants',
         reason: '',
         seasons: 1,
-        salary: salaryFor(series, backup.stars),
-        bonus: bonusFor(series, backup.stars, false),
+        salary: tiePay(salaryFor(series, backup.stars), backup.tie),
+        bonus: tiePay(bonusFor(series, backup.stars, false), backup.tie),
       });
     }
   }
@@ -417,4 +497,45 @@ export function teamOffers(rows: readonly TeamRow[]): TeamRow[] {
   return rows
     .filter((r) => r.state === 'resign' || r.state === 'wants')
     .sort((a, b) => (a.state === 'resign' ? -1 : b.state === 'resign' ? 1 : 0));
+}
+
+/**
+ * A new career's team board (Nolan, 2026-12-18: you get offered a ride, as at
+ * the end of a season): every regional team, best first. Teams up to
+ * `rookieStars` want a rookie, and so does each make's weakest team, so every
+ * make the tour runs has a way in. The rest want a proven driver.
+ */
+export function rookieBoard(seed: number): TeamRow[] {
+  const series = REGIONAL_TOUR;
+  const teams = fieldTeams(series);
+  const weakest = new Map<MakeId, Team>();
+  for (const t of teams) {
+    const w = weakest.get(t.make);
+    if (!w || teamRating(t) < teamRating(w)) weakest.set(t.make, t);
+  }
+  const rows = teams.map((t): TeamRow => {
+    const stars = teamStars(series, t.facilities);
+    const tier = tierFor(stars);
+    const wants = stars <= CONTRACTS.rookieStars || weakest.get(t.make) === t;
+    return {
+      seriesId: series.id,
+      seriesName: series.name,
+      teamId: t.id,
+      teamName: t.name,
+      make: t.make,
+      facilities: { ...t.facilities },
+      stars,
+      tier,
+      teammates: t.drivers.length,
+      lineup: [...t.drivers],
+      state: wants ? 'wants' : 'locked',
+      reason: wants ? '' : 'Wants a proven driver',
+      seasons: wants ? offerSeasons(seed, 1, `${series.id}/${t.id}`, tier) : 0,
+      salary: 0,
+      bonus: 0,
+      tie: 'none',
+      parentName: parentNameOf(t),
+    };
+  });
+  return rows.sort((a, b) => b.stars - a.stars || rowRating(b) - rowRating(a));
 }

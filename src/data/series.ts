@@ -382,6 +382,8 @@ interface TeamPlan {
   seat: string;
   /** The team's id when it was renamed: saves keep the old name's id. */
   id?: string;
+  /** The organization it develops drivers for (`Team.parent`). */
+  parent?: string;
 }
 
 const plan = (
@@ -390,18 +392,20 @@ const plan = (
   numbers: string,
   seat: string,
   id?: string,
+  parent?: string,
 ): TeamPlan => ({
   name,
   make,
   numbers: numbers.split(' '),
   seat,
   ...(id ? { id } : {}),
+  ...(parent ? { parent } : {}),
 });
 
 const TRUCK_PLAN: readonly TeamPlan[] = [
   plan('LokiSport Racing', 'pioneer', '13 98 99 66', '88'), // ThorSport
-  plan('Trident Garage', 'kaze', '1 5 11 17', '15'), // TRICON
-  plan('Bush League Motorsports', 'crestline', '7 71 77', '70'), // Spire (was Kyle Busch Motorsports)
+  plan('Trident Garage', 'kaze', '1 5 11 17', '15', undefined, 'coach-gibb-racing'), // TRICON
+  plan('Bush League Motorsports', 'crestline', '7 71 77', '70', undefined, 'steeple-motorsports'), // Spire (was Kyle Busch Motorsports)
   plan('Nephew Motorsports', 'crestline', '4 42 44 45', '41'), // Niece
   plan('Mac Hill Racing', 'crestline', '18 19 91', '81'), // McAnally-Hilgemann
   plan('Cowlick Racing', 'dash', '10 12 14 25', '16'), // Kaulig's Ram trucks
@@ -413,7 +417,7 @@ const TRUCK_PLAN: readonly TeamPlan[] = [
 ];
 
 const NATIONAL_PLAN: readonly TeamPlan[] = [
-  plan('Senior Motorsports', 'crestline', '1 7 8 9', '88'), // JR Motorsports
+  plan('Senior Motorsports', 'crestline', '1 7 8 9', '88', undefined, 'hen-house-motorsports'), // JR Motorsports
   plan('Average Joe Racing', 'kaze', '19 20 54', '18', 'coach-gibb-racing'), // Joe Gibbs
   plan('Cowlick Racing', 'crestline', '10 11 16', '13'), // Kaulig
   plan('Grandchild Racing', 'crestline', '21 3', '33', 'childers-racing'), // Richard Childress
@@ -502,6 +506,7 @@ function staff(
       facilities: fac,
       drivers: p.numbers,
       seat: p.seat,
+      ...(p.parent ? { parent: p.parent } : {}),
     });
   });
   OLD_NUMBERS[seriesId] = old;

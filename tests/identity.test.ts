@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CAREER_VERSION, newCareer } from '../src/career/career';
+import { CAREER_VERSION, newCareer, playerTeam, raceSetup } from '../src/career/career';
+import { rookieBoard } from '../src/career/contracts';
 import {
   cleanName,
   FACE_COUNT,
@@ -15,7 +16,7 @@ import {
   stepFace,
 } from '../src/career/identity';
 import { migrateCareer } from '../src/game/career-save';
-import { STARTER_TEAMS } from '../src/data/tour';
+import { REGIONAL_TOUR, STARTER_TEAMS } from '../src/data/tour';
 import { DRIVERS } from '../src/data/roster';
 import { CAREER_TOUR } from '../src/ui/career-tour';
 
@@ -50,12 +51,42 @@ describe('new career identity', () => {
   it('draws the same random driver from the same seed, never a roster name', () => {
     expect(randomIdentity(5)).toEqual(randomIdentity(5));
     const roster = new Set(DRIVERS.map((d) => d.last));
+    const offers = new Set(
+      Array.from({ length: 200 }, (_, s) =>
+        rookieBoard(s)
+          .filter((r) => r.state === 'wants')
+          .map((r) => r.teamId),
+      ).flat(),
+    );
     for (let s = 1; s < 200; s++) {
       const who = randomIdentity(s);
       expect(nameReady(who.name)).toBe(true);
       expect(roster.has(who.name.last)).toBe(false);
-      expect(STARTER_TEAMS.some((t) => t.id === who.teamId)).toBe(true);
+      expect(offers.has(who.teamId)).toBe(true);
     }
+  });
+
+  it('starts a career on a tour team that wants a rookie: its seat, shop, make and deal', () => {
+    const row = rookieBoard(9).find((r) => r.state === 'wants');
+    if (!row) throw new Error('no offer');
+    const team = REGIONAL_TOUR.teams.find((t) => t.id === row.teamId);
+    const c = newCareer(1, 'pro', 'short', {
+      name: { first: 'Joe', last: 'Mercer' },
+      face: 0,
+      teamId: row.teamId,
+      seasons: row.seasons,
+    });
+    expect(c.team).toBe(row.teamName);
+    expect(c.number).toBe(team?.seat);
+    expect(c.shop.facilities).toEqual(team?.facilities);
+    expect(c.contract).toMatchObject({
+      seriesId: 'regional',
+      teamId: row.teamId,
+      seasons: row.seasons,
+    });
+    expect(playerTeam(c).make).toBe(row.make);
+    const setup = raceSetup(c);
+    expect(setup?.config.fieldSize).toBe(REGIONAL_TOUR.fieldSize);
   });
 
   it('gives every starter team the same number of shop levels', () => {

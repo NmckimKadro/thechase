@@ -4,6 +4,7 @@
  */
 import { LET_GO, TIER_NAMES, type TeamRow } from '../career/contracts';
 import { standings, type Season } from '../career/season';
+import { MAKES } from '../data/makes';
 import { money } from '../data/purse';
 import { shopAverage, type Series } from '../data/tour';
 
@@ -59,16 +60,31 @@ export function payLine(salary: number, bonus: number): string {
   return bonus > 0 ? `${sal}, plus a ${money(bonus)} signing bonus.` : `${sal}.`;
 }
 
+/** "Average Joe Racing's development team", or null for a team that runs on its own. */
+export function campLine(r: Pick<TeamRow, 'parentName'>): string | null {
+  return r.parentName ? `${shortName(r.parentName)}’s development team` : null;
+}
+
+/** How the team stands to your make, in one sentence (empty for your own team). */
+export function tieNote(r: TeamRow): string {
+  const make = MAKES[r.make].name;
+  if (r.tie === 'org') return `Same camp as your team, so they look after you.`;
+  if (r.tie === 'make') return `They run ${make}, your make.`;
+  if (r.tie === 'switch') return `Switching to ${make} takes more stars to sign and pays half.`;
+  if (r.tie === 'none')
+    return `Sign here and you’re a ${make} driver. ${make} teams look after their own; switching makes later takes more stars and pays half.`;
+  return '';
+}
+
 export function dealLine(r: TeamRow): string {
   const yrs = (n: number) => `${n} season${n === 1 ? '' : 's'}`;
-  if (r.state === 'wants')
-    return `${yrs(r.seasons)}, ${payLine(r.salary, r.bonus)} Their shop comes with the seat.`;
+  if (r.state === 'wants') return `${yrs(r.seasons)}, ${payLine(r.salary, r.bonus)} ${tieNote(r)}`;
   if (r.state === 'resign')
     return `Your contract is up. They'll keep you for ${yrs(r.seasons)}, ${payLine(r.salary, r.bonus)}`;
   if (r.state === 'yours') return `You're under contract: ${r.reason}.`;
   if (r.reason === LET_GO)
     return 'You missed the owner’s goal two seasons running, so they let you go. Sign with a team that wants you.';
-  return `${r.reason}.`;
+  return `${r.reason}. ${tieNote(r)}`.trim();
 }
 
 /** The sign button for the picked row (null when it can't be signed). */
