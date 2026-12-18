@@ -100,7 +100,7 @@ import {
   carTeam,
   pickGoal,
   pickSetup,
-  pickSetupNumber,
+  pickBalance,
   seriesOf,
   type Career,
   type RaceReport,
@@ -108,6 +108,7 @@ import {
 import { upgradeShop } from '../career/facilities';
 import { sponsorLook, type SponsorGoal } from '../career/sponsor';
 import { costsLine, RATING_LABELS } from '../ui/hub';
+import { balanceNote } from '../ui/balance';
 import { clearCareer, loadCareer, saveCareer } from './career-save';
 import { autoGas, autoGasStart, swipeLane } from '../ui/controls';
 import { createSettingsView, type SettingsState } from './settings-view';
@@ -563,14 +564,14 @@ export function startGame(): void {
             car: traits[i]?.car ?? 0,
             // The roster's driving style carries into the race; a rival races you hard.
             ...(c.rival ? { style: 'aggressive' as const } : d ? { style: d.style } : {}),
-            // How close the team's setup came to the track's number (Legend career).
-            ...(traits[i]?.tune !== undefined ? { tune: traits[i]?.tune } : {}),
+            // How far the team's setup missed, tight or loose (Legend career).
+            ...(traits[i]?.balance !== undefined ? { balance: traits[i]?.balance } : {}),
           };
         }),
       // Your team's shops, your ratings and the crew chief, as speed, grip and toughness.
       ...(car ? { car: { speed: car.speed, grip: car.grip, damage: car.damage } } : {}),
       ...(race.config.setup ? { setup: race.config.setup } : {}),
-      ...(race.setup.tune !== undefined ? { tune: race.setup.tune } : {}),
+      ...(race.setup.balance ? { balance: race.setup.balance } : {}),
       playerNum: PLAYER.number,
       power: race.track.power ?? 1,
       body: activeBody(),
@@ -609,6 +610,7 @@ export function startGame(): void {
     stats.cautions = st.cautions;
     stats.restartGains = st.restartGains;
     race.player.damage = cr.player.damage;
+    chaseAdjusted = cr.adjusted;
     race.clock = cr.time;
     race.phase = 'finished';
     chaseLap = cr.t.len;
@@ -619,6 +621,8 @@ export function startGame(): void {
     chase.close();
     finish(pos, cr.out);
   }
+  /** Rounds your setup was changed under cautions in the last chase race (Legend career). */
+  let chaseAdjusted = 0;
   /** The last race's log entry, for the results' pace line. */
   let lastRun: RunRecord | null = null;
   /** This race's id in the race log: the same through its live, quit or done copies. */
@@ -739,7 +743,8 @@ export function startGame(): void {
     const skill = rateSkill(!!(career && careerGoal));
     const banner = bestBanner(skill, race.track.name);
     if (career && careerGoal) {
-      const done = finishRace(career, race, careerGoal);
+      const done = finishRace(career, race, careerGoal, chaseAdjusted);
+      chaseAdjusted = 0;
       career = done.career;
       careerGoal = null;
       saveCareer(store, career);
@@ -1226,9 +1231,9 @@ export function startGame(): void {
       saveCareer(store, career);
       renderHub();
     },
-    pickSetupNumber(value) {
+    pickBalance(value) {
       if (!career) return;
-      career = pickSetupNumber(career, value);
+      career = pickBalance(career, value);
       saveCareer(store, career);
       renderHub();
     },
@@ -1840,12 +1845,7 @@ export function startGame(): void {
     const sk = skillNote(skill);
     if (sk) notes.push(sk);
     if (career) notes.push(`Bank: ${money(career.money)}.`);
-    if (r.setupNumber)
-      notes.push(
-        r.setupNumber.known
-          ? `Setup ${r.setupNumber.guess}: spot on. It's yours here for good.`
-          : `Setup ${r.setupNumber.guess}: ${r.setupNumber.words.toLowerCase()}.`,
-      );
+    if (r.balance) notes.push(balanceNote(r.balance));
     if (r.newRivals.length > 0)
       notes.push(
         `New ${r.newRivals.length === 1 ? 'rival' : 'rivals'}: ${r.newRivals.map((n) => `#${n}`).join(', ')}.`,

@@ -76,16 +76,20 @@ import { applySilly, followNumbers, rosterSeries, seatsOf, type RosterState } fr
 import { afterRace, appeal, newFans, rivalNumbers, type FanState } from './fans';
 import { ownerGoal, ownerVerdict, type OwnerState, type OwnerVerdict } from './owner';
 import {
-  aiTune,
-  closeness,
+  aiBalance,
+  balanceBase,
+  balanceKey,
+  BALANCE,
+  crewCall,
+  crewError,
+  feelWords,
+  idealFor,
   noteAfter,
-  setupHint,
-  setupKey,
-  setupRange,
-  setupTarget,
-  tuneScore,
-  type SetupNote,
-} from './setup-number';
+  readLevel,
+  weatherFor,
+  weatherWords,
+  type BalanceNote,
+} from './balance';
 import {
   answerEffects,
   applyAnswer,
@@ -136,7 +140,7 @@ import {
   type SponsorGoal,
 } from './sponsor';
 
-export const CAREER_VERSION = 11;
+export const CAREER_VERSION = 12;
 
 export const CAREER = {
   /** Money at the start of a career. */
@@ -199,13 +203,14 @@ export interface Career {
   /** Car setup for the coming races, -2 (More low) to 2 (More high); missing is Balanced. */
   setupPick?: number;
   /**
-   * Legend careers: the setup number guessed for the next race, with the
-   * track it was picked for (`series/track`); missing or another track: the
-   * middle of the crew's range (setup-number.ts).
+   * Legend careers, tight or loose (balance.ts): the setting picked for the
+   * next race, with the race it was picked for (`series/track/year/round`);
+   * missing or another race: the crew's suggestion. Save version 12 dropped
+   * the setup number's `setupGuess` and `setupBook`.
    */
-  setupGuess?: { key: string; value: number };
-  /** Legend careers: what's known of each track's number, keyed `series/track`. */
-  setupBook?: Record<string, SetupNote>;
+  balancePick?: { key: string; value: number };
+  /** Legend careers: the last race at each track, keyed `series/track`. */
+  balanceBook?: Record<string, BalanceNote>;
   fans: FanState;
   history: SeasonSummary[];
   totals: CareerTotals;
@@ -281,67 +286,87 @@ export function careerLaneSetup(career: Career, track: Track): LaneSetup | undef
   return { step: career.setupPick ?? 0, quality: chiefQuality(chiefOf(career).stars) };
 }
 
-/** Legend careers set the car up by the track's hidden number; the rest use the slider. */
-export function usesSetupNumber(career: Career): boolean {
+/** Legend careers set the car up tight or loose; the rest use the slider. */
+export function usesBalance(career: Career): boolean {
   return career.difficulty === 'legend';
 }
 
-/** The next race's setup number as the Setup page shows it, or null without one. */
-export interface SetupNumberView {
+/** The next race's setup as the Setup page shows it, or null without one. */
+export interface BalanceView {
+  /** The track's notes (`series/track`) and this race's pick (with the year and round). */
   key: string;
+  pickKey: string;
   trackName: string;
-  /** The series' numbers run 0 to this. */
-  range: number;
-  /** The crew's range: the number is in it. */
-  lo: number;
-  hi: number;
-  /** The number, once a guess has hit it. */
-  known: number | null;
-  /** The guess for this race. */
-  guess: number;
-  /** The last race here: its guess and how close it came. */
-  last: { guess: number; words: string } | null;
+  /** The knob runs -max (tighter) to +max (looser). */
+  max: number;
+  /** The weekend's weather, -2 (hot) to 2 (cold), in words too. */
+  weather: number;
+  sky: string;
+  effect: string;
+  /** The crew's suggestion, the range they trust, and whether they allowed for the weather. */
+  crew: { at: number; lo: number; hi: number; weather: boolean };
+  /** How many rounds the crew's guess can be off. */
+  error: number;
+  /** The setting for this race. */
+  pick: number;
+  /** How sharp the radio's read is: 0 rough, 1 fair, 2 sharp. */
+  read: 0 | 1 | 2;
+  /** The last race here, or null. */
+  last: BalanceNote | null;
 }
 
-export function setupNumberView(career: Career): SetupNumberView | null {
-  if (!usesSetupNumber(career)) return null;
+/** Everything the next race's setup is made from, with the ideal the screens never show. */
+function balanceSetup(career: Career): { view: BalanceView; ideal: number } | null {
+  if (!usesBalance(career)) return null;
   const series = seriesOf(career);
   const round = nextRace(series, career.season);
   if (!round) return null;
   const track = seriesTrack(series, round);
-  const key = setupKey(series.id, round.trackId);
-  const range = setupRange(series.id);
-  const target = setupTarget(career.seed, series.id, round.trackId);
+  const key = balanceKey(series.id, round.trackId);
+  const pickKey = `${key}/${career.year}/${round.round}`;
+  const seed = raceSeed(career, round.round);
+  const base = balanceBase(career.seed, series.id, round.trackId);
+  const weather = weatherFor(seed);
   const chief = chiefOf(career);
-  const hint = setupHint(career.seed, series.id, round.trackId, {
+  const crewIn = {
     chiefStars: chief.stars,
     specialist: chief.specialty === track.kind,
     team: shopAverage(career.shop.facilities),
     driver: career.driver.ratings[track.kind],
-  });
-  const note = career.setupBook?.[key];
-  const known = note?.known ? target : null;
-  const picked = career.setupGuess?.key === key ? career.setupGuess.value : null;
-  const guess = known ?? picked ?? Math.round((hint.lo + hint.hi) / 2);
+  };
+  const crew = crewCall(seed, key, base, weather, crewIn);
+  const picked = career.balancePick?.key === pickKey ? career.balancePick.value : null;
+  const words = weatherWords(weather);
   return {
-    key,
-    trackName: track.name,
-    range,
-    lo: known ?? hint.lo,
-    hi: known ?? hint.hi,
-    known,
-    guess,
-    last: note ? { guess: note.guess, words: closeness(note.guess, target, range) } : null,
+    view: {
+      key,
+      pickKey,
+      trackName: track.name,
+      max: BALANCE.max,
+      weather,
+      sky: words.sky,
+      effect: words.effect,
+      crew,
+      error: crewError(crewIn),
+      pick: picked ?? crew.at,
+      read: readLevel(crewIn.driver, chief.stars),
+      last: career.balanceBook?.[key] ?? null,
+    },
+    ideal: idealFor(base, weather),
   };
 }
 
-/** Pick the setup number for the next race (Legend careers). */
-export function pickSetupNumber(career: Career, value: number): Career {
-  const v = setupNumberView(career);
+export function balanceView(career: Career): BalanceView | null {
+  return balanceSetup(career)?.view ?? null;
+}
+
+/** Pick the setting for the next race (Legend careers). */
+export function pickBalance(career: Career, value: number): Career {
+  const v = balanceView(career);
   if (!v) return career;
   return {
     ...career,
-    setupGuess: { key: v.key, value: Math.max(0, Math.min(v.range, Math.round(value))) },
+    balancePick: { key: v.pickKey, value: Math.max(-v.max, Math.min(v.max, Math.round(value))) },
   };
 }
 
@@ -692,9 +717,9 @@ export function raceSetup(career: Career): RaceSetup | null {
       speed: 1 + TEAM_STRENGTH_SPEED * strength,
     }),
   );
-  // Legend: the setup number in place of the slider, for you and for every AI team.
-  const numbers = setupNumberView(career);
-  const laneSetup = numbers ? undefined : careerLaneSetup(career, track);
+  // Legend: tight or loose in place of the slider, for you and for every AI team.
+  const tuning = balanceSetup(career);
+  const laneSetup = tuning ? undefined : careerLaneSetup(career, track);
   const tuneRng = (k: number) => ((Math.imul(seed ^ 0x7f4a7c15, k + 1) >>> 0) % 100003) / 100003;
   const config: RaceConfig = {
     seed,
@@ -712,16 +737,9 @@ export function raceSetup(career: Career): RaceSetup | null {
       const tm = teamOf(series, aiInOrder[i]?.number ?? '');
       const k = tm ? teamStrength(tm.name, track.kind) : 0;
       const withCar = k === 0 ? t : { ...t, car: (t.car ?? 0) + TEAM_STRENGTH_SPEED * k };
-      if (!numbers) return withCar;
+      if (!tuning) return withCar;
       const d = aiInOrder[i];
-      const tune = aiTune(
-        team(d?.number ?? ''),
-        d?.rating ?? 3,
-        numbers.range,
-        tuneRng(2 * i),
-        tuneRng(2 * i + 1),
-      );
-      return { ...withCar, tune };
+      return { ...withCar, balance: aiBalance(team(d?.number ?? ''), d?.rating ?? 3, tuneRng(i)) };
     }),
     starPar: STAR_PAR,
     starPace: STAR_PACE,
@@ -729,13 +747,13 @@ export function raceSetup(career: Career): RaceSetup | null {
     car,
     rivals: rivalNumbers(career.fans),
     ...(laneSetup ? { setup: laneSetup } : {}),
-    ...(numbers
+    ...(tuning
       ? {
-          tune: tuneScore(
-            numbers.guess,
-            setupTarget(career.seed, series.id, round.trackId),
-            numbers.range,
-          ),
+          balance: {
+            setting: tuning.view.pick,
+            miss: tuning.view.pick - tuning.ideal,
+            read: tuning.view.read,
+          },
         }
       : {}),
   };
@@ -770,8 +788,8 @@ export interface RaceReport {
   down: RatingKey[];
   /** How far each moved rating moved, in shown points. */
   moves: Partial<Record<RatingKey, number>>;
-  /** Legend: the setup number run, how close it was, and whether it was hit for the first time. */
-  setupNumber?: { guess: number; words: string; known: boolean };
+  /** Legend, tight or loose: the setting at the green and the flag, and how the car felt at the end. */
+  balance?: { start: number; end: number; feel: number; words: string };
 }
 
 /** Fold a finished race into the career. Returns the new career and a report. */
@@ -779,6 +797,8 @@ export function finishRace(
   career: Career,
   race: RaceState,
   goal: SponsorGoal,
+  /** Rounds the setup was changed under cautions (the chase race's `adjusted`). */
+  adjusted = 0,
 ): { career: Career; report: RaceReport } {
   const series = seriesOf(career);
   const round = nextRace(series, career.season);
@@ -824,15 +844,15 @@ export function finishRace(
     (raceSeed(career, round.round) ^ 0x2c1b3c6d) >>> 0,
     career.interviewSeen,
   );
-  // Legend: the setup number run here is remembered, and hit once it's known for good.
-  const numbers = setupNumberView(career);
-  const target = setupTarget(career.seed, series.id, round.trackId);
-  const setupBook = numbers
-    ? {
-        ...career.setupBook,
-        [numbers.key]: noteAfter(career.setupBook?.[numbers.key], numbers.guess, target),
-      }
-    : career.setupBook;
+  // Legend: the crew writes down where the setup ended and how it felt, for next time here.
+  const tuning = balanceSetup(career);
+  const balanceNote = tuning
+    ? noteAfter(tuning.view.pick, adjusted, tuning.ideal, tuning.view.weather)
+    : null;
+  const balanceBook =
+    tuning && balanceNote
+      ? { ...career.balanceBook, [tuning.view.key]: balanceNote }
+      : career.balanceBook;
   const moves = ratingMoves(career.driver.ratings, driver.ratings);
   const up = RATING_KEYS.filter((k) => (moves[k] ?? 0) > 0);
   const down = RATING_KEYS.filter((k) => (moves[k] ?? 0) < 0);
@@ -846,7 +866,7 @@ export function finishRace(
     ...(interview ? { interviewSeen: noteSeen(career.interviewSeen, interview) } : {}),
     // Last week's headline is old news once the next race runs.
     news: null,
-    ...(setupBook ? { setupBook } : {}),
+    ...(balanceBook ? { balanceBook } : {}),
     totals: {
       starts: career.totals.starts + 1,
       wins: career.totals.wins + (pos === 1 ? 1 : 0),
@@ -877,12 +897,13 @@ export function finishRace(
       up,
       down,
       moves,
-      ...(numbers
+      ...(balanceNote
         ? {
-            setupNumber: {
-              guess: numbers.guess,
-              words: closeness(numbers.guess, target, numbers.range),
-              known: numbers.known === null && numbers.guess === target,
+            balance: {
+              start: balanceNote.start,
+              end: balanceNote.end,
+              feel: balanceNote.feel,
+              words: feelWords(balanceNote.feel),
             },
           }
         : {}),
