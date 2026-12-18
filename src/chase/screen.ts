@@ -67,7 +67,14 @@ export interface ChaseRun {
   playerSlot: number;
   level: Difficulty;
   /** The AI cars in grid order (your car's slot is skipped): number, stars, team car pace. */
-  entries: { num: string; stars: number; car: number; style?: DriverStyle; tune?: number }[];
+  entries: {
+    num: string;
+    stars: number;
+    car: number;
+    grip?: number;
+    style?: DriverStyle;
+    tune?: number;
+  }[];
   playerNum: string;
   /** Your car: top speed, grip, how easily it damages. */
   car?: { speed: number; grip: number; damage: number };
@@ -1033,6 +1040,7 @@ export function createChaseScreen(
       ...aiEntry(e.num, e.stars, e.car, run.level),
       ...(e.style ? { style: e.style } : {}),
       ...(e.tune !== undefined ? { tune: e.tune } : {}),
+      ...(e.grip !== undefined ? { grip: e.grip } : {}),
     }));
     entries.splice(run.playerSlot, 0, {
       num: run.playerNum,

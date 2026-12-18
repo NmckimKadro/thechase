@@ -561,6 +561,8 @@ export function startGame(): void {
             // A rival who fired back in the press is a little faster too.
             stars: (d?.rating ?? 3) + (heated.has(c.num) ? INTERVIEW.heatStars : 0),
             car: traits[i]?.car ?? 0,
+            // A career car's grip: its team's chassis and its driver's rating, like yours.
+            ...(traits[i]?.grip !== undefined ? { grip: traits[i]?.grip } : {}),
             // The roster's driving style carries into the race; a rival races you hard.
             ...(c.rival ? { style: 'aggressive' as const } : d ? { style: d.style } : {}),
             // How close the team's setup came to the track's number (Legend career).
@@ -1254,7 +1256,12 @@ export function startGame(): void {
     },
     hire(chief) {
       if (!career) return;
-      career = hireChief(career, chief);
+      const next = hireChief(career, chief);
+      if (!next) return;
+      career = next;
+      hub.setNotice(
+        `${chief.name} is your crew chief. You paid ${money(chief.salary)} for the season.`,
+      );
       saveCareer(store, career);
       renderHub();
     },
@@ -1299,8 +1306,13 @@ export function startGame(): void {
         r.buyout > 0
           ? ` Your old team paid ${money(r.buyout)} for the shop levels you bought.`
           : '';
+      const chief = r.chiefLeft
+        ? ` ${r.chiefLeft} left: you couldn't pay the crew chief's salary for the season.`
+        : r.chiefPaid > 0
+          ? ` You paid your crew chief ${money(r.chiefPaid)} for the season.`
+          : '';
       hub.setNotice(
-        `${letGo}${start}${buyout}${goal}${losses} Sign your sponsor deals before the first race.`,
+        `${letGo}${start}${buyout}${chief}${goal}${losses} Sign your sponsor deals before the first race.`,
       );
       // A sponsor deal that ran out: pick the next one right after the team.
       hub.setTab(career.sponsor ? 'race' : 'sponsor');

@@ -41,7 +41,9 @@ describe('crew chiefs', () => {
 
   it('costs more for more stars', () => {
     expect(salaryFor(5)).toBeGreaterThan(salaryFor(3));
-    expect(salaryFor(1)).toBe(5);
+    expect(salaryFor(1)).toBe(8);
+    // A season in the Premier Series (pay 4) costs four times the regional tour's.
+    expect(salaryFor(5, 4)).toBe(800);
   });
 
   it('boosts the specialty rating, speeds up its growth, and adds a little speed', () => {

@@ -63,6 +63,8 @@ export interface ChaseEntry {
   style?: DriverStyle;
   /** How close the car's setup came to the track's number, 0 to 1 (Legend career; none: no effect). */
   tune?: number;
+  /** An AI car's grip from its team's chassis and its driver's rating, × (yours is `ChaseSetup.car`). */
+  grip?: number;
 }
 
 export interface ChaseCar {
@@ -664,7 +666,7 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       finishTime: 0,
       skill,
       pace: (player ? (setup.car?.speed ?? 1) : e.pace + (r() - 0.5) * 0.004) * tuneSpeed(e.tune),
-      gripMul: (player ? (setup.car?.grip ?? 1) : 1) * tuneGrip(e.tune),
+      gripMul: (player ? (setup.car?.grip ?? 1) : (e.grip ?? 1)) * tuneGrip(e.tune),
       damageMul: player ? (setup.car?.damage ?? 1) : 1,
       hurtK: player ? (setup.hurt ?? 1) : 1,
       lane: t.pack ? i % 2 : t.road ? r() * 0.15 : laneFor(step, r()),

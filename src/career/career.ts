@@ -20,6 +20,7 @@ import {
   type RaceState,
   type LaneSetup,
   type Track,
+  type TrackKind,
 } from '../sim';
 import { TEAM_STRENGTH_SPEED, teamStrength } from '../data/team-strengths';
 
@@ -39,12 +40,15 @@ import {
   type Facilities,
   type SeasonRace,
   type Series,
+  type Team,
 } from '../data/tour';
 import {
   boostedRatings,
   chiefGrowth,
   chiefSetup,
   CREW_CHIEF,
+  salaryFor as chiefSalaryFor,
+  SPECIALTIES,
   starterChief,
   type CrewChief,
 } from './crew-chief';
@@ -55,6 +59,7 @@ import {
   endSeason as ageDriver,
   newDriver,
   raceGrowth,
+  ratingFor,
   RATING_KEYS,
   shown,
   trackRating,
@@ -455,9 +460,13 @@ export function chiefOf(career: Career): CrewChief {
   return career.chief ?? starterChief(career.seed);
 }
 
-/** Hire a chief from the list: the old one leaves. Salary is paid race by race. */
-export function hireChief(career: Career, chief: CrewChief): Career {
-  return { ...career, chief };
+/**
+ * Hire a chief from the list: the old one leaves. The season's salary is paid now, in full,
+ * whenever in the season you hire (Nolan, Dec 18). Null if you can't pay it.
+ */
+export function hireChief(career: Career, chief: CrewChief): Career | null {
+  if (career.money < chief.salary) return null;
+  return { ...career, chief, money: career.money - chief.salary };
 }
 
 /** A fresh hiring list, for `CREW_CHIEF.refreshCost`. Null if the player can't pay. */
@@ -647,6 +656,54 @@ export function aiTraitsWithCars(
 }
 
 /**
+ * An AI car in a career race, built by the same rules as yours (Nolan, Dec 10: "same rules,
+ * skill by stars"; Dec 18: the AI's cars were missing what yours gets, so a top team's
+ * teammate ran 1.5% slower in the same car): its team's shops as speed and grip, a crew chief
+ * as good as the team (half its shop level in stars, a specialty seeded by the team), the
+ * team's strength at this kind of track, and its driver's rating as grip. `car` is the top
+ * speed's share over a stock car (the chase race's pace), `grip` the corner grip's multiple.
+ */
+export function aiCareerCar(
+  team: Team | undefined,
+  stars: number,
+  kind: TrackKind,
+): { car: number; grip: number } {
+  const facilities = team?.facilities ?? { engine: 3, chassis: 3, body: 3 };
+  const shops = carSetup(facilities);
+  const rating = ratingFor(Math.min(5, Math.max(0.5, stars)));
+  const driver = driverSetup(
+    {
+      short: rating,
+      intermediate: rating,
+      superspeedway: rating,
+      drafting: rating,
+      racecraft: rating,
+      restarts: rating,
+    },
+    kind,
+  );
+  let speed = shops.speed;
+  if (team) {
+    let h = 2166136261;
+    for (let i = 0; i < team.id.length; i++) h = Math.imul(h ^ team.id.charCodeAt(i), 16777619);
+    const specialty = SPECIALTIES[(h >>> 0) % SPECIALTIES.length] ?? 'intermediate';
+    const chief = chiefSetup(
+      {
+        id: `ai-${team.id}`,
+        name: '',
+        stars: Math.min(5, Math.max(0.5, Math.round(teamRating(team)) / 2)),
+        specialty,
+        salary: 0,
+        age: 50,
+      },
+      kind,
+    );
+    speed *= chief.speed * (1 + TEAM_STRENGTH_SPEED * teamStrength(team.name, kind));
+  }
+  return { car: speed - 1, grip: shops.grip * driver.grip };
+}
+
+/**
  * Recent form on the grid (Dec 16, the playtest critic: a rookie started 24th of 24 race after
  * race, even after a 5th and a 3rd): the last `CAREER.formRaces` finishes this season, as stars
  * up to `CAREER.formStars` either way. No races yet, no change.
@@ -708,10 +765,12 @@ export function raceSetup(career: Career): RaceSetup | null {
       aiInOrder,
       aiInOrder.map((d) => team(d.number)),
     ).map((t, i) => {
-      // Teams that run better at this kind of track (team-strengths.ts).
-      const tm = teamOf(series, aiInOrder[i]?.number ?? '');
-      const k = tm ? teamStrength(tm.name, track.kind) : 0;
-      const withCar = k === 0 ? t : { ...t, car: (t.car ?? 0) + TEAM_STRENGTH_SPEED * k };
+      // Each AI car is built like yours: its team's shops, chief and strength, its driver's rating.
+      const d0 = aiInOrder[i];
+      const withCar = {
+        ...t,
+        ...aiCareerCar(teamOf(series, d0?.number ?? ''), d0?.rating ?? 3, track.kind),
+      };
       if (!numbers) return withCar;
       const d = aiInOrder[i];
       const tune = aiTune(
@@ -791,7 +850,8 @@ export function finishRace(
   const prize = earningsFor(pos, race.cars.length, st.lapsLed, series.pay).total;
   const outcome = { position: pos, out: race.player.out };
   const sponsor = career.sponsor ? sponsorPay(goal, outcome) : 0;
-  const salary = Math.round(chiefOf(career).salary / series.schedule.length);
+  // The chief's salary is paid up front (on hiring and at each season's start), not race by race.
+  const salary = 0;
   const bills = shopBills(career.shop.facilities, series.pay);
   const growth = raceGrowth(race);
   const driver = applyGrowth(career.driver, {
@@ -983,6 +1043,10 @@ export interface SeasonReport {
   owner: OwnerVerdict;
   /** What the old team paid back for the shop levels you bought (0 when staying). */
   buyout: number;
+  /** The crew chief's salary paid for the new season (0 with the free starter chief). */
+  chiefPaid: number;
+  /** The chief who left because the new season's salary couldn't be paid, or null. */
+  chiefLeft: string | null;
 }
 
 /**
@@ -1077,6 +1141,14 @@ export function closeSeason(
   const buyout = leaving
     ? shopBuyout(upkeep.shop, baseFacilities(series, career.contract.teamId))
     : 0;
+  // The chief's next season is paid at its start, at the new series' rate; if the money
+  // isn't there, the chief leaves and the free starter chief is back.
+  const before = career.money + (sign?.bonus ?? 0) + contract.salary + buyout;
+  const hired = career.chief && career.chief.salary > 0 ? career.chief : null;
+  const due = hired ? chiefSalaryFor(hired.stars, nextSeriesNow.pay) : 0;
+  const keepChief = hired !== null && before >= due;
+  const chiefPaid = keepChief ? due : 0;
+  const chiefLeft = hired && !keepChief ? hired.name : null;
   return {
     career: {
       ...career,
@@ -1086,7 +1158,8 @@ export function closeSeason(
       driver,
       shop,
       // A signing bonus on signing, and the salary at the start of each season of the deal.
-      money: career.money + (sign?.bonus ?? 0) + contract.salary + buyout,
+      money: before - chiefPaid,
+      chief: hired ? (keepChief ? { ...hired, salary: due } : null) : career.chief,
       sponsor,
       // Rivals are car numbers in this series; a new series starts clean.
       fans: { ...career.fans, rivals: moved ? [] : rivals },
@@ -1103,6 +1176,14 @@ export function closeSeason(
       hires: 0,
       owner,
     },
-    report: { summary, dropped: upkeep.dropped, down, owner: verdict, buyout },
+    report: {
+      summary,
+      dropped: upkeep.dropped,
+      down,
+      owner: verdict,
+      buyout,
+      chiefPaid,
+      chiefLeft,
+    },
   };
 }

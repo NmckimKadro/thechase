@@ -295,6 +295,18 @@ AI cars set up for a side prefer that side's edge lane (`preferredLane`) and get
 
 The crew chief's specialty track type adds `CREW_CHIEF.specialtySpeed` (0.5%) car speed there. Teams carry track-type strengths from their real teams' 2026 Cup records (`TEAM_STRENGTH` in `src/data/team-strengths.ts`, -1 to 1, × `TEAM_STRENGTH_SPEED` 0.3%): Average Joe (Gibbs) short and intermediate +1; 7/11 (23XI) superspeedway +1, intermediate +0.5; Captain's (Penske) short +1, intermediate +0.5, superspeedway -0.5; Hen House (Hendrick) intermediate +0.5, short -0.5, superspeedway -1. AI cars on those teams get it as pace.
 
+**AI career cars (Dec 18).** Nolan's logged races (40 kept: a Truck, a National and 3 Premier races on Legend) showed him winning 16 of 34 non-pack races, 12 of them from the first row, flat out all lap with the best lap in the field in 20 of 26. His car had the team's engine and chassis, his crew chief and his ratings (about +1.8% top speed and +1.9% grip on a top Premier team), while an AI car's pace only compared its team with the front-runners' teams (`teamCarPace`: the best AI teams +0%), with no chassis grip and no chief: his teammate in the same car was 1.5% slower. Now `aiCareerCar` in career.ts builds every AI career car by your rules: `carSetup` of its team's shops (speed and grip), a chief of half its team's level in stars with a specialty seeded by the team (`chiefSetup`), the team's strength, and its driver's stars as a rating through `driverSetup` (grip). Quick and weekly races keep `aiTraitsWithCars` (your car there is the neutral level 5).
+
+Measured with `CAREER_PROBE=1 npx vitest run tools/chase-probe/career` (the bot in your career car at a 5-star Legend AI driver's hands, 1.028, a 5-star intermediate chief; one season, non-pack races, from the career's grid and from 13th):
+
+| Season | Before: avg finish, wins | After | From 13th, before → after |
+|---|---|---|---|
+| Premier, Legend, Captain's Racing (shop 9.7), 5 stars | 5.4, 6 of 17 | 7.8, 4 of 17 | 11.7 → 11.3 |
+| National, Legend, Senior Motorsports (7.7), 5 stars | 4.4, 6 of 14 | 6.8, 3 of 14 | 8.3 → 11.5 |
+| Truck, Legend, LokiSport (6.7), 4 stars, 3-star chief | 2.5, 4 of 11 | 4.2, 2 of 11 | 9.9 → 11.5 |
+| Premier, Pro, Timber Brothers (7.7), 4 stars, 3-star chief, hands 1.0 | 16.1, 1 of 17 | 18.2, 0 of 17 | 11.0 → 13.0 |
+| Regional, Pro, Turbo Motorsports (4.3), 2.5 stars, 1-star chief, hands 0.995 | 3.7, 2 of 9 | 9.8, 1 of 9 | 10.9 → 12.1 |
+
 Before → after, with the bot balanced. The 5-lap test and the full races run on Sunflower, whose groove isn't to one side, so they don't change: 5-lap (300 seeds) Rookie 80.0%, Pro 22.7%, Legend 4.0%; full 20 cars Rookie 95.0%, Pro 43.3%, Legend 20.0%; 40 cars 63.3%, 20.0%, 0%.
 
 Per track, 20 cars from P13, 40 seeds (`npm run balance:tracks`). Superspeedways and middle-groove tracks don't change. On the others the back of the field splits off the groove, so traffic in it thins and the bot wins a little more on Pro:
@@ -606,7 +618,7 @@ The bot on Pro and Legend (20 cars, 10 minutes, 6 seeds) scores about 60 to 85 p
 
 ## Crew chiefs
 
-`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star (0.5% more at a track of their specialty type), works the car setup (Car setup), adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is $5,000 × stars² a season ($5k at 1 star, $45k at 3, $125k at 5).
+`CREW_CHIEF` in `src/career/crew-chief.ts`. Four chiefs are on the market each season, 1 star up to the best on offer (3.5 at first). A chief adds 0.04% car speed per star (0.5% more at a track of their specialty type), works the car setup (Car setup), adds 20% of their stars (to the nearest half star) to the driver's rating in their specialty, and makes progress there grow 15% faster per star. Salary is 8 CC × stars² × the series' `pay` a season (Nolan, Dec 18: much dearer, and paid in full when you hire, mid-season too): 8 CC at 1 star, 72 at 3, 200 at 5 in the regional tour, 800 at 5 in the Premier Series. Hiring needs the whole season's salary in the bank (`hireChief`); there's no salary race by race. Each new season's salary is paid when it starts, at the new series' rate (`closeSeason`, `SeasonReport.chiefPaid`); if the money isn't there the chief leaves (`chiefLeft`) and the free half-star chief is back.
 
 With a 2.5-star driver at an intermediate-specialty track (Pro, 5-lap scenario, 200 seeds): no chief 25.0% wins (P3.04), 3-star chief 27.0% (P2.85), 5-star chief 30.0% (P2.69).
 

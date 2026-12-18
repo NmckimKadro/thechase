@@ -424,10 +424,10 @@ export function offSeason(career: Career): boolean {
 /** The best crew chief on the market grows with the driver. Refresh hires draws a new list. */
 export function chiefMarket(career: Career): CrewChief[] {
   const best = Math.min(5, 2.5 + overall(career.driver.ratings) / 2);
-  return crewChiefMarket(career.seed, career.year, best, career.hires ?? 0);
+  return crewChiefMarket(career.seed, career.year, best, career.hires ?? 0, seriesOf(career).pay);
 }
 
-/** What a chief costs, for a staff card: "11 CC a season" or "Free". */
+/** What a chief costs, for a staff card: "88 CC a season" or "Free". */
 export function chiefPrice(chief: CrewChief): string {
   return chief.salary > 0 ? `${money(chief.salary)} a season` : 'Free';
 }
