@@ -1191,8 +1191,10 @@ function stepCar(
   if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));
   const air = 1 - t.draft * c.draft - t.push * c.pushed;
   const q = (vf / vmax) * (vf / vmax);
-  let acc =
-    gas * t.a0 * (c.done ? 0.5 : 1) - t.a0 * q * air - (gas > 0.5 ? 0 : 0.8) - brake * CHASE.brake;
+  let acc = gas * t.a0 * (c.done ? 0.5 : 1) - t.a0 * q * air;
+  // On the gas, speed a tow built up over the engine's own top speed carries: it bleeds off slowly.
+  if (acc < 0 && gas > 0.5 && vf > vmax) acc *= CHASE.carry;
+  acc -= (gas > 0.5 ? 0 : 0.8) + brake * CHASE.brake;
   if (c.onGrass) acc -= vf * 0.25;
   // Up a climb the car slows; down a hill it runs on.
   if (t.hill) acc -= H.gravity * H.feel * slopeAt(t.hill, c.s) * Math.sign(vf);
@@ -1429,7 +1431,7 @@ function collide(race: ChaseRace): void {
 
 function air(race: ChaseRace): void {
   const t = race.t;
-  const reach = t.pack ? 55 : 32;
+  const reach = t.pack ? 55 : CHASE.draftReach;
   // In a pack the hole in the air is wide: a car that pulls out keeps part of the tow until it is ahead.
   const wake = t.pack ? CHASE.pack.wake : 2.2;
   for (const c of race.cars) {
@@ -1454,7 +1456,7 @@ function air(race: ChaseRace): void {
       }
     }
   for (const c of race.cars) {
-    c.draft += clamp(c.draftN - c.draft, -2.5 * DT, 1.6 * DT);
+    c.draft += clamp(c.draftN - c.draft, -CHASE.draftFade * DT, 1.6 * DT);
     c.pushed += clamp(clamp(c.pushN, 0, 1) - c.pushed, -2 * DT, 2 * DT);
   }
 }

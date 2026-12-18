@@ -60,7 +60,7 @@ it.skipIf(!process.env.CAREER_PROBE)('career probe', { timeout: 3_600_000 }, () 
   setActiveRoster(seriesDrivers(series), series.carClass.id);
   const rounds = Math.min(Number(process.env.PROBE_ROUNDS ?? series.schedule.length), series.schedule.length);
   const rows: string[] = [];
-  const tally = { grid: [] as number[], fin: [] as number[], wins: 0, fin13: [] as number[], wins13: 0 };
+  const tally = { grid: [] as number[], fin: [] as number[], wins: 0, fin13: [] as number[], wins13: 0, changes: [] as number[] };
   for (let k = 0; k < rounds; k++) {
     const rs = raceSetup(career);
     if (!rs) break;
@@ -72,13 +72,13 @@ it.skipIf(!process.env.CAREER_PROBE)('career probe', { timeout: 3_600_000 }, () 
       return {
         ...aiEntry(num, tr?.rating ?? 3, tr?.car ?? 0, level),
         ...(tr?.style ? { style: tr.style } : {}),
-        ...(tr?.tune !== undefined ? { tune: tr.tune } : {}),
+        ...(tr?.balance !== undefined ? { balance: tr.balance } : {}),
         ...(tr?.grip !== undefined ? { grip: tr.grip } : {}),
       };
     });
     const run = (slot: number) => {
       const entries = [...ai];
-      entries.splice(slot, 0, { num: '88', skill, pace: 1, tune: 1 });
+      entries.splice(slot, 0, { num: '88', skill, pace: 1 });
       const r = createChaseRace({
         track: t,
         seed: cfg.seed,
@@ -90,13 +90,18 @@ it.skipIf(!process.env.CAREER_PROBE)('career probe', { timeout: 3_600_000 }, () 
         ...(cfg.car ? { car: { speed: cfg.car.speed, grip: cfg.car.grip, damage: cfg.car.damage } } : {}),
         ...(cfg.setup ? { setup: cfg.setup } : {}),
       });
+      let leader = '';
+      let changes = 0;
       while (!r.over && r.tick < 60 * 1200) {
         stepChase(r, null);
         r.events.length = 0;
+        const now = r.order[0]?.num ?? '';
+        if (r.green && leader && now !== leader) changes++;
+        if (r.green) leader = now;
       }
       const place = r.order.findIndex((c) => c.player) + 1;
       const best = r.stats.bestLap;
-      return { r, place, best };
+      return { r, place, best, changes };
     };
     const a = run(cfg.playerSlot);
     const b = run(12);
@@ -106,11 +111,12 @@ it.skipIf(!process.env.CAREER_PROBE)('career probe', { timeout: 3_600_000 }, () 
       tally.grid.push(cfg.playerSlot + 1);
       tally.fin.push(a.place);
       tally.fin13.push(b.place);
+      tally.changes.push(a.changes);
       if (a.place === 1) tally.wins++;
       if (b.place === 1) tally.wins13++;
     }
     rows.push(
-      `${String(k + 1).padStart(2)} ${rs.track.id.padEnd(14)} ${t.pack ? 'pack' : '    '} grid ${String(cfg.playerSlot + 1).padStart(2)} -> ${String(a.place).padStart(2)}  | 13th -> ${String(b.place).padStart(2)}  laps ${cfg.laps} best ${a.best.toFixed(2)} field ${a.r.stats.fieldBest.toFixed(2)}`,
+      `${String(k + 1).padStart(2)} ${rs.track.id.padEnd(14)} ${t.pack ? 'pack' : '    '} grid ${String(cfg.playerSlot + 1).padStart(2)} -> ${String(a.place).padStart(2)}  | 13th -> ${String(b.place).padStart(2)}  laps ${cfg.laps} best ${a.best.toFixed(2)} field ${a.r.stats.fieldBest.toFixed(2)} lead changes ${a.changes}`,
     );
     career = {
       ...career,
@@ -119,7 +125,7 @@ it.skipIf(!process.env.CAREER_PROBE)('career probe', { timeout: 3_600_000 }, () 
   }
   const avg = (x: number[]) => (x.reduce((p, q) => p + q, 0) / Math.max(1, x.length)).toFixed(1);
   rows.push(
-    `${series.id} ${level} ${team.name} (shop ${teamRating(team).toFixed(1)}) stars ${stars} chief ${chiefStars} skill ${skill}: grid avg ${avg(tally.grid)}, finish avg ${avg(tally.fin)}, wins ${tally.wins}/${tally.fin.length} | from 13th avg ${avg(tally.fin13)}, wins ${tally.wins13}`,
+    `${series.id} ${level} ${team.name} (shop ${teamRating(team).toFixed(1)}) stars ${stars} chief ${chiefStars} skill ${skill}: grid avg ${avg(tally.grid)}, finish avg ${avg(tally.fin)}, wins ${tally.wins}/${tally.fin.length} | from 13th avg ${avg(tally.fin13)}, wins ${tally.wins13} | lead changes a race ${avg(tally.changes)}`,
   );
   console.log('\n' + rows.join('\n'));
 });

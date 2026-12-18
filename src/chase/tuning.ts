@@ -49,7 +49,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 40,
     a0: 7.5,
     grip: 16,
-    draft: 0.05,
+    draft: 0.07,
     push: 0,
     pack: false,
     cornerK: 0.97,
@@ -68,7 +68,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 52,
     a0: 6,
     grip: 25,
-    draft: 0.07,
+    draft: 0.1,
     push: 0.01,
     pack: false,
     cornerK: 0.99,
@@ -87,7 +87,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 56,
     a0: 4,
     grip: 34,
-    draft: 0.15,
+    draft: 0.17,
     push: 0.05,
     pack: true,
     cornerK: 1,
@@ -106,7 +106,7 @@ export const TEMPLATES: Record<'short' | 'speedway' | 'super' | 'road', Template
     vmax: 50,
     a0: 7,
     grip: 19,
-    draft: 0.06,
+    draft: 0.08,
     push: 0,
     pack: false,
     cornerK: 0.98,
@@ -247,6 +247,16 @@ export const CHASE = {
    * flat out past the limit the catch is this much weaker, so the slide grows and the car spins.
    */
   slideGas: 0.8,
+  /**
+   * The draft (Nolan, Dec 18: a leader should have to work to stay there, and a tow should carry
+   * after you pull out instead of the car dropping straight back to its own top speed): it reaches
+   * `draftReach` m behind a car off the pack tracks (55 on them), and when you leave it the tow
+   * fades at `draftFade` a second; above the engine's own top speed the extra speed bleeds off at
+   * `carry` of the rate the air alone would take it (1 is the old car: gone in about a second).
+   */
+  draftReach: 40,
+  draftFade: 1,
+  carry: 0.4,
   /** Grip lost in dirty air, and per point of damage; top speed lost per point of damage. */
   dirtyAir: 0.05,
   damageGrip: 0.0012,
