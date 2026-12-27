@@ -6,13 +6,13 @@ The balance numbers, what they were measured with and the targets. The race's ow
 
 `tests/balance.test.ts` runs the test driver (the AI in your car at `TEST_DRIVER_SKILL` 0.985, `src/chase/plan.ts`) through 5 laps of Sunflower from 7th of 10 on fixed seeds (1000 and up), on each difficulty. The test driver isn't a person: it drives the racing line a little under the limit and never makes a mistake, so its win rate isn't a player's. The test checks that each difficulty is harder than the one below, that Rookie can be won from mid-pack (15% or more, average P4 or better) and that Legend is hard (average P6 or worse). `npm test` runs 40 races each; `npm run balance` prints the table over 300 (`BALANCE_RACES`).
 
-Dec 18, 300 races each (seeds 1000–1299):
+300 races each (seeds 1000–1299), before and after the harder first lap and drivers cracking under pressure (Dec 27, below). The test driver doesn't race the first lap harder itself, so it stays the same yardstick (when it did, it won 78.7% on Rookie):
 
-| | Wins | Average finish |
-|---|---|---|
-| Rookie | 38.7% | P2.66 |
-| Pro | 1.7% | P5.45 |
-| Legend | 0% | P7.71 (best 3rd) |
+| | Wins, Dec 18 | Wins, Dec 27 | Average finish, Dec 18 | Average finish, Dec 27 |
+|---|---|---|---|---|
+| Rookie | 38.7% | 33.7% | P2.66 | P2.98 |
+| Pro | 1.7% | 1.7% | P5.45 | P5.96 |
+| Legend | 0% | 0% | P7.71 | P8.32 |
 
 Win-rate targets for a person on each difficulty aren't set for this race yet: the live race log (`GET /api/chase?op=pace`, docs/ONLINE.md) is where to measure them.
 
@@ -254,6 +254,46 @@ Short and flat tracks lift for the turns before the tow runs out, so the half-li
 | Spots the five quickest cars gained | 0.0 | 0.6 |
 
 Career probe (the bot in a top team's 5-star car, Legend, pack tracks skipped): Premier average finish 6.9 → 9.8 (wins 1 → 1 of 17), from 13th 9.8 → 13.3, lead changes 2.1 → 2.8 a race; National 7.1 → 6.9 (wins 2 → 3 of 14), from 13th 11.9 → 13.2, lead changes 2.6 → 2.4.
+
+**The first lap** (Nolan, Dec 26; `CHASE.firstLap`, ovals that aren't pack tracks). His race log (Legend career, 7 races from 7th or worse): 7.1 spots gained on lap 1 and 2.1 over the rest of the race. The AI drove the first lap like any other: it hung back into the turns, lifted for the car ahead and gave up a spot door to door. Now, for `start` 0.8 of a lap after the green and `restart` 0.5 after a restart, fading over `fade` 0.4 of a lap, AI cars don't hang back, look for a pass `close` 50% nearer the car ahead, take a gap within `look` 4 m about `dive` 3 times a second (× 0.5 + boldness), lose less off the line, hold their ground door to door, and drivers bolder than `coverBold` 0.6 cover the side you come on.
+
+That first version still gave up 4.1 spots on lap 1 (Nolan, Dec 27: "That's still a lot of gains in one lap"). About 90% of those passes were on the inside, for two reasons. With everyone at full gas the bottom lane is the short way round, about 9 m a turn for each lane, so while the field is bunched up `laneEven` 0.9 of a higher lane's extra distance is made up in top speed, for every car, yours too, as on the pack tracks. And AI cars in the pack jabbed at the brakes behind each other, losing 7 to 13 m/s each over the lap, so now they sit `bumper` 0.2 m off the car ahead and match its speed (`follow` 1 m/s of closing for each meter of room). Tried and left out: AI cars running the bottom lane on lap 1 (no change), staying in the gas without matching speeds (no change), `bumper` 0.6 (2.0 to 2.6 spots).
+
+**Pressure** (Nolan, Dec 26: "Stay on someone's bumper and they may miss a corner or spin"; `CHASE.pressure`, everywhere but the pack tracks). 8 of his 10 logged races had no caution, so he rarely got to use the tighter and looser changes. A car within `near` 5 m of an AI driver's bumper and `wideOf` 2.6 m across puts him under pressure, yours or another AI car. After `from` 3 s he may miss the next corner, up to `chance` 20% a turn at `full` 10 s (on two-turn tracks; shared out over more turns, × `road` 0.4 on a road course), × his share: `perStar` 25% less for each star over 3 and more for each under, and by style (`styles`: clean 0.8, blocker 0.9, aggressive 1.1, rookie 1.7). A mistake smokes the tires, runs him `wide` 3.5 m off his line (down off the wall where the groove is up there) and `cost` 7% slower for `time` 1.6 s. `spin` 10% of them are spins (not on Rookie, and fewer in fields over 24 cars), which bring out the caution. Nobody cracks in the first `calm` 12 s of a green.
+
+With it, any AI car closing too fast on a slower one gets on the brakes in time, mid-pass too: most hard hits were a passing car running into the back of the next one at full gas.
+
+`FIRST=12 npx vitest run tools/chase-probe/first-lap --silent=false` (a modeled thumb that brakes for the turns, FIRST_STYLES=brake, eight ovals, 7 laps, regional power, 24 cars, from 16th unless noted):
+
+| Before → after | Spots gained, lap 1 | Spots gained, the rest | Mistakes a race | Hard hits a race | Cautions a race | Races with a caution | Wins |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Legend (96 races) | 6.9 → 1.9 | -2.5 → 2.2 | 0 → 5.1 | 10.3 → 7.8 | 0.24 → 0.81 | 22% → 54% | 3 → 3 |
+| Legend from the pole (64) | -0.8 → -1.3 | -4.6 → -4.0 | 0 → 5.6 | 9.7 → 13.8 | 0.20 → 0.97 | 17% → 48% | 19 → 11 |
+| Pro (64) | 7.6 → 3.0 | -0.8 → 3.8 | 0 → 5.8 | 9.7 → 5.6 | 0.28 → 0.69 | 23% → 45% | 6 → 7 |
+| Rookie (48) | 8.8 → 5.8 | 1.6 → 4.6 | 0 → 5.0 | 7.3 → 2.9 | 0 → 0 | none | 18 → 16 |
+| Premier, 40 cars, from 20th (32) | 5.6 → 0.4 | -8.2 → -3.1 | 0 → 10.4 | 36.6 → 29.2 | 0.28 → 0.81 | 28% → 47% | 0 → 0 |
+| Road courses, 5 laps, the line thumb (24) | -3.7 → -2.8 | -4.3 → -5.0 | 0 → 3.0 | 14.3 → 15.6 | 0.58 → 0.83 | 33% → 54% | 0 → 0 |
+
+**Track by track** (Nolan, Dec 27: "check which tracks need fixing still and adjust them one by one"). The table above is before this step. All 17 ovals measured with two thumbs (one brakes for the turns, one is flat out in the middle): ten still gave up 3 to 8 spots on lap 1. On the fast ones the AI took the green in two rows, then both rows moved up to the wall on the straights, so nearly nobody was left on the inside (1 to 5% of the cars ahead) and you drove up through the gap. `CHASE.firstLap.tracks` has a setting per track: `rows` is how firmly the two rows hold while the first lap lasts, the inside row at `rowAt` -0.35 of the half width or on its own line if that's lower, the outside row `rowGap` 2.7 m up from it; `look` is how close an AI car is before it dives for a gap (4 m elsewhere), since dives stacked up the cars behind at Crossroads and Granite State. Legend, 24 cars, regional power, from 16th, 14 races each before and 14 to 20 after:
+
+| Before → after | Setting | Lap 1, brakes | Lap 1, flat out | Wins, flat out | Hard hits, brakes |
+| --- | --- | --- | --- | --- | --- |
+| Palmetto | rows 0.85 | 7.1 → 1.7 | 8.4 → 2.6 | 57% → 30% | 12.9 → 12.2 |
+| Great Lakes | rows 1 | 7.5 → 3.0 | 7.5 → 3.1 | 43% → 14% | 8.1 → 5.3 |
+| Crossroads | rows 1, look 2 | 7.7 → 1.8 | 7.4 → 2.6 | 36% → 10% | 8.8 → 6.5 |
+| Tri-Peaks | rows 1 | 6.1 → 3.5 | 7.9 → 5.8 | 50% → 30% | 5.6 → 8.8 |
+| First State | rows 1 | 4.4 → 1.9 | 5.1 → 2.0 | 0 → 0 | 5.2 → 4.6 |
+| Sunflower | rows 1 | 4.0 → 0.4 | 3.3 → 1.1 | 0 → 0 | 6.1 → 6.0 |
+| Queen City | rows 1 | 3.9 → 1.8 | 3.9 → 1.8 | 14% → 0 | 9.1 → 7.4 |
+| Neon Valley | rows 1 | 2.7 → 1.8 | 5.4 → 4.2 | 43% → 10% | 13.6 → 11.3 |
+| South Beach | rows 1 | 2.3 → -0.5 | 4.6 → 2.1 | 14% → 7% | 17.4 → 11.2 |
+| Granite State | look 2 | 3.1 → 2.0 | 7.6 → 5.8 | 0 → 0 | 5.9 → 3.9 |
+
+Left alone, lap 1 with the brakes and flat out: Windy City 2.4 and 4.1, State Line 1.5 and 4.0, The Handle 1.7 and 2.6, Valley of the Sun -0.9 and 1.4, Moonshine Hill -1.6 and 1.9, Blue Ridge -2.0 and 1.8, Music City -2.0 and -0.1. With 40 Premier cars, rows cut the hard hits on lap 1 at South Beach (60.7 → 12.5), Neon Valley (25.5 → 9.7) and Palmetto (24.6 → about 6), and left Tri-Peaks (20.5 → 21.4) and Queen City (5.3 → 6.5) about level; Queen City's over the whole race rose (19.8 → 25.6, 20 races). Tried and left out: AI cars carrying 3 to 10% more speed into the turns on lap 1 (pileups at Tri-Peaks with 40 cars, 21 → 42 hits), rows at Granite State (more hits, more spots given up). Still open: after lap 1 the thumbs go on gaining 6 to 10 spots over the race at Palmetto, Crossroads, Tri-Peaks and First State.
+
+Pack tracks are unchanged (same results, race for race). Tried and left out before this step: more covering (no change), a harder first lap on road courses (more hits, 16.4 → 22 a race), 20% spins (1.1 cautions and 7.7 hits a race).
+
+The fight probe (`FIGHT=6`, 20 Legend AI cars): lead changes 1.5 → 2.1 a race, passes 184 → 205, hard hits 8.9 → 5.5, spins 0.2 → 0.8, cautions 0.2 → 0.6.
 
 **Real venues** (Nolan, Dec 16: "make them look and feel like the actual tracks"). Every oval's outline is built from its real venue's published straightaway lengths, turn radii and banking (`legs`, `eggLegs`, `threeTurns` in `src/data/track-shapes.ts`, the feet in comments in tracks.ts). Fixed on the way: Darlington's ends were swapped (turns 1 and 2 are the wide end), Pocono's straights were squashed to a third of their length by its turns, Phoenix's line is on the backstretch before the dogleg (since 2018), Talladega's is past the tri-oval toward turn 1 (`startAt`), and most tri-ovals and quad-ovals had the wrong proportions. Sunflower runs Kansas's tri-oval (`chaseShape`), each turn has its own banking (`banks`: Pocono 14/8/6°, Darlington 25/23°, Phoenix 11/9°, Bristol 28°, tri-ovals and straights their own), which the view rolls through and which moves grip `gripPerDegree` a degree against the track's banking (`bankGrip` in banking.ts; the racing line plans on it), and Michigan (1.12), Talladega (1.06), Pocono (1.04) and Darlington (0.94) have their width. The longest laps the speedway and short templates are sized to went up (1500 → 1760, 760 → 920) so Pocono and Indianapolis are as long as Daytona and New Hampshire is longer than Dover, as they are. Laps a race runs follow (`chaseLapSeconds`). `tools/track-check/sheet` draws every outline with its turns, radii and banking.
 

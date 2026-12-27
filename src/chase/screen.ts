@@ -1222,15 +1222,18 @@ export function createChaseScreen(
       }
     }
     r.events.length = 0;
-    for (const c of r.cars)
+    for (const c of r.cars) {
+      // A driver who has just missed his corner locks the tires up: your cue to go.
+      const locked = c.errT > CHASE.pressure.time - 0.7;
       if (
-        ((Math.abs(c.slip) > 0.085 && c.v > 9) || c.spin) &&
-        Math.random() < (c.spin ? 0.8 : 0.4)
+        ((Math.abs(c.slip) > 0.085 && c.v > 9) || c.spin || locked) &&
+        Math.random() < (c.spin || locked ? 0.8 : 0.4)
       ) {
         const at = pose(t, c.x - Math.cos(c.h) * 2.2, c.y - Math.sin(c.h) * 2.2).P;
         at.y += 0.4;
         puff(at, false);
       }
+    }
     if (p.lap === r.laps - 1 && r.green && !finalSaid) {
       finalSaid = true;
       say('Final lap', 2, color.flag);

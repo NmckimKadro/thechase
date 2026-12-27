@@ -248,6 +248,78 @@ export const CHASE = {
     lose: 2,
     offLine: 0.35,
   },
+  /**
+   * The first lap (Nolan, Dec 26: his races were decided there, 7 spots gained on lap 1 and 2 over
+   * the rest). On ovals that aren't pack tracks, for `start` laps after the green and `restart` after
+   * a restart, fading over `fade`: AI cars don't hang back into the turns, and sit `bumper` m off the
+   * car ahead by matching its speed, closing `follow` m/s for each meter of room, where jabs at the
+   * brakes stacked up the cars behind (Dec 27). They take a gap within `look` m about `dive` times a
+   * second (x 0.5 + boldness), look for one `close` nearer the car ahead, lose less off the line, and
+   * hold their ground door to door; drivers bolder than `coverBold` cover the side a car behind is
+   * coming on. And while the field is bunched up `laneEven` of a higher lane's longer way round the
+   * turns is made up in top speed, for every car, as on the pack tracks: side by side at full gas
+   * the bottom lane gained about 9 m a turn for free.
+   *
+   * `tracks` (Dec 27, one by one): `rows` is how firmly the field holds the two rows it took the
+   * green in, where both used to file up to the wall and leave the inside empty: the inside row at
+   * `rowAt` of the half width, or its own line if that's lower, the outside row `rowGap` m up from
+   * it. `look` replaces the one above where dives stacked up the cars behind.
+   */
+  firstLap: {
+    start: 0.8,
+    restart: 0.5,
+    fade: 0.4,
+    close: 0.5,
+    bumper: 0.2,
+    follow: 1,
+    look: 4,
+    dive: 3,
+    coverBold: 0.6,
+    laneEven: 0.9,
+    rowAt: -0.35,
+    rowGap: 2.7,
+    tracks: {
+      'lone-pine': { rows: 1 },
+      'queen-city': { rows: 1 },
+      'south-beach': { rows: 1 },
+      'harbor-lights': { rows: 1 },
+      'first-state': { rows: 1 },
+      'neon-valley': { rows: 1 },
+      palmetto: { rows: 0.85 },
+      'tri-peaks': { rows: 1 },
+      crossroads: { rows: 1, look: 2 },
+      'granite-falls': { look: 2 },
+    } as Record<string, { rows?: number; look?: number }>,
+  },
+  /**
+   * Pressure (Nolan, Dec 26: stay on someone's bumper and he may miss a corner or spin), everywhere
+   * but the pack tracks. A car within `near` m of the bumper and `wideOf` m across counts; after
+   * `from` seconds of it an AI driver may miss the next corner, up to `chance` a turn at `full`
+   * seconds (two turns a lap; shared out over more, and x `road` on a road course), x how shaky he
+   * is: `perStar` less for each star over 3, and by style. It eases `ease` times as fast when the car
+   * drops back. A mistake runs him `wide` m off his line and `cost` slower for `time` seconds; `spin`
+   * of them are spins, which bring out the caution (fewer in a field over 24 cars), but nobody cracks
+   * in the first `calm` seconds of green.
+   */
+  pressure: {
+    near: 5,
+    wideOf: 2.6,
+    from: 3,
+    full: 10,
+    ease: 1,
+    chance: 0.2,
+    road: 0.4,
+    perStar: 0.25,
+    styles: { clean: 0.8, aggressive: 1.1, blocker: 0.9, rookie: 1.7 } satisfies Record<
+      DriverStyle,
+      number
+    >,
+    wide: 3.5,
+    cost: 0.07,
+    time: 1.6,
+    spin: 0.1,
+    calm: 12,
+  },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,
