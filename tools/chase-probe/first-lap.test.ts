@@ -9,7 +9,7 @@
  */
 import { it } from 'vitest';
 import { ALL_TRACKS } from '../../src/data/tracks';
-import { aiEntry, chaseTrack, createChaseRace, stepChase } from '../../src/chase/sim';
+import { aiEntry, chaseTrack, createChaseRace, stepChase, turnInfo } from '../../src/chase/sim';
 import { CHASE } from '../../src/chase/tuning';
 import type { Difficulty } from '../../src/sim';
 import { thumb } from './thumb';
@@ -36,9 +36,9 @@ it.skipIf(!N)('first lap probe', { timeout: 3_600_000 }, () => {
   }
   const out: string[] = [];
   for (const style of STYLES) {
-    const all = { n: 0, one: 0, rest: 0, hits1: 0, hits: 0, spins: 0, cautions: 0, none: 0, slips: 0, swaps1: 0, swaps: 0, wide1: 0, contacts: 0, damage: 0, wins: 0, lapOne: 0 };
+    const all = { n: 0, one: 0, rest: 0, hits1: 0, hits: 0, spins: 0, cautions: 0, none: 0, slips: 0, swaps1: 0, swaps: 0, wide1: 0, contacts: 0, damage: 0, wins: 0, lapOne: 0, pace: 0, inTurn: 0, inside: 0, gained: 0 };
     const row = (name: string, a: typeof all) =>
-      `${name.padEnd(14)} lap 1 ${(a.one / a.n).toFixed(1).padStart(5)} rest ${(a.rest / a.n).toFixed(1).padStart(5)} wins ${a.wins}/${a.n} | field swaps lap 1 ${(a.swaps1 / a.n).toFixed(0)}, a later lap ${(a.swaps / a.n / (LAPS - 1)).toFixed(0)} | door to door lap 1 ${((100 * a.wide1) / a.n).toFixed(0)}% | leader's lap 1 ${(a.lapOne / a.n).toFixed(2)} s | hits lap 1 ${(a.hits1 / a.n).toFixed(1)} all ${(a.hits / a.n).toFixed(1)} | mistakes ${(a.slips / a.n).toFixed(1)} spins ${(a.spins / a.n).toFixed(1)} cautions ${(a.cautions / a.n).toFixed(2)}, none in ${a.none}/${a.n} | you: contacts ${(a.contacts / a.n).toFixed(1)} damage ${(a.damage / a.n).toFixed(0)}`;
+      `${name.padEnd(14)} lap 1 ${(a.one / a.n).toFixed(1).padStart(5)} rest ${(a.rest / a.n).toFixed(1).padStart(5)} wins ${a.wins}/${a.n} | field swaps lap 1 ${(a.swaps1 / a.n).toFixed(0)}, a later lap ${(a.swaps / a.n / (LAPS - 1)).toFixed(0)} | door to door lap 1 ${((100 * a.wide1) / a.n).toFixed(0)}% | leader's lap 1 ${(a.lapOne / a.n).toFixed(2)} s | hits lap 1 ${(a.hits1 / a.n).toFixed(1)} all ${(a.hits / a.n).toFixed(1)} | mistakes ${(a.slips / a.n).toFixed(1)} spins ${(a.spins / a.n).toFixed(1)} cautions ${(a.cautions / a.n).toFixed(2)}, none in ${a.none}/${a.n} | you: lap against the field's best ${(a.pace / a.n).toFixed(2)} s, lap 1 passes ${((100 * a.inTurn) / Math.max(1, a.gained)).toFixed(0)}% in turns ${((100 * a.inside) / Math.max(1, a.gained)).toFixed(0)}% inside, contacts ${(a.contacts / a.n).toFixed(1)} damage ${(a.damage / a.n).toFixed(0)}`;
     for (const id of only) {
       const track = ALL_TRACKS.find((x) => x.id === id);
       if (!track) continue;
@@ -53,6 +53,7 @@ it.skipIf(!N)('first lap probe', { timeout: 3_600_000 }, () => {
         const drive = thumb(style, seed);
         let one = 0;
         let last = new Map<number, number>();
+        const behind = new Map<number, number>();
         let side = 0;
         let ticks = 0;
         while (!r.over && r.tick < 60 * 900) {
@@ -83,6 +84,17 @@ it.skipIf(!N)('first lap probe', { timeout: 3_600_000 }, () => {
           }
           last = now;
           if (!first) continue;
+          for (const o of r.cars) {
+            // Cars you got past since the last look, and where.
+            const ds = r.player.prog - o.prog;
+            if (o !== r.player && ds > 0 && (behind.get(o.i) ?? 1) <= 0) {
+              const ti = turnInfo(t, r.player.s);
+              a.gained++;
+              if (ti.u >= 0) a.inTurn++;
+              if ((o.d - r.player.d) * ti.dir > 0) a.inside++;
+            }
+            behind.set(o.i, ds);
+          }
           for (const c of r.cars) {
             ticks++;
             if (r.cars.some((o) => o !== c && Math.abs(((o.s - c.s + t.len * 1.5) % t.len) - t.len / 2) < CHASE.carLength && Math.abs(o.d - c.d) < 3.4)) side++;
@@ -96,6 +108,7 @@ it.skipIf(!N)('first lap probe', { timeout: 3_600_000 }, () => {
         if (place === 1) a.wins++;
         a.cautions += r.stats.cautions;
         if (!r.stats.cautions) a.none++;
+        a.pace += r.player.best - r.stats.fieldBest;
         a.contacts += r.stats.contacts;
         a.damage += r.player.damage;
       }

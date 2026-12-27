@@ -259,6 +259,11 @@ export const CHASE = {
    * coming on. And while the field is bunched up `laneEven` of a higher lane's longer way round the
    * turns is made up in top speed, for every car, as on the pack tracks: side by side at full gas
    * the bottom lane gained about 9 m a turn for free.
+   *
+   * `tracks` (Dec 27, one by one): `rows` is how firmly the field holds the two rows it took the
+   * green in, where both used to file up to the wall and leave the inside empty: the inside row at
+   * `rowAt` of the half width, or its own line if that's lower, the outside row `rowGap` m up from
+   * it. `look` replaces the one above where dives stacked up the cars behind.
    */
   firstLap: {
     start: 0.8,
@@ -271,6 +276,20 @@ export const CHASE = {
     dive: 3,
     coverBold: 0.6,
     laneEven: 0.9,
+    rowAt: -0.35,
+    rowGap: 2.7,
+    tracks: {
+      'lone-pine': { rows: 1 },
+      'queen-city': { rows: 1 },
+      'south-beach': { rows: 1 },
+      'harbor-lights': { rows: 1 },
+      'first-state': { rows: 1 },
+      'neon-valley': { rows: 1 },
+      palmetto: { rows: 0.85 },
+      'tri-peaks': { rows: 1 },
+      crossroads: { rows: 1, look: 2 },
+      'granite-falls': { look: 2 },
+    } as Record<string, { rows?: number; look?: number }>,
   },
   /**
    * Pressure (Nolan, Dec 26: stay on someone's bumper and he may miss a corner or spin), everywhere

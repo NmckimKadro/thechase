@@ -225,6 +225,7 @@ Nolan picked a 3D chase-view race you steer; the career runs on it.
 - [ ] Rivals in the chase race
 - [x] First-race lessons (Learn to drive)
 - [x] A real first lap and drivers who crack under pressure (Dec 27, `CHASE.firstLap`, `CHASE.pressure`)
+- [x] Lap 1 track by track: the field holds two rows on the ovals that gave spots away (Dec 27, `CHASE.firstLap.tracks`)
 - [ ] Mid-race save, left-handed layout
 
 ## Working with Claude Code

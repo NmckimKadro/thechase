@@ -67,7 +67,7 @@ The grid is sorted by score. A veteran with maxed-out ratings and a strong recor
 | Cautions | None | A spin brings out the yellow | A spin brings out the yellow |
 | Damage | Cosmetic | Lighter: costs some speed | Full: costs speed, and enough of it ends your race |
 
-**First laps and pressure.** AI drivers race the first lap and the restarts for every spot: they close up, take gaps, hold their ground and cover, so the spots you gain there are earned. After that, patience pays: stay on a driver's bumper and they may lock up and run wide, or spin and bring out the yellow. Weaker drivers and rookies crack sooner, stars rarely. Not on superspeedways, where bumper to bumper is how the draft works.
+**First laps and pressure.** AI drivers race the first lap and the restarts for every spot: they close up, take gaps, hold their ground and cover, so the spots you gain there are earned. On the bigger ovals the field holds its two rows for that lap, so the inside isn't left open. After that, patience pays: stay on a driver's bumper and they may lock up and run wide, or spin and bring out the yellow. Weaker drivers and rookies crack sooner, stars rarely. Not on superspeedways, where bumper to bumper is how the draft works.
 
 ## Career ladder
 

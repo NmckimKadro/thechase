@@ -10,9 +10,9 @@ The balance numbers, what they were measured with and the targets. The race's ow
 
 | | Wins, Dec 18 | Wins, Dec 27 | Average finish, Dec 18 | Average finish, Dec 27 |
 |---|---|---|---|---|
-| Rookie | 38.7% | 36.0% | P2.66 | P2.88 |
-| Pro | 1.7% | 1.3% | P5.45 | P5.84 |
-| Legend | 0% | 0.7% | P7.71 | P8.18 |
+| Rookie | 38.7% | 33.7% | P2.66 | P2.98 |
+| Pro | 1.7% | 1.7% | P5.45 | P5.96 |
+| Legend | 0% | 0% | P7.71 | P8.32 |
 
 Win-rate targets for a person on each difficulty aren't set for this race yet: the live race log (`GET /api/chase?op=pace`, docs/ONLINE.md) is where to measure them.
 
@@ -274,9 +274,24 @@ With it, any AI car closing too fast on a slower one gets on the brakes in time,
 | Premier, 40 cars, from 20th (32) | 5.6 → 0.4 | -8.2 → -3.1 | 0 → 10.4 | 36.6 → 29.2 | 0.28 → 0.81 | 28% → 47% | 0 → 0 |
 | Road courses, 5 laps, the line thumb (24) | -3.7 → -2.8 | -4.3 → -5.0 | 0 → 3.0 | 14.3 → 15.6 | 0.58 → 0.83 | 33% → 54% | 0 → 0 |
 
-Lap 1 by track (Legend, after): Crossroads 7.8, Sunflower 4.5, Windy City 3.2, Granite State 2.8, State Line 1.3, Moonshine Hill -0.9, Valley of the Sun -1.4, Music City -1.9.
+**Track by track** (Nolan, Dec 27: "check which tracks need fixing still and adjust them one by one"). The table above is before this step. All 17 ovals measured with two thumbs (one brakes for the turns, one is flat out in the middle): ten still gave up 3 to 8 spots on lap 1. On the fast ones the AI took the green in two rows, then both rows moved up to the wall on the straights, so nearly nobody was left on the inside (1 to 5% of the cars ahead) and you drove up through the gap. `CHASE.firstLap.tracks` has a setting per track: `rows` is how firmly the two rows hold while the first lap lasts, the inside row at `rowAt` -0.35 of the half width or on its own line if that's lower, the outside row `rowGap` 2.7 m up from it; `look` is how close an AI car is before it dives for a gap (4 m elsewhere), since dives stacked up the cars behind at Crossroads and Granite State. Legend, 24 cars, regional power, from 16th, 14 races each before and 14 to 20 after:
 
-Pack tracks are unchanged (same results, race for race). Crossroads is still the easiest: it is flat out all the way round, and the thumb goes on gaining there after lap 1 (5.0 spots). Tried and left out: more covering (no change), a harder first lap on road courses (more hits, 16.4 → 22 a race), 20% spins (1.1 cautions and 7.7 hits a race).
+| Before → after | Setting | Lap 1, brakes | Lap 1, flat out | Wins, flat out | Hard hits, brakes |
+| --- | --- | --- | --- | --- | --- |
+| Palmetto | rows 0.85 | 7.1 → 1.7 | 8.4 → 2.6 | 57% → 30% | 12.9 → 12.2 |
+| Great Lakes | rows 1 | 7.5 → 3.0 | 7.5 → 3.1 | 43% → 14% | 8.1 → 5.3 |
+| Crossroads | rows 1, look 2 | 7.7 → 1.8 | 7.4 → 2.6 | 36% → 10% | 8.8 → 6.5 |
+| Tri-Peaks | rows 1 | 6.1 → 3.5 | 7.9 → 5.8 | 50% → 30% | 5.6 → 8.8 |
+| First State | rows 1 | 4.4 → 1.9 | 5.1 → 2.0 | 0 → 0 | 5.2 → 4.6 |
+| Sunflower | rows 1 | 4.0 → 0.4 | 3.3 → 1.1 | 0 → 0 | 6.1 → 6.0 |
+| Queen City | rows 1 | 3.9 → 1.8 | 3.9 → 1.8 | 14% → 0 | 9.1 → 7.4 |
+| Neon Valley | rows 1 | 2.7 → 1.8 | 5.4 → 4.2 | 43% → 10% | 13.6 → 11.3 |
+| South Beach | rows 1 | 2.3 → -0.5 | 4.6 → 2.1 | 14% → 7% | 17.4 → 11.2 |
+| Granite State | look 2 | 3.1 → 2.0 | 7.6 → 5.8 | 0 → 0 | 5.9 → 3.9 |
+
+Left alone, lap 1 with the brakes and flat out: Windy City 2.4 and 4.1, State Line 1.5 and 4.0, The Handle 1.7 and 2.6, Valley of the Sun -0.9 and 1.4, Moonshine Hill -1.6 and 1.9, Blue Ridge -2.0 and 1.8, Music City -2.0 and -0.1. With 40 Premier cars, rows cut the hard hits on lap 1 at South Beach (60.7 → 12.5), Neon Valley (25.5 → 9.7) and Palmetto (24.6 → about 6), and left Tri-Peaks (20.5 → 21.4) and Queen City (5.3 → 6.5) about level; Queen City's over the whole race rose (19.8 → 25.6, 20 races). Tried and left out: AI cars carrying 3 to 10% more speed into the turns on lap 1 (pileups at Tri-Peaks with 40 cars, 21 → 42 hits), rows at Granite State (more hits, more spots given up). Still open: after lap 1 the thumbs go on gaining 6 to 10 spots over the race at Palmetto, Crossroads, Tri-Peaks and First State.
+
+Pack tracks are unchanged (same results, race for race). Tried and left out before this step: more covering (no change), a harder first lap on road courses (more hits, 16.4 → 22 a race), 20% spins (1.1 cautions and 7.7 hits a race).
 
 The fight probe (`FIGHT=6`, 20 Legend AI cars): lead changes 1.5 → 2.1 a race, passes 184 → 205, hard hits 8.9 → 5.5, spins 0.2 → 0.8, cautions 0.2 → 0.6.
 

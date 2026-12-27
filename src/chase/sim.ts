@@ -38,6 +38,8 @@ export interface ChaseTrack extends Template {
   highPow: number;
   /** A wall groove (CHASE.wall): the quick way round is up by the wall. */
   wall: boolean;
+  /** The first lap here (CHASE.firstLap.tracks): how firmly the AI holds two rows, how close it dives from. */
+  first: { rows: number; look: number };
   /** The outline as straights and arcs, and its turns (doglegs and long sweeps aren't turns). */
   path: Path;
   turns: { s0: number; s1: number; r: number; dir: 1 | -1 }[];
@@ -336,6 +338,7 @@ export function chaseTrack(track: Track, power = 1): ChaseTrack {
     doglegBank: road ? 0 : (track.banks?.dogleg ?? straightBank),
     gripBank: turnBank,
     wall,
+    first: { rows: 0, look: CHASE.firstLap.look, ...CHASE.firstLap.tracks[track.id] },
     ...(wall
       ? { high: ((track.kind === 'short' ? CHASE.wall.shortGain : CHASE.wall.gain) * R) / range }
       : {}),
@@ -816,6 +819,16 @@ function sideFree(race: ChaseRace, c: ChaseCar, d: number): boolean {
   return true;
 }
 
+/**
+ * Where a car runs while the field still holds the two rows it took the green in, given where its
+ * own line is: the inside row keeps to the inside half, the outside row a lane up from it.
+ */
+function rowD(t: ChaseTrack, c: ChaseCar, line: number): number {
+  const F = CHASE.firstLap;
+  const inside = Math.min(line, F.rowAt * t.o);
+  return c.gridD < 0 ? inside : Math.max(line, inside + F.rowGap);
+}
+
 /** The AI driver: where across the track to aim, and the pedals. Also the test bot in your car. */
 export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; brake: number } {
   const t = race.t;
@@ -826,7 +839,12 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   // Not the test driver in your car: it stays the yardstick the balance table is measured with.
   const fresh = c.player ? 0 : firstLap(race);
   const O = CHASE.firstLap;
-  let dT = lineD(t, ahead, c.lane);
+  const rows = fresh * t.first.rows;
+  const lineAt = (s: number) => {
+    const line = lineD(t, s, c.lane);
+    return rows > 0 ? line + (rowD(t, c, line) - line) * rows : line;
+  };
+  let dT = lineAt(ahead);
   let gas = 1;
   let brake = 0;
   if (!race.green) return { dT: c.gridD, gas: c.v < t.vmax * CHASE.paceSpeed ? 1 : 0, brake: 0 };
@@ -876,7 +894,7 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     // On the first lap a gap is there to be taken, straight or turn; and a driver who has missed
     // the corner is passed wherever he is.
     const gapThere =
-      fresh > 0 && room < O.look && race.rand() < O.dive * DT * fresh * (0.5 + c.bold);
+      fresh > 0 && room < t.first.look && race.rand() < O.dive * DT * fresh * (0.5 + c.bold);
     // Off the pack tracks a look starts close: a run on a straight, a late lunge, or fed up behind it.
     const look = t.pack
       ? room < 10 + Math.max(0, closing) * 2 && (closing > 0.15 || front.spin)
@@ -1046,12 +1064,12 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
         leaning = true;
     }
   }
-  const offLine = c.passD !== null || Math.abs(dT - lineD(t, ahead, c.lane)) > 0.4;
+  const offLine = c.passD !== null || Math.abs(dT - lineAt(ahead)) > 0.4;
   dT = clamp(dT, lim.loTrack - 0.5, lim.hi - (offLine ? 0.8 : 0));
   if (CHASE.oval.line && !t.pack) {
     // The speed the line carries, looking down the road; a little less off it.
     const L = roadLine(t);
-    const off = Math.abs(c.d - lineD(t, c.s, c.lane));
+    const off = Math.abs(c.d - lineAt(c.s));
     // A lane out from the line is a wider arc, and a wider arc carries more speed.
     const k = sample(L, L.k, c.s);
     const wider = Math.sqrt(1 + clamp((c.d - sample(L, L.d, c.s)) * k, -0.2, 0.4));

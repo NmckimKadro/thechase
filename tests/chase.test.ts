@@ -13,6 +13,7 @@ import {
   pos,
   toTrack,
   stepChase,
+  turnInfo,
   type ChaseRace,
 } from '../src/chase/sim';
 
@@ -162,6 +163,30 @@ describe('the chase-view race', () => {
     expect(at('lone-pine', 6)).toBe(1);
     expect(at('lone-pine', 75)).toBe(0);
     expect(at('bayshore', 6)).toBe(0);
+  });
+
+  it('holds two rows on the first lap where the track asks for it', () => {
+    // How much of the field runs the inside half down the straights early in lap 1.
+    const inside = (rows: number) => {
+      let low = 0;
+      let all = 0;
+      for (let seed = 1; seed <= 3; seed++) {
+        const r = race('crossroads', seed, 5, 20);
+        r.t.first.rows = rows;
+        for (let i = 0; i < 20 * 60; i++) {
+          stepChase(r, null);
+          if (!r.green || i % 30) continue;
+          for (const c of r.cars) {
+            if (c === r.player || turnInfo(r.t, c.s).u >= 0) continue;
+            all++;
+            if (c.d < 0) low++;
+          }
+        }
+      }
+      return low / all;
+    };
+    expect(CHASE.firstLap.tracks.crossroads?.rows).toBe(1);
+    expect(inside(1)).toBeGreaterThan(inside(0) + 0.1);
   });
 
   // Whole races again: room for a slow CI machine.
