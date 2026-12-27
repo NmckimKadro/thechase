@@ -10,9 +10,9 @@ The balance numbers, what they were measured with and the targets. The race's ow
 
 | | Wins, Dec 18 | Wins, Dec 27 | Average finish, Dec 18 | Average finish, Dec 27 |
 |---|---|---|---|---|
-| Rookie | 38.7% | 37.3% | P2.66 | P2.95 |
-| Pro | 1.7% | 2.0% | P5.45 | P5.86 |
-| Legend | 0% | 0% | P7.71 | P8.21 (best 2nd) |
+| Rookie | 38.7% | 36.0% | P2.66 | P2.88 |
+| Pro | 1.7% | 1.3% | P5.45 | P5.84 |
+| Legend | 0% | 0.7% | P7.71 | P8.18 |
 
 Win-rate targets for a person on each difficulty aren't set for this race yet: the live race log (`GET /api/chase?op=pace`, docs/ONLINE.md) is where to measure them.
 
@@ -255,7 +255,9 @@ Short and flat tracks lift for the turns before the tow runs out, so the half-li
 
 Career probe (the bot in a top team's 5-star car, Legend, pack tracks skipped): Premier average finish 6.9 → 9.8 (wins 1 → 1 of 17), from 13th 9.8 → 13.3, lead changes 2.1 → 2.8 a race; National 7.1 → 6.9 (wins 2 → 3 of 14), from 13th 11.9 → 13.2, lead changes 2.6 → 2.4.
 
-**The first lap** (Nolan, Dec 26; `CHASE.firstLap`, ovals that aren't pack tracks). His race log (Legend career, 7 races from 7th or worse): 7.1 spots gained on lap 1 and 2.1 over the rest of the race. The AI drove the first lap like any other: it hung back into the turns, lifted for the car ahead and gave up a spot door to door. Now, for `start` 0.8 of a lap after the green and `restart` 0.5 after a restart, fading over `fade` 0.4 of a lap, AI cars run `close` 50% nearer the car ahead, don't hang back, feather the gas (`feather` 1.6) instead of coming off it, take a gap within `look` 4 m about `dive` 3 times a second (× 0.5 + boldness), lose less off the line, hold their ground door to door, and drivers bolder than `coverBold` 0.6 cover the side you come on.
+**The first lap** (Nolan, Dec 26; `CHASE.firstLap`, ovals that aren't pack tracks). His race log (Legend career, 7 races from 7th or worse): 7.1 spots gained on lap 1 and 2.1 over the rest of the race. The AI drove the first lap like any other: it hung back into the turns, lifted for the car ahead and gave up a spot door to door. Now, for `start` 0.8 of a lap after the green and `restart` 0.5 after a restart, fading over `fade` 0.4 of a lap, AI cars don't hang back, look for a pass `close` 50% nearer the car ahead, take a gap within `look` 4 m about `dive` 3 times a second (× 0.5 + boldness), lose less off the line, hold their ground door to door, and drivers bolder than `coverBold` 0.6 cover the side you come on.
+
+That first version still gave up 4.1 spots on lap 1 (Nolan, Dec 27: "That's still a lot of gains in one lap"). About 90% of those passes were on the inside, for two reasons. With everyone at full gas the bottom lane is the short way round, about 9 m a turn for each lane, so while the field is bunched up `laneEven` 0.9 of a higher lane's extra distance is made up in top speed, for every car, yours too, as on the pack tracks. And AI cars in the pack jabbed at the brakes behind each other, losing 7 to 13 m/s each over the lap, so now they sit `bumper` 0.2 m off the car ahead and match its speed (`follow` 1 m/s of closing for each meter of room). Tried and left out: AI cars running the bottom lane on lap 1 (no change), staying in the gas without matching speeds (no change), `bumper` 0.6 (2.0 to 2.6 spots).
 
 **Pressure** (Nolan, Dec 26: "Stay on someone's bumper and they may miss a corner or spin"; `CHASE.pressure`, everywhere but the pack tracks). 8 of his 10 logged races had no caution, so he rarely got to use the tighter and looser changes. A car within `near` 5 m of an AI driver's bumper and `wideOf` 2.6 m across puts him under pressure, yours or another AI car. After `from` 3 s he may miss the next corner, up to `chance` 20% a turn at `full` 10 s (on two-turn tracks; shared out over more turns, × `road` 0.4 on a road course), × his share: `perStar` 25% less for each star over 3 and more for each under, and by style (`styles`: clean 0.8, blocker 0.9, aggressive 1.1, rookie 1.7). A mistake smokes the tires, runs him `wide` 3.5 m off his line (down off the wall where the groove is up there) and `cost` 7% slower for `time` 1.6 s. `spin` 10% of them are spins (not on Rookie, and fewer in fields over 24 cars), which bring out the caution. Nobody cracks in the first `calm` 12 s of a green.
 
@@ -265,16 +267,18 @@ With it, any AI car closing too fast on a slower one gets on the brakes in time,
 
 | Before → after | Spots gained, lap 1 | Spots gained, the rest | Mistakes a race | Hard hits a race | Cautions a race | Races with a caution | Wins |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Legend (96 races) | 6.9 → 4.1 | -2.5 → 1.6 | 0 → 4.7 | 10.3 → 5.9 | 0.24 → 0.72 | 22% → 51% | 3 → 7 |
-| Legend from the pole (64) | -0.8 → -1.0 | -4.6 → -4.7 | 0 → 4.7 | 9.7 → 10.3 | 0.20 → 0.81 | 17% → 48% | 19 → 20 |
-| Pro (64) | 7.6 → 4.8 | -0.8 → 2.8 | 0 → 5.1 | 9.7 → 7.1 | 0.28 → 0.86 | 23% → 50% | 6 → 8 |
-| Rookie (48) | 8.8 → 7.6 | 1.6 → 3.2 | 0 → 5.3 | 7.3 → 2.4 | 0 → 0 | none | 18 → 18 |
-| Premier, 40 cars, from 20th (32) | 5.6 → 3.4 | -8.2 → -3.9 | 0 → 9.5 | 36.6 → 24.3 | 0.28 → 1.06 | 28% → 69% | 0 → 0 |
+| Legend (96 races) | 6.9 → 1.9 | -2.5 → 2.2 | 0 → 5.1 | 10.3 → 7.8 | 0.24 → 0.81 | 22% → 54% | 3 → 3 |
+| Legend from the pole (64) | -0.8 → -1.3 | -4.6 → -4.0 | 0 → 5.6 | 9.7 → 13.8 | 0.20 → 0.97 | 17% → 48% | 19 → 11 |
+| Pro (64) | 7.6 → 3.0 | -0.8 → 3.8 | 0 → 5.8 | 9.7 → 5.6 | 0.28 → 0.69 | 23% → 45% | 6 → 7 |
+| Rookie (48) | 8.8 → 5.8 | 1.6 → 4.6 | 0 → 5.0 | 7.3 → 2.9 | 0 → 0 | none | 18 → 16 |
+| Premier, 40 cars, from 20th (32) | 5.6 → 0.4 | -8.2 → -3.1 | 0 → 10.4 | 36.6 → 29.2 | 0.28 → 0.81 | 28% → 47% | 0 → 0 |
 | Road courses, 5 laps, the line thumb (24) | -3.7 → -2.8 | -4.3 → -5.0 | 0 → 3.0 | 14.3 → 15.6 | 0.58 → 0.83 | 33% → 54% | 0 → 0 |
 
-Pack tracks are unchanged (same results, race for race). The flat-out ovals (Crossroads, Sunflower, Harbor Lights, Tri-Peaks, The Handle) improve least on lap 1, 9.5 → 6.8 spots: a car on the gas a moment longer than the AI still goes by there. Tried and left out: more covering (no change), a harder first lap on road courses (more hits, 16.4 → 22 a race), 20% spins (1.1 cautions and 7.7 hits a race).
+Lap 1 by track (Legend, after): Crossroads 7.8, Sunflower 4.5, Windy City 3.2, Granite State 2.8, State Line 1.3, Moonshine Hill -0.9, Valley of the Sun -1.4, Music City -1.9.
 
-The fight probe (`FIGHT=6`, 20 Legend AI cars): lead changes 1.5 → 2.3 a race, passes 184 → 202, hard hits 8.9 → 3.0, spins 0.2 → 0.4, cautions 0.2 → 0.3.
+Pack tracks are unchanged (same results, race for race). Crossroads is still the easiest: it is flat out all the way round, and the thumb goes on gaining there after lap 1 (5.0 spots). Tried and left out: more covering (no change), a harder first lap on road courses (more hits, 16.4 → 22 a race), 20% spins (1.1 cautions and 7.7 hits a race).
+
+The fight probe (`FIGHT=6`, 20 Legend AI cars): lead changes 1.5 → 2.1 a race, passes 184 → 205, hard hits 8.9 → 5.5, spins 0.2 → 0.8, cautions 0.2 → 0.6.
 
 **Real venues** (Nolan, Dec 16: "make them look and feel like the actual tracks"). Every oval's outline is built from its real venue's published straightaway lengths, turn radii and banking (`legs`, `eggLegs`, `threeTurns` in `src/data/track-shapes.ts`, the feet in comments in tracks.ts). Fixed on the way: Darlington's ends were swapped (turns 1 and 2 are the wide end), Pocono's straights were squashed to a third of their length by its turns, Phoenix's line is on the backstretch before the dogleg (since 2018), Talladega's is past the tri-oval toward turn 1 (`startAt`), and most tri-ovals and quad-ovals had the wrong proportions. Sunflower runs Kansas's tri-oval (`chaseShape`), each turn has its own banking (`banks`: Pocono 14/8/6°, Darlington 25/23°, Phoenix 11/9°, Bristol 28°, tri-ovals and straights their own), which the view rolls through and which moves grip `gripPerDegree` a degree against the track's banking (`bankGrip` in banking.ts; the racing line plans on it), and Michigan (1.12), Talladega (1.06), Pocono (1.04) and Darlington (0.94) have their width. The longest laps the speedway and short templates are sized to went up (1500 → 1760, 760 → 920) so Pocono and Indianapolis are as long as Daytona and New Hampshire is longer than Dover, as they are. Laps a race runs follow (`chaseLapSeconds`). `tools/track-check/sheet` draws every outline with its turns, radii and banking.
 

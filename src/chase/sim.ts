@@ -823,6 +823,9 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   const lim = limits(t);
   const ti = turnInfo(t, c.s);
   const ahead = c.s + 6 + c.v * 0.3;
+  // Not the test driver in your car: it stays the yardstick the balance table is measured with.
+  const fresh = c.player ? 0 : firstLap(race);
+  const O = CHASE.firstLap;
   let dT = lineD(t, ahead, c.lane);
   let gas = 1;
   let brake = 0;
@@ -856,9 +859,6 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
   }
   const F = CHASE.fight;
   // The first lap: close up, no hanging back, and into any gap that opens.
-  // Not the test driver in your car: it stays the yardstick the balance table is measured with.
-  const fresh = c.player ? 0 : firstLap(race);
-  const O = CHASE.firstLap;
   if (front) {
     const room = frontGap - CHASE.carLength;
     const closing = c.v - front.v;
@@ -936,9 +936,14 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       // Into a turn behind a car: drop back out of its dirty air and get a run off the turn.
       const hang = !t.pack && (ti.u >= 0 || ti.dist < F.hangFrom) ? F.hang * (1 - fresh) : 0;
       const want = Math.max(want0, hang);
-      if (room < want) {
-        // On the first lap he feathers it to stay on the bumper rather than coming right off the gas.
-        gas = fresh * clamp((room / want) * O.feather - closing * 0.5, 0, 1);
+      if (fresh > 0) {
+        // On the first lap he stays with the car ahead: a smooth match of its speed on the bumper,
+        // where a jab at the brakes would stack up everyone behind.
+        const over = closing - clamp((room - O.bumper) * O.follow, -1, 6);
+        if (over > 0) gas = clamp(1 - over, 0, 1);
+        if (over > 1) brake = clamp((over - 1) / 3, 0, 1);
+      } else if (room < want) {
+        gas = 0;
         if (closing > 0.8 && room < 1 + closing * 1.3) brake = 0.8;
       }
     }
@@ -1293,13 +1298,18 @@ function stepCar(
   // Engine, drag, brake. The draft and a push from behind thin the air.
   let vmax =
     t.vmax * c.pace * balanceSpeed(c.balance) * (1 - CHASE.damageSpeed * c.damage * c.hurtK);
-  if (t.pack && race.green && CHASE.pack.laneEven > 0) {
-    // Pack tracks: a higher lane is a longer way round the turns, and the banking up there pays
+  const even = t.pack
+    ? race.green
+      ? CHASE.pack.laneEven
+      : 0
+    : CHASE.firstLap.laneEven * firstLap(race);
+  if (even > 0) {
+    // Pack tracks, and any oval while the field is bunched up on the first lap: a higher lane is a longer way round the turns, and the banking up there pays
     // for it (Nolan, Dec 18: lane 2 was clearly slower than the bottom even in a perfect two-wide race).
     const ti = turnInfo(t, c.s);
     if (ti.u >= 0) {
       const up = c.d * ti.dir - lineD(t, c.s, 0) * ti.dir;
-      if (up > 0) vmax *= 1 + (CHASE.pack.laneEven * up) / (ti.r + lineD(t, c.s, 0) * ti.dir);
+      if (up > 0) vmax *= 1 + (even * up) / (ti.r + lineD(t, c.s, 0) * ti.dir);
     }
   }
   if (!race.green) vmax = Math.min(vmax, t.vmax * (CHASE.paceSpeed + 0.01));

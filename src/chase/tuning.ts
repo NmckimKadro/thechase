@@ -251,20 +251,26 @@ export const CHASE = {
   /**
    * The first lap (Nolan, Dec 26: his races were decided there, 7 spots gained on lap 1 and 2 over
    * the rest). On ovals that aren't pack tracks, for `start` laps after the green and `restart` after
-   * a restart, fading over `fade`: AI cars run `close` nearer the car ahead, don't hang back into the
-   * turns and feather the gas (`feather`) instead of lifting, take a gap within `look` m about `dive`
-   * times a second (x 0.5 + boldness), lose less off the line, and hold their ground door to door;
-   * drivers bolder than `coverBold` cover the side a car behind is coming on.
+   * a restart, fading over `fade`: AI cars don't hang back into the turns, and sit `bumper` m off the
+   * car ahead by matching its speed, closing `follow` m/s for each meter of room, where jabs at the
+   * brakes stacked up the cars behind (Dec 27). They take a gap within `look` m about `dive` times a
+   * second (x 0.5 + boldness), look for one `close` nearer the car ahead, lose less off the line, and
+   * hold their ground door to door; drivers bolder than `coverBold` cover the side a car behind is
+   * coming on. And while the field is bunched up `laneEven` of a higher lane's longer way round the
+   * turns is made up in top speed, for every car, as on the pack tracks: side by side at full gas
+   * the bottom lane gained about 9 m a turn for free.
    */
   firstLap: {
     start: 0.8,
     restart: 0.5,
     fade: 0.4,
     close: 0.5,
-    feather: 1.6,
+    bumper: 0.2,
+    follow: 1,
     look: 4,
     dive: 3,
     coverBold: 0.6,
+    laneEven: 0.9,
   },
   /**
    * Pressure (Nolan, Dec 26: stay on someone's bumper and he may miss a corner or spin), everywhere
