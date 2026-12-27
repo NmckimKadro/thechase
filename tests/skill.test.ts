@@ -24,19 +24,18 @@ describe('skill profile', () => {
     expect(race.stats.fieldBest).toBeLessThan(race.stats.bestLap * 1.1);
   });
 
-  it('scores a race per area it can judge, 1 to 100', () => {
-    const s = raceScores(bot('pro'));
+  // Eight whole races: room for a slow CI machine.
+  it('scores a race per area it can judge, 1 to 100', { timeout: 30_000 }, () => {
+    const all = Array.from({ length: 8 }, (_, i) => raceScores(bot('pro', 700 + i)));
     // One race can go badly, so the level is the average of eight.
-    const tracks = Array.from(
-      { length: 8 },
-      (_, i) => raceScores(bot('pro', 700 + i)).intermediate,
-    );
-    const average = tracks.reduce<number>((sum, v) => sum + (v ?? 0), 0) / tracks.length;
+    const average = all.reduce((sum, s) => sum + (s.intermediate ?? 0), 0) / all.length;
     expect(average).toBeGreaterThan(40);
-    expect(s.short).toBeUndefined();
-    for (const v of Object.values(s)) {
-      expect(v).toBeGreaterThanOrEqual(1);
-      expect(v).toBeLessThanOrEqual(100);
+    for (const s of all) {
+      expect(s.short).toBeUndefined();
+      for (const v of Object.values(s)) {
+        expect(v).toBeGreaterThanOrEqual(1);
+        expect(v).toBeLessThanOrEqual(100);
+      }
     }
   });
 
