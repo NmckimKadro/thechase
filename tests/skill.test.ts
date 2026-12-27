@@ -27,7 +27,10 @@ describe('skill profile', () => {
   it('scores a race per area it can judge, 1 to 100', () => {
     const s = raceScores(bot('pro'));
     // One race can go badly, so the level is the average of eight.
-    const tracks = Array.from({ length: 8 }, (_, i) => raceScores(bot('pro', 700 + i)).intermediate);
+    const tracks = Array.from(
+      { length: 8 },
+      (_, i) => raceScores(bot('pro', 700 + i)).intermediate,
+    );
     const average = tracks.reduce<number>((sum, v) => sum + (v ?? 0), 0) / tracks.length;
     expect(average).toBeGreaterThan(40);
     expect(s.short).toBeUndefined();
