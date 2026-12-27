@@ -6,8 +6,10 @@ import {
   chaseLapSeconds,
   chaseTrack,
   createChaseRace,
+  firstLap,
   limits,
   setupGrip,
+  shakiness,
   pos,
   toTrack,
   stepChase,
@@ -149,6 +151,43 @@ describe('the chase-view race', () => {
       cautions: true,
     });
     expect(run(r).over).toBe(true);
+  });
+
+  it('races the first lap harder on the ovals, and not on pack tracks', () => {
+    const at = (id: string, seconds: number) => {
+      const r = race(id, 4, 5);
+      for (let i = 0; i < seconds * 60; i++) stepChase(r, null);
+      return firstLap(r);
+    };
+    expect(at('lone-pine', 6)).toBe(1);
+    expect(at('lone-pine', 75)).toBe(0);
+    expect(at('bayshore', 6)).toBe(0);
+  });
+
+  it('a driver with a car on his bumper makes mistakes, and weaker ones make more', () => {
+    expect(shakiness(2, 'clean')).toBeGreaterThan(shakiness(4, 'clean'));
+    expect(shakiness(3, 'rookie')).toBeGreaterThan(shakiness(3, 'clean'));
+    const mistakes = (n: number, id = 'lone-pine') => {
+      let count = 0;
+      for (let seed = 1; seed <= 4; seed++) {
+        const r = race(id, seed, 6, n);
+        for (let i = 0; i < 600 * 60 && !r.over; i++) {
+          stepChase(r, null);
+          for (const e of r.events) {
+            if (e.type !== 'mistake') continue;
+            count++;
+            // Never the player: your mistakes are your own.
+            expect(e.car).not.toBe(r.player.i);
+          }
+          r.events.length = 0;
+        }
+      }
+      return count;
+    };
+    expect(mistakes(16)).toBeGreaterThan(0);
+    // Nobody to crack under: a car on its own never does. Pack tracks stay as they were.
+    expect(mistakes(1)).toBe(0);
+    expect(mistakes(16, 'bayshore')).toBe(0);
   });
 
   it('a spin brings out the caution, and the field restarts in order', async () => {

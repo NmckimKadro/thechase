@@ -248,6 +248,53 @@ export const CHASE = {
     lose: 2,
     offLine: 0.35,
   },
+  /**
+   * The first lap (Nolan, Dec 26: his races were decided there, 7 spots gained on lap 1 and 2 over
+   * the rest). On ovals that aren't pack tracks, for `start` laps after the green and `restart` after
+   * a restart, fading over `fade`: AI cars run `close` nearer the car ahead, don't hang back into the
+   * turns and feather the gas (`feather`) instead of lifting, take a gap within `look` m about `dive`
+   * times a second (x 0.5 + boldness), lose less off the line, and hold their ground door to door;
+   * drivers bolder than `coverBold` cover the side a car behind is coming on.
+   */
+  firstLap: {
+    start: 0.8,
+    restart: 0.5,
+    fade: 0.4,
+    close: 0.5,
+    feather: 1.6,
+    look: 4,
+    dive: 3,
+    coverBold: 0.6,
+  },
+  /**
+   * Pressure (Nolan, Dec 26: stay on someone's bumper and he may miss a corner or spin), everywhere
+   * but the pack tracks. A car within `near` m of the bumper and `wideOf` m across counts; after
+   * `from` seconds of it an AI driver may miss the next corner, up to `chance` a turn at `full`
+   * seconds (two turns a lap; shared out over more, and x `road` on a road course), x how shaky he
+   * is: `perStar` less for each star over 3, and by style. It eases `ease` times as fast when the car
+   * drops back. A mistake runs him `wide` m off his line and `cost` slower for `time` seconds; `spin`
+   * of them are spins, which bring out the caution (fewer in a field over 24 cars), but nobody cracks
+   * in the first `calm` seconds of green.
+   */
+  pressure: {
+    near: 5,
+    wideOf: 2.6,
+    from: 3,
+    full: 10,
+    ease: 1,
+    chance: 0.2,
+    road: 0.4,
+    perStar: 0.25,
+    styles: { clean: 0.8, aggressive: 1.1, blocker: 0.9, rookie: 1.7 } satisfies Record<
+      DriverStyle,
+      number
+    >,
+    wide: 3.5,
+    cost: 0.07,
+    time: 1.6,
+    spin: 0.1,
+    calm: 12,
+  },
   carLength: 5,
   /** The rolling start and restarts: seconds to green, and the pace speed as a share of top speed. */
   countdown: 3,

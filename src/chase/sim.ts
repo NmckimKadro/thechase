@@ -65,6 +65,8 @@ export interface ChaseEntry {
   balance?: number;
   /** An AI car's grip from its team's chassis and its driver's rating, × (yours is `ChaseSetup.car`). */
   grip?: number;
+  /** The driver's stars, for how they hold up under pressure (3 when left out). */
+  stars?: number;
 }
 
 export interface ChaseCar {
@@ -137,6 +139,12 @@ export interface ChaseCar {
   wobble: number;
   /** The driver's own corner skill; `skill` moves round it lap to lap. */
   skill0: number;
+  /** How easily they crack: their share of `CHASE.pressure.chance`, from stars and style. */
+  shaky: number;
+  /** Seconds a car has been on this one's bumper (AI cars off the pack tracks). */
+  pressed: number;
+  /** Seconds left of a mistake: running wide and slow after missing a corner. */
+  errT: number;
   /** Clock at the last line crossing under green, or -1. */
   lineAt: number;
   draftN: number;
@@ -155,6 +163,8 @@ export type ChaseEvent =
   | { type: 'feel'; feel: number }
   | { type: 'out' }
   | { type: 'spin'; car: number }
+  /** An AI driver missed a corner with a car on its bumper. */
+  | { type: 'mistake'; car: number }
   | { type: 'wall'; car: number; x: number; y: number; mag: number }
   | { type: 'hit' | 'rub'; a: number; b: number; x: number; y: number; mag: number };
 
@@ -575,6 +585,22 @@ function gridSpot(t: ChaseTrack, k: number): { s: number; d: number } {
 function drawStyle(u: number): DriverStyle {
   return u < 0.45 ? 'clean' : u < 0.7 ? 'aggressive' : u < 0.85 ? 'blocker' : 'rookie';
 }
+/** How easily a driver cracks with a car on their bumper: 1 is a clean 3-star driver. */
+export function shakiness(stars: number, style: DriverStyle): number {
+  const P = CHASE.pressure;
+  return clamp(1 - (stars - 3) * P.perStar, 0.2, 2) * P.styles[style];
+}
+/**
+ * How much of a first lap it still is, 1 at the green to 0: a full lap after the start, less after
+ * a restart. The field is bunched up and everyone goes for the spots.
+ */
+export function firstLap(race: ChaseRace): number {
+  const F = CHASE.firstLap;
+  if (!race.green || race.t.pack || race.t.road) return 0;
+  const laps = ((race.time - race.greenTime) * race.t.vmax * race.t.lapPace) / race.t.len;
+  const full = race.stats.cautions > 0 ? F.restart : F.start;
+  return clamp(1 - (laps - full) / F.fade, 0, 1);
+}
 /** Where a car set up at `step` likes to run: lanes out from the racing line. */
 function laneFor(step: number, u: number): number {
   const L = CHASE.setup;
@@ -710,6 +736,9 @@ export function createChaseRace(setup: ChaseSetup): ChaseRace {
       late: S.late,
       wobble: S.wobble,
       skill0: skill,
+      shaky: shakiness(e.stars ?? 3, style),
+      pressed: 0,
+      errT: 0,
       lineAt: -1,
       draftN: 0,
       pushN: 0,
@@ -826,6 +855,10 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     if (toGo <= P.lateLaps) urge += P.late;
   }
   const F = CHASE.fight;
+  // The first lap: close up, no hanging back, and into any gap that opens.
+  // Not the test driver in your car: it stays the yardstick the balance table is measured with.
+  const fresh = c.player ? 0 : firstLap(race);
+  const O = CHASE.firstLap;
   if (front) {
     const room = frontGap - CHASE.carLength;
     const closing = c.v - front.v;
@@ -835,16 +868,22 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
     const run = t.pack ? (c.pushed > 0.5 ? P.runPushed : P.run) : 0;
     // Off the pack tracks, a run down a straight: close enough and closing, or about to lift for it.
     const straight = !t.pack && ti.u < 0 && ti.dist > F.straight;
-    const want0 = 1.5 * c.room + Math.max(0, closing) * 0.9;
+    const want0 = 1.5 * c.room * (1 - O.close * fresh) + Math.max(0, closing) * 0.9;
     const slingshot =
       straight &&
       ((room < F.reach * (0.6 + 0.8 * c.bold) + closing && closing > F.closing) ||
         (room < want0 && race.rand() < F.lift * DT * c.bold));
+    // On the first lap a gap is there to be taken, straight or turn; and a driver who has missed
+    // the corner is passed wherever he is.
+    const gapThere =
+      fresh > 0 && room < O.look && race.rand() < O.dive * DT * fresh * (0.5 + c.bold);
     // Off the pack tracks a look starts close: a run on a straight, a late lunge, or fed up behind it.
     const look = t.pack
       ? room < 10 + Math.max(0, closing) * 2 && (closing > 0.15 || front.spin)
       : slingshot ||
+        gapThere ||
         front.spin ||
+        (front.errT > 0 && room < 10) ||
         (room < F.lunge && closing > F.lungeClosing) ||
         (room < F.reach && fedUp);
     if ((!t.pack || (closing > run && room > P.locked) || front.spin) && look && c.passD === null) {
@@ -895,10 +934,11 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       if (closing > P.arrive && room < closing * P.arriveRoom) gas = 0;
     } else if (c.passD === null) {
       // Into a turn behind a car: drop back out of its dirty air and get a run off the turn.
-      const hang = !t.pack && (ti.u >= 0 || ti.dist < F.hangFrom) ? F.hang : 0;
+      const hang = !t.pack && (ti.u >= 0 || ti.dist < F.hangFrom) ? F.hang * (1 - fresh) : 0;
       const want = Math.max(want0, hang);
       if (room < want) {
-        gas = 0;
+        // On the first lap he feathers it to stay on the bumper rather than coming right off the gas.
+        gas = fresh * clamp((room / want) * O.feather - closing * 0.5, 0, 1);
         if (closing > 0.8 && room < 1 + closing * 1.3) brake = 0.8;
       }
     }
@@ -954,8 +994,9 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       if (going) c.stuck = -CHASE.stuck;
     } else dT = clamp(c.passO.d + c.passD, lim.loTrack, lim.hi);
   }
-  // A blocker moves over on a car coming up behind and to one side.
-  if (c.style === 'blocker' && c.passD === null && !t.pack) {
+  // A blocker moves over on a car coming up behind and to one side; on the first lap, so does a bold driver.
+  const covers = c.style === 'blocker' || (fresh > 0.5 && c.bold > O.coverBold);
+  if (covers && c.passD === null && !t.pack) {
     for (const o of race.cars) {
       if (o === c) continue;
       const ds = gap(t, c, o);
@@ -966,6 +1007,18 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       }
     }
   }
+  // Closing too fast on a slower car in front, mid-pass or not: get on the brakes in time.
+  if (front && !t.pack) {
+    const closing = c.v - front.v;
+    const room = frontGap - CHASE.carLength;
+    if (closing > 1 && room < 0.4 + closing * 0.15 + (closing * closing) / (2 * CHASE.brake)) {
+      gas = 0;
+      brake = clamp(closing / 4, 0.4, 1);
+    }
+  }
+  // Missed the corner: too hot, up the track and off the bottom until he gathers it up. Where the
+  // groove is by the wall he slips down off it instead.
+  if (c.errT > 0 && !t.pack) dT += CHASE.pressure.wide * (t.wall ? -1 : 1) * ti.dir;
   // Never turn into a car that's alongside. In a pack a car on my bumper isn't alongside: hold the line for it.
   const lap = t.pack ? CHASE.carLength - P.overlap : 5.8;
   let leaning = false;
@@ -978,7 +1031,13 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       // Door to door and touching with its nose ahead: give it up and drop in behind, rather
       // than lean on it lap after lap (Dec 16, the playtest critic: both cars bled speed).
       // A car that's racing it for the spot holds its ground.
-      if (!t.pack && ds > 0.3 && Math.abs(o.d - c.d) < CHASE.leanGap && c.passO !== o)
+      if (
+        !t.pack &&
+        fresh < 0.5 &&
+        ds > 0.3 &&
+        Math.abs(o.d - c.d) < CHASE.leanGap &&
+        c.passO !== o
+      )
         leaning = true;
     }
   }
@@ -995,7 +1054,11 @@ export function drive(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; 
       c.skill *
       wider *
       Math.sqrt(gripOf(t, c) / (t.grip * planGrip(t, c.s))) *
-      (1 - CHASE.oval.offLine * (c.passD !== null ? F.offLine : 1) * clamp(off - 0.7, 0, 6));
+      (1 -
+        CHASE.oval.offLine *
+          (c.passD !== null || fresh > 0.5 ? F.offLine : 1) *
+          clamp(off - 0.7, 0, 6)) *
+      (c.errT > 0 ? 1 - CHASE.pressure.cost : 1);
     const decel = CHASE.oval.planBrake * c.late;
     const { target, far } = lineSpeed(L, c, f, decel);
     const p = linePedals(c.v - target, far, decel);
@@ -1111,7 +1174,8 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
       // or lunge from right behind when the corner is close. A wounded car is passed anywhere.
       const run = onStraight && apexDist > R.passFrom[0] && apexDist < R.passFrom[1];
       const lunge = room < 3 && apexDist > 25 && apexDist <= R.passFrom[0] && c.bold > 0.6;
-      const lame = front.spin || front.onGrass || closing > 7;
+      const lame =
+        front.spin || front.onGrass || (front.errT > 0 && room < 6 && closing > 1) || closing > 7;
       // A run: closing on its own, or held up in the draft (lifting to stay off the bumper).
       const held = room < 5 && c.draft > 0.4 && c.gas < 0.8;
       if ((run && (closing > 0.6 || held)) || lunge || lame) {
@@ -1150,6 +1214,8 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
       dT = clamp(o.d + c.passD, -edge, edge);
     }
   }
+  // Missed the corner: wide of the apex.
+  if (c.errT > 0) dT = clamp(dT - inside * CHASE.pressure.wide, -edge, edge);
   // Defend: with a car in my tracks down the straight, a bold driver takes the inside for the next corner.
   if (
     !passing &&
@@ -1171,7 +1237,11 @@ function driveRoad(race: ChaseRace, c: ChaseCar): { dT: number; gas: number; bra
   dT = clamp(dT, -edge - 0.3, edge + 0.3);
   // The speed the line carries, for this driver and these tires; off the line it is less.
   const off = Math.abs(c.d - sample(L, L.d, c.s));
-  const f = c.skill * Math.sqrt(gripOf(t, c) / t.grip) * (1 - R.offLine * clamp(off - 0.7, 0, 3.5));
+  const f =
+    c.skill *
+    Math.sqrt(gripOf(t, c) / t.grip) *
+    (1 - R.offLine * clamp(off - 0.7, 0, 3.5)) *
+    (c.errT > 0 ? 1 - CHASE.pressure.cost : 1);
   const decel = (passing ? R.diveBrake : R.planBrake) * c.late;
   const { target, far } = lineSpeed(L, c, f, decel);
   const e = c.v - Math.min(target, follow);
@@ -1505,6 +1575,51 @@ function air(race: ChaseRace): void {
   }
 }
 
+/**
+ * Pressure (Nolan, Dec 26): an AI driver with a car glued to his bumper gets ragged. The longer it
+ * goes on, the likelier he misses the next corner: he runs wide and slow for a moment, and now and
+ * then he loses it. Every car's pressure counts the same, yours and the AI's.
+ */
+function pressure(race: ChaseRace): void {
+  const t = race.t;
+  const P = CHASE.pressure;
+  if (t.pack) return;
+  const calm = race.time - race.greenTime < P.calm;
+  for (const c of race.cars) {
+    if (c.player || c.done || c.spin) continue;
+    if (c.errT > 0) {
+      c.errT -= DT;
+      continue;
+    }
+    let on = false;
+    for (const o of race.cars) {
+      if (o === c || o.spin) continue;
+      const back = gap(t, o, c) - CHASE.carLength;
+      if (back > -1 && back < P.near && Math.abs(o.d - c.d) < P.wideOf) {
+        on = true;
+        break;
+      }
+    }
+    c.pressed = clamp(c.pressed + (on ? DT : -P.ease * DT), 0, P.full);
+    // Turn-in: does he hit his marks?
+    const was = turnInfo(t, c.s - c.v * DT).u;
+    if (calm || was >= 0 || turnInfo(t, c.s).u < 0) continue;
+    const worn = clamp((c.pressed - P.from) / (P.full - P.from), 0, 1);
+    const turns = Math.max(2, t.turns.length);
+    const chance = ((P.chance * 2) / turns) * (t.road ? P.road : 1);
+    if (worn <= 0 || race.rand() >= chance * worn * c.shaky) continue;
+    c.pressed = 0;
+    // Big fields don't mean more yellows: the share of mistakes that are spins is for a 24-car field.
+    if (race.cautions && race.rand() < P.spin * Math.min(1, 24 / race.n)) {
+      c.w = 3.3;
+      spinOut(race, c);
+    } else {
+      c.errT = P.time;
+      race.events.push({ type: 'mistake', car: c.i });
+    }
+  }
+}
+
 function lineUp(race: ChaseRace): void {
   const t = race.t;
   const lead = Math.floor((race.order[0]?.prog ?? 0) / t.len) + 1;
@@ -1533,6 +1648,8 @@ function lineUp(race: ChaseRace): void {
       draft: 0,
       pushed: 0,
       onGrass: false,
+      pressed: 0,
+      errT: 0,
       lineAt: -1,
     });
     c.lap = Math.max(0, Math.floor(c.prog / t.len));
@@ -1629,6 +1746,7 @@ export function stepChase(race: ChaseRace, input: ChaseInput | null): void {
   }
   const live = race.green && race.caution === 0;
   if (live && p.draft > 0.3) st.draftSeconds += DT;
+  if (live) pressure(race);
   // Now and then a car gets loose on its own in a turn.
   if (
     live &&
@@ -1705,5 +1823,6 @@ export function aiEntry(num: string, stars: number, car: number, level: Difficul
     num,
     skill: a.skill + (stars - 3) * CHASE.skillPerStar,
     pace: a.pace + car + (stars - 3) * CHASE.pacePerStar,
+    stars,
   };
 }
